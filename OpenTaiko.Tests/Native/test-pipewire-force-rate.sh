@@ -42,3 +42,12 @@ if [[ ${OPENTAIKO_TEST_MANAGED:-0} == 1 ]]; then
 	OPENTAIKO_TEST_PIPEWIRE_FORCE_RATE=1 LD_LIBRARY_PATH="$test_output:$test_output/Libs/linux-x64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
 		dotnet test "$directory/../OpenTaiko.Tests.csproj" --configuration Release --no-build --no-restore --filter FullyQualifiedName~PipeWireCanRequestLowLatencyGraphRate -m:32 --nologo
 fi
+if [[ -n ${OPENTAIKO_TEST_LEGACY_BRIDGE:-} ]]; then
+	test_output="$directory/../bin/Release/net10.0"
+	legacy_output="$runtime/legacy-tests"
+	mkdir -p "$legacy_output"
+	cp -a "$test_output/." "$legacy_output/"
+	cp "$OPENTAIKO_TEST_LEGACY_BRIDGE" "$legacy_output/libopentaiko-pipewire.so"
+	OPENTAIKO_TEST_PIPEWIRE_LEGACY_BRIDGE=1 LD_LIBRARY_PATH="$legacy_output:$legacy_output/Libs/linux-x64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+		dotnet vstest "$legacy_output/OpenTaiko.Tests.dll" --TestCaseFilter:FullyQualifiedName~LegacyBridgeMissingVersionedEntryPointFailsBeforeCallback
+fi

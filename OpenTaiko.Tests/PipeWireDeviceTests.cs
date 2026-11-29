@@ -15,6 +15,13 @@ public class PipeWireDeviceCollection { }
 [Collection("PipeWire device")]
 public class PipeWireDeviceTests {
 	[Fact]
+	public void LegacyBridgeMissingVersionedEntryPointFailsBeforeCallback() {
+		if (Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_LEGACY_BRIDGE") != "1") return;
+		PipeWireNative.FillCallback fill = (_, _, _) => throw new InvalidOperationException("Legacy bridge must not invoke this callback.");
+		Assert.Throws<EntryPointNotFoundException>(() => PipeWireNative.Open(48000, 32, null, 1, fill, IntPtr.Zero));
+	}
+
+	[Fact]
 	public void ForceGraphRateDefaultsOff() {
 		var config = new global::OpenTaiko.CConfigIni();
 		Assert.False(config.bPipeWireForceGraphRate);

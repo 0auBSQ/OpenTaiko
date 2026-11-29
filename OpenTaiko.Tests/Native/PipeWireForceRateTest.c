@@ -5,7 +5,8 @@
 #include <time.h>
 
 struct opw_output;
-struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, int (*fill)(void *, void *, uint32_t), void *user);
+struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, int (*fill)(void *, void *, uint32_t), void *user);
+struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target, int (*fill)(void *, void *, uint32_t), void *user);
 uint32_t opw_graph_rate(const struct opw_output *output);
 int64_t opw_latency_us(const struct opw_output *output);
 void opw_close(struct opw_output *output);
@@ -29,7 +30,7 @@ static int expect_rate(const char *label, struct opw_output *output, uint32_t ex
 }
 
 static int measure_latency(uint32_t rate, uint32_t frames, int force_graph_rate) {
-	struct opw_output *output = opw_open(rate, frames, NULL, force_graph_rate, fill_silence, NULL);
+	struct opw_output *output = opw_open_v2(rate, frames, NULL, force_graph_rate, fill_silence, NULL);
 	if (output == NULL) return -1;
 	struct timespec interval = { 0, 10000000 };
 	int64_t latency = -1;
@@ -46,7 +47,7 @@ static int measure_latency(uint32_t rate, uint32_t frames, int force_graph_rate)
 
 int main(void) {
 	int success = 0;
-	struct opw_output *baseline = opw_open(48000, 256, NULL, 0, fill_silence, NULL);
+	struct opw_output *baseline = opw_open(48000, 256, NULL, fill_silence, NULL);
 	struct opw_output *test = NULL;
 	struct opw_output *other = NULL;
 	if (baseline == NULL || !expect_rate("baseline", baseline, 48000)) goto done;
@@ -58,17 +59,17 @@ int main(void) {
 	if (latencies[0] >= latencies[3]) goto done;
 	int forced_latency = measure_latency(192000, 128, 1);
 	if (forced_latency < 0) goto done;
-	test = opw_open(192000, 256, NULL, 0, fill_silence, NULL);
+	test = opw_open_v2(192000, 256, NULL, 0, fill_silence, NULL);
 	if (test == NULL || !expect_rate("force disabled", test, 48000)) goto done;
 	opw_close(test);
-	test = opw_open(192000, 256, NULL, 1, fill_silence, NULL);
+	test = opw_open_v2(192000, 256, NULL, 1, fill_silence, NULL);
 	if (test == NULL || !expect_rate("force enabled", baseline, 192000)) goto done;
 	opw_close(test);
 	test = NULL;
 	if (!expect_rate("force released", baseline, 48000)) goto done;
-	other = opw_open(96000, 256, NULL, 1, fill_silence, NULL);
+	other = opw_open_v2(96000, 256, NULL, 1, fill_silence, NULL);
 	if (other == NULL || !expect_rate("other force", baseline, 96000)) goto done;
-	test = opw_open(192000, 256, NULL, 1, fill_silence, NULL);
+	test = opw_open_v2(192000, 256, NULL, 1, fill_silence, NULL);
 	if (test == NULL || !expect_rate("newer force", baseline, 192000)) goto done;
 	opw_close(test);
 	test = NULL;

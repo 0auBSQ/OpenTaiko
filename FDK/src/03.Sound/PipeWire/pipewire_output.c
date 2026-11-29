@@ -93,7 +93,7 @@ void opw_close(struct opw_output *output) {
 	free(output);
 }
 
-struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, opw_fill_callback fill, void *user) {
+struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, opw_fill_callback fill, void *user) {
 	if (rate < 8000 || rate > 768000 || quantum == 0 || quantum > 65536 || fill == NULL)
 		return NULL;
 	struct opw_output *output = calloc(1, sizeof(*output));
@@ -167,6 +167,10 @@ struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target,
 fail:
 	opw_close(output);
 	return NULL;
+}
+
+struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target, opw_fill_callback fill, void *user) {
+	return opw_open_v2(rate, quantum, target, 0, fill, user);
 }
 
 int64_t opw_latency_us(const struct opw_output *output) {

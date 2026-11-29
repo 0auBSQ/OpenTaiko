@@ -112,7 +112,7 @@ internal static class PipeWireNative {
 	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
 	internal delegate int FillCallback(IntPtr user, IntPtr buffer, uint bytes);
 
-	[DllImport(Library, EntryPoint = "opw_open", CallingConvention = CallingConvention.Cdecl)]
+	[DllImport(Library, EntryPoint = "opw_open_v2", CallingConvention = CallingConvention.Cdecl)]
 	internal static extern IntPtr Open(uint rate, uint quantum, [MarshalAs(UnmanagedType.LPUTF8Str)] string? target, int forceGraphRate, FillCallback fill, IntPtr user);
 
 	[DllImport(Library, EntryPoint = "opw_latency_us", CallingConvention = CallingConvention.Cdecl)]

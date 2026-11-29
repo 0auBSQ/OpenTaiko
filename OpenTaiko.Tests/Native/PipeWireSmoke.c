@@ -7,7 +7,7 @@
 #include <time.h>
 
 struct opw_output;
-struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, int (*fill)(void *, void *, uint32_t), void *user);
+struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, int (*fill)(void *, void *, uint32_t), void *user);
 int64_t opw_latency_us(const struct opw_output *output);
 void opw_close(struct opw_output *output);
 
@@ -31,7 +31,7 @@ int main(int argc, char **argv) {
 	uint32_t rate = argc > 1 ? (uint32_t)strtoul(argv[1], NULL, 10) : 48000;
 	uint32_t quantum = argc > 2 ? (uint32_t)strtoul(argv[2], NULL, 10) : 256;
 	struct test_state state = { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, 0 };
-	struct opw_output *output = opw_open(rate, quantum, argc > 3 ? argv[3] : NULL, argc > 4 ? atoi(argv[4]) : 0, fill_silence, &state);
+	struct opw_output *output = opw_open_v2(rate, quantum, argc > 3 ? argv[3] : NULL, argc > 4 ? atoi(argv[4]) : 0, fill_silence, &state);
 	if (output == NULL) {
 		fprintf(stderr, "Could not open PipeWire stream\n");
 		return 1;

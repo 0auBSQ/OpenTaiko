@@ -16,6 +16,8 @@ When PipeWire exposes graph quantum limits, the menu offers latency requests in 
 
 The optional **Force shared PipeWire graph rate** setting is off by default. When enabled for PipeWire output, the stream asks PipeWire to force the shared graph to the selected stream rate while that stream is active. This can interrupt or resample other applications. PipeWire manages competing force-rate requests and chooses the last activated request; OpenTaiko does not reset or overwrite global metadata. The title shows the graph rate observed by the stream, which may differ from the requested rate or the physical DAC rate.
 
+The force-rate bridge uses a versioned native entry point while retaining the legacy no-force entry point. If an older bridge is installed beside a newer executable, symbol lookup fails safely and normal BASS fallback is used instead of calling an incompatible function pointer. Publish the executable and native bridge from the same build.
+
 On the isolated dummy graph, 32/48 kHz reported about 0.66 ms, compared with about 5.32 ms for 256/48 kHz. A forced 192 kHz graph at 128 stream frames reported about 0.65 ms. These are PipeWire stream estimates, not physical loopback measurements; the 32-frame default may underrun on a real device, so gameplay stability still needs checking and the menu allows larger requests.
 
 The window title keeps the native format, for example `OpenTaiko Ver.0.7.0.20 - (Vulkan) - (PipeWire(1ms))`; the latency is PipeWire's stream estimate, not physical loopback latency.
