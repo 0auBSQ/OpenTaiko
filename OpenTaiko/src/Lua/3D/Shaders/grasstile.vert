@@ -37,7 +37,9 @@ int lightOf(int k, vec4 ga, vec4 gb){
 uniform highp sampler2D uHeight;
 uniform sampler2D uSplat, uGround, uTintMap, uMask;
 #ifdef SHADOWS
-uniform mat4 uLightVP; uniform highp sampler2D uShadow; uniform vec2 uShadowF;
+uniform mat4 uLightVP;
+out vec3 vSun;            // sun light, its shadow map taken per pixel
+out vec3 vShadowP;        // shadow map uv, biased depth
 #endif
 out vec2 vUV; out vec3 vCol; out vec3 vLight; out vec4 vMisc; out float vCamZ;   // vMisc: card height, gust, flower, unused
 out vec3 vFog;
@@ -57,14 +59,16 @@ float vnoise(vec2 p){
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// on the terrain mesh's two triangles per cell
-float groundY(vec2 xz, out float slope){
+// on the terrain mesh's two triangles per cell; n: that triangle's normal
+float groundY(vec2 xz, out float slope, out vec3 n){
     vec2 f = clamp(xz * uField.z, vec2(0.0), uField.xy - 0.001);
     vec2 i = floor(f), t = f - i;
     ivec2 c = ivec2(i);
     float h00 = texelFetch(uHeight, c, 0).r, h11 = texelFetch(uHeight, c + ivec2(1, 1), 0).r;
     float h10 = texelFetch(uHeight, c + ivec2(1, 0), 0).r, h01 = texelFetch(uHeight, c + ivec2(0, 1), 0).r;
     slope = max(abs(h10 - h00), max(abs(h01 - h00), abs(h11 - h00))) * uField.z;
+    vec2 g = (t.y >= t.x ? vec2(h11 - h01, h01 - h00) : vec2(h10 - h00, h11 - h10)) * uField.z;
+    n = normalize(vec3(-g.x, 1.0, -g.y));
     return t.y >= t.x ? h00 + (h11 - h01) * t.x + (h01 - h00) * t.y : h00 + (h10 - h00) * t.x + (h11 - h10) * t.y;
 }
 void main(){
@@ -74,7 +78,7 @@ void main(){
     float r3 = fract(r2 * 61.37), r4 = fract(r2 * 157.31), r5 = fract(r1 * 97.13 + r2 * 31.7);
     float dist = length(xz - uTile.xy);
     float thr = 1.0 - smoothstep(uP[1].x, uP[1].y, dist);
-    float slope; float gy = groundY(xz, slope);
+    float slope; vec3 gn; float gy = groundY(xz, slope, gn);
     vec4 sw = textureLod(uSplat, xz * uSplatP.xy, 0.0);
     float gw = sw.r / max(sw.r + sw.g + sw.b + sw.a, 1e-4);
     vec3 mask = textureLod(uMask, xz * uTile.w, 0.0).rgb * 2.0;
@@ -83,7 +87,13 @@ void main(){
     float pn = vnoise(xz / ps) * 0.6 + vnoise(xz / (ps * 0.34) + 17.0) * 0.4;
     float dens = present * min(mask.r, 1.0) * mix(uP[0].z, 1.0, smoothstep(0.30, 0.62, pn));
     float k = clamp((thr * dens - r1) * 5.0, 0.0, 1.0);
-    if (k <= 0.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vUV = vec2(0.0); vCol = vec3(0.0); vLight = vec3(0.0); vMisc = vec4(0.0); vCamZ = 0.0; vFog = vec3(0.0); return; }
+    if (k <= 0.0){
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vUV = vec2(0.0); vCol = vec3(0.0); vLight = vec3(0.0); vMisc = vec4(0.0); vCamZ = 0.0; vFog = vec3(0.0);
+#ifdef SHADOWS
+        vSun = vec3(0.0); vShadowP = vec3(0.0);
+#endif
+        return;
+    }
     float fl = uP[5].x * mask.g * (0.25 + 2.2 * smoothstep(0.50, 0.80, vnoise(xz / max(uP[5].y, 1.0) + 31.0)));
     bool flower = r3 < fl && uP[6].w > 0.5;
     float cell = flower ? uP[6].z + floor(r4 * uP[6].w) : floor(r4 * uP[6].z);
@@ -115,23 +125,20 @@ void main(){
     float dry = smoothstep(0.55, 0.85, vnoise(xz / max(uP[5].z, 1.0) + 71.0)) * uP[5].w;
     vCol = ground * mix(vec3(1.0), uP[8].rgb, dry) * (0.90 + 0.20 * r5);
     float sh = 1.0;
-#ifdef SHADOWS
-    vec4 lp = uLightVP * vec4(wp.x, wp.y + 0.12, wp.z, 1.0);   // per corner: edges can cross the card
-    vec3 sp = lp.xyz / lp.w * 0.5 + 0.5;
-    vec2 e = abs(sp.xy * 2.0 - 1.0);
-    float edge = max(e.x, e.y);
-    if (sp.z <= 1.0 && edge < 1.0){
-        float s1 = step(sp.z - 0.0008, textureLod(uShadow, sp.xy, 0.0).r);
-        float fade = uShadowF.y > 0.0 ? clamp((edge - (1.0 - uShadowF.y)) / uShadowF.y, 0.0, 1.0) : 0.0;
-        sh = mix(s1, 1.0, fade);
-    }
-#endif
     if (uTerr[5].x > 0.0){
         vec2 cp = (xz + uTerr[5].zw * uTime) / max(uTerr[5].y, 1.0);
         float cn = vnoise(cp) * 0.65 + vnoise(cp * 2.3 + 7.1) * 0.35;
         sh *= 1.0 - uTerr[5].x * smoothstep(0.42, 0.72, cn);
     }
-    vec3 l = uAmb * uTerr[3].rgb + max(uSunDir.y, 0.0) * uSunCol * sh;
+    vec3 sun = max(uSunDir.y, 0.0) * uSunCol * sh;
+#ifdef SHADOWS
+    // the ground's sample: normal offset and slope bias of terrain.frag, light space linear across the card
+    vec4 lp = uLightVP * vec4(wp + gn * 0.10, 1.0);
+    vShadowP = lp.xyz / lp.w * 0.5 + 0.5;
+    vShadowP.z -= max(0.00012, 0.0006 * (1.0 - max(dot(gn, uSunDir), 0.0)));
+    vSun = sun; sun = vec3(0.0);
+#endif
+    vec3 l = uAmb * uTerr[3].rgb + sun;
     vec4 ga, gb; int ns = lightSlots(wp, ga, gb);
     for (int k = 0; k < ns; k++){
         int i = lightOf(k, ga, gb); if (i < 0) break;

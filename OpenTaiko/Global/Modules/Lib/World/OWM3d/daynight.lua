@@ -1,7 +1,9 @@
 ---@diagnostic disable: undefined-global, undefined-field, lowercase-global, need-check-nil
 -- OWM3d/daynight.lua: day/night cycle and scheduled point lights
 
-local sin, cos, pi, max, min = math.sin, math.cos, math.pi, math.max, math.min
+local sin, cos, pi, max, min, abs = math.sin, math.cos, math.pi, math.max, math.min, math.abs
+
+local SWAP_FADE = 0.25          -- game hours on each side of the sun-moon switch
 
 local DayNight = {}
 DayNight.__index = DayNight
@@ -83,6 +85,13 @@ function DayNight:update(dt)
     else
         sr, sg, sb = 0.13, 0.15, 0.24                    -- moonlight (keeps the shadow map on)
         if look and look.moon then sr, sg, sb = look.moon[1], look.moon[2], look.moon[3] end
+    end
+    -- sun to moon at 19:00 and 6:00: the light fades to 0 around the switch, so its jump in direction casts no visible shadow
+    local swap = min(abs(hour - 19), abs(hour - 6), abs(hour + 24 - 19), abs(hour - 24 - 6))
+    if swap < SWAP_FADE then
+        local k = swap / SWAP_FADE
+        k = k * k * (3 - 2 * k)
+        sr, sg, sb = sr * k, sg * k, sb * k
     end
     local ca = cos(el)
     scene:SetSun(-dx * ca, sin(el), -dz * ca, sr, sg, sb)

@@ -107,7 +107,7 @@ vec3 spriteShade(vec3 wp){
     float sh = 1.0;
     vec3 plain = vec3(1.0);
 #ifdef SHADOWS
-    sh = sunShadow(wp + uSunDir * 0.6, vNormal);
+    sh = sunShadow(wp + vNormal + uSunDir * 0.6, vec3(0.0));   // vNormal: offset to its own caster
     plain = vec3(0.55 + 0.45 * sh);
 #endif
     vec3 l = uAmb * 1.15 + uSunCol * (0.62 * sh);
@@ -191,10 +191,8 @@ void main(){
         c.rgb *= spriteShade(vWorld);
 #else
 #ifdef SHADOWS
-        // characters RECEIVE the sun shadow (a wall's shade dims them). Sample 0.6 units TOWARD the
-        // sun: the sprite's own sun-facing caster quad passes through its centre, so sampling at the
-        // fragment itself made every character shade ITSELF; real occluders sit further than 0.6.
-        c.rgb *= (0.55 + 0.45 * sunShadow(vWorld + uSunDir * 0.6, vNormal));
+        // sampled on its own sun-facing caster (vNormal: the offset to it), 0.6 toward the sun
+        c.rgb *= (0.55 + 0.45 * sunShadow(vWorld + vNormal + uSunDir * 0.6, vec3(0.0)));
 #endif
 #endif
 #ifdef EXT

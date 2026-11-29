@@ -17,7 +17,7 @@ namespace OpenTaiko {
 		private sealed class GtProg {
 			public uint Prog; public FrameLoc Frame;
 			public int Time, Tile, Field, SplatP, P, Cell, AvgGround, AvgAtlas, Terr, SunDir, SunCol, Amb, NumLights, LightPosR, LightCol;
-			public int Height, Splat, Ground, TintMap, Mask, AtlasTex, LightVP, Shadow, ShadowF;
+			public int Height, Splat, Ground, TintMap, Mask, AtlasTex, LightVP, ShadowCmp, ShadowTexel, ShadowF;
 		}
 		private GtProg? _gt, _gtSh;
 		private bool _gtFailed;
@@ -36,7 +36,7 @@ namespace OpenTaiko {
 			if (have != null) return have;
 			try {
 				string head = "#version 300 es\n" + (shadow ? "#define SHADOWS\n" : "");
-				var gp = new GtProg { Prog = CachedProg(Ascii(head + VSGT), Ascii("#version 300 es\n" + FSGT)) };
+				var gp = new GtProg { Prog = CachedProg(Ascii(head + VSGT), Ascii(head + FSGT)) };
 				int g(string n) => Gl.GetUniformLocation(gp.Prog, n);
 				gp.Frame = FrameLoc.Of(Gl, gp.Prog);
 				gp.Time = g("uTime"); gp.Tile = g("uTile"); gp.Field = g("uField"); gp.SplatP = g("uSplatP");
@@ -44,7 +44,7 @@ namespace OpenTaiko {
 				gp.SunDir = g("uSunDir"); gp.SunCol = g("uSunCol"); gp.Amb = g("uAmb");
 				gp.NumLights = g("uNumLights"); gp.LightPosR = g("uLightPosR[0]"); gp.LightCol = g("uLightCol[0]");
 				gp.Height = g("uHeight"); gp.Splat = g("uSplat"); gp.Ground = g("uGround"); gp.TintMap = g("uTintMap"); gp.Mask = g("uMask");
-				gp.AtlasTex = g("uAtlasTex"); gp.LightVP = g("uLightVP"); gp.Shadow = g("uShadow"); gp.ShadowF = g("uShadowF");
+				gp.AtlasTex = g("uAtlasTex"); gp.LightVP = g("uLightVP"); gp.ShadowCmp = g("uShadowCmp"); gp.ShadowTexel = g("uShadowTexel"); gp.ShadowF = g("uShadowF");
 				if (shadow) _gtSh = gp; else _gt = gp;
 				return gp;
 			} catch (Exception e) {
@@ -201,8 +201,10 @@ namespace OpenTaiko {
 			Gl.Uniform1(gp.AtlasTex, 0); Gl.Uniform1(gp.Ground, UNIT_GT_GROUND); Gl.Uniform1(gp.Splat, UNIT_GT_SPLAT);
 			Gl.Uniform1(gp.TintMap, UNIT_TERR_TINT); Gl.Uniform1(gp.Height, UNIT_GT_HEIGHT); Gl.Uniform1(gp.Mask, UNIT_GT_MASK);
 			if (_worldShadow) {
+				BindShadowCmp();
 				Gl.UniformMatrix4(gp.LightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
-				Gl.Uniform1(gp.Shadow, 1); Gl.Uniform2(gp.ShadowF, s._shadowSoft, s._shadowFade);
+				Gl.Uniform1(gp.ShadowCmp, UNIT_SHADOW_CMP); Gl.Uniform1(gp.ShadowTexel, 1.0f / SHADOW_SIZE);
+				Gl.Uniform2(gp.ShadowF, s._shadowSoft, s._shadowFade);
 			}
 			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_GT_GROUND); Gl.BindTexture(TextureTarget.Texture2D, ground);
 			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_GT_SPLAT); Gl.BindTexture(TextureTarget.Texture2D, splat);

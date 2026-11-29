@@ -106,27 +106,40 @@ namespace OpenTaiko {
 			double rl = Math.Sqrt(rX * rX + rY * rY + rZ * rZ); rX /= rl; rY /= rl; rZ /= rl;
 			double uX = rY * fZ - rZ * fY, uY = rZ * fX - rX * fZ, uZ = rX * fY - rY * fX;
 			double sH = 1.0 / HALF, sD = 2.0 / DEPTH;
-			double er = ex * rX + ey * rY + ez * rZ, eu = ex * uX + ey * uY + ez * uZ, ef = ex * fX + ey * fY + ez * fZ;
-			// TEXEL-SNAP the light-space origin: the map is player-centred, so without snapping every
-			// step re-rasterizes the depth map on a sub-texel offset and all shadow edges shimmer/crawl
+			double ef = ex * fX + ey * fY + ez * fZ;
+			// texel snap on a grid tied to a point near the focus: a turning sun turns the grid about that point
 			double texel = (2.0 * HALF) / SHADOW_SIZE;
-			er = Math.Floor(er / texel) * texel;
-			eu = Math.Floor(eu / texel) * texel;
+			_snapAt ??= new[] { fxC, fyC, fzC };
+			var (er, eu) = SnapLight(_snapAt, fxC, fyC, fzC, rX, rY, rZ, uX, uY, uZ, lx, ly, lz, texel);
 			var m = _lightVP;   // column-major (m[col*4+row])
 			m[0] = (float)(rX * sH); m[1] = (float)(uX * sH); m[2] = (float)(fX * sD); m[3] = 0;
 			m[4] = (float)(rY * sH); m[5] = (float)(uY * sH); m[6] = (float)(fY * sD); m[7] = 0;
 			m[8] = (float)(rZ * sH); m[9] = (float)(uZ * sH); m[10] = (float)(fZ * sD); m[11] = 0;
 			m[12] = (float)(-er * sH); m[13] = (float)(-eu * sH); m[14] = (float)(-ef * sD - 1.0); m[15] = 1;
 		}
+		private double[]? _snapAt;   // world point the texel grid is tied to
+		/// <summary>Light-space x and y of the focus f, snapped to whole texels from the anchor a; the anchor then moves to
+		/// f by those texels across the light and freely along it, which leaves the grid in place.</summary>
+		internal static (double er, double eu) SnapLight(double[] a, double fx, double fy, double fz, double rX, double rY, double rZ,
+			double uX, double uY, double uZ, double lX, double lY, double lZ, double texel) {
+			double dx = fx - a[0], dy = fy - a[1], dz = fz - a[2];
+			double sr = Math.Floor((dx * rX + dy * rY + dz * rZ) / texel) * texel;
+			double su = Math.Floor((dx * uX + dy * uY + dz * uZ) / texel) * texel;
+			double sl = dx * lX + dy * lY + dz * lZ;
+			double er = a[0] * rX + a[1] * rY + a[2] * rZ + sr, eu = a[0] * uX + a[1] * uY + a[2] * uZ + su;
+			// kept while the focus stays in its texel: a still scene keeps the same matrix bits and its cached map
+			if (sr != 0 || su != 0 || Math.Abs(sl) >= texel) { a[0] += rX * sr + uX * su + lX * sl; a[1] += rY * sr + uY * su + lY * sl; a[2] += rZ * sr + uZ * su + lZ * sl; }
+			return (er, eu);
+		}
 
-		// whether a world box (centre, half extents) reaches into the shadow map's light box (clip -1..1 on all
-		// three axes; the depth pass clips anything outside it anyway)
+		// whether a world box (centre, half extents) reaches into the shadow map's light box: clip -1..1 across, and
+		// not past the far end (casters nearer than the near end are clamped onto it by the depth shaders)
 		private bool BoxInLight(double cx, double cy, double cz, double hx, double hy, double hz) {
 			var m = _lightVP;
 			for (int i = 0; i < 3; i++) {
 				double c = m[i] * cx + m[4 + i] * cy + m[8 + i] * cz + m[12 + i];
 				double e = Math.Abs(m[i]) * hx + Math.Abs(m[4 + i]) * hy + Math.Abs(m[8 + i]) * hz;
-				if (c - e > 1.0 || c + e < -1.0) return false;
+				if (c - e > 1.0 || (i < 2 && c + e < -1.0)) return false;
 			}
 			return true;
 		}
@@ -136,7 +149,7 @@ namespace OpenTaiko {
 			for (int i = 0; i < 3; i++) {
 				double c = m[i] * cx + m[4 + i] * cy + m[8 + i] * cz + m[12 + i];
 				double e = r * Math.Sqrt(m[i] * m[i] + m[4 + i] * m[4 + i] + m[8 + i] * m[8 + i]);
-				if (c - e > 1.0 || c + e < -1.0) return false;
+				if (c - e > 1.0 || (i < 2 && c + e < -1.0)) return false;
 			}
 			return true;
 		}
@@ -149,9 +162,7 @@ namespace OpenTaiko {
 		// for the alpha-test discard in the depth-sprite program.
 		private void BuildCasters(Lua3DScene s) {
 			_casterVerts.Clear(); _casterBatches.Clear();
-			double sdx = s._sunX, sdz = s._sunZ;
-			double shl = Math.Sqrt(sdx * sdx + sdz * sdz);
-			double rx, rz; if (shl > 1e-6) { rx = sdz / shl; rz = -sdx / shl; } else { rx = 1; rz = 0; }   // horizontal ⟂ to sun
+			SunPerp(s, out double rx, out double rz);
 			foreach (var o in s._objects.Values) {
 				if (o.Kind != 3 || o.N <= 0 || !o.Visible || !o.CastShadow || o.AfterPost) continue;   // only billboard sprites (Kind 3); Kind 4 = flat decals; CastShadow=false skips UI markers/bubbles
 				var d = o.D; var t = o.Transform;
@@ -165,13 +176,16 @@ namespace OpenTaiko {
 					if (t == null) { cx = d[k]; cy = d[k + 1]; cz = d[k + 2]; }
 					else { cx = t[0] * d[k] + t[1] * d[k + 1] + t[2] * d[k + 2] + t[3]; cy = t[4] * d[k] + t[5] * d[k + 1] + t[6] * d[k + 2] + t[7]; cz = t[8] * d[k] + t[9] * d[k + 1] + t[10] * d[k + 2] + t[11]; }
 					if (gt != curTex) { Flush(); curTex = gt; curSprite = (int)d[k + PrimLayout.SpriteId]; }
-					double hw = w * 0.5;
-					double b0x = cx - rx * hw, b0z = cz - rz * hw, b1x = cx + rx * hw, b1z = cz + rz * hw;
-					Vtx(_casterVerts, b0x, cy, b0z, 0, 1, 1, 0, 0, 0); Vtx(_casterVerts, b1x, cy, b1z, 1, 1, 1, 0, 0, 0); Vtx(_casterVerts, b1x, cy + hgt, b1z, 1, 0, 1, 0, 0, 0);
-					Vtx(_casterVerts, b0x, cy, b0z, 0, 1, 1, 0, 0, 0); Vtx(_casterVerts, b1x, cy + hgt, b1z, 1, 0, 1, 0, 0, 0); Vtx(_casterVerts, b0x, cy + hgt, b0z, 0, 0, 1, 0, 0, 0);
+					SpriteVerts(_casterVerts, cx, cy, cz, rx, 0, rz, 0, 1, 0, w, hgt, false, rx, rz);
 				}
 				Flush();
 			}
+		}
+		// horizontal unit vector across the sun: the width axis of the sprite casters
+		internal static void SunPerp(Lua3DScene s, out double rx, out double rz) {
+			double sdx = s._sunX, sdz = s._sunZ;
+			double shl = Math.Sqrt(sdx * sdx + sdz * sdz);
+			if (shl > 1e-6) { rx = sdz / shl; rz = -sdx / shl; } else { rx = 1; rz = 0; }
 		}
 
 		// The shadow pass's casters, split into static and dynamic (see _shadowSig), with the two hashes and the texels the

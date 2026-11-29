@@ -12,6 +12,7 @@ namespace OpenTaiko {
 
 		private void BuildSprites(Lua3DScene s) {
 			_sprVerts.Clear(); _sprBatches.Clear();
+			SunPerp(s, out double spx, out double spz);
 			foreach (var o in s._objects.Values) {
 				if ((o.Kind != 3 && o.Kind != 4) || o.N <= 0 || !o.Visible) continue;
 				var d = o.D; var t = o.Transform;
@@ -48,18 +49,29 @@ namespace OpenTaiko {
 					else if (bb == 1) { rx = s._Rx; ry = 0; rz = s._Rz; double rl = Math.Sqrt(rx * rx + rz * rz); if (rl > 1e-6) { rx /= rl; rz /= rl; } ux = 0; uy = 1; uz = 0; }
 					else if (bb == 3) { rx = s._GsLz; ry = 0; rz = -s._GsLx; ux = s._GsLx * s._GsLen; uy = 0; uz = s._GsLz * s._GsLen; }   // ground-flat cast shadow: lies on XZ, stretched along the light
 					else { rx = 1; ry = 0; rz = 0; ux = 0; uy = 1; uz = 0; }
-					double hw = w * 0.5;
-					double b0x = cx - rx * hw, b0y = cy - ry * hw, b0z = cz - rz * hw;
-					double b1x = cx + rx * hw, b1y = cy + ry * hw, b1z = cz + rz * hw;
-					double tx = ux * hgt, ty = uy * hgt, tz = uz * hgt;
-					ReachPt(b0x, b0y, b0z); ReachPt(b1x, b1y, b1z); ReachPt(b0x + tx, b0y + ty, b0z + tz); ReachPt(b1x + tx, b1y + ty, b1z + tz);
+					double hw = w * 0.5, tx = ux * hgt, ty = uy * hgt, tz = uz * hgt;
+					ReachPt(cx - rx * hw, cy - ry * hw, cz - rz * hw); ReachPt(cx + rx * hw, cy + ry * hw, cz + rz * hw);
+					ReachPt(cx - rx * hw + tx, cy - ry * hw + ty, cz - rz * hw + tz); ReachPt(cx + rx * hw + tx, cy + ry * hw + ty, cz + rz * hw + tz);
 					Use(gt, cut);
-					Vtx(_sprVerts, b0x, b0y, b0z, 0, 1, 1, 0, 0, 0); Vtx(_sprVerts, b1x, b1y, b1z, 1, 1, 1, 0, 0, 0); Vtx(_sprVerts, b1x + tx, b1y + ty, b1z + tz, 1, 0, 1, 0, 0, 0);
-					Vtx(_sprVerts, b0x, b0y, b0z, 0, 1, 1, 0, 0, 0); Vtx(_sprVerts, b1x + tx, b1y + ty, b1z + tz, 1, 0, 1, 0, 0, 0); Vtx(_sprVerts, b0x + tx, b0y + ty, b0z + tz, 0, 0, 1, 0, 0, 0);
+					SpriteVerts(_sprVerts, cx, cy, cz, rx, ry, rz, ux, uy, uz, w, hgt, (bb == 1 || bb == 2) && o.CastShadow && !o.AfterPost, spx, spz);
 				}
 				Flush();
 			}
 			if (_sprVerts.Count > 0) { Gl.BindBuffer(BufferTargetARB.ArrayBuffer, _spriteVbo); Gl.BufferData<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(_sprVerts), BufferUsageARB.StreamDraw); }
+		}
+		/// <summary>A sprite's two triangles: base centre c, width axis r, height axis u. With <paramref name="twin"/> the
+		/// normal slot holds the offset to the same uv on its sun-facing caster (width axis sp), where the sprite takes the
+		/// sun shadow, so its own caster never shades it; else zero.</summary>
+		internal static void SpriteVerts(List<float> v, double cx, double cy, double cz, double rx, double ry, double rz,
+			double ux, double uy, double uz, double w, double hgt, bool twin, double spx, double spz) {
+			double hw = w * 0.5;
+			double b0x = cx - rx * hw, b0y = cy - ry * hw, b0z = cz - rz * hw;
+			double b1x = cx + rx * hw, b1y = cy + ry * hw, b1z = cz + rz * hw;
+			double tx = ux * hgt, ty = uy * hgt, tz = uz * hgt;
+			double ox = 0, oy = 0, oz = 0, qx = 0, qy = 0, qz = 0;
+			if (twin) { ox = (rx - spx) * hw; oy = ry * hw; oz = (rz - spz) * hw; qx = -tx; qy = hgt - ty; qz = -tz; }
+			Vtx(v, b0x, b0y, b0z, 0, 1, 1, ox, oy, oz); Vtx(v, b1x, b1y, b1z, 1, 1, 1, -ox, -oy, -oz); Vtx(v, b1x + tx, b1y + ty, b1z + tz, 1, 0, 1, qx - ox, qy - oy, qz - oz);
+			Vtx(v, b0x, b0y, b0z, 0, 1, 1, ox, oy, oz); Vtx(v, b1x + tx, b1y + ty, b1z + tz, 1, 0, 1, qx - ox, qy - oy, qz - oz); Vtx(v, b0x + tx, b0y + ty, b0z + tz, 0, 0, 1, qx + ox, qy + oy, qz + oz);
 		}
 		// squared distance from the eye to the centre of the box around the sprite vertices [start, start + count)
 		private double SprKey(int start, int count) {
