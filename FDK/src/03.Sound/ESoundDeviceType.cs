@@ -7,5 +7,4 @@ public enum ESoundDeviceType {
 	ASIO,
 	Unknown,
 	PipeWire,
-	ALSA,
 }

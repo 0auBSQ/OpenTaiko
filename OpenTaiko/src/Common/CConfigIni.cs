@@ -561,10 +561,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 	public int nPipeWireSampleRate;
 	public int nPipeWireQuantum;
 	public string sPipeWireTarget = "";
-	public bool bUseAlsa;
-	public int nAlsaSampleRate;
-	public int nAlsaBufferFrames;
-	public string sAlsaDevice = "default";
 
 	public int nWASAPIBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 
@@ -1006,10 +1002,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 		nPipeWireSampleRate = 48000;
 		nPipeWireQuantum = 32;
 		sPipeWireTarget = "";
-				bUseAlsa = false;
-				nAlsaSampleRate = 48000;
-				nAlsaBufferFrames = 256;
-				sAlsaDevice = "default";
 		this.nWASAPIBufferSizeMs = 50; // #24820 2013.1.15 yyagi 初期値は50(0で自動設定)
 		this.nASIODevice = 0; // #24820 2013.1.17 yyagi
 							  //			this.nASIOBufferSizeMs = 0;					// #24820 2012.12.25 yyagi 初期値は0(自動設定)
@@ -1327,11 +1319,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("PipeWireQuantum={0}", nPipeWireQuantum);
 		sw.WriteLine("PipeWireTarget={0}", sPipeWireTarget);
 		sw.WriteLine();
-				sw.WriteLine("UseAlsa={0}", bUseAlsa ? 1 : 0);
-				sw.WriteLine("AlsaSampleRate={0}", nAlsaSampleRate);
-				sw.WriteLine("AlsaBufferFrames={0}", nAlsaBufferFrames);
-				sw.WriteLine("AlsaDevice={0}", sAlsaDevice);
-				sw.WriteLine();
 
 		sw.WriteLine("; WASAPI使用時のサウンドバッファサイズ");
 		sw.WriteLine("; (0=デバイスに設定されている値を使用, 1～9999=バッファサイズ(単位:ms)の手動指定");
@@ -2081,8 +2068,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 					};
 				} else {
 					string[] keyValuePair = line.Split(new char[] { '=' }, 2);
-					if (keyValuePair.Length == 2 &&
-						(currentSectionType == ESectionType.System && keyValuePair[0].Trim() == "AlsaDevice" || !keyValuePair[1].Contains('='))) {
+					if (keyValuePair.Length == 2 && !keyValuePair[1].Contains('=')) {
 						string key = keyValuePair[0].Trim();
 						string value = keyValuePair[1].Trim();
 						if (this.sectionProcess.TryGetValue(currentSectionType, out var processSection)) {
@@ -2223,18 +2209,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "PipeWireTarget":
 				this.sPipeWireTarget = value;
-				break;
-			case "UseAlsa":
-				this.bUseAlsa = CConversion.bONorOFF(value[0]);
-				break;
-			case "AlsaSampleRate":
-				this.nAlsaSampleRate = CConversion.ParseIntInRange(value, 8000, 768000, this.nAlsaSampleRate);
-				break;
-			case "AlsaBufferFrames":
-				this.nAlsaBufferFrames = CConversion.ParseIntInRange(value, 1, 65536, this.nAlsaBufferFrames);
-				break;
-			case "AlsaDevice":
-				this.sAlsaDevice = string.IsNullOrWhiteSpace(value) ? "default" : value;
 				break;
 			case "WASAPIBufferSizeMs":
 				this.nWASAPIBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nWASAPIBufferSizeMs);

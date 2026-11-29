@@ -691,10 +691,10 @@ internal class OpenTaiko : Game {
 		try
 #endif
 		{
-			if (OperatingSystem.IsLinux() && SoundManager.GetCurrentSoundDeviceType() is "PipeWire" or "ALSA" && Game.TimeMs - lastPipeWireTitleCheck >= 1000) {
+			if (OperatingSystem.IsLinux() && SoundManager.GetCurrentSoundDeviceType() == "PipeWire" && Game.TimeMs - lastPipeWireTitleCheck >= 1000) {
 				lastPipeWireTitleCheck = Game.TimeMs;
 				long delay = SoundManager.GetSoundDelay();
-				if (delay != lastPipeWireTitleDelay || (SoundManager.GetPipeWireStatus() ?? SoundManager.GetAlsaStatus()) != lastPipeWireTitleStatus) ShowWindowTitle();
+				if (delay != lastPipeWireTitleDelay) ShowWindowTitle();
 			}
 			// an output device came or went (headphones unplugged): the sound device follows the default one.
 			// Instant hit sounds start from the input threads, so they wait for it; an export mutes the device
@@ -1661,10 +1661,7 @@ internal class OpenTaiko : Game {
 			Trace.Indent();
 			try {
 				ESoundDeviceType soundDeviceType;
-				SoundManager.ConfigureAlsa(OpenTaiko.ConfigIni.nAlsaSampleRate, OpenTaiko.ConfigIni.nAlsaBufferFrames, OpenTaiko.ConfigIni.sAlsaDevice);
-				if (OperatingSystem.IsLinux() && OpenTaiko.ConfigIni.bUseAlsa) {
-					soundDeviceType = ESoundDeviceType.ALSA;
-				} else if (OperatingSystem.IsLinux() && OpenTaiko.ConfigIni.bUsePipeWire) {
+				if (OperatingSystem.IsLinux() && OpenTaiko.ConfigIni.bUsePipeWire) {
 					soundDeviceType = ESoundDeviceType.PipeWire;
 				} else if (OperatingSystem.IsLinux()) {
 					soundDeviceType = ESoundDeviceType.Bass;
@@ -1845,7 +1842,6 @@ internal class OpenTaiko : Game {
 	private CStageLibraryCheck? stageLibraryCheck;
 	private long lastPipeWireTitleCheck;
 	private long lastPipeWireTitleDelay = -1;
-	private string? lastPipeWireTitleStatus;
 
 	private void tEnterStartupStage() {
 		// The skin's Lua modules are NOT loaded here anymore. The boot stage loads them incrementally in its
@@ -1860,15 +1856,13 @@ internal class OpenTaiko : Game {
 
 	public void ShowWindowTitle() {
 		string delay = "";
-				lastPipeWireTitleStatus = SoundManager.GetPipeWireStatus() ?? SoundManager.GetAlsaStatus();
 		if (SoundManager.GetCurrentSoundDeviceType() != "DirectSound") {
 			long measuredDelay = SoundManager.GetSoundDelay();
 			lastPipeWireTitleDelay = measuredDelay;
 			delay = measuredDelay < 0 ? "(latency pending)" : "(" + measuredDelay + "ms)";
 		}
 		AssemblyName asmApp = Assembly.GetExecutingAssembly().GetName();
-		string pipeWireStatus = lastPipeWireTitleStatus == null ? "" : " - " + lastPipeWireTitleStatus;
-		base.Text = asmApp.Name + " Ver." + VERSION + " - (" + GraphicsDeviceType_ + ") - (" + SoundManager.GetCurrentSoundDeviceType() + delay + ")" + pipeWireStatus;
+		base.Text = asmApp.Name + " Ver." + VERSION + " - (" + GraphicsDeviceType_ + ") - (" + SoundManager.GetCurrentSoundDeviceType() + delay + ")";
 	}
 
 	private void tExitProcess() {

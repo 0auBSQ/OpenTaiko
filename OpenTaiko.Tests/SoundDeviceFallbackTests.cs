@@ -42,9 +42,4 @@ public class SoundDeviceFallbackTests {
 		Assert.Equal(new[] { ESoundDeviceType.Bass, ESoundDeviceType.Unknown }, Order(ESoundDeviceType.PipeWire, true));
 	}
 
-	[Fact]
-	public void AlsaFallsBackToBass() {
-		Assert.Equal(new[] { ESoundDeviceType.ALSA, ESoundDeviceType.Bass, ESoundDeviceType.Unknown }, Order(ESoundDeviceType.ALSA, false));
-		Assert.Equal(new[] { ESoundDeviceType.Bass, ESoundDeviceType.Unknown }, Order(ESoundDeviceType.ALSA, true));
-	}
 }
