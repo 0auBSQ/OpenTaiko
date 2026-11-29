@@ -534,10 +534,16 @@ public abstract partial class Game : IDisposable {
 		// Use SDL on Linux with Wayland, otherwise use GLFW for everything else
 		if ((OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" && windowing_override != "glfw")
 		|| windowing_override == "sdl") {
-			// X11 (XWayland) whenever an X server is there: the SDL found on the system may otherwise open a
-			// native Wayland window, which the game does not render to reliably yet
-			if (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
-				Silk.NET.SDL.SdlProvider.UninitializedSDL.Value.SetHintWithPriority(Silk.NET.SDL.Sdl.HintVideodriver, "x11", Silk.NET.SDL.HintPriority.Override);
+			if (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) &&
+				string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDL_VIDEODRIVER"))) {
+				var sdl = Silk.NET.SDL.SdlProvider.UninitializedSDL.Value;
+				for (int index = 0; index < sdl.GetNumVideoDrivers(); index++) {
+					if (sdl.GetVideoDriverS(index) == "wayland") {
+						sdl.SetHintWithPriority(Silk.NET.SDL.Sdl.HintVideodriver, "wayland", Silk.NET.SDL.HintPriority.Default);
+						break;
+					}
+				}
+			}
 			Silk.NET.Windowing.Sdl.SdlWindowing.Use();
 			Trace.TraceInformation("SDL selected for Windowing");
 		} else {
