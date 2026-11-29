@@ -556,6 +556,15 @@ internal class CConfigIni : INotifyPropertyChanged {
 		nSoundDeviceType; // #24820 2012.12.23 yyagi 出力サウンドデバイス(0=ACM(にしたいが設計がきつそうならDirectShow), 1=ASIO, 2=WASAPI)
 
 	public int nBassBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
+	public bool bUsePipeWire;
+	public bool bPipeWireForceGraphRate;
+	public int nPipeWireSampleRate;
+	public int nPipeWireQuantum;
+	public string sPipeWireTarget = "";
+	public bool bUseAlsa;
+	public int nAlsaSampleRate;
+	public int nAlsaBufferFrames;
+	public string sAlsaDevice = "default";
 
 	public int nWASAPIBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 
@@ -992,6 +1001,15 @@ internal class CConfigIni : INotifyPropertyChanged {
 			? (int)ESoundDeviceTypeForConfig.WASAPI_Shared
 			: (int)ESoundDeviceTypeForConfig.Bass;
 		nBassBufferSizeMs = 1;
+		bUsePipeWire = false;
+		bPipeWireForceGraphRate = false;
+		nPipeWireSampleRate = 48000;
+		nPipeWireQuantum = 32;
+		sPipeWireTarget = "";
+				bUseAlsa = false;
+				nAlsaSampleRate = 48000;
+				nAlsaBufferFrames = 256;
+				sAlsaDevice = "default";
 		this.nWASAPIBufferSizeMs = 50; // #24820 2013.1.15 yyagi 初期値は50(0で自動設定)
 		this.nASIODevice = 0; // #24820 2013.1.17 yyagi
 							  //			this.nASIOBufferSizeMs = 0;					// #24820 2012.12.25 yyagi 初期値は0(自動設定)
@@ -1301,6 +1319,19 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; (0=Use system default buffer size, 1-9999=specify the buffer size(ms) by yourself)");
 		sw.WriteLine("BassBufferSizeMs={0}", (int)this.nBassBufferSizeMs);
 		sw.WriteLine();
+		sw.WriteLine("; PipeWire stream format and requested graph quantum (Linux only).");
+		sw.WriteLine("UsePipeWire={0}", bUsePipeWire ? 1 : 0);
+		sw.WriteLine("; Forces the shared PipeWire graph to the stream rate while active; affects other audio.");
+		sw.WriteLine("PipeWireForceGraphRate={0}", bPipeWireForceGraphRate ? 1 : 0);
+		sw.WriteLine("PipeWireSampleRate={0}", nPipeWireSampleRate);
+		sw.WriteLine("PipeWireQuantum={0}", nPipeWireQuantum);
+		sw.WriteLine("PipeWireTarget={0}", sPipeWireTarget);
+		sw.WriteLine();
+				sw.WriteLine("UseAlsa={0}", bUseAlsa ? 1 : 0);
+				sw.WriteLine("AlsaSampleRate={0}", nAlsaSampleRate);
+				sw.WriteLine("AlsaBufferFrames={0}", nAlsaBufferFrames);
+				sw.WriteLine("AlsaDevice={0}", sAlsaDevice);
+				sw.WriteLine();
 
 		sw.WriteLine("; WASAPI使用時のサウンドバッファサイズ");
 		sw.WriteLine("; (0=デバイスに設定されている値を使用, 1～9999=バッファサイズ(単位:ms)の手動指定");
@@ -2049,8 +2080,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 						_ => ESectionType.Unknown
 					};
 				} else {
-					string[] keyValuePair = line.Split(new char[] { '=' });
-					if (keyValuePair.Length == 2) {
+					string[] keyValuePair = line.Split(new char[] { '=' }, 2);
+					if (keyValuePair.Length == 2 &&
+						(currentSectionType == ESectionType.System && keyValuePair[0].Trim() == "AlsaDevice" || !keyValuePair[1].Contains('='))) {
 						string key = keyValuePair[0].Trim();
 						string value = keyValuePair[1].Trim();
 						if (this.sectionProcess.TryGetValue(currentSectionType, out var processSection)) {
@@ -2176,6 +2208,33 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "BassBufferSizeMs":
 				this.nBassBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nBassBufferSizeMs);
+				break;
+			case "UsePipeWire":
+				this.bUsePipeWire = CConversion.bONorOFF(value[0]);
+				break;
+			case "PipeWireForceGraphRate":
+				this.bPipeWireForceGraphRate = CConversion.bONorOFF(value[0]);
+				break;
+			case "PipeWireSampleRate":
+				this.nPipeWireSampleRate = CConversion.ParseIntInRange(value, 8000, 768000, this.nPipeWireSampleRate);
+				break;
+			case "PipeWireQuantum":
+				this.nPipeWireQuantum = CConversion.ParseIntInRange(value, 1, 65536, this.nPipeWireQuantum);
+				break;
+			case "PipeWireTarget":
+				this.sPipeWireTarget = value;
+				break;
+			case "UseAlsa":
+				this.bUseAlsa = CConversion.bONorOFF(value[0]);
+				break;
+			case "AlsaSampleRate":
+				this.nAlsaSampleRate = CConversion.ParseIntInRange(value, 8000, 768000, this.nAlsaSampleRate);
+				break;
+			case "AlsaBufferFrames":
+				this.nAlsaBufferFrames = CConversion.ParseIntInRange(value, 1, 65536, this.nAlsaBufferFrames);
+				break;
+			case "AlsaDevice":
+				this.sAlsaDevice = string.IsNullOrWhiteSpace(value) ? "default" : value;
 				break;
 			case "WASAPIBufferSizeMs":
 				this.nWASAPIBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nWASAPIBufferSizeMs);

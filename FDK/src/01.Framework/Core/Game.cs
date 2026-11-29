@@ -27,6 +27,7 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using ImGuiNET;
 using Silk.NET.Core;
+using Silk.NET.Core.Contexts;
 using Silk.NET.GLFW;
 using Silk.NET.Input;
 using Silk.NET.Maths;
@@ -168,10 +169,27 @@ public abstract partial class Game : IDisposable {
 		set {
 			_Text = value;
 			if (Window_ != null) {
-				RunOnWindowThread(() => Window_.Title = value);
+				RunOnWindowThread(() => {
+					Window_.Title = value;
+					if (OperatingSystem.IsLinux() && Window_.Native?.Kind.HasFlag(NativeWindowFlags.X11) == true && Window_.Native.X11 is { } x11) {
+						try {
+							byte[] title = System.Text.Encoding.UTF8.GetBytes(value);
+							nuint property = XInternAtom(x11.Display, "_NET_WM_NAME", false);
+							nuint utf8 = XInternAtom(x11.Display, "UTF8_STRING", false);
+							XStoreName(x11.Display, (nuint)x11.Window, value);
+							XChangeProperty(x11.Display, (nuint)x11.Window, property, utf8, 8, 0, title, title.Length);
+							XFlush(x11.Display);
+						} catch (DllNotFoundException) { }
+					}
+				});
 			}
 		}
 	}
+
+	[DllImport("libX11.so.6")] private static extern nuint XInternAtom(nint display, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, bool onlyIfExists);
+	[DllImport("libX11.so.6")] private static extern int XStoreName(nint display, nuint window, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+	[DllImport("libX11.so.6")] private static extern int XChangeProperty(nint display, nuint window, nuint property, nuint type, int format, int mode, byte[] data, int length);
+	[DllImport("libX11.so.6")] private static extern int XFlush(nint display);
 
 	public static AnglePlatformType GraphicsDeviceType_ = AnglePlatformType.OpenGL;
 

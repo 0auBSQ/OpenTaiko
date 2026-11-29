@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FDK;
 
 namespace OpenTaiko;
@@ -171,6 +172,82 @@ public static class CConfigOptionBuilder {
 		if (OperatingSystem.IsWindows())
 			O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_AUDIOPLAYBACK"), L("SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC"),
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
+		if (OperatingSystem.IsLinux()) {
+			O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_LINUX_AUDIO", "Audio device type"), L("SETTINGS_SYSTEM_LINUX_AUDIO_DESC", "Select the Linux audio backend."),
+				new[] { "BASS", "PipeWire", "ALSA" }, cfg.bUseAlsa ? 2 : cfg.bUsePipeWire ? 1 : 0,
+				index => { cfg.bUsePipeWire = index == 1; cfg.bUseAlsa = index == 2; hooks.Refresh(); }));
+			if (cfg.bUseAlsa) {
+				var alsa = AlsaCapabilities.Query(cfg.sAlsaDevice, cfg.nAlsaSampleRate);
+				var devices = alsa.Devices;
+				int current = Array.FindIndex(devices, device => device.Name == cfg.sAlsaDevice);
+				var labels = devices.Select(device => device.Label).ToArray();
+				if (current < 0) { labels = labels.Concat(new[] { "Selected output unavailable: " + cfg.sAlsaDevice }).ToArray(); current = labels.Length - 1; }
+				else if (!alsa.Available) labels[current] += " (unavailable or busy)";
+				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_ALSA_OUTPUT", "ALSA output"),
+					L("SETTINGS_SYSTEM_ALSA_OUTPUT_DESC", "ALSA plugins may resample; direct hardware may block other apps."),
+					labels, current, index => { if (index >= 0 && index < devices.Length) { cfg.sAlsaDevice = devices[index].Name; hooks.Refresh(); } }));
+				var rates = AlsaCapabilities.MakeChoices(alsa.Rates, cfg.nAlsaSampleRate, "Hz", "Current rate unavailable");
+				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_ALSA_RATE", "ALSA stream rate"),
+					L("SETTINGS_SYSTEM_ALSA_RATE_DESC", "Supported stereo S16 stream rates; ALSA plugins may resample."),
+					rates.Labels, rates.Current, index => { if (index >= rates.Offset && index - rates.Offset < alsa.Rates.Length) { cfg.nAlsaSampleRate = alsa.Rates[index - rates.Offset]; hooks.Refresh(); } }));
+				var frames = AlsaCapabilities.MakeChoices(alsa.Frames, cfg.nAlsaBufferFrames, "frames", "Current buffer unavailable");
+				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_ALSA_BUFFER", "ALSA buffer (frames)"),
+					L("SETTINGS_SYSTEM_ALSA_BUFFER_DESC", "Buffer sizes supported at the selected stream rate."),
+					frames.Labels, frames.Current, index => { if (index >= frames.Offset && index - frames.Offset < alsa.Frames.Length) { cfg.nAlsaBufferFrames = alsa.Frames[index - frames.Offset]; hooks.Refresh(); } }));
+			}
+			if (cfg.bUsePipeWire) {
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIRE_FORCE_RATE", "Force shared PipeWire graph rate"),
+				L("SETTINGS_SYSTEM_PIPEWIRE_FORCE_RATE_DESC", "Forces the graph to the selected stream rate while OpenTaiko is active; may interrupt or resample other audio."),
+				cfg.bPipeWireForceGraphRate, value => cfg.bPipeWireForceGraphRate = value));
+			var capabilities = PipeWireCapabilities.Query(cfg.sPipeWireTarget);
+			if (capabilities.Sinks.Length > 0) {
+				var sinks = capabilities.Sinks;
+				int current = Array.FindIndex(sinks, sink => sink.Name == cfg.sPipeWireTarget) + 1;
+				bool unavailable = !string.IsNullOrEmpty(cfg.sPipeWireTarget) && current == 0;
+				var labels = new[] { "System default" }.Concat(sinks.Select(sink => sink.Description)).ToArray();
+				if (unavailable) { labels = labels.Concat(new[] { "Selected output unavailable" }).ToArray(); current = labels.Length - 1; }
+				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIREDEVICE", "PipeWire output device"),
+					L("SETTINGS_SYSTEM_PIPEWIREDEVICE_DESC", "Output for OpenTaiko; the system default is unchanged."),
+					labels, current, index => { if (index <= sinks.Length) { cfg.sPipeWireTarget = index == 0 ? "" : sinks[index - 1].Name; hooks.Refresh(); } }));
+			}
+			if (capabilities.Rates.Length > 0) {
+				var rates = capabilities.Rates;
+				int current = Array.IndexOf(rates, cfg.nPipeWireSampleRate);
+				var labels = rates.Select(rate => $"{rate} Hz").ToArray();
+				if (current < 0) labels = new[] { "Current rate unavailable" }.Concat(labels).ToArray();
+				int offset = current < 0 ? 1 : 0;
+				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIRERATE", "PipeWire stream rate"),
+					L("SETTINGS_SYSTEM_PIPEWIRERATE_DESC", "Rates advertised by the active USB audio device; PipeWire may resample to its graph rate."),
+							labels, current < 0 ? 0 : current, index => {
+								if (index < offset) return;
+								int newRate = rates[index - offset];
+								int[] newFrames = capabilities.StreamFrames(newRate);
+								if (newFrames.Length > 0) {
+									long requestedFrames = ((long)cfg.nPipeWireQuantum * newRate + cfg.nPipeWireSampleRate / 2) / Math.Max(1, cfg.nPipeWireSampleRate);
+									int closestFrames = newFrames[0];
+									long closestDistance = Math.Abs(closestFrames - requestedFrames);
+									foreach (int frameCount in newFrames) {
+										long distance = Math.Abs(frameCount - requestedFrames);
+										if (distance < closestDistance) { closestFrames = frameCount; closestDistance = distance; }
+									}
+									cfg.nPipeWireQuantum = closestFrames;
+								}
+								cfg.nPipeWireSampleRate = newRate;
+								hooks.Refresh();
+							}));
+			}
+			var quantums = capabilities.StreamFrames(cfg.nPipeWireSampleRate);
+			if (quantums.Length > 0) {
+				int current = Array.IndexOf(quantums, cfg.nPipeWireQuantum);
+				var labels = quantums.Select(quantum => $"{quantum} frames").ToArray();
+				if (current < 0) labels = new[] { "Current request unavailable" }.Concat(labels).ToArray();
+				int offset = current < 0 ? 1 : 0;
+				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIREQUANTUM", "PipeWire latency request (stream frames)"),
+					L("SETTINGS_SYSTEM_PIPEWIREQUANTUM_DESC", "Requested stream frames, mapped to current graph limits; not the hardware buffer."),
+					labels, current < 0 ? 0 : current, index => { if (index >= offset) cfg.nPipeWireQuantum = quantums[index - offset]; }));
+			}
+			}
+		}
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
 		if (OperatingSystem.IsWindows()) {

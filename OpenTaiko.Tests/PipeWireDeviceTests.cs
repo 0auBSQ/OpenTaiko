@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using FDK;
+using ManagedBass;
+using Xunit;
+
+namespace OpenTaiko.Tests;
+
+[CollectionDefinition("PipeWire device", DisableParallelization = true)]
+public class PipeWireDeviceCollection { }
+
+[Collection("PipeWire device")]
+public class PipeWireDeviceTests {
+	[Fact]
+	public void ForceGraphRateDefaultsOff() {
+		var config = new global::OpenTaiko.CConfigIni();
+		Assert.False(config.bPipeWireForceGraphRate);
+		Assert.Equal(32, config.nPipeWireQuantum);
+	}
+
+	[Fact]
+	public void PipeWireSettingsRoundTrip() {
+		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+		var config = new global::OpenTaiko.CConfigIni {
+			bUsePipeWire = true,
+			bPipeWireForceGraphRate = true,
+			nPipeWireSampleRate = 768000,
+			nPipeWireQuantum = 128,
+			sPipeWireTarget = "alsa_output.test",
+		};
+		string filePath = Path.Combine(Path.GetTempPath(), $"opentaiko-pipewire-{Guid.NewGuid():N}.ini");
+		try {
+			config.tExport(filePath);
+			var loaded = new global::OpenTaiko.CConfigIni();
+			loaded.LoadFromFile(filePath);
+			Assert.True(loaded.bUsePipeWire);
+			Assert.True(loaded.bPipeWireForceGraphRate);
+			Assert.Equal(768000, loaded.nPipeWireSampleRate);
+			Assert.Equal(128, loaded.nPipeWireQuantum);
+			Assert.Equal("alsa_output.test", loaded.sPipeWireTarget);
+		} finally {
+			File.Delete(filePath);
+		}
+	}
+
+	[Theory]
+	[InlineData(48000, 256)]
+	[InlineData(192000, 128)]
+	[InlineData(768000, 256)]
+	public void PipeWireMixerRunsAndReportsLatency(int sampleRate, int quantum) {
+		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE") != "1") return;
+		using var device = new CSoundDevicePipeWire(sampleRate, quantum);
+		Assert.True(SpinWait.SpinUntil(() => device.UpdateSystemTimeMs != CTimer.UnusedNum && device.OutputDelay >= 0, TimeSpan.FromSeconds(5)));
+		Assert.Equal(ESoundDeviceType.PipeWire, device.SoundDeviceType);
+		Assert.Equal((long)sampleRate * 4, device.nBytesPerSec);
+		Assert.Equal(device.OutputDelay, device.BufferSize);
+		Assert.True(SpinWait.SpinUntil(() => !device.Status.Contains("graph pending") && !device.Status.Contains("callback 0 frames"), TimeSpan.FromSeconds(5)));
+		Assert.Contains($"{sampleRate} Hz / {quantum} frames requested", device.Status);
+		device.StopOutput();
+		device.StopOutput();
+	}
+
+	[Theory]
+	[InlineData(48000, 32, false)]
+	[InlineData(192000, 128, true)]
+	public void PipeWireCanRequestLowLatencyGraphRate(int sampleRate, int frames, bool forceGraphRate) {
+		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_FORCE_RATE") != "1") return;
+		using var device = new CSoundDevicePipeWire(sampleRate, frames, forceGraphRate: forceGraphRate);
+		Assert.True(SpinWait.SpinUntil(() => device.Status.Contains($"graph {sampleRate} Hz") && !device.Status.Contains("callback 0 frames"), TimeSpan.FromSeconds(3)), device.Status);
+	}
+
+	[Fact]
+	public void PipeWirePullsAudioFromBassMixer() {
+		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE") != "1") return;
+		using var device = new CSoundDevicePipeWire(48000, 256);
+		device.nMasterVolume = 0;
+		int callbacks = 0;
+		byte[] samples = new byte[65536];
+		byte[] sample = BitConverter.GetBytes(0.001f);
+		for (int index = 0; index < samples.Length; index += sample.Length)
+			Array.Copy(sample, 0, samples, index, sample.Length);
+		StreamProcedure source = (_, buffer, length, _) => {
+			int count = Math.Min(length, samples.Length);
+			Marshal.Copy(samples, 0, buffer, count);
+			Interlocked.Increment(ref callbacks);
+			return count;
+		};
+		var sound = new CSound(ESoundGroup.SongPlayback);
+		try {
+			device.tCreateUserSound(48000, 2, 0, source, sound);
+			sound.tPlay();
+			Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref callbacks) > 0, TimeSpan.FromSeconds(5)), "PipeWire did not pull the BASS source stream.");
+		} finally {
+			device.StopOutput();
+			sound.tDispose(true);
+			GC.KeepAlive(source);
+		}
+	}
+}

@@ -41,6 +41,15 @@ internal class CStageConfig : CStage {
 			_wasapiBufOrg = OpenTaiko.ConfigIni.nWASAPIBufferSizeMs;
 			_asioOrg = OpenTaiko.ConfigIni.nASIODevice;
 			_osTimerOrg = OpenTaiko.ConfigIni.bUseOSTimer;
+			_pipeWireOrg = OpenTaiko.ConfigIni.bUsePipeWire;
+			_pipeWireForceRateOrg = OpenTaiko.ConfigIni.bPipeWireForceGraphRate;
+			_pipeWireRateOrg = OpenTaiko.ConfigIni.nPipeWireSampleRate;
+			_pipeWireFramesOrg = OpenTaiko.ConfigIni.nPipeWireQuantum;
+			_pipeWireTargetOrg = OpenTaiko.ConfigIni.sPipeWireTarget;
+						_alsaOrg = OpenTaiko.ConfigIni.bUseAlsa;
+						_alsaRateOrg = OpenTaiko.ConfigIni.nAlsaSampleRate;
+						_alsaFramesOrg = OpenTaiko.ConfigIni.nAlsaBufferFrames;
+						_alsaDeviceOrg = OpenTaiko.ConfigIni.sAlsaDevice;
 
 			RebuildModel();
 			UI?.Activate(_model!);   // hand the schema to the Lua config_ui ROActivity (it draws its own calm gradient bg)
@@ -58,6 +67,13 @@ internal class CStageConfig : CStage {
 	private float _renderOrg;
 	private int _soundTypeOrg, _bassBufOrg, _wasapiBufOrg, _asioOrg;
 	private bool _osTimerOrg;
+	private bool _pipeWireOrg;
+	private bool _pipeWireForceRateOrg;
+	private int _pipeWireRateOrg, _pipeWireFramesOrg;
+	private string _pipeWireTargetOrg = "";
+	private bool _alsaOrg;
+	private int _alsaRateOrg, _alsaFramesOrg;
+	private string _alsaDeviceOrg = "default";
 
 	private void RebuildModel() {
 		if (_hooks == null) {
@@ -89,7 +105,9 @@ internal class CStageConfig : CStage {
 		if (OperatingSystem.IsWindows())
 			return _soundTypeOrg != cfg.nSoundDeviceType || _bassBufOrg != cfg.nBassBufferSizeMs ||
 				_wasapiBufOrg != cfg.nWASAPIBufferSizeMs || _asioOrg != cfg.nASIODevice || _osTimerOrg != cfg.bUseOSTimer;
-		return _bassBufOrg != cfg.nBassBufferSizeMs || _osTimerOrg != cfg.bUseOSTimer;
+		return _bassBufOrg != cfg.nBassBufferSizeMs || _osTimerOrg != cfg.bUseOSTimer ||
+			(OperatingSystem.IsLinux() && (_pipeWireOrg != cfg.bUsePipeWire || _pipeWireForceRateOrg != cfg.bPipeWireForceGraphRate || _pipeWireRateOrg != cfg.nPipeWireSampleRate || _pipeWireFramesOrg != cfg.nPipeWireQuantum || _pipeWireTargetOrg != cfg.sPipeWireTarget ||
+				_alsaOrg != cfg.bUseAlsa || _alsaRateOrg != cfg.nAlsaSampleRate || _alsaFramesOrg != cfg.nAlsaBufferFrames || _alsaDeviceOrg != cfg.sAlsaDevice));
 	}
 
 	// the skin, render scale or sound device changed: leaving reloads them (in DeActivate)
@@ -110,7 +128,10 @@ internal class CStageConfig : CStage {
 			OpenTaiko.Skin.ReloadSystemSounds();
 			OpenTaiko.Skin.PreloadSystemSounds();
 		} else {
-			OpenTaiko.SoundManager.tInitialize(ESoundDeviceType.Bass, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer);
+			SoundManager.ConfigureAlsa(cfg.nAlsaSampleRate, cfg.nAlsaBufferFrames, cfg.sAlsaDevice);
+			var device = OperatingSystem.IsLinux() && cfg.bUseAlsa ? ESoundDeviceType.ALSA :
+				OperatingSystem.IsLinux() && cfg.bUsePipeWire ? ESoundDeviceType.PipeWire : ESoundDeviceType.Bass;
+			OpenTaiko.SoundManager.tInitialize(device, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer, cfg.nPipeWireSampleRate, cfg.nPipeWireQuantum, cfg.sPipeWireTarget, cfg.bPipeWireForceGraphRate);
 			OpenTaiko.app.ShowWindowTitle();
 		}
 	}
