@@ -152,10 +152,16 @@ public class CInputManager : IDisposable {
 
 	// methods / method-like properties
 
-	public IInputDevice? FindDevice(InputDeviceType type, int ID)
-		=> InputDevices.FirstOrDefault(device => (device.CurrentType == type) && (device.ID == ID));
-	public IInputDevice? FindDevice(InputDeviceType type, string GUID)
-		=> InputDevices.FirstOrDefault(device => (device.CurrentType == type) && device.GUID.Equals(GUID));
+	public IInputDevice? FindDevice(InputDeviceType type, int ID) {
+		foreach (var device in InputDevices)
+			if (device.CurrentType == type && device.ID == ID) return device;
+		return null;
+	}
+	public IInputDevice? FindDevice(InputDeviceType type, string GUID) {
+		foreach (var device in InputDevices)
+			if (device.CurrentType == type && device.GUID.Equals(GUID)) return device;
+		return null;
+	}
 	public IInputDevice Keyboard => this._Keyboard ??= this.InputDevices.FirstOrDefault(device => device.CurrentType == InputDeviceType.Keyboard) ?? _nullDevice;
 	public IInputDevice Mouse => this._Mouse ??= this.InputDevices.FirstOrDefault(device => device.CurrentType == InputDeviceType.Mouse) ?? _nullDevice;
 	public IInputDevice? Joystick(int ID) => FindDevice(InputDeviceType.Joystick, ID);
