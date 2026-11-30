@@ -32,6 +32,10 @@ Songs, Skins and different assets are now on different repositories and only the
 - OpenTaiko Soundtrack: https://github.com/OpenTaiko/OpenTaiko-Soundtrack
 - OpenTaiko Skins (OWM, Simple Style): https://github.com/OpenTaiko/OpenTaiko-Skins
 
+### Linux Wayland
+
+For native Wayland windows, install a system SDL2 library with Wayland support, version 2.30.1 or newer. The SDL library bundled by Silk.NET does not currently include the Wayland video driver. OpenTaiko uses the system library when compatible; otherwise it falls back to the bundled SDL and may use XWayland. Explicit `SDL_DYNAMIC_API`, `SDL_VIDEODRIVER`, and `-w` overrides are respected.
+
 ### Using this software on streams and videos
 
 If there is an tag feature on the website you are using, tagging it as "OpenTaiko" will avoid confusion, and might raise video as similar content, so it is highly recommended.
