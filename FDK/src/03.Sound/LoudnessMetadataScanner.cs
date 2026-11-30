@@ -42,6 +42,7 @@ public static class LoudnessMetadataScanner {
 	private static Thread[]? ScanningThreads;
 	private static int ActiveScans;
 	private static Semaphore? Semaphore;
+	public static event EventHandler? BackgroundScanCompleted;
 
 	// Limit scanning to about a quarter of available logical CPUs, with a small cap.
 	internal static int CalculateWorkerCount(int logicalProcessorCount)
@@ -112,13 +113,54 @@ public static class LoudnessMetadataScanner {
 	}
 
 	public static int QueueDirectory(string rootPath) {
-		if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath)) return 0;
-		int queued = 0;
-		foreach (string audioPath in EnumerateAudioFiles(rootPath)) {
-			if (File.Exists(GetLoudnessMetadataPath(audioPath))) continue;
-			if (SubmitForBackgroundScanning(audioPath)) queued++;
+		return QueueDirectories(new[] { rootPath });
+	}
+
+	public static int QueueDirectories(IEnumerable<string> rootPaths) {
+		var candidates = new HashSet<string>(StringComparer.Ordinal);
+		foreach (string rootPath in rootPaths) {
+			if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath)) continue;
+			foreach (string audioPath in EnumerateAudioFiles(rootPath))
+				if (!File.Exists(GetLoudnessMetadataPath(audioPath))) candidates.Add(audioPath);
 		}
-		return queued;
+
+		lock (LockObject) {
+			var semaphore = Semaphore;
+			if (semaphore == null) return 0;
+			int queued = 0;
+			foreach (string audioPath in candidates) {
+				if (!QueuedFiles.Add(audioPath)) continue;
+				Jobs.Push(audioPath);
+				queued++;
+			}
+			for (int i = 0; i < queued; i++) semaphore.Release();
+			return queued;
+		}
+	}
+
+	public static double RecommendTargetLoudness(IEnumerable<string> rootPaths, double fallback = -14.0) {
+		var measurements = new List<double>();
+		var visitedMetadata = new HashSet<string>(StringComparer.Ordinal);
+		foreach (string rootPath in rootPaths) {
+			if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath)) continue;
+			foreach (string audioPath in EnumerateAudioFiles(rootPath)) {
+				string metadataPath = GetLoudnessMetadataPath(audioPath);
+				if (!visitedMetadata.Add(metadataPath) || !File.Exists(metadataPath)) continue;
+				try {
+					LoudnessMetadata? metadata = LoadFromMetadataPath(metadataPath);
+					if (metadata.HasValue && double.IsFinite(metadata.Value.Integrated.ToDouble()))
+						measurements.Add(metadata.Value.Integrated.ToDouble());
+				} catch (Exception e) {
+					Trace.TraceWarning($"{nameof(LoudnessMetadataScanner)}: could not use {metadataPath} for automatic target calculation: {e.Message}");
+				}
+			}
+		}
+		if (measurements.Count == 0) return Math.Min(fallback, -14.0);
+		measurements.Sort();
+		double median = measurements.Count % 2 == 0
+			? (measurements[measurements.Count / 2 - 1] + measurements[measurements.Count / 2]) / 2
+			: measurements[measurements.Count / 2];
+		return Math.Min(median, -14.0);
 	}
 
 	internal static IReadOnlyList<string> EnumerateAudioFiles(string rootPath) {
@@ -221,13 +263,15 @@ public static class LoudnessMetadataScanner {
 
 				int jobCount;
 				string absoluteBgmPath;
+				bool firstActive;
 				lock (LockObject) {
 					if (!ReferenceEquals(Semaphore, workerSemaphore)) return;
 					if (Jobs.Count == 0) continue;
 					jobCount = Jobs.Count;
 					absoluteBgmPath = Jobs.Pop();
+					firstActive = ActiveScans++ == 0;
 				}
-				if (Interlocked.Increment(ref ActiveScans) == 1) RaiseScanningStateChanged(true);
+				if (firstActive) RaiseScanningStateChanged(true);
 
 				var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(Scan)}";
 
@@ -269,8 +313,16 @@ public static class LoudnessMetadataScanner {
 					Trace.TraceError($"{tracePrefix}: Encountered an exception while attempting to scan {absoluteBgmPath}");
 					Trace.TraceError(e.ToString());
 				} finally {
-					lock (LockObject) QueuedFiles.Remove(absoluteBgmPath);
-					if (Interlocked.Decrement(ref ActiveScans) == 0) RaiseScanningStateChanged(false);
+					bool noActiveScans;
+					bool scanDrained;
+					lock (LockObject) {
+						QueuedFiles.Remove(absoluteBgmPath);
+						ActiveScans--;
+						noActiveScans = ActiveScans == 0;
+						scanDrained = noActiveScans && Jobs.Count == 0 && ScanningThreads != null;
+					}
+					if (noActiveScans) RaiseScanningStateChanged(false);
+					if (scanDrained) BackgroundScanCompleted?.Invoke(null, EventArgs.Empty);
 				}
 			}
 		} catch (Exception e) {

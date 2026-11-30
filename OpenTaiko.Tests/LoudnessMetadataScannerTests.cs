@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -108,6 +109,40 @@ public class LoudnessMetadataScannerTests {
 		} finally {
 			Directory.Delete(directory, recursive: true);
 		}
+	}
+
+	[Fact]
+	public void RecommendedTargetUsesLibraryMedianAndSafetyCeiling() {
+		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-recommend-" + Guid.NewGuid());
+		Directory.CreateDirectory(directory);
+		try {
+			WriteMetadata(directory, "loud.ogg", -6, 2);
+			WriteMetadata(directory, "medium.ogg", -8, 1);
+			WriteMetadata(directory, "quiet.ogg", -10, -1);
+			Assert.Equal(-14, LoudnessMetadataScanner.RecommendTargetLoudness(new[] { directory }));
+
+			string quietDirectory = Path.Combine(directory, "quiet-library");
+			Directory.CreateDirectory(quietDirectory);
+			WriteMetadata(quietDirectory, "very-quiet.ogg", -20, -14);
+			WriteMetadata(quietDirectory, "quietest.ogg", -22, -16);
+			Assert.Equal(-21, LoudnessMetadataScanner.RecommendTargetLoudness(new[] { quietDirectory }));
+			Assert.Equal(-14, LoudnessMetadataScanner.RecommendTargetLoudness(new[] { Path.Combine(directory, "empty") }));
+		} finally {
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	private static void WriteMetadata(string directory, string fileName, double integrated, double truePeak) {
+		string audioPath = Path.Combine(directory, fileName);
+		File.WriteAllBytes(audioPath, Array.Empty<byte>());
+		string output = $@"
+Integrated loudness:
+  I: {integrated.ToString("F1", CultureInfo.InvariantCulture)} LUFS
+True peak:
+  Peak: {truePeak.ToString("F1", CultureInfo.InvariantCulture)} dBFS
+";
+		LoudnessMetadataScanner.WriteFfmpegMetadata(
+			Path.Combine(directory, Path.GetFileNameWithoutExtension(fileName) + ".bs1770gain.xml"), output);
 	}
 
 	[Fact]

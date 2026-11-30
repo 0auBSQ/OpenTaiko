@@ -655,10 +655,25 @@ internal class OpenTaiko : Game {
 	}
 
 	internal static int QueueConfiguredLoudnessScans() {
-		int queued = 0;
-		foreach (string root in LoudnessMetadataScanner.GetConfiguredSongRoots(ConfigIni.strSongsPath, strEXEFolder))
-			queued += LoudnessMetadataScanner.QueueDirectory(root);
-		return queued;
+		var roots = LoudnessMetadataScanner.GetConfiguredSongRoots(ConfigIni.strSongsPath, strEXEFolder);
+		return LoudnessMetadataScanner.QueueDirectories(roots);
+	}
+
+	internal static double ApplyAutomaticAudioProfile() {
+		if (!OperatingSystem.IsLinux()) return ConfigIni.TargetLoudness;
+		if (!ConfigIni.ApplyLoudnessMetadata) {
+			ConfigIni.bMasterLimiterEnabled = false;
+			MasterOutputLimiter.Configure(false, 90, 120);
+			return ConfigIni.TargetLoudness;
+		}
+
+		var roots = LoudnessMetadataScanner.GetConfiguredSongRoots(ConfigIni.strSongsPath, strEXEFolder);
+		ConfigIni.TargetLoudness = LoudnessMetadataScanner.RecommendTargetLoudness(roots, fallback: -14.0);
+		ConfigIni.bMasterLimiterEnabled = true;
+		ConfigIni.nMasterLimiterCeilingPercent = 90;
+		ConfigIni.nMasterLimiterReleaseMs = 120;
+		MasterOutputLimiter.Configure(true, 90, 120);
+		return ConfigIni.TargetLoudness;
 	}
 
 	protected override void LoadContent() {
@@ -1643,10 +1658,13 @@ internal class OpenTaiko : Game {
 
 		#region [ Sound Device initialization ]
 		//---------------------
-		MasterOutputLimiter.Configure(
-			OpenTaiko.ConfigIni.bMasterLimiterEnabled,
-			OpenTaiko.ConfigIni.nMasterLimiterCeilingPercent,
-			OpenTaiko.ConfigIni.nMasterLimiterReleaseMs);
+		if (OperatingSystem.IsLinux())
+			ApplyAutomaticAudioProfile();
+		else
+			MasterOutputLimiter.Configure(
+				OpenTaiko.ConfigIni.bMasterLimiterEnabled,
+				OpenTaiko.ConfigIni.nMasterLimiterCeilingPercent,
+				OpenTaiko.ConfigIni.nMasterLimiterReleaseMs);
 		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid()) {
 			Trace.TraceInformation("Mobile: initializing BASS sound device.");
 			SoundManager = new SoundManager(Window_!,
@@ -1704,6 +1722,13 @@ internal class OpenTaiko : Game {
 					MountActivity(actScanningLoudness);
 					LoudnessMetadataScanner.ScanningStateChanged +=
 						(_, args) => actScanningLoudness!.bIsActivelyScanning = args.IsActivelyScanning;
+					if (OperatingSystem.IsLinux())
+						LoudnessMetadataScanner.BackgroundScanCompleted += (_, _) => {
+							if (ConfigIni.ApplyLoudnessMetadata) {
+								double target = ApplyAutomaticAudioProfile();
+								Trace.TraceInformation($"Automatic audio profile updated from the library scan: target {target:F1} LUFS, limiter 90%.");
+							}
+						};
 					LoudnessMetadataScanner.StartBackgroundScanning();
 					if (ConfigIni.ApplyLoudnessMetadata) {
 						int queued = QueueConfiguredLoudnessScans();

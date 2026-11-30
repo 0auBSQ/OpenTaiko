@@ -983,8 +983,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 			: (int)ESoundDeviceTypeForConfig.Bass;
 		nBassBufferSizeMs = 1;
 		this.nWASAPIBufferSizeMs = 50; // #24820 2013.1.15 yyagi 初期値は50(0で自動設定)
-		bMasterLimiterEnabled = false;
-		nMasterLimiterCeilingPercent = 95;
+		bMasterLimiterEnabled = OperatingSystem.IsLinux();
+		nMasterLimiterCeilingPercent = 90;
 		nMasterLimiterReleaseMs = 120;
 		this.nASIODevice = 0; // #24820 2013.1.17 yyagi
 							  //			this.nASIOBufferSizeMs = 0;					// #24820 2012.12.25 yyagi 初期値は0(自動設定)

@@ -94,7 +94,7 @@ public static class CConfigOptionBuilder {
 		// Songs & Maintenance
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONG"), L("SETTINGS_SYSTEM_RELOADSONG_DESC"), hooks.ReloadSongs));
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONGCACHE"), L("SETTINGS_SYSTEM_RELOADSONGCACHE_DESC"), hooks.HardReloadSongs));
-		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid()))
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() || OperatingSystem.IsLinux()))
 			O.Add(CLuaConfigOption.Action_(SYS, secSongs,
 				L("SETTINGS_SYSTEM_SCANLOUDNESS", "Scan song loudness now"),
 				L("SETTINGS_SYSTEM_SCANLOUDNESS_DESC", "Queue supported audio files without loudness metadata from every configured song folder. Scanning runs in the background."),
@@ -183,7 +183,7 @@ public static class CConfigOptionBuilder {
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
-		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())) {
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() || OperatingSystem.IsLinux())) {
 			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
 				L("SETTINGS_SYSTEM_MASTERLIMITER", "Master output limiter"),
 				L("SETTINGS_SYSTEM_MASTERLIMITER_DESC", "Zero-lookahead stereo peak limiter; adds no audio delay. Attack is immediate, with an adjustable release."),
@@ -191,24 +191,15 @@ public static class CConfigOptionBuilder {
 					cfg.bMasterLimiterEnabled = v;
 					MasterOutputLimiter.Configure(v, cfg.nMasterLimiterCeilingPercent, cfg.nMasterLimiterReleaseMs);
 				}));
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION", "Normalize song loudness"),
+				L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION_DESC", "Normalize songs toward a shared LUFS target. The master limiter separately caps peaks."),
+				cfg.ApplyLoudnessMetadata, v => cfg.ApplyLoudnessMetadata = v));
 			O.Add(CLuaConfigOption.Int_(SYS, secAudio,
-				L("SETTINGS_SYSTEM_MASTERLIMITERCEILING", "Limiter ceiling (%)"),
-				L("SETTINGS_SYSTEM_MASTERLIMITERCEILING_DESC", "Maximum sample peak as a percentage of full scale."),
-				cfg.nMasterLimiterCeilingPercent, 50, 100, 1, v => {
-					cfg.nMasterLimiterCeilingPercent = v;
-					MasterOutputLimiter.Configure(cfg.bMasterLimiterEnabled, v, cfg.nMasterLimiterReleaseMs);
-				}));
-			O.Add(CLuaConfigOption.Int_(SYS, secAudio,
-				L("SETTINGS_SYSTEM_MASTERLIMITERRELEASE", "Limiter release (ms)"),
-				L("SETTINGS_SYSTEM_MASTERLIMITERRELEASE_DESC", "Time for gain reduction to recover after a peak."),
-				cfg.nMasterLimiterReleaseMs, 10, 500, 10, v => {
-					cfg.nMasterLimiterReleaseMs = v;
-					MasterOutputLimiter.Configure(cfg.bMasterLimiterEnabled, cfg.nMasterLimiterCeilingPercent, v);
-				}));
-		}
-		if (OperatingSystem.IsWindows()) {
-			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
-				cfg.nWASAPIBufferSizeMs, 0, 99999, 1, v => cfg.nWASAPIBufferSizeMs = v));
+				L("SETTINGS_SYSTEM_LOUDNESSTARGET", "Song loudness target (LUFS)"),
+				L("SETTINGS_SYSTEM_LOUDNESSTARGET_DESC", "Target integrated loudness in LUFS."),
+				(int)Math.Round(cfg.TargetLoudness * 10), -240, -50, 5, v => cfg.TargetLoudness = v / 10.0,
+				x => $"{x.Value / 10.0:F1}"));
 			var asio = CEnumerateAllAsioDevices.GetAllASIODevices();
 			if (asio != null && asio.Length > 0)
 				O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
@@ -218,24 +209,22 @@ public static class CConfigOptionBuilder {
 			cfg.bUseOSTimer, v => cfg.bUseOSTimer = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_TIMESTRETCH"), L("SETTINGS_SYSTEM_TIMESTRETCH_DESC"),
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
-			L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION", "Normalize song loudness"),
-			L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION_DESC", "Normalize songs toward a shared LUFS target. Enabling this queues supported audio in all configured song folders for background scanning; the master limiter separately caps peaks."),
-			cfg.ApplyLoudnessMetadata, v => {
-				bool wasEnabled = cfg.ApplyLoudnessMetadata;
-				cfg.ApplyLoudnessMetadata = v;
-				if (v && !wasEnabled) {
-					int queued = OpenTaiko.QueueConfiguredLoudnessScans();
-					LogNotification.PopInfo(queued > 0
-						? $"Queued {queued} audio files for background loudness scanning."
-						: "No audio files were queued. Files may already have metadata, or the platform loudness scanner is unavailable.");
-				}
-			}));
-		O.Add(CLuaConfigOption.Int_(SYS, secAudio,
-			L("SETTINGS_SYSTEM_LOUDNESSTARGET", "Song loudness target (LUFS)"),
-			L("SETTINGS_SYSTEM_LOUDNESSTARGET_DESC", "Target integrated loudness in LUFS. Lower values are quieter; -14 LUFS is a conservative starting point."),
-			(int)Math.Round(cfg.TargetLoudness * 10), -240, -50, 5, v => cfg.TargetLoudness = v / 10.0,
-			x => $"{x.Value / 10.0:F1}"));
+		if (OperatingSystem.IsLinux()) {
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_AUTOAUDIO", "Automatic song leveling & peak protection"),
+				L("SETTINGS_SYSTEM_AUTOAUDIO_DESC", "Scans your library, chooses a target from its median loudness (never above -14 LUFS), and protects peaks at 90%. New songs are scanned automatically."),
+				cfg.ApplyLoudnessMetadata, enabled => {
+					bool wasEnabled = cfg.ApplyLoudnessMetadata;
+					cfg.ApplyLoudnessMetadata = enabled;
+					double target = OpenTaiko.ApplyAutomaticAudioProfile();
+					if (enabled && !wasEnabled) {
+						int queued = OpenTaiko.QueueConfiguredLoudnessScans();
+						LogNotification.PopInfo(queued > 0
+							? $"Automatic audio enabled at {target:F1} LUFS; queued {queued} files for scanning."
+							: $"Automatic audio enabled at {target:F1} LUFS; no files needed scanning.");
+					}
+				}));
+		}
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
