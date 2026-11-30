@@ -34,7 +34,7 @@ class CVisualLogManager {
 			const int paddingX = 12;
 			const int paddingY = 7;
 			const int accentWidth = 3;
-			const int trailingInset = 16;
+			const int trailingInset = CFontRenderer.TextPadding + 8;
 			int x = margin;
 			int wrapWidth = Math.Max(1, GameWindowSize.Width - margin * 2 - accentWidth - paddingX * 2 - trailingInset);
 			string[] lines = text.WrapToLines(msg, wrapWidth);
