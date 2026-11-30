@@ -208,6 +208,15 @@ public static class CConfigOptionBuilder {
 			cfg.bUseOSTimer, v => cfg.bUseOSTimer = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_TIMESTRETCH"), L("SETTINGS_SYSTEM_TIMESTRETCH_DESC"),
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
+		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
+			L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION", "Normalize song loudness"),
+			L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION_DESC", "Scan songs in the background and adjust playback toward a shared LUFS target. This changes average song loudness; the master limiter separately caps peaks."),
+			cfg.ApplyLoudnessMetadata, v => cfg.ApplyLoudnessMetadata = v));
+		O.Add(CLuaConfigOption.Int_(SYS, secAudio,
+			L("SETTINGS_SYSTEM_LOUDNESSTARGET", "Song loudness target (LUFS x10)"),
+			L("SETTINGS_SYSTEM_LOUDNESSTARGET_DESC", "Lower values are quieter. -14 LUFS is a conservative starting point."),
+			(int)Math.Round(cfg.TargetLoudness * 10), -240, -50, 5, v => cfg.TargetLoudness = v / 10.0,
+			x => $"{x.Value / 10.0:F1} LUFS"));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),

@@ -1,0 +1,109 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using FDK;
+using Xunit;
+
+public class LoudnessMetadataScannerTests {
+	private const string FfmpegOutput = @"
+[Parsed_ebur128_0 @ 0x1234] Summary:
+
+  Integrated loudness:
+    I:         -11.1 LUFS
+    Threshold: -21.4 LUFS
+
+  Loudness range:
+    LRA:         9.4 LU
+
+  True peak:
+    Peak:        1.5 dBFS
+";
+
+	[Fact]
+	public void ParsesIntegratedLoudnessAndTruePeak() {
+		var (integrated, truePeak) = LoudnessMetadataScanner.ParseFfmpegEbur128(FfmpegOutput);
+		Assert.Equal(-11.1, integrated, 1);
+		Assert.Equal(1.5, truePeak, 1);
+	}
+
+	[Fact]
+	public void WritesSidecarConsumedByExistingMetadataLoader() {
+		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-" + Guid.NewGuid());
+		Directory.CreateDirectory(directory);
+		string audioPath = Path.Combine(directory, "track.ogg");
+		string metadataPath = Path.Combine(directory, "track.bs1770gain.xml");
+		try {
+			File.WriteAllBytes(audioPath, Array.Empty<byte>());
+			LoudnessMetadataScanner.WriteFfmpegMetadata(metadataPath, FfmpegOutput);
+			LoudnessMetadata? metadata = LoudnessMetadataScanner.LoadForAudioPath(audioPath);
+			Assert.True(metadata.HasValue);
+			Assert.Equal(-11.1, metadata.Value.Integrated.ToDouble(), 1);
+			Assert.Equal(1.5, metadata.Value.TruePeak!.Value.ToDouble(), 1);
+		} finally {
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	[Fact]
+	public void RejectsFfmpegOutputWithoutMeasurements() {
+		Assert.Throws<FormatException>(() => LoudnessMetadataScanner.ParseFfmpegEbur128("scan failed"));
+	}
+
+	[Fact]
+	public void LinuxFfmpegScanCreatesMetadataForAudioFile() {
+		if (!OperatingSystem.IsLinux()) return;
+		try {
+			using var probe = Process.Start(new ProcessStartInfo("ffmpeg") {
+				ArgumentList = { "-version" },
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				UseShellExecute = false
+			});
+			if (probe == null || !probe.WaitForExit(5000) || probe.ExitCode != 0) return;
+		} catch (System.ComponentModel.Win32Exception) {
+			return;
+		}
+
+		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-ffmpeg-scan-" + Guid.NewGuid());
+		Directory.CreateDirectory(directory);
+		string audioPath = Path.Combine(directory, "tone.wav");
+		string metadataPath = Path.Combine(directory, "tone.bs1770gain.xml");
+		try {
+			WriteToneWav(audioPath);
+			LoudnessMetadataScanner.ScanWithFfmpeg(audioPath, metadataPath);
+			LoudnessMetadata? metadata = LoudnessMetadataScanner.LoadForAudioPath(audioPath);
+			Assert.True(metadata.HasValue);
+			Assert.InRange(metadata.Value.Integrated.ToDouble(), -16, -8);
+			Assert.InRange(metadata.Value.TruePeak!.Value.ToDouble(), -15, -7);
+		} finally {
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	private static void WriteToneWav(string path) {
+		const int sampleRate = 48000;
+		const short channels = 2;
+		const short bitsPerSample = 16;
+		const int frames = sampleRate;
+		const int dataBytes = frames * channels * (bitsPerSample / 8);
+		using var stream = File.Create(path);
+		using var writer = new BinaryWriter(stream);
+		writer.Write("RIFF"u8);
+		writer.Write(36 + dataBytes);
+		writer.Write("WAVEfmt "u8);
+		writer.Write(16);
+		writer.Write((short)1);
+		writer.Write(channels);
+		writer.Write(sampleRate);
+		writer.Write(sampleRate * channels * bitsPerSample / 8);
+		writer.Write((short)(channels * bitsPerSample / 8));
+		writer.Write(bitsPerSample);
+		writer.Write("data"u8);
+		writer.Write(dataBytes);
+		for (int frame = 0; frame < frames; frame++) {
+			short sample = (short)(Math.Sin(2 * Math.PI * 440 * frame / sampleRate) * short.MaxValue * 0.25);
+			writer.Write(sample);
+			writer.Write(sample);
+		}
+	}
+}

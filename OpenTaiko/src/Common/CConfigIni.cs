@@ -867,22 +867,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		this.sLang = "en";
 		this.nLayoutType = 1;
 
-		// 2018-08-28 twopointzero:
-		// There exists a particular large, well-known, well-curated, and
-		// regularly-updated collection of content for use with simulators.
-		// A statistical analysis was performed on the the integrated loudness
-		// and true peak loudness of the thousands of songs within this
-		// collection as of late August 2018.
-		//
-		// The analysis allows us to select a target loudness which
-		// results in the smallest total amount of loudness adjustment
-		// applied to the songs of that collection. The selected target
-		// loudness should result in the least-noticeable average
-		// adjustment for the most users, assuming their collection is
-		// similar to the exemplar.
-		//
-		// The target loudness which achieves this is -7.4 LUFS.
-		this.TargetLoudness = -7.4;
+		// A conservative streaming-style target leaves more headroom for rhythm-game
+		// effects. Existing Config.ini values are preserved when loaded.
+		this.TargetLoudness = -14.0;
 
 		this.ApplySongVol = false;
 		this.MasterLevel = CSound.DefaultMasterLevel;

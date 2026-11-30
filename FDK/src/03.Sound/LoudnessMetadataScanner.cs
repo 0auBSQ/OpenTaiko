@@ -1,5 +1,8 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.XPath;
 
 namespace FDK;
@@ -23,6 +26,9 @@ namespace FDK;
 /// </summary>
 public static class LoudnessMetadataScanner {
 	private const string Bs1770GainExeFileName = "bs1770gain.exe";
+	private const string FfmpegExeFileName = "ffmpeg";
+	private static readonly Regex IntegratedLoudness = new(@"Integrated loudness:\s*I:\s*(-?\d+(?:\.\d+)?)\s*LUFS", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+	private static readonly Regex TruePeak = new(@"True peak:\s*Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
 	private static readonly Stack<string> Jobs = new Stack<string>();
 	private static readonly object LockObject = new object();
@@ -34,12 +40,13 @@ public static class LoudnessMetadataScanner {
 	public static void StartBackgroundScanning() {
 		var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(StartBackgroundScanning)}";
 
-		if (!IsBs1770GainAvailable()) {
-			Trace.TraceInformation($"{tracePrefix}: BS1770GAIN is not available. A background scanning thread will not be started.");
+		string? scanner = GetAvailableScanner();
+		if (scanner == null) {
+			Trace.TraceInformation($"{tracePrefix}: no loudness scanner is available (Linux requires ffmpeg; other supported desktop platforms require bs1770gain.exe). A background scanning thread will not be started.");
 			return;
 		}
 
-		Trace.TraceInformation($"{tracePrefix}: BS1770GAIN is available. Starting background scanning thread...");
+		Trace.TraceInformation($"{tracePrefix}: {scanner} is available. Starting background scanning thread...");
 
 		lock (LockObject) {
 			Semaphore = new Semaphore(Jobs.Count, int.MaxValue);
@@ -195,9 +202,13 @@ public static class LoudnessMetadataScanner {
 					Trace.TraceInformation($"{tracePrefix}: Scanning jobs outstanding: {jobCount}. Scanning {absoluteBgmPath}...");
 					var stopwatch = Stopwatch.StartNew();
 
-					File.Delete(loudnessMetadataPath);
-					var arguments = $"-it --xml -f \"{Path.GetFileName(loudnessMetadataPath)}\" \"{Path.GetFileName(absoluteBgmPath)}\"";
-					Execute(Path.GetDirectoryName(absoluteBgmPath), Bs1770GainExeFileName, arguments, true);
+					if (OperatingSystem.IsLinux())
+						ScanWithFfmpeg(absoluteBgmPath, loudnessMetadataPath);
+					else {
+						File.Delete(loudnessMetadataPath);
+						var arguments = $"-it --xml -f \"{Path.GetFileName(loudnessMetadataPath)}\" \"{Path.GetFileName(absoluteBgmPath)}\"";
+						Execute(Path.GetDirectoryName(absoluteBgmPath), Bs1770GainExeFileName, arguments, true);
+					}
 
 					var seconds = stopwatch.Elapsed.TotalSeconds;
 					RecentFileScanDurations.Enqueue(seconds);
@@ -218,18 +229,88 @@ public static class LoudnessMetadataScanner {
 		}
 	}
 
-	private static bool IsBs1770GainAvailable() {
+	private static string? GetAvailableScanner() {
+		if (OperatingSystem.IsLinux())
+			return IsExecutableAvailable(FfmpegExeFileName) ? FfmpegExeFileName : null;
+		return IsExecutableAvailable(Bs1770GainExeFileName) ? Bs1770GainExeFileName : null;
+	}
+
+	private static bool IsExecutableAvailable(string executable) {
 		try {
-			Execute(null, Bs1770GainExeFileName, "-h");
+			Execute(null, executable, executable == FfmpegExeFileName ? "-version" : "-h");
 			return true;
 		} catch (Win32Exception) {
 			return false;
 		} catch (Exception e) {
-			var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(IsBs1770GainAvailable)}";
+			var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(IsExecutableAvailable)}";
 			Trace.TraceError($"{tracePrefix}: Encountered an exception. Returning false...");
 			Trace.TraceError(e.ToString());
 
 			return false;
+		}
+	}
+
+	internal static (double IntegratedLufs, double TruePeakDbfs) ParseFfmpegEbur128(string output) {
+		Match integratedMatch = IntegratedLoudness.Match(output);
+		Match truePeakMatch = TruePeak.Match(output);
+		if (!integratedMatch.Success || !truePeakMatch.Success ||
+			!double.TryParse(integratedMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double integrated) ||
+			!double.TryParse(truePeakMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double truePeak) ||
+			integrated <= -70 || truePeak >= 12.04)
+			throw new FormatException("FFmpeg did not report valid integrated loudness and true-peak values.");
+		return (integrated, truePeak);
+	}
+
+	internal static void ScanWithFfmpeg(string audioPath, string metadataPath) {
+		var startInfo = new ProcessStartInfo(FfmpegExeFileName) {
+			CreateNoWindow = true,
+			RedirectStandardError = true,
+			RedirectStandardOutput = true,
+			UseShellExecute = false
+		};
+		startInfo.ArgumentList.Add("-hide_banner");
+		startInfo.ArgumentList.Add("-nostats");
+		startInfo.ArgumentList.Add("-i");
+		startInfo.ArgumentList.Add(audioPath);
+		startInfo.ArgumentList.Add("-af");
+		startInfo.ArgumentList.Add("ebur128=peak=true");
+		startInfo.ArgumentList.Add("-f");
+		startInfo.ArgumentList.Add("null");
+		startInfo.ArgumentList.Add("-");
+
+		using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start ffmpeg.");
+		string errorOutput = process.StandardError.ReadToEnd();
+		process.StandardOutput.ReadToEnd();
+		process.WaitForExit();
+		if (process.ExitCode != 0)
+			throw new InvalidOperationException($"ffmpeg loudness scan failed with exit code {process.ExitCode}: {errorOutput}");
+
+		WriteFfmpegMetadata(metadataPath, errorOutput);
+	}
+
+	internal static void WriteFfmpegMetadata(string metadataPath, string ffmpegOutput) {
+		var (integrated, truePeak) = ParseFfmpegEbur128(ffmpegOutput);
+		string temporaryPath = metadataPath + ".tmp";
+		try {
+			using (XmlWriter writer = XmlWriter.Create(temporaryPath, new XmlWriterSettings { Indent = true, Encoding = new System.Text.UTF8Encoding(false) })) {
+				writer.WriteStartDocument();
+				writer.WriteStartElement("bs1770gain");
+				writer.WriteStartElement("track");
+				writer.WriteAttributeString("ToTal", "1");
+				writer.WriteAttributeString("Number", "1");
+				writer.WriteStartElement("integrated");
+				writer.WriteAttributeString("lufs", integrated.ToString("F2", CultureInfo.InvariantCulture));
+				writer.WriteEndElement();
+				writer.WriteStartElement("true-peak");
+				writer.WriteAttributeString("tpfs", truePeak.ToString("F2", CultureInfo.InvariantCulture));
+				writer.WriteEndElement();
+				writer.WriteEndElement();
+				writer.WriteEndElement();
+				writer.WriteEndDocument();
+			}
+			File.Move(temporaryPath, metadataPath, overwrite: true);
+		} finally {
+			if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
 		}
 	}
 
