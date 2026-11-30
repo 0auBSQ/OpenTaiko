@@ -75,6 +75,17 @@ public class LoudnessMetadataScannerTests {
 			Assert.True(metadata.HasValue);
 			Assert.InRange(metadata.Value.Integrated.ToDouble(), -16, -8);
 			Assert.InRange(metadata.Value.TruePeak!.Value.ToDouble(), -15, -7);
+
+			string? selectedTracks = Environment.GetEnvironmentVariable("OPENTAIKO_LOUDNESS_SCAN_FILES");
+			if (!string.IsNullOrWhiteSpace(selectedTracks)) {
+				foreach (string selectedPath in selectedTracks.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)) {
+					if (!File.Exists(selectedPath)) continue;
+					string selectedMetadata = Path.Combine(Path.GetDirectoryName(selectedPath)!, Path.GetFileNameWithoutExtension(selectedPath) + ".bs1770gain.xml");
+					if (!File.Exists(selectedMetadata)) LoudnessMetadataScanner.ScanWithFfmpeg(selectedPath, selectedMetadata);
+					LoudnessMetadata? selected = LoudnessMetadataScanner.LoadForAudioPath(selectedPath);
+					Assert.True(selected.HasValue, $"Could not reload scanned metadata for {selectedPath}");
+				}
+			}
 		} finally {
 			Directory.Delete(directory, recursive: true);
 		}
