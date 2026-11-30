@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Reflection;
 using FDK;
+using OpenTaiko;
 using IMouse = Silk.NET.Input.IMouse;
 using ScrollWheel = Silk.NET.Input.ScrollWheel;
 using Xunit;
 
-namespace OpenTaiko.Tests;
+namespace OpenTaikoTests;
 
 [CollectionDefinition("input allocation", DisableParallelization = true)]
 public class InputAllocationCollection { }
@@ -118,31 +119,31 @@ public class InputDeviceLookupTests {
 		var keyboard = new TestDevice(InputDeviceType.Keyboard, 1, "keyboard");
 		using var manager = new CInputManager(new IInputDevice[] { keyboard });
 		var bindings = new[] {
-			new global::OpenTaiko.CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Gamepad, 2, 4),
-			new global::OpenTaiko.CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 1, 7),
-			new global::OpenTaiko.CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 1, 8),
+			new CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Gamepad, 2, 4),
+			new CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 1, 7),
+			new CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 1, 8),
 		};
 		var calls = new List<(IInputDevice? device, int code)>();
-		bool matched = global::OpenTaiko.StKeyAssignExtension.IsInput(bindings, manager, (device, code) => {
+		bool matched = StKeyAssignExtension.IsInput(bindings, manager, (device, code) => {
 			calls.Add((device, code));
 			return device?.KeyPressed(code) ?? false;
 		});
 
 		Assert.True(matched);
 		Assert.Equal(new[] { ((IInputDevice?)null, 4), (keyboard, 7) }, calls);
-		Assert.False(global::OpenTaiko.StKeyAssignExtension.IsInput(bindings, null, (_, _) => throw new Exception()));
-		Assert.True(global::OpenTaiko.StKeyAssignExtension.IsInput(bindings, manager, (device, _) => device == null));
+		Assert.False(StKeyAssignExtension.IsInput(bindings, null, (_, _) => throw new Exception()));
+		Assert.True(StKeyAssignExtension.IsInput(bindings, manager, (device, _) => device == null));
 		Func<IInputDevice?, int, bool> predicate = static (device, code) => device?.KeyPressed(code) ?? false;
-		AssertNoAllocations(() => global::OpenTaiko.StKeyAssignExtension.IsInput(bindings, manager, predicate));
+		AssertNoAllocations(() => StKeyAssignExtension.IsInput(bindings, manager, predicate));
 	}
 
 	[Fact]
 	public void PadCacheIsReusedAndRebuiltAfterInvalidation() {
-		var config = new global::OpenTaiko.CConfigIni();
+		var config = new CConfigIni();
 		using var manager = new CInputManager(Array.Empty<IInputDevice>());
-		var pad = new global::OpenTaiko.CPad(config, manager);
-		var bindings = config.KeyAssign[(int)global::OpenTaiko.EKeyConfigPart.Taiko][(int)global::OpenTaiko.EPad.LRed];
-		bindings[0] = new global::OpenTaiko.CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 9786, 345);
+		var pad = new CPad(config, manager);
+		var bindings = config.KeyAssign[(int)EKeyConfigPart.Taiko][(int)EPad.LRed];
+		bindings[0] = new CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 9786, 345);
 
 		Assert.True(pad.IsUsedByPlayer(InputDeviceType.Keyboard, 9786, 345, 0));
 		bindings[0].Code = 346;
@@ -157,35 +158,35 @@ public class InputDeviceLookupTests {
 
 	[Fact]
 	public void SharedKeyMappingsAreUniqueAndSorted() {
-		var config = new global::OpenTaiko.CConfigIni();
+		var config = new CConfigIni();
 		var keyboard = new TestDevice(InputDeviceType.Keyboard, 9786, "keyboard");
 		keyboard.InputEvents.Add(new STInputEvent { nKey = 7, Pressed = true, nTimeStamp = 10 });
 		using var manager = new CInputManager(new IInputDevice[] { keyboard });
-		var pad = new global::OpenTaiko.CPad(config, manager);
-		var left = config.KeyAssign[(int)global::OpenTaiko.EKeyConfigPart.Taiko][(int)global::OpenTaiko.EPad.LRed];
-		var right = config.KeyAssign[(int)global::OpenTaiko.EKeyConfigPart.Taiko][(int)global::OpenTaiko.EPad.RRed];
-		left[0] = left[1] = right[0] = new global::OpenTaiko.CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 9786, 7);
+		var pad = new CPad(config, manager);
+		var left = config.KeyAssign[(int)EKeyConfigPart.Taiko][(int)EPad.LRed];
+		var right = config.KeyAssign[(int)EKeyConfigPart.Taiko][(int)EPad.RRed];
+		left[0] = left[1] = right[0] = new CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 9786, 7);
 
-		var events = pad.GetEvents(global::OpenTaiko.EKeyConfigPart.Taiko);
+		var events = pad.GetEvents(EKeyConfigPart.Taiko);
 		Assert.Equal(2, events.Count);
-		Assert.Equal(global::OpenTaiko.EPad.LRed, events[0].pad);
-		Assert.Equal(global::OpenTaiko.EPad.RRed, events[1].pad);
+		Assert.Equal(EPad.LRed, events[0].pad);
+		Assert.Equal(EPad.RRed, events[1].pad);
 	}
 
 	[Fact]
 	public void ExcludingPlayerSkipsTheirBindingsWithoutAllocating() {
-		var config = new global::OpenTaiko.CConfigIni();
+		var config = new CConfigIni();
 		var keyboard = new TestDevice(InputDeviceType.Keyboard, 9786, "keyboard");
 		using var manager = new CInputManager(new IInputDevice[] { keyboard });
-		var pad = new global::OpenTaiko.CPad(config, manager);
-		var gameplay = config.KeyAssign[(int)global::OpenTaiko.EKeyConfigPart.Taiko][(int)global::OpenTaiko.EPad.LRed];
-		gameplay[0] = new global::OpenTaiko.CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 9786, 7);
+		var pad = new CPad(config, manager);
+		var gameplay = config.KeyAssign[(int)EKeyConfigPart.Taiko][(int)EPad.LRed];
+		gameplay[0] = new CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 9786, 7);
 		var bindings = new[] { gameplay[0] };
 		Func<IInputDevice?, int, bool> predicate = static (device, code) => device?.KeyPressed(code) ?? false;
 
-		Assert.False(global::OpenTaiko.StKeyAssignExtension.IsInputExcludePlayer(bindings, 0, manager, pad, predicate));
-		Assert.True(global::OpenTaiko.StKeyAssignExtension.IsInputExcludePlayer(bindings, null, manager, pad, predicate));
-		Assert.True(global::OpenTaiko.StKeyAssignExtension.IsInputExcludePlayer(bindings, 1, manager, pad, predicate));
-		AssertNoAllocations(() => global::OpenTaiko.StKeyAssignExtension.IsInputExcludePlayer(bindings, 0, manager, pad, predicate));
+		Assert.False(StKeyAssignExtension.IsInputExcludePlayer(bindings, 0, manager, pad, predicate));
+		Assert.True(StKeyAssignExtension.IsInputExcludePlayer(bindings, null, manager, pad, predicate));
+		Assert.True(StKeyAssignExtension.IsInputExcludePlayer(bindings, 1, manager, pad, predicate));
+		AssertNoAllocations(() => StKeyAssignExtension.IsInputExcludePlayer(bindings, 0, manager, pad, predicate));
 	}
 }
