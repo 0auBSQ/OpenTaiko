@@ -120,7 +120,7 @@ public static class CConfigOptionBuilder {
 			choices[0] = L("SETTINGS_GPU_DEFAULT", "Driver default");
 			int current = 0;
 			for (int index = 0; index < devices.Count; index++) {
-				choices[index + 1] = devices[index].PciAddress + " (" + devices[index].PciId + ")";
+				choices[index + 1] = devices[index].Name + " (" + devices[index].PciAddress + ")";
 				if (string.Equals(devices[index].PciAddress, cfg.LinuxGpuPciAddress, StringComparison.OrdinalIgnoreCase)) current = index + 1;
 			}
 			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,
