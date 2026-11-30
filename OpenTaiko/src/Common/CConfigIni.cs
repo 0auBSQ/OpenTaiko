@@ -19,9 +19,23 @@ internal static class StKeyAssignExtension {
 	private static IInputDevice? GetDevice(this STKEYASSIGN pad)
 		=> OpenTaiko.InputManager.FindDevice(pad.InputDevice, pad.ID);
 	public static IInputDevice? GetDevice(this STKEYASSIGN[] pads, Func<IInputDevice?, int, bool> predicate)
-		=> pads.GetAllInputs(predicate).FirstOrDefault().device;
+		=> GetDevice(pads, OpenTaiko.InputManager, predicate);
+	internal static IInputDevice? GetDevice(STKEYASSIGN[] pads, CInputManager? inputManager, Func<IInputDevice?, int, bool> predicate) {
+		if (inputManager == null) return null;
+		foreach (var pad in pads) {
+			var device = inputManager.FindDevice(pad.InputDevice, pad.ID);
+			if (predicate(device, pad.Code)) return device;
+		}
+		return null;
+	}
 	public static IInputDevice? GetDevice(this STKEYASSIGN[] pads)
-		=> pads.GetAllInputs().FirstOrDefault().device;
+		=> GetDevice(pads, OpenTaiko.InputManager);
+	internal static IInputDevice? GetDevice(STKEYASSIGN[] pads, CInputManager? inputManager) {
+		if (inputManager == null) return null;
+		foreach (var pad in pads)
+			return inputManager.FindDevice(pad.InputDevice, pad.ID);
+		return null;
+	}
 
 	private static bool IsInput(this STKEYASSIGN pad, Func<IInputDevice?, int, bool> predicate)
 		=> predicate(pad.GetDevice(), pad.Code);
@@ -62,15 +76,32 @@ internal static class StKeyAssignExtension {
 	public static bool IsReleasedExcludePlayer(this STKEYASSIGN[] pads, int? iPlayer) => IsInputExcludePlayer(pads, iPlayer, deviceKeyReleased);
 
 	private static bool IsReleasing(this STKEYASSIGN pad) => IsInput(pad, (device, code) => device?.KeyReleasing(code) ?? false);
-	public static bool IsReleasing(this STKEYASSIGN[] pads) {
-		var available = pads.GetAllInputs((device, code) => device?.KeyAvailable(code) ?? false);
-		return available.Any() && available.All(dc => !dc.device!.KeyPressing(dc.code));
+	public static bool IsReleasing(this STKEYASSIGN[] pads)
+		=> IsReleasing(pads, OpenTaiko.InputManager);
+	internal static bool IsReleasing(STKEYASSIGN[] pads, CInputManager? inputManager) {
+		if (inputManager == null) return false;
+		bool hasAvailableBinding = false;
+		foreach (var pad in pads) {
+			var device = inputManager.FindDevice(pad.InputDevice, pad.ID);
+			if (device?.KeyAvailable(pad.Code) != true) continue;
+			hasAvailableBinding = true;
+			if (device.KeyPressing(pad.Code)) return false;
+		}
+		return hasAvailableBinding;
 	}
-	public static bool IsReleasingExcludePlayer(this STKEYASSIGN[] pads, int? iPlayer) {
-		var available = pads.GetAllInputs((device, code)
-			=> !((iPlayer != null) && OpenTaiko.Pad.IsUsedByPlayer(device, code, iPlayer.Value))
-				&& (device?.KeyAvailable(code) ?? false));
-		return available.Any() && available.All(dc => !dc.device!.KeyPressing(dc.code));
+	public static bool IsReleasingExcludePlayer(this STKEYASSIGN[] pads, int? iPlayer)
+		=> IsReleasingExcludePlayer(pads, iPlayer, OpenTaiko.InputManager, OpenTaiko.Pad);
+	internal static bool IsReleasingExcludePlayer(STKEYASSIGN[] pads, int? iPlayer, CInputManager? inputManager, CPad? padManager) {
+		if (inputManager == null) return false;
+		bool hasAvailableBinding = false;
+		foreach (var pad in pads) {
+			var device = inputManager.FindDevice(pad.InputDevice, pad.ID);
+			if (iPlayer != null && padManager!.IsUsedByPlayer(device, pad.Code, iPlayer.Value)) continue;
+			if (device?.KeyAvailable(pad.Code) != true) continue;
+			hasAvailableBinding = true;
+			if (device.KeyPressing(pad.Code)) return false;
+		}
+		return hasAvailableBinding;
 	}
 }
 

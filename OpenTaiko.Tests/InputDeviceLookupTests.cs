@@ -60,11 +60,13 @@ public class InputDeviceLookupTests {
 		public string GUID => guid;
 		public int ID { get; set; } = id;
 		public string Name => guid;
+		public bool Available { get; set; }
+		public bool Pressing { get; set; }
 		public List<STInputEvent> InputEvents { get; } = new();
 		public void Polling(bool accumulate = false) { }
-		public bool KeyAvailable(int key) => false;
+		public bool KeyAvailable(int key) => Available;
 		public bool KeyPressed(int key) => key == 7;
-		public bool KeyPressing(int key) => false;
+		public bool KeyPressing(int key) => Pressing;
 		public bool KeyReleased(int key) => false;
 		public void Dispose() { }
 	}
@@ -112,6 +114,33 @@ public class InputDeviceLookupTests {
 		Assert.Null(manager.FindDevice(InputDeviceType.Gamepad, 2));
 		Assert.Null(manager.FindDevice(InputDeviceType.Keyboard, "gamepad"));
 		AssertNoAllocations(() => manager.FindDevice(InputDeviceType.Keyboard, 1));
+	}
+
+	[Fact]
+	public void DeviceAndReleaseQueriesAvoidIteratorAllocations() {
+		var keyboard = new TestDevice(InputDeviceType.Keyboard, 9786, "keyboard") { Available = true };
+		using var manager = new CInputManager(new IInputDevice[] { keyboard });
+		var config = new CConfigIni();
+		var pad = new CPad(config, manager);
+		var bindings = new[] {
+			new CConfigIni.CKeyAssign.STKEYASSIGN(InputDeviceType.Keyboard, 9786, 7),
+		};
+		var playerBindings = config.KeyAssign[(int)EKeyConfigPart.Taiko][(int)EPad.LRed];
+		playerBindings[0] = bindings[0];
+		Func<IInputDevice?, int, bool> alwaysTrue = static (_, _) => true;
+
+		Assert.Same(keyboard, StKeyAssignExtension.GetDevice(bindings, manager));
+		Assert.Same(keyboard, StKeyAssignExtension.GetDevice(bindings, manager, alwaysTrue));
+		Assert.True(StKeyAssignExtension.IsReleasing(bindings, manager));
+		Assert.False(StKeyAssignExtension.IsReleasingExcludePlayer(bindings, 0, manager, pad));
+		Assert.True(StKeyAssignExtension.IsReleasingExcludePlayer(bindings, null, manager, pad));
+		keyboard.Pressing = true;
+		Assert.False(StKeyAssignExtension.IsReleasing(bindings, manager));
+
+		AssertNoAllocations(() => StKeyAssignExtension.GetDevice(bindings, manager));
+		AssertNoAllocations(() => StKeyAssignExtension.GetDevice(bindings, manager, alwaysTrue));
+		AssertNoAllocations(() => StKeyAssignExtension.IsReleasing(bindings, manager));
+		AssertNoAllocations(() => StKeyAssignExtension.IsReleasingExcludePlayer(bindings, null, manager, pad));
 	}
 
 	[Fact]
