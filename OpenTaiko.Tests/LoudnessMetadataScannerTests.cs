@@ -27,6 +27,17 @@ public class LoudnessMetadataScannerTests {
 		Assert.Equal(1.5, truePeak, 1);
 	}
 
+	[Theory]
+	[InlineData(1, 1)]
+	[InlineData(2, 1)]
+	[InlineData(4, 1)]
+	[InlineData(8, 2)]
+	[InlineData(16, 3)]
+	[InlineData(64, 3)]
+	public void ScanWorkersScaleConservativelyWithCpuCount(int logicalProcessors, int expectedWorkers) {
+		Assert.Equal(expectedWorkers, LoudnessMetadataScanner.CalculateWorkerCount(logicalProcessors));
+	}
+
 	[Fact]
 	public void WritesSidecarConsumedByExistingMetadataLoader() {
 		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-" + Guid.NewGuid());

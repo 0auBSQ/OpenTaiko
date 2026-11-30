@@ -37,9 +37,15 @@ public static class LoudnessMetadataScanner {
 	};
 	private static readonly object LockObject = new object();
 	private static readonly Queue<double> RecentFileScanDurations = new Queue<double>();
+	private static readonly object ScanStatsLock = new();
 
-	private static Thread? ScanningThread;
+	private static Thread[]? ScanningThreads;
+	private static int ActiveScans;
 	private static Semaphore? Semaphore;
+
+	// Limit scanning to about a quarter of available logical CPUs, with a small cap.
+	internal static int CalculateWorkerCount(int logicalProcessorCount)
+		=> Math.Clamp(logicalProcessorCount / 4, 1, 3);
 
 	public static void StartBackgroundScanning() {
 		var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(StartBackgroundScanning)}";
@@ -53,40 +59,38 @@ public static class LoudnessMetadataScanner {
 		Trace.TraceInformation($"{tracePrefix}: {scanner} is available. Starting background scanning thread...");
 
 		lock (LockObject) {
-			Semaphore = new Semaphore(Jobs.Count, int.MaxValue);
-			ScanningThread = new Thread(Scan) {
+			if (ScanningThreads != null) return;
+			var workerSemaphore = new Semaphore(Jobs.Count, int.MaxValue);
+			Semaphore = workerSemaphore;
+			int workerCount = CalculateWorkerCount(Environment.ProcessorCount);
+			ScanningThreads = Enumerable.Range(0, workerCount).Select(index => new Thread(() => Scan(workerSemaphore)) {
 				IsBackground = true,
-				Name = "LoudnessMetadataScanner background scanning thread.",
+				Name = $"LoudnessMetadataScanner worker {index + 1}/{workerCount}",
 				Priority = ThreadPriority.Lowest
-			};
-			ScanningThread.Start();
+			}).ToArray();
+			foreach (Thread worker in ScanningThreads) worker.Start();
+			Trace.TraceInformation($"{tracePrefix}: started {workerCount} low-priority worker(s).");
 		}
-
-		Trace.TraceInformation($"{tracePrefix}: Background scanning thread started.");
 	}
 
 	public static void StopBackgroundScanning(bool joinImmediately) {
-		var scanningThread = ScanningThread;
-
-		if (scanningThread == null) {
-			return;
-		}
-
 		var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(StopBackgroundScanning)}";
-
 		Trace.TraceInformation($"{tracePrefix}: Stopping background scanning thread...");
-
+		Thread[]? workers;
+		Semaphore? semaphore;
 		lock (LockObject) {
-			ScanningThread = null;
-			Semaphore!.Release();
+			workers = ScanningThreads;
+			if (workers == null) return;
+			ScanningThreads = null;
+			semaphore = Semaphore;
 			Semaphore = null;
+			for (int i = 0; i < workers.Length; i++) semaphore?.Release();
 		}
 
-		if (joinImmediately) {
-			scanningThread.Join();
-		}
+		if (joinImmediately)
+			foreach (Thread worker in workers) worker.Join();
 
-		Trace.TraceInformation($"{tracePrefix}: Background scanning thread stopped.");
+		Trace.TraceInformation($"{tracePrefix}: Background scanning workers stopped.");
 	}
 
 	public static LoudnessMetadata? LoadForAudioPath(string absoluteBgmPath) {
@@ -209,25 +213,21 @@ public static class LoudnessMetadataScanner {
 		}
 	}
 
-	private static void Scan() {
+	private static void Scan(Semaphore workerSemaphore) {
 		try {
 			while (true) {
-				RaiseScanningStateChanged(false);
-
-				Semaphore?.WaitOne();
-
-				if (ScanningThread == null) {
-					return;
-				}
-
-				RaiseScanningStateChanged(true);
+				workerSemaphore.WaitOne();
+				if (!ReferenceEquals(Semaphore, workerSemaphore)) return;
 
 				int jobCount;
 				string absoluteBgmPath;
 				lock (LockObject) {
+					if (!ReferenceEquals(Semaphore, workerSemaphore)) return;
+					if (Jobs.Count == 0) continue;
 					jobCount = Jobs.Count;
 					absoluteBgmPath = Jobs.Pop();
 				}
+				if (Interlocked.Increment(ref ActiveScans) == 1) RaiseScanningStateChanged(true);
 
 				var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(Scan)}";
 
@@ -256,17 +256,21 @@ public static class LoudnessMetadataScanner {
 					}
 
 					var seconds = stopwatch.Elapsed.TotalSeconds;
-					RecentFileScanDurations.Enqueue(seconds);
-					while (RecentFileScanDurations.Count > 20) {
-						RecentFileScanDurations.Dequeue();
+					double averageSeconds;
+					lock (ScanStatsLock) {
+						RecentFileScanDurations.Enqueue(seconds);
+						while (RecentFileScanDurations.Count > 20) {
+							RecentFileScanDurations.Dequeue();
+						}
+						averageSeconds = RecentFileScanDurations.Average();
 					}
-					var averageSeconds = RecentFileScanDurations.Average();
 					Trace.TraceInformation($"{tracePrefix}: Scanned in {seconds}s. Estimated remaining: {(int)(averageSeconds * (jobCount - 1))}s.");
 				} catch (Exception e) {
 					Trace.TraceError($"{tracePrefix}: Encountered an exception while attempting to scan {absoluteBgmPath}");
 					Trace.TraceError(e.ToString());
 				} finally {
 					lock (LockObject) QueuedFiles.Remove(absoluteBgmPath);
+					if (Interlocked.Decrement(ref ActiveScans) == 0) RaiseScanningStateChanged(false);
 				}
 			}
 		} catch (Exception e) {
@@ -326,6 +330,8 @@ public static class LoudnessMetadataScanner {
 		startInfo.ArgumentList.Add("-");
 
 		using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start ffmpeg.");
+		try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+		catch (Exception e) when (e is Win32Exception or InvalidOperationException or PlatformNotSupportedException) { }
 		string errorOutput = process.StandardError.ReadToEnd();
 		process.StandardOutput.ReadToEnd();
 		process.WaitForExit();
