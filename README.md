@@ -38,6 +38,14 @@ For native Wayland windows, install SDL2 2.30.1 or newer with its Wayland video 
 
 If native Wayland rendering cannot initialize, install the Wayland EGL runtime or use XWayland. To force X11, set `SDL_VIDEODRIVER=x11` or launch with `-w glfw`. Explicit `SDL_DYNAMIC_API`, `SDL_VIDEODRIVER`, and windowing-backend overrides take precedence over automatic selection. This does not address periodic compositor or driver stalls.
 
+### Linux graphics fallback
+
+This fallback was developed and tested to start the game under constrained graphics conditions in a virt-manager VM with a virtio display, KDE Plasma Wayland, no usable Vulkan device, and Mesa `llvmpipe` software rendering.
+
+If ANGLE cannot initialize its EGL display, context, or window surface, OpenTaiko automatically retries using the selected window backend's native OpenGL ES 3.1 context. No launch option is needed. Native Wayland stays on Wayland, and an explicit X11 selection stays on X11. A working ANGLE configuration remains unchanged. This can allow virtual machines without Vulkan support to start using Mesa; software rendering does not guarantee playable performance.
+
+To run the live-display regression tests, publish to a disposable directory and run `python3 special/test_linux_graphics_fallback.py /path/to/publish`. The tests open windows and may update data files in that directory. They require a Wayland session with XWayland and a working ANGLE OpenGL/X11 renderer; D3D11 is deliberately requested on Linux to test recovery from an unavailable ANGLE backend.
+
 ### Using this software on streams and videos
 
 If there is an tag feature on the website you are using, tagging it as "OpenTaiko" will avoid confusion, and might raise video as similar content, so it is highly recommended.

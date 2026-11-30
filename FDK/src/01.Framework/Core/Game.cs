@@ -629,6 +629,7 @@ public abstract partial class Game : IDisposable {
 			options.WindowState = WindowState.Normal;
 
 		try {
+			_windowOptions = options;
 			Window_ = Window.Create(options);
 		}
 		catch (Exception ex) {
@@ -637,8 +638,13 @@ public abstract partial class Game : IDisposable {
 			throw;
         }
 
-		// temporary values until the window has been loaded or the host sets the viewport
-		WindowBorderSize = Window_.Size;
+		AttachWindowHandlers();
+	}
+
+	private WindowOptions _windowOptions;
+
+	private void AttachWindowHandlers() {
+		WindowBorderSize = Window_!.Size;
 		ViewPortSize.X = Window_.Size.X;
 		ViewPortSize.Y = Window_.Size.Y;
 		ViewPortOffset.X = 0;
@@ -995,6 +1001,41 @@ public abstract partial class Game : IDisposable {
 	}
 
 	// game thread: the GL context and the state that needs it
+
+	private void InitializeSystemGlesFallback() {
+		using var ready = new ManualResetEventSlim();
+		ExceptionDispatchInfo? failure = null;
+		RunOnWindowThread(() => {
+			try {
+				WindowInput?.Dispose();
+				Window_!.Load -= Window_Load;
+				Window_.Closing -= Window_Closing;
+				Window_.Resize -= Window_Resize;
+				Window_.Move -= Window_Move;
+				Window_.FramebufferResize -= Window_FramebufferResize;
+				Window_.Dispose();
+				var options = _windowOptions;
+				options.API = new GraphicsAPI(ContextAPI.OpenGLES, ContextProfile.Core, ContextFlags.Default, new APIVersion(3, 1));
+				options.ShouldSwapAutomatically = false;
+				options.IsContextControlDisabled = true;
+				Window_ = Window.Create(options);
+				AttachWindowHandlers();
+				Window_.Initialize();
+				Window_.GLContext!.Clear();
+				WindowInput = Window_.CreateInput();
+			} catch (Exception exception) {
+				failure = ExceptionDispatchInfo.Capture(exception);
+			} finally {
+				ready.Set();
+			}
+		});
+		ready.Wait();
+		failure?.Throw();
+		Context = Window_!.GLContext!;
+		Context.MakeCurrent();
+		Console.WriteLine("Graphics fallback: system OpenGL ES (ANGLE unavailable)");
+	}
+
 	private void InitializeGraphics() {
 		if (OperatingSystem.IsMacOS()) {
 			Context = Window_!.GLContext!;
@@ -1013,9 +1054,16 @@ public abstract partial class Game : IDisposable {
 			Console.WriteLine("Platform set to " + GraphicsDeviceType_);
 			#endregion
 
-			Context = new AngleContext(GraphicsDeviceType_, Window_!, GetParameterValue("-f", "--flag"));
-
-			Context.MakeCurrent();
+			AngleContext? angleContext = null;
+			try {
+				angleContext = new AngleContext(GraphicsDeviceType_, Window_!, GetParameterValue("-f", "--flag"));
+				angleContext.MakeCurrent();
+				Context = angleContext;
+			} catch (OpenTK.Graphics.Egl.EglException exception) when (OperatingSystem.IsLinux()) {
+				angleContext?.Dispose();
+				Trace.TraceWarning("ANGLE initialization failed; retrying with system OpenGL ES: " + exception.Message);
+				InitializeSystemGlesFallback();
+			}
 		}
 
 		Gl = GL.GetApi(Context);
