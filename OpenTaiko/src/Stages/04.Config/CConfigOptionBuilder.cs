@@ -173,6 +173,29 @@ public static class CConfigOptionBuilder {
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())) {
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_MASTERLIMITER", "Master output limiter"),
+				L("SETTINGS_SYSTEM_MASTERLIMITER_DESC", "Zero-lookahead stereo peak limiter; adds no audio delay. Attack is immediate, with an adjustable release."),
+				cfg.bMasterLimiterEnabled, v => {
+					cfg.bMasterLimiterEnabled = v;
+					MasterOutputLimiter.Configure(v, cfg.nMasterLimiterCeilingPercent, cfg.nMasterLimiterReleaseMs);
+				}));
+			O.Add(CLuaConfigOption.Int_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_MASTERLIMITERCEILING", "Limiter ceiling (%)"),
+				L("SETTINGS_SYSTEM_MASTERLIMITERCEILING_DESC", "Maximum sample peak as a percentage of full scale."),
+				cfg.nMasterLimiterCeilingPercent, 50, 100, 1, v => {
+					cfg.nMasterLimiterCeilingPercent = v;
+					MasterOutputLimiter.Configure(cfg.bMasterLimiterEnabled, v, cfg.nMasterLimiterReleaseMs);
+				}));
+			O.Add(CLuaConfigOption.Int_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_MASTERLIMITERRELEASE", "Limiter release (ms)"),
+				L("SETTINGS_SYSTEM_MASTERLIMITERRELEASE_DESC", "Time for gain reduction to recover after a peak."),
+				cfg.nMasterLimiterReleaseMs, 10, 500, 10, v => {
+					cfg.nMasterLimiterReleaseMs = v;
+					MasterOutputLimiter.Configure(cfg.bMasterLimiterEnabled, cfg.nMasterLimiterCeilingPercent, v);
+				}));
+		}
 		if (OperatingSystem.IsWindows()) {
 			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
 				cfg.nWASAPIBufferSizeMs, 0, 99999, 1, v => cfg.nWASAPIBufferSizeMs = v));

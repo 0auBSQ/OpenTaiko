@@ -558,6 +558,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 	public int nBassBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 
 	public int nWASAPIBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
+	public bool bMasterLimiterEnabled;
+	public int nMasterLimiterCeilingPercent;
+	public int nMasterLimiterReleaseMs;
 
 	//		public int nASIOBufferSizeMs;				// #24820 2012.12.28 yyagi ASIOのバッファサイズ
 	public int nASIODevice; // #24820 2013.1.17 yyagi ASIOデバイス
@@ -993,6 +996,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			: (int)ESoundDeviceTypeForConfig.Bass;
 		nBassBufferSizeMs = 1;
 		this.nWASAPIBufferSizeMs = 50; // #24820 2013.1.15 yyagi 初期値は50(0で自動設定)
+		bMasterLimiterEnabled = false;
+		nMasterLimiterCeilingPercent = 95;
+		nMasterLimiterReleaseMs = 120;
 		this.nASIODevice = 0; // #24820 2013.1.17 yyagi
 							  //			this.nASIOBufferSizeMs = 0;					// #24820 2012.12.25 yyagi 初期値は0(自動設定)
 
@@ -1307,6 +1313,10 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; WASAPI Sound Buffer Size.");
 		sw.WriteLine("; (0=Use system default buffer size, 1-9999=specify the buffer size(ms) by yourself)");
 		sw.WriteLine("WASAPIBufferSizeMs={0}", (int)this.nWASAPIBufferSizeMs);
+		sw.WriteLine();
+		sw.WriteLine("MasterLimiterEnabled={0}", this.bMasterLimiterEnabled ? 1 : 0);
+		sw.WriteLine("MasterLimiterCeilingPercent={0}", this.nMasterLimiterCeilingPercent);
+		sw.WriteLine("MasterLimiterReleaseMs={0}", this.nMasterLimiterReleaseMs);
 		sw.WriteLine();
 
 		sw.WriteLine("; ASIO使用時のサウンドデバイス");
@@ -2179,6 +2189,15 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "WASAPIBufferSizeMs":
 				this.nWASAPIBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nWASAPIBufferSizeMs);
+				break;
+			case "MasterLimiterEnabled":
+				this.bMasterLimiterEnabled = CConversion.bONorOFF(value[0]);
+				break;
+			case "MasterLimiterCeilingPercent":
+				this.nMasterLimiterCeilingPercent = CConversion.ParseIntInRange(value, 50, 100, this.nMasterLimiterCeilingPercent);
+				break;
+			case "MasterLimiterReleaseMs":
+				this.nMasterLimiterReleaseMs = CConversion.ParseIntInRange(value, 10, 500, this.nMasterLimiterReleaseMs);
 				break;
 			case "ASIODevice": {
 					if (OperatingSystem.IsWindows()) {
