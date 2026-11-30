@@ -48,6 +48,7 @@ Button names: left, right, middle, button4, button5, or a numeric index (case-in
 | `INPUT:GetMouseY()  -> number` | Mouse y in game-surface coordinates. |
 | `INPUT:GetMouseXY()  -> number, number` | Mouse x and y as two return values. |
 | `INPUT:IsMouseInside()  -> bool` | True when the mouse is over the rendered surface and false when it is over a letterbox border. |
+| `INPUT:IsMouseActive()  -> bool` | True when mouse movement, scrolling or a button press was the latest input. Keyboard, pad and MIDI presses take focus back. Shared across menus and scripts; false while input is blocked. |
 | `INPUT:GetSurfaceWidth()  -> int` | Width of the game surface (the coordinate space scripts draw in). |
 | `INPUT:GetSurfaceHeight()  -> int` | Height of the game surface. |
 | `INPUT:MousePressed(button)  -> bool` | True on the frame the button goes down. |

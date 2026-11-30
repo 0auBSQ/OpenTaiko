@@ -21,6 +21,8 @@ public class CInputManager : IDisposable {
 	// Define a null device for platforms without a physical keyboard/mouse (such as iOS).
 	private static readonly IInputDevice _nullDevice = new CInputNull();
 	public float Deadzone = 0.5f;
+	public bool MouseActive { get; private set; }
+	private long mouseActivityVersion;
 
 
 	// Constructor
@@ -192,6 +194,21 @@ public class CInputManager : IDisposable {
 					//Trace.TraceError("tポーリング時に対象deviceが抜かれており例外発生。同deviceをポーリング対象からRemoveしました。");
 				}
 			}
+			bool mouseUsed = false, otherUsed = false;
+			foreach (var device in this.InputDevices) {
+				if (device is CInputMouse mouse) {
+					long version = mouse.ActivityVersion;
+					mouseUsed |= version != this.mouseActivityVersion;
+					this.mouseActivityVersion = version;
+				}
+				foreach (var inputEvent in device.InputEvents) {
+					if (!inputEvent.Pressed) continue;
+					if (device.CurrentType == InputDeviceType.Mouse) mouseUsed = true;
+					else otherUsed = true;
+				}
+			}
+			if (otherUsed) this.MouseActive = false;
+			else if (mouseUsed) this.MouseActive = true;
 		}
 	}
 
