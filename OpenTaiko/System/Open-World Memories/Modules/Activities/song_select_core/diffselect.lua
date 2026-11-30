@@ -15,6 +15,7 @@ local Colors    = Layout.colors
 
 local M = {}
 local G   -- shared state from Script.lua
+local lastMouseX, lastMouseY, lastMouseInside
 
 -- ==== Layout ====
 
@@ -245,6 +246,7 @@ local function splitCharters(s)
 end
 
 function M.loadDiffBars(ssn)
+    lastMouseX, lastMouseY, lastMouseInside = nil, nil, nil
     G.diffBars = {}
     local startDiff = 0
     local isVault   = ssn.Genre == "Secret Vault"
@@ -730,9 +732,13 @@ function M.handleUpdate(ts)
             -- P1 mouse: hover selects, click decides
             local click = false
             if i == 1 and G.mouseAllowed() then
+                local mx, my = INPUT:GetMouseXY()
+                local inside = INPUT:IsMouseInside()
+                local moved = mx ~= lastMouseX or my ~= lastMouseY or inside ~= lastMouseInside
+                lastMouseX, lastMouseY, lastMouseInside = mx, my, inside
                 local target = mouseTarget()
-                if target ~= nil and target ~= G.diffIndex[1] then G.sounds.Skip:Play(); G.diffIndex[1] = target end
                 click = target ~= nil and INPUT:MousePressed("Left")
+                if target ~= nil and (moved or click) and target ~= G.diffIndex[1] then G.sounds.Skip:Play(); G.diffIndex[1] = target end
             end
             if navPn.right(i == uniNavPlayer) then
                 G.sounds.Skip:Play()
