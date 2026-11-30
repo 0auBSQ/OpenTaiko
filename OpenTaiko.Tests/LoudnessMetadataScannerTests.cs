@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using FDK;
 using Xunit;
 
@@ -19,7 +20,6 @@ public class LoudnessMetadataScannerTests {
   True peak:
     Peak:        1.5 dBFS
 ";
-
 	[Fact]
 	public void ParsesIntegratedLoudnessAndTruePeak() {
 		var (integrated, truePeak) = LoudnessMetadataScanner.ParseFfmpegEbur128(FfmpegOutput);
@@ -75,6 +75,24 @@ public class LoudnessMetadataScannerTests {
 			string[] found = LoudnessMetadataScanner.EnumerateAudioFiles(directory).OrderBy(path => path).ToArray();
 			Assert.Equal(new[] { flac, ogg }.OrderBy(path => path), found);
 		} finally {
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	[Fact]
+	public void BackgroundWorkersCompleteQueuedBatchAndStop() {
+		if (!OperatingSystem.IsLinux()) return;
+		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-workers-" + Guid.NewGuid());
+		Directory.CreateDirectory(directory);
+		for (int index = 0; index < 6; index++) WriteToneWav(Path.Combine(directory, $"tone-{index}.wav"));
+		try {
+			LoudnessMetadataScanner.StartBackgroundScanning();
+			Assert.Equal(6, LoudnessMetadataScanner.QueueDirectory(directory));
+			Assert.True(SpinWait.SpinUntil(
+				() => Directory.GetFiles(directory, "*.bs1770gain.xml").Length == 6,
+				TimeSpan.FromSeconds(30)), "Background scanner did not finish the queued batch.");
+		} finally {
+			LoudnessMetadataScanner.StopBackgroundScanning(joinImmediately: true);
 			Directory.Delete(directory, recursive: true);
 		}
 	}
