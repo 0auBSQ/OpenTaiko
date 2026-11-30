@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Drawing;
 using FDK;
 
 namespace OpenTaiko;
@@ -14,7 +15,7 @@ class CVisualLogManager {
 		private void InitTimeSinceCreation()
 			=> timeSinceCreation = new CCounter(0, 10000, 1, OpenTaiko.Timer);
 
-		public int Display(int y) {
+		public int Display(int y, LuaGlyphText text) {
 			if (timeSinceCreation.IsStopped) {
 				// OpenTaiko.Timer was null. Reinitialize.
 				InitTimeSinceCreation();
@@ -24,12 +25,17 @@ class CVisualLogManager {
 			if (y >= GameWindowSize.Height)
 				return y; // exceeded screen; skip drawing
 
-			// Display stuff here
-			if (OpenTaiko.actTextConsole != null) {
-				y = OpenTaiko.actTextConsole.Print(0, y, CTextConsole.EFontType.Cyan, msg).y;
-				y += OpenTaiko.actTextConsole.fontHeight + 24;
-			}
-			return y;
+			var color = lct switch {
+				TraceEventType.Error or TraceEventType.Critical => new LuaColor(255, 128, 128),
+				TraceEventType.Warning => new LuaColor(255, 220, 128),
+				TraceEventType.Verbose => new LuaColor(180, 220, 255),
+				_ => new LuaColor(245, 248, 255),
+			};
+			int x = 20;
+			int wrapWidth = Math.Max(1, GameWindowSize.Width - x * 2);
+			string[] lines = text.WrapToLines(msg, wrapWidth);
+			text.DrawWrapped(msg, x, y + 12, wrapWidth, color, new LuaColor(0, 0, 0), 1, 1, 1.1);
+			return y + (int)Math.Ceiling(lines.Length * text.LineHeight * 1.1) + 24;
 		}
 
 		public bool IsExpired() {
@@ -57,12 +63,12 @@ class CVisualLogManager {
 		}
 		int y = 0;
 		if (firstCard != null)
-			y = firstCard.Display(y);
+			y = firstCard.Display(y, TextRenderer);
 		try {
 			for (int i = 0; i < this.cards.Count; ++i) { // concurrent with PushCard()
 				var card = this.cards.ElementAtOrDefault(i);
 				if (card != null)
-					y = card.Display(y);
+					y = card.Display(y, TextRenderer);
 			}
 		} catch (InvalidOperationException) {
 			// skip display
@@ -71,4 +77,12 @@ class CVisualLogManager {
 
 	private readonly Queue<LogCard> cards = new();
 	private LogCard? firstCard = null;
+	private LuaGlyphText? textRenderer;
+
+	private LuaGlyphText TextRenderer => textRenderer ??= new LuaGlyphText(26, "bold");
+
+	public void Dispose() {
+		textRenderer?.Dispose();
+		textRenderer = null;
+	}
 }
