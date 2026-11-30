@@ -31,6 +31,10 @@ public static class LoudnessMetadataScanner {
 	private static readonly Regex TruePeak = new(@"True peak:\s*Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
 	private static readonly Stack<string> Jobs = new Stack<string>();
+	private static readonly HashSet<string> QueuedFiles = new(StringComparer.Ordinal);
+	private static readonly HashSet<string> SupportedAudioExtensions = new(StringComparer.OrdinalIgnoreCase) {
+		".aac", ".aif", ".aiff", ".flac", ".m4a", ".mp2", ".mp3", ".ogg", ".opus", ".wav", ".wma"
+	};
 	private static readonly object LockObject = new object();
 	private static readonly Queue<double> RecentFileScanDurations = new Queue<double>();
 
@@ -103,6 +107,45 @@ public static class LoudnessMetadataScanner {
 		return null;
 	}
 
+	public static int QueueDirectory(string rootPath) {
+		if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath)) return 0;
+		int queued = 0;
+		foreach (string audioPath in EnumerateAudioFiles(rootPath)) {
+			if (File.Exists(GetLoudnessMetadataPath(audioPath))) continue;
+			if (SubmitForBackgroundScanning(audioPath)) queued++;
+		}
+		return queued;
+	}
+
+	internal static IReadOnlyList<string> EnumerateAudioFiles(string rootPath) {
+		var found = new List<string>();
+		var pending = new Stack<string>();
+		pending.Push(Path.GetFullPath(rootPath));
+		while (pending.Count > 0) {
+			string directory = pending.Pop();
+			try {
+				foreach (string file in Directory.EnumerateFiles(directory)) {
+					if (SupportedAudioExtensions.Contains(Path.GetExtension(file)))
+						found.Add(Path.GetFullPath(file));
+				}
+				foreach (string child in Directory.EnumerateDirectories(directory)) {
+					try {
+						if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+							pending.Push(child);
+					} catch (IOException) { } catch (UnauthorizedAccessException) { }
+				}
+			} catch (IOException) { } catch (UnauthorizedAccessException) { }
+		}
+		return found;
+	}
+
+	public static IReadOnlyList<string> GetConfiguredSongRoots(string configuredPaths, string executableDirectory) {
+		return configuredPaths.Split(';', StringSplitOptions.RemoveEmptyEntries)
+			.Select(path => Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(executableDirectory, path)))
+			.Distinct(StringComparer.Ordinal)
+			.ToArray();
+	}
+
 	private static string GetLoudnessMetadataPath(string absoluteBgmPath) {
 		return Path.Combine(
 			Path.GetDirectoryName(absoluteBgmPath)!,
@@ -143,7 +186,7 @@ public static class LoudnessMetadataScanner {
 		return new LoudnessMetadata(new Lufs(integrated), new Lufs(truePeak));
 	}
 
-	private static void SubmitForBackgroundScanning(string absoluteBgmPath) {
+	private static bool SubmitForBackgroundScanning(string absoluteBgmPath) {
 		lock (LockObject) {
 			// Quite often, the loading process will cause the same job to be submitted many times.
 			// As such, we'll do a quick check as when this happens an equivalent job will often
@@ -157,10 +200,12 @@ public static class LoudnessMetadataScanner {
 			// scrolling through songs and previewing them. Their current interests should drive
 			// scanning priorities, and it is for this reason that a stack is used instead of a queue.
 			var semaphore = Semaphore;
-			if (semaphore != null && (Jobs.Count == 0 || Jobs.Peek() != absoluteBgmPath)) {
-				Jobs.Push(absoluteBgmPath);
-				semaphore.Release();
-			}
+			if (semaphore == null) return false;
+			string fullPath = Path.GetFullPath(absoluteBgmPath);
+			if (!QueuedFiles.Add(fullPath)) return false;
+			Jobs.Push(fullPath);
+			semaphore.Release();
+			return true;
 		}
 	}
 
@@ -220,6 +265,8 @@ public static class LoudnessMetadataScanner {
 				} catch (Exception e) {
 					Trace.TraceError($"{tracePrefix}: Encountered an exception while attempting to scan {absoluteBgmPath}");
 					Trace.TraceError(e.ToString());
+				} finally {
+					lock (LockObject) QueuedFiles.Remove(absoluteBgmPath);
 				}
 			}
 		} catch (Exception e) {

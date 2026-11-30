@@ -94,6 +94,16 @@ public static class CConfigOptionBuilder {
 		// Songs & Maintenance
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONG"), L("SETTINGS_SYSTEM_RELOADSONG_DESC"), hooks.ReloadSongs));
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONGCACHE"), L("SETTINGS_SYSTEM_RELOADSONGCACHE_DESC"), hooks.HardReloadSongs));
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid()))
+			O.Add(CLuaConfigOption.Action_(SYS, secSongs,
+				L("SETTINGS_SYSTEM_SCANLOUDNESS", "Scan song loudness now"),
+				L("SETTINGS_SYSTEM_SCANLOUDNESS_DESC", "Queue supported audio files without loudness metadata from every configured song folder. Scanning runs in the background."),
+				() => {
+					int queued = OpenTaiko.QueueConfiguredLoudnessScans();
+					LogNotification.PopInfo(queued > 0
+						? $"Queued {queued} audio files for background loudness scanning."
+						: "No audio files were queued. Files may already have metadata, or the platform loudness scanner is unavailable.");
+				}));
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_IMPORTSCOREINI"), L("SETTINGS_SYSTEM_IMPORTSCOREINI_DESC"), hooks.ImportScore));
 		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
 			O.Add(CLuaConfigOption.Action_(SYS, secSongs,
@@ -210,8 +220,17 @@ public static class CConfigOptionBuilder {
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
 			L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION", "Normalize song loudness"),
-			L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION_DESC", "Scan songs in the background and adjust playback toward a shared LUFS target. This changes average song loudness; the master limiter separately caps peaks."),
-			cfg.ApplyLoudnessMetadata, v => cfg.ApplyLoudnessMetadata = v));
+			L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION_DESC", "Normalize songs toward a shared LUFS target. Enabling this queues supported audio in all configured song folders for background scanning; the master limiter separately caps peaks."),
+			cfg.ApplyLoudnessMetadata, v => {
+				bool wasEnabled = cfg.ApplyLoudnessMetadata;
+				cfg.ApplyLoudnessMetadata = v;
+				if (v && !wasEnabled) {
+					int queued = OpenTaiko.QueueConfiguredLoudnessScans();
+					LogNotification.PopInfo(queued > 0
+						? $"Queued {queued} audio files for background loudness scanning."
+						: "No audio files were queued. Files may already have metadata, or the platform loudness scanner is unavailable.");
+				}
+			}));
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,
 			L("SETTINGS_SYSTEM_LOUDNESSTARGET", "Song loudness target (LUFS)"),
 			L("SETTINGS_SYSTEM_LOUDNESSTARGET_DESC", "Target integrated loudness in LUFS. Lower values are quieter; -14 LUFS is a conservative starting point."),

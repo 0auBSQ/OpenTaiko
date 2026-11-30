@@ -654,6 +654,13 @@ internal class OpenTaiko : Game {
 		this.tStartupProcess();
 	}
 
+	internal static int QueueConfiguredLoudnessScans() {
+		int queued = 0;
+		foreach (string root in LoudnessMetadataScanner.GetConfiguredSongRoots(ConfigIni.strSongsPath, strEXEFolder))
+			queued += LoudnessMetadataScanner.QueueDirectory(root);
+		return queued;
+	}
+
 	protected override void LoadContent() {
 		if (ConfigIni.bWindowMode) {
 			if (!this.bMouseCursorDisplaying) {
@@ -1698,6 +1705,10 @@ internal class OpenTaiko : Game {
 					LoudnessMetadataScanner.ScanningStateChanged +=
 						(_, args) => actScanningLoudness!.bIsActivelyScanning = args.IsActivelyScanning;
 					LoudnessMetadataScanner.StartBackgroundScanning();
+					if (ConfigIni.ApplyLoudnessMetadata) {
+						int queued = QueueConfiguredLoudnessScans();
+						Trace.TraceInformation($"Queued {queued} audio files for background loudness scanning from configured song folders.");
+					}
 
 					SongGainController = new SongGainController();
 					ConfigIniToSongGainControllerBinder.Bind(ConfigIni, SongGainController);

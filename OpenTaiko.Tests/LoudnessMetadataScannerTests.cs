@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using FDK;
 using Xunit;
 
@@ -47,6 +48,37 @@ public class LoudnessMetadataScannerTests {
 	[Fact]
 	public void RejectsFfmpegOutputWithoutMeasurements() {
 		Assert.Throws<FormatException>(() => LoudnessMetadataScanner.ParseFfmpegEbur128("scan failed"));
+	}
+
+	[Fact]
+	public void BatchDiscoveryFindsNestedSupportedAudioOnly() {
+		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-batch-" + Guid.NewGuid());
+		string nested = Path.Combine(directory, "album", "track");
+		Directory.CreateDirectory(nested);
+		try {
+			string ogg = Path.Combine(nested, "song.ogg");
+			string flac = Path.Combine(directory, "voice.flac");
+			File.WriteAllBytes(ogg, Array.Empty<byte>());
+			File.WriteAllBytes(flac, Array.Empty<byte>());
+			File.WriteAllText(Path.Combine(nested, "cover.png"), "not audio");
+			string[] found = LoudnessMetadataScanner.EnumerateAudioFiles(directory).OrderBy(path => path).ToArray();
+			Assert.Equal(new[] { flac, ogg }.OrderBy(path => path), found);
+		} finally {
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	[Fact]
+	public void ConfiguredRootsResolveRelativeAndAbsolutePaths() {
+		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-song-roots-" + Guid.NewGuid());
+		Directory.CreateDirectory(directory);
+		try {
+			string absolute = Path.Combine(directory, "custom-songs");
+			string[] roots = LoudnessMetadataScanner.GetConfiguredSongRoots($"Songs;{absolute}", directory).ToArray();
+			Assert.Equal(new[] { Path.Combine(directory, "Songs"), absolute }, roots);
+		} finally {
+			Directory.Delete(directory, recursive: true);
+		}
 	}
 
 	[Fact]
