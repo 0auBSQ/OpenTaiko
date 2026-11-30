@@ -9,7 +9,7 @@ namespace FDK;
 
 /// <summary>
 /// The LoudnessMetadataScanner plays two roles:
-/// 1. Scanning of song audio files using BS1770GAIN (http://bs1770gain.sourceforge.net/)
+/// 1. Scanning of song audio files using FFmpeg EBU R128 on Linux or BS1770GAIN on other supported desktop platforms
 ///    to determine their perceived loudness. Running on a background thread while not
 ///    in song gameplay, songs without existing loudness metadata files (e.g. *.bs1770gain.xml)
 ///    have their perceived loudness determined and saved into an associated metadata file
