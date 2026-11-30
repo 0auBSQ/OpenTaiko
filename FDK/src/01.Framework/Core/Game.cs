@@ -42,6 +42,66 @@ namespace FDK;
 /// Presents an easy to use wrapper for making games and samples.
 /// </summary>
 public abstract partial class Game : IDisposable {
+	[StructLayout(LayoutKind.Sequential)]
+	private struct DlInfo {
+		public nint FileName;
+		public nint BaseAddress;
+		public nint SymbolName;
+		public nint SymbolAddress;
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct SdlVersion {
+		public byte Major;
+		public byte Minor;
+		public byte Patch;
+	}
+
+	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+	private delegate void GetSdlVersion(out SdlVersion version);
+	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+	private delegate int GetSdlVideoDriverCount();
+	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+	private delegate nint GetSdlVideoDriver(int index);
+
+	[DllImport("libdl.so.2")]
+	private static extern int dladdr(nint address, out DlInfo info);
+	[DllImport("libc", SetLastError = true)]
+	private static extern int setenv(string name, string value, int overwrite);
+
+	private static void PreferSystemSdlForWayland() {
+		if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDL_DYNAMIC_API")) ||
+			!NativeLibrary.TryLoad("libSDL2-2.0.so.0", out nint library)) return;
+		try {
+			if (!NativeLibrary.TryGetExport(library, "SDL_GetVersion", out nint versionAddress) ||
+				!NativeLibrary.TryGetExport(library, "SDL_GetNumVideoDrivers", out nint countAddress) ||
+				!NativeLibrary.TryGetExport(library, "SDL_GetVideoDriver", out nint driverAddress) ||
+				!NativeLibrary.TryGetExport(library, "SDL_DYNAPI_entry", out _) ||
+				dladdr(versionAddress, out DlInfo info) == 0) return;
+
+			Marshal.GetDelegateForFunctionPointer<GetSdlVersion>(versionAddress)(out SdlVersion version);
+			if (version.Major != 2 || version.Minor < 30 || (version.Minor == 30 && version.Patch < 1)) return;
+			string? path = Marshal.PtrToStringAnsi(info.FileName);
+			if (string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path)) return;
+			int count = Marshal.GetDelegateForFunctionPointer<GetSdlVideoDriverCount>(countAddress)();
+			var getDriver = Marshal.GetDelegateForFunctionPointer<GetSdlVideoDriver>(driverAddress);
+			for (int index = 0; index < count; index++) {
+				if (Marshal.PtrToStringAnsi(getDriver(index)) == "wayland") {
+					if (setenv("SDL_DYNAMIC_API", path, 0) != 0) return;
+					Environment.SetEnvironmentVariable("SDL_DYNAMIC_API", path);
+					Trace.TraceInformation("Using Wayland-capable system SDL: " + path);
+					return;
+				}
+			}
+		} catch (DllNotFoundException) {
+			Trace.TraceWarning("Could not inspect the system SDL; using the bundled SDL.");
+		} catch (EntryPointNotFoundException) {
+			Trace.TraceWarning("Could not inspect the system SDL; using the bundled SDL.");
+		} finally {
+			NativeLibrary.Free(library);
+		}
+	}
+
 	public static GL Gl { get; private set; } = null!;
 	public static Silk.NET.Core.Contexts.IGLContext Context { get; private set; } = null!;
 
@@ -533,17 +593,28 @@ public abstract partial class Game : IDisposable {
 		#endregion
 
 		// Use SDL on Linux with Wayland, otherwise use GLFW for everything else
-		if ((OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" && windowing_override != "glfw")
+		string? sdlVideoDriver = Environment.GetEnvironmentVariable("SDL_VIDEODRIVER");
+		string? sessionType = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE");
+		bool waylandSession = sessionType == "wayland"
+			|| (sessionType != "x11" && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
+			|| sdlVideoDriver == "wayland";
+		if ((OperatingSystem.IsLinux() && waylandSession && windowing_override != "glfw")
 		|| windowing_override == "sdl") {
+			if (OperatingSystem.IsLinux() && waylandSession && (string.IsNullOrEmpty(sdlVideoDriver) || sdlVideoDriver == "wayland"))
+				PreferSystemSdlForWayland();
 			if (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) &&
-				string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDL_VIDEODRIVER"))) {
+				string.IsNullOrEmpty(sdlVideoDriver)) {
 				var sdl = Silk.NET.SDL.SdlProvider.UninitializedSDL.Value;
+				bool hasWaylandDriver = false;
 				for (int index = 0; index < sdl.GetNumVideoDrivers(); index++) {
 					if (sdl.GetVideoDriverS(index) == "wayland") {
+						hasWaylandDriver = true;
 						sdl.SetHintWithPriority(Silk.NET.SDL.Sdl.HintVideodriver, "wayland", Silk.NET.SDL.HintPriority.Default);
 						break;
 					}
 				}
+				if (!hasWaylandDriver)
+					Trace.TraceWarning("SDL has no Wayland driver. Install a Wayland-capable system SDL 2.30.1 or newer, or use XWayland.");
 			}
 			Silk.NET.Windowing.Sdl.SdlWindowing.Use();
 			Trace.TraceInformation("SDL selected for Windowing");
@@ -903,6 +974,8 @@ public abstract partial class Game : IDisposable {
 
 	// window thread, inside Window_.Initialize
 	public void Window_Load() {
+		if (!_usingGlfw && OperatingSystem.IsLinux())
+			Trace.TraceInformation("SDL video driver: " + Silk.NET.SDL.SdlProvider.SDL.Value.GetCurrentVideoDriverS());
 		// a hidden run stays hidden whatever the windowing backend applied after creating the window
 		if (StartHidden && Window_!.IsVisible) Window_.IsVisible = false;
 		var icons = GetIconData(strIconFileName);
