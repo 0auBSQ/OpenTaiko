@@ -55,6 +55,15 @@
   },
   "settings": [
     {
+      "id": "skip_startup_intro",
+      "type": "bool",
+      "scope": "global",
+      "section": "transitions",
+      "label": { "strings": { "default": "Skip startup intro" } },
+      "description": { "strings": { "default": "Go directly to the title after startup." } },
+      "default": "0"
+    },
+    {
       "id": "songselect_mouse",
       "type": "bool",
       "scope": "global",
