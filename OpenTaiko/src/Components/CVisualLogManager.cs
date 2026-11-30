@@ -34,12 +34,13 @@ class CVisualLogManager {
 			const int paddingX = 12;
 			const int paddingY = 7;
 			const int accentWidth = 3;
+			const int trailingInset = 16;
 			int x = margin;
-			int wrapWidth = Math.Max(1, GameWindowSize.Width - margin * 2 - accentWidth - paddingX * 2);
+			int wrapWidth = Math.Max(1, GameWindowSize.Width - margin * 2 - accentWidth - paddingX * 2 - trailingInset);
 			string[] lines = text.WrapToLines(msg, wrapWidth);
 			double lineHeight = text.LineHeight * 1.15;
 			int textWidth = Math.Min(wrapWidth, (int)Math.Ceiling(lines.Select(line => text.Measure(line)).DefaultIfEmpty(0).Max()));
-			int cardWidth = accentWidth + paddingX * 2 + textWidth;
+			int cardWidth = accentWidth + paddingX * 2 + textWidth + trailingInset;
 			int cardHeight = Math.Max(28, (int)Math.Ceiling(lines.Length * lineHeight) + paddingY * 2);
 			CTexture.FillBox(x, y + 4, cardWidth, cardHeight, 18, 22, 28, 220);
 			CTexture.FillBox(x, y + 4, accentWidth, cardHeight, accent.Item1, accent.Item2, accent.Item3, 255);
