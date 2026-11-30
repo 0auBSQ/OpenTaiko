@@ -28,6 +28,11 @@ for dir in FFmpeg Libs; do
 	find "$APP/Contents/MacOS/$dir" -mindepth 1 -maxdepth 1 ! -name osx-arm64 -exec rm -rf {} +
 done
 
+# No songs in the release (same as the official zip): keep only the two empty custom-song boxes.
+rm -rf "$APP/Contents/MacOS/Songs"
+mkdir -p "$APP/Contents/MacOS/Songs"
+cp -R "$PUBLISH_DIR/Songs/L2 Custom Charts" "$PUBLISH_DIR/Songs/L3 Downloaded Songs" "$APP/Contents/MacOS/Songs/"
+
 echo "[package-osx-app] writing Info.plist..."
 # Version comes from OpenTaiko.csproj (a.b.c.d); the short version keeps three components, which is what
 # CFBundleShortVersionString allows for notarization.
