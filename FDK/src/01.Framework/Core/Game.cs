@@ -595,12 +595,13 @@ public abstract partial class Game : IDisposable {
 		// Use SDL on Linux with Wayland, otherwise use GLFW for everything else
 		string? sdlVideoDriver = Environment.GetEnvironmentVariable("SDL_VIDEODRIVER");
 		string? sessionType = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE");
+		bool waylandRequested = SdlVideoDriverList.ContainsWayland(sdlVideoDriver);
 		bool waylandSession = sessionType == "wayland"
 			|| (sessionType != "x11" && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
-			|| sdlVideoDriver == "wayland";
+			|| waylandRequested;
 		if ((OperatingSystem.IsLinux() && waylandSession && windowing_override != "glfw")
 		|| windowing_override == "sdl") {
-			if (OperatingSystem.IsLinux() && waylandSession && (string.IsNullOrEmpty(sdlVideoDriver) || sdlVideoDriver == "wayland"))
+			if (OperatingSystem.IsLinux() && waylandSession && (string.IsNullOrEmpty(sdlVideoDriver) || waylandRequested))
 				PreferSystemSdlForWayland();
 			if (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) &&
 				string.IsNullOrEmpty(sdlVideoDriver)) {
