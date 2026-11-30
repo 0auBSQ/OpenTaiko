@@ -5,8 +5,8 @@ using Xunit;
 
 public class LinuxGpuSelectionTests {
 	private static readonly LinuxGpuSelection.Device[] Devices = {
-		new("0000:03:00.0", "1002:7550"),
-		new("0000:07:00.0", "1002:7489")
+		new("0000:03:00.0", "1002:7550", "Radeon RX 9070 XT"),
+		new("0000:07:00.0", "1002:7489", "Radeon Pro W7500")
 	};
 
 	[Fact]
@@ -36,10 +36,23 @@ public class LinuxGpuSelectionTests {
 			string invalid = Path.Combine(directory, "renderD129", "device");
 			Directory.CreateDirectory(invalid);
 			File.WriteAllText(Path.Combine(invalid, "uevent"), "PCI_SLOT_NAME=invalid\nPCI_ID=1002:7489\n");
-			Assert.Equal(new LinuxGpuSelection.Device("0000:07:00.0", "1002:7489"), Assert.Single(LinuxGpuSelection.Discover(directory)));
+			LinuxGpuSelection.Device deviceFound = Assert.Single(LinuxGpuSelection.Discover(directory));
+			Assert.Equal("0000:07:00.0", deviceFound.PciAddress);
+			Assert.Equal("1002:7489", deviceFound.PciId);
 			Assert.Empty(LinuxGpuSelection.Discover(Path.Combine(directory, "missing")));
 		} finally {
 			Directory.Delete(directory, true);
 		}
+	}
+
+	[Fact]
+	public void ParsesGpuModelAndPrefersSpecificSubsystemName() {
+		Assert.Equal("Navi 33 [Radeon Pro W7500]", LinuxGpuSelection.ParseLspciName(
+			"0000:07:00.0 \"VGA compatible controller\" \"Advanced Micro Devices, Inc. [AMD/ATI]\" \"Navi 33 [Radeon Pro W7500]\" -p00 \"Advanced Micro Devices, Inc. [AMD/ATI]\" \"Device 0e0d\"",
+			"AMD GPU (1002:7489)"));
+		Assert.Equal("Radeon RX 9070 XT 16GB", LinuxGpuSelection.ParseLspciName(
+			"0000:03:00.0 \"VGA compatible controller\" \"Advanced Micro Devices, Inc. [AMD/ATI]\" \"Navi 48 [Radeon RX 9070 XT]\" -p00 \"Tul Corporation / PowerColor\" \"Radeon RX 9070 XT 16GB\"",
+			"AMD GPU (1002:7550)"));
+		Assert.Equal("AMD GPU (1002:7550)", LinuxGpuSelection.ParseLspciName("", "AMD GPU (1002:7550)"));
 	}
 }
