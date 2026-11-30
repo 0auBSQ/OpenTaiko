@@ -64,6 +64,8 @@ internal class CSkin : IDisposable {
 		public bool bLoadedSuccessfuly;
 		public bool bExclusive;
 		public string strFileName = "";
+		private LoudnessMetadata? _songPreviewLoudnessMetadata;
+		private double _songPreviewVolume = 100;
 
 		// a BGM started during a transition waits until the fade-in ends; it reads as playing meanwhile
 		internal bool HoldExempt;                    // a transition's own sounds play at once
@@ -188,7 +190,8 @@ internal class CSkin : IDisposable {
 			if (string.IsNullOrEmpty(this.strFileName))
 				throw new InvalidOperationException("ファイル名が無効です。");
 
-			if (!File.Exists(CSkin.Path(this.strFileName))) {
+			string audioPath = CSkin.Path(this.strFileName);
+			if (!File.Exists(audioPath)) {
 				Trace.TraceWarning($"File not found: {this.strFileName}");
 				return;
 			}
@@ -196,7 +199,7 @@ internal class CSkin : IDisposable {
 			for (int i = 0; i < 2; i++)     // 一旦Cloneを止めてASIO対応に専念
 			{
 				try {
-					this.rSound[i] = OpenTaiko.SoundManager?.tCreateSound(CSkin.Path(this.strFileName), SoundGroup);
+					this.rSound[i] = OpenTaiko.SoundManager?.tCreateSound(audioPath, SoundGroup);
 				} catch {
 					this.rSound[i] = null;
 					throw;
@@ -204,6 +207,10 @@ internal class CSkin : IDisposable {
 			}
 			this.bLoadedSuccessfuly = true;
 			this.bDisposed = false;
+			if (SoundGroup == ESoundGroup.SongPreview && OpenTaiko.ConfigIni.ApplyLoudnessMetadata) {
+				_songPreviewLoudnessMetadata = LoudnessMetadataScanner.LoadForAudioPath(audioPath);
+				ApplySongPreviewGain();
+			}
 		}
 		public void tPlay(bool resume, double? msFrameworkTime = null) {
 			if (HoldBack) {
@@ -260,8 +267,24 @@ internal class CSkin : IDisposable {
 		}
 
 		public void SetVolume(double vol) {
+			_songPreviewVolume = vol;
+			if (SoundGroup == ESoundGroup.SongPreview && _songPreviewLoudnessMetadata.HasValue && OpenTaiko.ConfigIni.ApplyLoudnessMetadata) {
+				ApplySongPreviewGain();
+				foreach (CSound? sound in this.rSound)
+					if (sound != null) sound.AutomationLevel = (float)vol;
+				return;
+			}
 			this.rSound[0]?.SetGain(vol);
 			this.rSound[1]?.SetGain(vol);
+		}
+
+		private void ApplySongPreviewGain() {
+			if (!_songPreviewLoudnessMetadata.HasValue || OpenTaiko.SongGainController == null) return;
+			foreach (CSound? sound in this.rSound) {
+				if (sound == null) continue;
+				OpenTaiko.SongGainController.Set(CSound.DefaultSongVol, _songPreviewLoudnessMetadata, sound);
+				sound.AutomationLevel = (float)_songPreviewVolume;
+			}
 		}
 
 		public void SetSpeed(double speed) {
