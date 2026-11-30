@@ -1936,6 +1936,7 @@ internal class OpenTaiko : Game {
 			//---------------------
 			#endregion
 			#region TextureLoaderの処理
+			VisualLogManager?.Dispose();
 			Tx.DisposeTexture();
 			#endregion
 			#region [ スキンの終了処理 ]
