@@ -548,6 +548,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 	}
 
 	public int nGraphicsDeviceType;
+	public string LinuxGpuPciAddress = "";
 	public bool biOSUnlimitedFrameRate; // iOS only: CADisplayLink device-max fps vs 60 (host reads at launch)
 	public bool bShowDebugHud; // iOS only: on-screen FPS/mem/stage debug overlay
 	public bool bIsAllowedDoubleClickFullscreen; // #26752 2011.11.27 yyagi ダブルクリックしてもフルスクリーンに移行しない
@@ -1213,6 +1214,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 		//sw.WriteLine("; 使用する描画API(0=OpenGL, 1=DirectX9, 2=DirectX11, 3=Vulkan, 4=Metal)");
 		sw.WriteLine("; 使用する描画API(0=OpenGL, 1=DirectX11, 2=Vulkan, 3=Metal)");
 		sw.WriteLine("GraphicsDeviceType={0}", (int)this.nGraphicsDeviceType);
+		sw.WriteLine("LinuxGpuPciAddress={0}", this.LinuxGpuPciAddress);
 		sw.WriteLine();
 		sw.WriteLine("; 画面モード(0:ウィンドウ, 1:全画面, 2:ボーダーレス)");
 		sw.WriteLine("; Screen mode. (0:Window, 1:Fullscreen, 2:Borderless)");
@@ -2127,6 +2129,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "GraphicsDeviceType":
 				this.nGraphicsDeviceType = CConversion.ParseIntInRange(value, 0, 4, this.nGraphicsDeviceType);
+				break;
+			case "LinuxGpuPciAddress":
+				this.LinuxGpuPciAddress = value;
 				break;
 			case "FullScreen":
 				this.bFullScreen = CConversion.bONorOFF(value[0]);   // legacy key (0/1) → Windowed/Fullscreen
