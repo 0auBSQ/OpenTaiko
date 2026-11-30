@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Drawing;
 using FDK;
 
 namespace OpenTaiko;
@@ -25,17 +24,28 @@ class CVisualLogManager {
 			if (y >= GameWindowSize.Height)
 				return y; // exceeded screen; skip drawing
 
-			var color = lct switch {
-				TraceEventType.Error or TraceEventType.Critical => new LuaColor(255, 128, 128),
-				TraceEventType.Warning => new LuaColor(255, 220, 128),
-				TraceEventType.Verbose => new LuaColor(180, 220, 255),
-				_ => new LuaColor(245, 248, 255),
+			var accent = lct switch {
+				TraceEventType.Error or TraceEventType.Critical => (210, 78, 78),
+				TraceEventType.Warning => (210, 153, 55),
+				TraceEventType.Verbose => (105, 145, 180),
+				_ => (90, 145, 185),
 			};
-			int x = 20;
-			int wrapWidth = Math.Max(1, GameWindowSize.Width - x * 2);
+			const int margin = 14;
+			const int paddingX = 12;
+			const int paddingY = 7;
+			const int accentWidth = 3;
+			int x = margin;
+			int wrapWidth = Math.Max(1, GameWindowSize.Width - margin * 2 - accentWidth - paddingX * 2);
 			string[] lines = text.WrapToLines(msg, wrapWidth);
-			text.DrawWrapped(msg, x, y + 12, wrapWidth, color, new LuaColor(0, 0, 0), 1, 1, 1.1);
-			return y + (int)Math.Ceiling(lines.Length * text.LineHeight * 1.1) + 24;
+			double lineHeight = text.LineHeight * 1.15;
+			int textWidth = Math.Min(wrapWidth, (int)Math.Ceiling(lines.Select(line => text.Measure(line)).DefaultIfEmpty(0).Max()));
+			int cardWidth = accentWidth + paddingX * 2 + textWidth;
+			int cardHeight = Math.Max(28, (int)Math.Ceiling(lines.Length * lineHeight) + paddingY * 2);
+			CTexture.FillBox(x, y + 4, cardWidth, cardHeight, 18, 22, 28, 220);
+			CTexture.FillBox(x, y + 4, accentWidth, cardHeight, accent.Item1, accent.Item2, accent.Item3, 255);
+			text.DrawWrapped(msg, x + accentWidth + paddingX, y + 4 + paddingY, wrapWidth,
+				new LuaColor(232, 236, 242), new LuaColor(0, 0, 0, 0), 1, 1, 1.15);
+			return y + cardHeight + 8;
 		}
 
 		public bool IsExpired() {
@@ -79,7 +89,7 @@ class CVisualLogManager {
 	private LogCard? firstCard = null;
 	private LuaGlyphText? textRenderer;
 
-	private LuaGlyphText TextRenderer => textRenderer ??= new LuaGlyphText(26, "bold");
+	private LuaGlyphText TextRenderer => textRenderer ??= new LuaGlyphText(19);
 
 	public void Dispose() {
 		textRenderer?.Dispose();
