@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -19,6 +20,12 @@ public class PipeWireDeviceTests {
 		if (Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_LEGACY_BRIDGE") != "1") return;
 		PipeWireNative.FillCallback fill = (_, _, _) => throw new InvalidOperationException("Legacy bridge must not invoke this callback.");
 		Assert.Throws<EntryPointNotFoundException>(() => PipeWireNative.Open(48000, 32, null, 1, fill, IntPtr.Zero));
+	}
+
+	[Fact]
+	public void OlderBridgeWithoutDisconnectStatusIsRejected() {
+		if (Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_OLD_STATUS_BRIDGE") != "1") return;
+		Assert.Throws<EntryPointNotFoundException>(() => new CSoundDevicePipeWire(48000, 256));
 	}
 
 	[Fact]
@@ -77,6 +84,26 @@ public class PipeWireDeviceTests {
 		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_FORCE_RATE") != "1") return;
 		using var device = new CSoundDevicePipeWire(sampleRate, frames, forceGraphRate: forceGraphRate);
 		Assert.True(SpinWait.SpinUntil(() => device.Status.Contains($"graph {sampleRate} Hz") && !device.Status.Contains("callback 0 frames"), TimeSpan.FromSeconds(3)), device.Status);
+	}
+
+	[Fact]
+	public void PipeWireDisconnectTriggersDeviceRecovery() {
+		string? serverPid = Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PRIVATE_PIPEWIRE_PID");
+		if (!OperatingSystem.IsLinux() || !int.TryParse(serverPid, out int processId)) return;
+		var manager = new SoundManager(null!, ESoundDeviceType.PipeWire, 10, 0, 0, 0, false, 48000, 256);
+		try {
+			Assert.Equal("PipeWire", manager.GetCurrentSoundDeviceType());
+			Assert.False(SoundManager.IsDeviceChangeDue);
+			using var server = Process.GetProcessById(processId);
+			server.Kill();
+			Assert.True(SpinWait.SpinUntil(() => SoundManager.IsDeviceChangeDue, TimeSpan.FromSeconds(5)), "PipeWire disconnect did not trigger recovery.");
+			SoundManager.tCheckDeviceChange();
+			Assert.Equal("Bass", manager.GetCurrentSoundDeviceType());
+			Assert.NotNull(SoundManager.PlayTimer);
+			Assert.True(manager.GetSoundDelay() >= 0, "Recovery did not create an output or silent device.");
+		} finally {
+			manager.Dispose();
+		}
 	}
 
 	[Fact]

@@ -51,3 +51,19 @@ if [[ -n ${OPENTAIKO_TEST_LEGACY_BRIDGE:-} ]]; then
 	OPENTAIKO_TEST_PIPEWIRE_LEGACY_BRIDGE=1 LD_LIBRARY_PATH="$legacy_output:$legacy_output/Libs/linux-x64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
 		dotnet vstest "$legacy_output/OpenTaiko.Tests.dll" --TestCaseFilter:FullyQualifiedName~LegacyBridgeMissingVersionedEntryPointFailsBeforeCallback
 fi
+if [[ -n ${OPENTAIKO_TEST_OLD_STATUS_BRIDGE:-} ]]; then
+	test_output="$directory/../bin/Release/net10.0"
+	legacy_output="$runtime/old-status-tests"
+	mkdir -p "$legacy_output"
+	cp -a "$test_output/." "$legacy_output/"
+	cp "$OPENTAIKO_TEST_OLD_STATUS_BRIDGE" "$legacy_output/libopentaiko-pipewire.so"
+	OPENTAIKO_TEST_PIPEWIRE_OLD_STATUS_BRIDGE=1 LD_LIBRARY_PATH="$legacy_output:$legacy_output/Libs/linux-x64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+		dotnet vstest "$legacy_output/OpenTaiko.Tests.dll" --TestCaseFilter:FullyQualifiedName~OlderBridgeWithoutDisconnectStatusIsRejected
+fi
+if [[ ${OPENTAIKO_TEST_MANAGED:-0} == 1 ]]; then
+	OPENTAIKO_TEST_PRIVATE_PIPEWIRE_PID="$server_pid" LD_LIBRARY_PATH="$test_output:$test_output/Libs/linux-x64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+		dotnet test "$directory/../OpenTaiko.Tests.csproj" --configuration Release --no-build --no-restore --filter FullyQualifiedName~PipeWireDisconnectTriggersDeviceRecovery -m:32 --nologo
+else
+	cc -Wall -Wextra -Werror "$directory/PipeWireDisconnectTest.c" "$directory/../../FDK/src/03.Sound/PipeWire/pipewire_output.c" $(pkg-config --cflags --libs libpipewire-0.3) -o "$runtime/disconnect-test"
+	"$runtime/disconnect-test" "$server_pid"
+fi

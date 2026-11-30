@@ -28,6 +28,7 @@ internal sealed class CSoundDevicePipeWire : ISoundDevice {
 	public CTimer SystemTimer { get; }
 	public long nBytesPerSec => (long)sampleRate * BytesPerFrame;
 	internal string Status => $"{sampleRate} Hz / {requestedFrames} frames requested; graph {(Volatile.Read(ref graphRate) > 0 ? $"{Volatile.Read(ref graphRate)} Hz" : "pending")}, callback {Volatile.Read(ref callbackFrames)} frames";
+	internal bool HasFailed => outputHandle != IntPtr.Zero && PipeWireNative.Failed(outputHandle) != 0;
 
 	public int nMasterVolume {
 		get => Bass.ChannelGetAttribute(mixerHandle, ChannelAttribute.Volume, out float value) ? (int)(value * 100) : 0;
@@ -56,6 +57,8 @@ internal sealed class CSoundDevicePipeWire : ISoundDevice {
 			outputHandle = PipeWireNative.Open((uint)sampleRate, (uint)quantumFrames, target, forceGraphRate ? 1 : 0, fillCallback, IntPtr.Zero);
 			if (outputHandle == IntPtr.Zero)
 				throw new InvalidOperationException("Could not connect to PipeWire.");
+			if (PipeWireNative.Failed(outputHandle) != 0)
+				throw new InvalidOperationException("PipeWire disconnected while opening the stream.");
 			SoundDeviceType = ESoundDeviceType.PipeWire;
 		} catch {
 			Dispose();
@@ -117,6 +120,9 @@ internal static class PipeWireNative {
 
 	[DllImport(Library, EntryPoint = "opw_latency_us", CallingConvention = CallingConvention.Cdecl)]
 	internal static extern long LatencyMicroseconds(IntPtr output);
+
+	[DllImport(Library, EntryPoint = "opw_failed", CallingConvention = CallingConvention.Cdecl)]
+	internal static extern int Failed(IntPtr output);
 
 	[DllImport(Library, EntryPoint = "opw_graph_rate", CallingConvention = CallingConvention.Cdecl)]
 	internal static extern uint GraphRate(IntPtr output);

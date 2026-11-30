@@ -428,7 +428,8 @@ public class SoundManager   // : CSound
 	public static bool IsDeviceChangeDue {
 		get {
 			long tick = Interlocked.Read(ref deviceChangeTick);
-			return (tick >= 0 && Environment.TickCount64 - tick >= DeviceChangeSettleMs) || AsioCrashGuard.CrashPending;
+			return (tick >= 0 && Environment.TickCount64 - tick >= DeviceChangeSettleMs) || AsioCrashGuard.CrashPending
+				|| SoundDevice is CSoundDevicePipeWire pipeWire && pipeWire.HasFailed;
 		}
 	}
 
@@ -444,6 +445,8 @@ public class SoundManager   // : CSound
 			Trace.TraceWarning("The ASIO driver crashed; its thread was stopped instead of the game.");
 			if (SoundDevice is not CSoundDeviceASIO crashed) return;   // already off that driver
 			crashed.Abandon();
+		} else if (SoundDevice is CSoundDevicePipeWire pipeWire && pipeWire.HasFailed) {
+			Trace.TraceWarning("PipeWire disconnected; reopening the sound device.");
 		} else if (requestedDeviceType is ESoundDeviceType.ASIO && !CSoundDeviceASIO.DriverAbandoned) {
 			string? reason = AsioReopenReason();
 			if (reason == null) return;

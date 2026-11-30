@@ -8,8 +8,39 @@ on:
       - main
 
 jobs:
+  pipewire-bridge:
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    permissions:
+      contents: read
+    steps:
+      - name: Install native build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config libpipewire-0.3-dev git ca-certificates
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build PipeWire bridge
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/pipewire-bridge"
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs \
+            FDK/src/03.Sound/PipeWire/pipewire_output.c \
+            -o "$RUNNER_TEMP/pipewire-bridge/libopentaiko-pipewire.so" \
+            $(pkg-config --cflags --libs libpipewire-0.3)
+
+      - name: Upload PipeWire bridge
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipewire-bridge-linux-x64
+          path: ${{ runner.temp }}/pipewire-bridge/libopentaiko-pipewire.so
+          if-no-files-found: error
+
   build:
     runs-on: windows-latest
+    needs: pipewire-bridge
 
     permissions:
       # Give the default GITHUB_TOKEN write permission to commit and push the
@@ -192,6 +223,12 @@ jobs:
         shell: cmd
         run: |
           build-linux-x64.bat
+
+      - name: Add PipeWire bridge to Linux publish directory
+        uses: actions/download-artifact@v4
+        with:
+          name: pipewire-bridge-linux-x64
+          path: OpenTaiko/bin/Release/net10.0/linux-x64/publish
 
       - name: Create Archive (Linux x64)
         shell: cmd

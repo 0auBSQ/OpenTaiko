@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 typedef int (*opw_fill_callback)(void *user, void *buffer, uint32_t bytes);
 
@@ -16,6 +17,8 @@ struct opw_output {
 	void *user;
 	uint32_t rate;
 	enum pw_stream_state state;
+	bool was_streaming;
+	atomic_bool failed;
 	atomic_int_fast64_t latency_us;
 	atomic_uint graph_rate;
 	atomic_uint callback_frames;
@@ -26,6 +29,10 @@ static void on_state_changed(void *user, enum pw_stream_state old_state,
 	struct opw_output *output = user;
 	(void)old_state;
 	(void)error;
+	if (state == PW_STREAM_STATE_STREAMING)
+		output->was_streaming = true;
+	else if (state == PW_STREAM_STATE_ERROR || (state == PW_STREAM_STATE_UNCONNECTED && output->was_streaming))
+		atomic_store_explicit(&output->failed, true, memory_order_release);
 	output->state = state;
 	pw_thread_loop_signal(output->loop, false);
 }
@@ -64,7 +71,10 @@ static void on_process(void *user) {
 			atomic_store_explicit(&output->graph_rate, timing.rate.denom / timing.rate.num, memory_order_relaxed);
 		int64_t delay = timing.delay > 0 ? timing.delay : 0;
 		int64_t graph_us = (int64_t)((double)delay * timing.rate.num * 1000000.0 / timing.rate.denom);
-		uint64_t now = pw_stream_get_nsec(output->stream);
+		struct timespec current_time;
+		uint64_t now = 0;
+		if (clock_gettime(CLOCK_MONOTONIC, &current_time) == 0)
+			now = (uint64_t)current_time.tv_sec * SPA_NSEC_PER_SEC + (uint64_t)current_time.tv_nsec;
 		if (timing.now > 0 && now > (uint64_t)timing.now) {
 			int64_t elapsed_us = (int64_t)((now - (uint64_t)timing.now) / 1000);
 			graph_us = graph_us > elapsed_us ? graph_us - elapsed_us : 0;
@@ -103,6 +113,7 @@ struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *targ
 	output->fill = fill;
 	output->user = user;
 	output->state = PW_STREAM_STATE_UNCONNECTED;
+	atomic_init(&output->failed, false);
 	atomic_init(&output->latency_us, -1);
 	atomic_init(&output->graph_rate, 0);
 	atomic_init(&output->callback_frames, 0);
@@ -175,6 +186,10 @@ struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target,
 
 int64_t opw_latency_us(const struct opw_output *output) {
 	return output == NULL ? -1 : atomic_load_explicit(&output->latency_us, memory_order_relaxed);
+}
+
+int opw_failed(const struct opw_output *output) {
+	return output == NULL || atomic_load_explicit(&output->failed, memory_order_acquire);
 }
 
 uint32_t opw_graph_rate(const struct opw_output *output) {
