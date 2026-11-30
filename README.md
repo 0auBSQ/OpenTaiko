@@ -34,7 +34,9 @@ Songs, Skins and different assets are now on different repositories and only the
 
 ### Linux Wayland
 
-For native Wayland windows, install a system SDL2 library with Wayland support, version 2.30.1 or newer. The SDL library bundled by Silk.NET does not currently include the Wayland video driver. OpenTaiko uses the system library when compatible; otherwise it falls back to the bundled SDL and may use XWayland. Explicit `SDL_DYNAMIC_API`, `SDL_VIDEODRIVER`, and `-w` overrides are respected.
+For native Wayland windows, install SDL2 2.30.1 or newer with its Wayland video driver, plus the `libwayland-egl.so.1` runtime (for example, `libwayland-egl1` on Debian-based systems). The SDL library bundled by Silk.NET does not include the Wayland driver. OpenTaiko selects a compatible system SDL when it provides Wayland support; otherwise, the bundled SDL may use XWayland.
+
+If native Wayland rendering cannot initialize, install the Wayland EGL runtime or use XWayland. To force X11, set `SDL_VIDEODRIVER=x11` or launch with `-w glfw`. Explicit `SDL_DYNAMIC_API`, `SDL_VIDEODRIVER`, and windowing-backend overrides take precedence over automatic selection. This does not address periodic compositor or driver stalls.
 
 ### Using this software on streams and videos
 
