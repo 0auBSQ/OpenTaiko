@@ -498,6 +498,10 @@ local function drawDrumPreview(x, y, w, h)
     if not preview then return end
     local baseName = preview.IsKongaPreview and "config_drum_base_konga" or "config_drum_base"
     local base = SHARED:GetSharedTexture(baseName)
+    if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then
+        baseName = "config_drum_base"
+        base = SHARED:GetSharedTexture(baseName)
+    end
     if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then return end
     local scale = min(w / base.Width, h / base.Height, DRUM_SLOT_MAX_SCALE)
     local drawX = floor(x + (w - base.Width * scale) * 0.5)
