@@ -561,10 +561,8 @@ local function drawDrumIndicators(x, y, w, preview)
         { "PoRight", "PO / RED", { 226, 82, 72 } },
         { "PaLeft", "PA / YELLOW", { 240, 180, 64 } },
         { "PaRight", "PA / YELLOW", { 240, 180, 64 } },
-        { "PinkLeft", "PINK", { 224, 112, 176 } },
-        { "PinkRight", "PINK", { 224, 112, 176 } },
-        { "ClapLeft", "CLAP", { 176, 118, 208 } },
-        { "ClapRight", "CLAP", { 176, 118, 208 } },
+        { "Pink", "PINK", { 224, 112, 176 } },
+        { "Clap", "CLAP", { 176, 118, 208 } },
     } or {
         { "DonLeft", "DON LEFT", { 226, 82, 72 } },
         { "DonRight", "DON RIGHT", { 226, 82, 72 } },
