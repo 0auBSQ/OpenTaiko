@@ -69,20 +69,20 @@ namespace OpenTaikoTests {
 		}
 
 		[Fact]
-		public void SpecialDrumChannelsHaveDistinctCueKinds() {
+		public void SpecialDrumChannelsMapToBasicOrCombinedCueKinds() {
 			Assert.Equal(SettingsDrumCueKind.Don, SettingsDrumCueKindMap.ForChannel(0x11, SettingsDrumPreviewMode.Taiko));
 			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x12, SettingsDrumPreviewMode.Taiko));
 			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x14, SettingsDrumPreviewMode.Taiko));
 			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x1B, SettingsDrumPreviewMode.Taiko));
-			Assert.Equal(SettingsDrumCueKind.KaDon, SettingsDrumCueKindMap.ForChannel(0x101, SettingsDrumPreviewMode.Taiko));
+			Assert.Equal(SettingsDrumCueKind.DonKa, SettingsDrumCueKindMap.ForChannel(0x101, SettingsDrumPreviewMode.Taiko));
 			Assert.Equal(SettingsDrumCueKind.Bomb, SettingsDrumCueKindMap.ForChannel(0x1C, SettingsDrumPreviewMode.Taiko));
 			Assert.Equal(SettingsDrumCueKind.Po, SettingsDrumCueKindMap.ForChannel(0x11, SettingsDrumPreviewMode.Konga));
 			Assert.Equal(SettingsDrumCueKind.Pa, SettingsDrumCueKindMap.ForChannel(0x12, SettingsDrumPreviewMode.Konga));
 			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x14, SettingsDrumPreviewMode.Konga));
 			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x1B, SettingsDrumPreviewMode.Konga));
-			Assert.Equal(SettingsDrumCueKind.Pink, SettingsDrumCueKindMap.ForChannel(0x13, SettingsDrumPreviewMode.Konga));
-			Assert.Equal(SettingsDrumCueKind.Pink, SettingsDrumCueKindMap.ForChannel(0x1A, SettingsDrumPreviewMode.Konga));
-			Assert.Equal(SettingsDrumCueKind.Pink, SettingsDrumCueKindMap.ForChannel(0x101, SettingsDrumPreviewMode.Konga));
+			Assert.Equal(SettingsDrumCueKind.DonKa, SettingsDrumCueKindMap.ForChannel(0x13, SettingsDrumPreviewMode.Konga));
+			Assert.Equal(SettingsDrumCueKind.DonKa, SettingsDrumCueKindMap.ForChannel(0x1A, SettingsDrumPreviewMode.Konga));
+			Assert.Equal(SettingsDrumCueKind.DonKa, SettingsDrumCueKindMap.ForChannel(0x101, SettingsDrumPreviewMode.Konga));
 		}
 
 		[Fact]

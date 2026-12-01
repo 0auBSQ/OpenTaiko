@@ -4,19 +4,19 @@ using FDK;
 
 namespace OpenTaiko;
 
-internal enum SettingsDrumCueKind { Don, Ka, Clap, KaDon, Bomb, Roll, Po, Pa, Pink }
+internal enum SettingsDrumCueKind { Don, Ka, Clap, DonKa, Bomb, Roll, Po, Pa }
 internal enum SettingsDrumPreviewMode { Taiko, Konga }
 
 internal static class SettingsDrumCueKindMap {
 	internal static SettingsDrumCueKind? ForChannel(int channel, SettingsDrumPreviewMode mode) => (mode, channel) switch {
 		(SettingsDrumPreviewMode.Taiko, 0x11 or 0x13 or 0x1A) => SettingsDrumCueKind.Don,
 		(SettingsDrumPreviewMode.Taiko, 0x12 or 0x14 or 0x1B) => SettingsDrumCueKind.Ka,
-		(SettingsDrumPreviewMode.Taiko, 0x101) => SettingsDrumCueKind.KaDon,
+		(SettingsDrumPreviewMode.Taiko, 0x101) => SettingsDrumCueKind.DonKa,
 		(SettingsDrumPreviewMode.Konga, 0x11) => SettingsDrumCueKind.Po,
 		(SettingsDrumPreviewMode.Konga, 0x12) => SettingsDrumCueKind.Pa,
-		(SettingsDrumPreviewMode.Konga, 0x13 or 0x1A) => SettingsDrumCueKind.Pink,
+		(SettingsDrumPreviewMode.Konga, 0x13 or 0x1A) => SettingsDrumCueKind.DonKa,
 		(SettingsDrumPreviewMode.Konga, 0x14 or 0x1B) => SettingsDrumCueKind.Clap,
-		(SettingsDrumPreviewMode.Konga, 0x101) => SettingsDrumCueKind.Pink,
+		(SettingsDrumPreviewMode.Konga, 0x101) => SettingsDrumCueKind.DonKa,
 		(_, 0x1C) => SettingsDrumCueKind.Bomb,
 		(_, 0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21) => SettingsDrumCueKind.Roll,
 		_ => null,
@@ -425,14 +425,10 @@ public sealed class SettingsDrumPreview : IDisposable {
 				} else if (cue.Kind == SettingsDrumCueKind.Pa) {
 					kas[kaVoice++ % VoicesPerHit]!.Play();
 					Hit = "Pa";
-				} else if (cue.Kind == SettingsDrumCueKind.Pink) {
+				} else if (cue.Kind == SettingsDrumCueKind.DonKa) {
 					dons[donVoice++ % VoicesPerHit]!.Play();
 					kas[kaVoice++ % VoicesPerHit]!.Play();
-					Hit = "Pink";
-				} else if (cue.Kind == SettingsDrumCueKind.KaDon) {
-					dons[donVoice++ % VoicesPerHit]!.Play();
-					kas[kaVoice++ % VoicesPerHit]!.Play();
-					Hit = "Kadon";
+					Hit = "DonKa";
 				} else {
 					bool isKa = cue.Kind == SettingsDrumCueKind.Ka;
 					ISettingsPreviewSound sound = isKa ? kas[kaVoice++ % VoicesPerHit]! : dons[donVoice++ % VoicesPerHit]!;

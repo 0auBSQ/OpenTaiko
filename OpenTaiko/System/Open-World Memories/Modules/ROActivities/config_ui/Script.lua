@@ -522,13 +522,13 @@ local function drawDrumPreview(x, y, w, h)
             overlayNames = { "config_drum_don_konga" }
         elseif hit:sub(1, 2) == "Pa" then
             overlayNames = { "config_drum_ka_konga" }
-        elseif hit:sub(1, 4) == "Pink" then
+        elseif hit == "DonKa" then
             overlayNames = { "config_drum_don_konga", "config_drum_ka_konga" }
         else
             overlayNames = {}
         end
     else
-        if hit == "Kadon" then
+        if hit == "DonKa" then
             overlayNames = { "config_drum_don", "config_drum_ka" }
         elseif hit:sub(1, 2) == "Ka" then
             overlayNames = { "config_drum_ka" }
@@ -559,14 +559,12 @@ local function drawDrumIndicators(x, y, w, preview)
     local indicators = preview.IsKongaPreview and {
         { "Po", "PO / RED", { 226, 82, 72 } },
         { "Pa", "PA / YELLOW", { 240, 180, 64 } },
-        { "Pink", "PINK", { 224, 112, 176 } },
         { "Clap", "CLAP", { 176, 118, 208 } },
     } or {
         { "DonLeft", "DON LEFT", { 226, 82, 72 } },
         { "DonRight", "DON RIGHT", { 226, 82, 72 } },
         { "KaLeft", "KA LEFT", { 68, 139, 218 } },
         { "KaRight", "KA RIGHT", { 68, 139, 218 } },
-        { "Kadon", "KADON", { 148, 90, 196 } },
     }
     local gap = 14
     local segmentW = (w - gap * (#indicators - 1)) / #indicators
