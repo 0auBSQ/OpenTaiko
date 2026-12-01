@@ -507,18 +507,26 @@ local function drawDrumPreview(x, y, w, h)
     local hit = preview.Hit
     local age = preview.HitAgeMs
     if age < 0 or age > 120 or hit == "" then return end
-    local overlayName = hit:sub(1, 4) == "Clap" and "config_drum_clap"
-        or hit:sub(1, 5) == "KaDon" and "config_drum_don"
-        or hit:sub(1, 2) == "Ka" and "config_drum_ka"
-        or "config_drum_don"
-    local overlay = SHARED:GetSharedTexture(overlayName)
-    if not overlay or not overlay.Ready or overlay.Width <= 0 or overlay.Height <= 0 then return end
-    local half = floor(overlay.Width / 2)
+    local overlayNames = hit:sub(1, 5) == "KaDon" and { "config_drum_don", "config_drum_ka" }
+        or hit:sub(1, 4) == "Clap" and { "config_drum_clap" }
+        or hit:sub(1, 2) == "Ka" and { "config_drum_ka" }
+        or { "config_drum_don" }
     local right = hit:sub(-5) == "Right"
-    overlay:SetScale(scale, scale)
-    overlay:SetOpacity(max(0, 1 - age / 120))
-    overlay:DrawRect(drawX + (right and half * scale or 0), drawY, right and half or 0, 0, half, overlay.Height)
-    overlay:SetOpacity(1)
+    local opacity = max(0, 1 - age / 120)
+    for _, overlayName in ipairs(overlayNames) do
+        local overlay = SHARED:GetSharedTexture(overlayName)
+        if overlay and overlay.Ready and overlay.Width > 0 and overlay.Height > 0 then
+            local overlayHalf = floor(overlay.Width / 2)
+            overlay:SetScale(scale, scale)
+            overlay:SetOpacity(opacity)
+            if #overlayNames > 1 then
+                overlay:Draw(drawX, drawY)
+            else
+                overlay:DrawRect(drawX + (right and overlayHalf * scale or 0), drawY, right and overlayHalf or 0, 0, overlayHalf, overlay.Height)
+            end
+            overlay:SetOpacity(1)
+        end
+    end
 end
 
 local function drawDrumIndicators(x, y, w, preview)
@@ -529,6 +537,8 @@ local function drawDrumIndicators(x, y, w, preview)
         { "KaRight", "KA RIGHT", { 68, 139, 218 } },
         { "ClapLeft", "CLAP LEFT", { 176, 118, 208 } },
         { "ClapRight", "CLAP RIGHT", { 176, 118, 208 } },
+        { "KaDonLeft", "KADON LEFT", { 148, 90, 196 } },
+        { "KaDonRight", "KADON RIGHT", { 148, 90, 196 } },
     }
     local gap = 14
     local segmentW = (w - gap * (#indicators - 1)) / #indicators

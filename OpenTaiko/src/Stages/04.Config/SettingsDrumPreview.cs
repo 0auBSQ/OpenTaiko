@@ -6,6 +6,18 @@ namespace OpenTaiko;
 
 internal enum SettingsDrumCueKind { Don, Ka, Clap, KaDon, Bomb, Roll }
 
+internal static class SettingsDrumCueKindMap {
+	internal static SettingsDrumCueKind? ForChannel(int channel) => channel switch {
+		0x11 or 0x13 or 0x1A => SettingsDrumCueKind.Don,
+		0x12 => SettingsDrumCueKind.Ka,
+		0x14 or 0x1B => SettingsDrumCueKind.Clap,
+		0x101 => SettingsDrumCueKind.KaDon,
+		0x1C => SettingsDrumCueKind.Bomb,
+		0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21 => SettingsDrumCueKind.Roll,
+		_ => null,
+	};
+}
+
 internal readonly record struct SettingsDrumCue(double TimeMs, SettingsDrumCueKind Kind);
 
 internal sealed class SettingsDrumChart {
@@ -42,22 +54,16 @@ internal sealed class SettingsDrumChart {
 			var cues = new List<SettingsDrumCue>();
 			foreach (CChip chip in chart.listChip) {
                                 if (!chip.IsEndedBranching && chip.nBranch != CTja.ECourse.eNormal) continue;
-                                if (chip.nChannelNo is 0x14 or 0x1B)
-                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Clap));
-                                else if (chip.nChannelNo is 0x101)
-                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.KaDon));
-                                else if (chip.nChannelNo is 0x1C)
-                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Bomb));
-                                else if (chip.nChannelNo is 0x11 or 0x13 or 0x1A)
-                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Don));
-                                else if (chip.nChannelNo is 0x12)
-                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Ka));
-                                else if (chip.nChannelNo is 0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21) {
+                                SettingsDrumCueKind? kind = SettingsDrumCueKindMap.ForChannel(chip.nChannelNo);
+                                if (kind == null) continue;
+                                if (kind == SettingsDrumCueKind.Roll) {
                                         double endTime = chip.end.dbSoundTimems;
                                         if (chip.nChannelNo is 0x17 or 0x19 or 0x1D && chip.nBalloon > 0)
                                                 endTime = Math.Min(endTime, chip.dbSoundTimems + chip.nBalloon * 125.0);
                                         for (double time = chip.dbSoundTimems; time < endTime; time += 125)
                                                 cues.Add(new SettingsDrumCue(time - bgm.dbSoundTimems, SettingsDrumCueKind.Roll));
+                                } else {
+                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, kind.Value));
                                 }
                         }
 			return new SettingsDrumChart {

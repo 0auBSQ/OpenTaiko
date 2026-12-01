@@ -70,20 +70,12 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void SpecialDrumChannelsHaveDistinctCueKinds() {
-			var channelKinds = new Dictionary<int, SettingsDrumCueKind> {
-				[0x11] = SettingsDrumCueKind.Don,
-				[0x12] = SettingsDrumCueKind.Ka,
-				[0x14] = SettingsDrumCueKind.Clap,
-				[0x1A] = SettingsDrumCueKind.Don,
-				[0x1B] = SettingsDrumCueKind.Clap,
-				[0x101] = SettingsDrumCueKind.KaDon,
-				[0x1C] = SettingsDrumCueKind.Bomb,
-			};
-
-			Assert.Equal(SettingsDrumCueKind.Clap, channelKinds[0x14]);
-			Assert.Equal(SettingsDrumCueKind.Clap, channelKinds[0x1B]);
-			Assert.Equal(SettingsDrumCueKind.KaDon, channelKinds[0x101]);
-			Assert.Equal(SettingsDrumCueKind.Bomb, channelKinds[0x1C]);
+			Assert.Equal(SettingsDrumCueKind.Don, SettingsDrumCueKindMap.ForChannel(0x11));
+			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x12));
+			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x14));
+			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x1B));
+			Assert.Equal(SettingsDrumCueKind.KaDon, SettingsDrumCueKindMap.ForChannel(0x101));
+			Assert.Equal(SettingsDrumCueKind.Bomb, SettingsDrumCueKindMap.ForChannel(0x1C));
 		}
 
 		private sealed class FakeSound : ISettingsPreviewSound {
