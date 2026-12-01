@@ -659,8 +659,12 @@ internal class OpenTaiko : Game {
 		return LoudnessMetadataScanner.QueueDirectories(roots);
 	}
 
+	// The one-setting automatic audio profile (library-median loudness target + fixed peak
+	// protection) drives the audio settings on these platforms; the others expose manual controls.
+	internal static bool bUsesAutomaticAudioProfile => OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
+
 	internal static double ApplyAutomaticAudioProfile() {
-		if (!OperatingSystem.IsLinux()) return ConfigIni.TargetLoudness;
+		if (!bUsesAutomaticAudioProfile) return ConfigIni.TargetLoudness;
 		if (!ConfigIni.ApplyLoudnessMetadata) {
 			ConfigIni.bMasterLimiterEnabled = false;
 			MasterOutputLimiter.Configure(false, 90, 120);
@@ -1658,7 +1662,7 @@ internal class OpenTaiko : Game {
 
 		#region [ Sound Device initialization ]
 		//---------------------
-		if (OperatingSystem.IsLinux())
+		if (bUsesAutomaticAudioProfile)
 			ApplyAutomaticAudioProfile();
 		else
 			MasterOutputLimiter.Configure(
@@ -1722,7 +1726,7 @@ internal class OpenTaiko : Game {
 					MountActivity(actScanningLoudness);
 					LoudnessMetadataScanner.ScanningStateChanged +=
 						(_, args) => actScanningLoudness!.bIsActivelyScanning = args.IsActivelyScanning;
-					if (OperatingSystem.IsLinux())
+					if (bUsesAutomaticAudioProfile)
 						LoudnessMetadataScanner.BackgroundScanCompleted += (_, _) => {
 							if (ConfigIni.ApplyLoudnessMetadata) {
 								double target = ApplyAutomaticAudioProfile();

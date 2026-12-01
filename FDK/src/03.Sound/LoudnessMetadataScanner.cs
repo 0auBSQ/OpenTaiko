@@ -9,7 +9,8 @@ namespace FDK;
 
 /// <summary>
 /// The LoudnessMetadataScanner plays two roles:
-/// 1. Scanning of song audio files using FFmpeg EBU R128 on Linux or BS1770GAIN on other supported desktop platforms
+/// 1. Scanning of song audio files using FFmpeg EBU R128 on Linux and Windows (Windows falls back
+///    to BS1770GAIN when ffmpeg is unavailable) or BS1770GAIN on other supported desktop platforms
 ///    to determine their perceived loudness. Running on a background thread while not
 ///    in song gameplay, songs without existing loudness metadata files (e.g. *.bs1770gain.xml)
 ///    have their perceived loudness determined and saved into an associated metadata file
@@ -40,6 +41,7 @@ public static class LoudnessMetadataScanner {
 	private static readonly object ScanStatsLock = new();
 
 	private static Thread[]? ScanningThreads;
+	private static string? SelectedScanner;
 	private static int ActiveScans;
 	private static Semaphore? Semaphore;
 	public static event EventHandler? BackgroundScanCompleted;
@@ -53,7 +55,7 @@ public static class LoudnessMetadataScanner {
 
 		string? scanner = GetAvailableScanner();
 		if (scanner == null) {
-			Trace.TraceInformation($"{tracePrefix}: no loudness scanner is available (Linux requires ffmpeg; other supported desktop platforms require bs1770gain.exe). A background scanning thread will not be started.");
+			Trace.TraceInformation($"{tracePrefix}: no loudness scanner is available (Linux requires ffmpeg; Windows can use ffmpeg or bs1770gain.exe; other supported desktop platforms require bs1770gain.exe). A background scanning thread will not be started.");
 			return;
 		}
 
@@ -61,6 +63,7 @@ public static class LoudnessMetadataScanner {
 
 		lock (LockObject) {
 			if (ScanningThreads != null) return;
+			SelectedScanner = scanner;
 			var workerSemaphore = new Semaphore(Jobs.Count, int.MaxValue);
 			Semaphore = workerSemaphore;
 			int workerCount = CalculateWorkerCount(Environment.ProcessorCount);
@@ -291,7 +294,7 @@ public static class LoudnessMetadataScanner {
 					Trace.TraceInformation($"{tracePrefix}: Scanning jobs outstanding: {jobCount}. Scanning {absoluteBgmPath}...");
 					var stopwatch = Stopwatch.StartNew();
 
-					if (OperatingSystem.IsLinux())
+					if (SelectedScanner == FfmpegExeFileName)
 						ScanWithFfmpeg(absoluteBgmPath, loudnessMetadataPath);
 					else {
 						File.Delete(loudnessMetadataPath);
@@ -332,10 +335,17 @@ public static class LoudnessMetadataScanner {
 		}
 	}
 
-	private static string? GetAvailableScanner() {
-		if (OperatingSystem.IsLinux())
-			return IsExecutableAvailable(FfmpegExeFileName) ? FfmpegExeFileName : null;
-		return IsExecutableAvailable(Bs1770GainExeFileName) ? Bs1770GainExeFileName : null;
+	private static string? GetAvailableScanner()
+		=> SelectScanner(OperatingSystem.IsLinux(), OperatingSystem.IsWindows(), IsExecutableAvailable);
+
+	// Linux scans with ffmpeg only; Windows prefers ffmpeg and falls back to bs1770gain.exe;
+	// other desktop platforms keep the historical bs1770gain.exe requirement.
+	internal static string? SelectScanner(bool isLinux, bool isWindows, Func<string, bool> isExecutableAvailable) {
+		if (isLinux || isWindows) {
+			if (isExecutableAvailable(FfmpegExeFileName)) return FfmpegExeFileName;
+			if (isLinux) return null;
+		}
+		return isExecutableAvailable(Bs1770GainExeFileName) ? Bs1770GainExeFileName : null;
 	}
 
 	private static bool IsExecutableAvailable(string executable) {

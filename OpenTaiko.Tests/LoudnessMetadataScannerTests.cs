@@ -81,8 +81,23 @@ public class LoudnessMetadataScannerTests {
 	}
 
 	[Fact]
+	public void ScannerSelectionPrefersFfmpegOnLinuxAndWindows() {
+		// Linux: ffmpeg only.
+		Assert.Equal("ffmpeg", LoudnessMetadataScanner.SelectScanner(true, false, exe => exe == "ffmpeg"));
+		Assert.Null(LoudnessMetadataScanner.SelectScanner(true, false, exe => exe == "bs1770gain.exe"));
+		// Windows: ffmpeg preferred, bs1770gain fallback.
+		Assert.Equal("ffmpeg", LoudnessMetadataScanner.SelectScanner(false, true, _ => true));
+		Assert.Equal("bs1770gain.exe", LoudnessMetadataScanner.SelectScanner(false, true, exe => exe == "bs1770gain.exe"));
+		Assert.Null(LoudnessMetadataScanner.SelectScanner(false, true, _ => false));
+		// Other desktop platforms: bs1770gain only.
+		Assert.Null(LoudnessMetadataScanner.SelectScanner(false, false, exe => exe == "ffmpeg"));
+		Assert.Equal("bs1770gain.exe", LoudnessMetadataScanner.SelectScanner(false, false, exe => exe == "bs1770gain.exe"));
+	}
+
+	[Fact]
 	public void BackgroundWorkersCompleteQueuedBatchAndStop() {
-		if (!OperatingSystem.IsLinux()) return;
+		if (!(OperatingSystem.IsLinux() || OperatingSystem.IsWindows())) return;
+		if (!IsFfmpegAvailableForTest()) return;
 		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-workers-" + Guid.NewGuid());
 		Directory.CreateDirectory(directory);
 		for (int index = 0; index < 6; index++) WriteToneWav(Path.Combine(directory, $"tone-{index}.wav"));
@@ -146,19 +161,9 @@ True peak:
 	}
 
 	[Fact]
-	public void LinuxFfmpegScanCreatesMetadataForAudioFile() {
-		if (!OperatingSystem.IsLinux()) return;
-		try {
-			using var probe = Process.Start(new ProcessStartInfo("ffmpeg") {
-				ArgumentList = { "-version" },
-				RedirectStandardOutput = true,
-				RedirectStandardError = true,
-				UseShellExecute = false
-			});
-			if (probe == null || !probe.WaitForExit(5000) || probe.ExitCode != 0) return;
-		} catch (System.ComponentModel.Win32Exception) {
-			return;
-		}
+	public void FfmpegScanCreatesMetadataForAudioFile() {
+		if (!(OperatingSystem.IsLinux() || OperatingSystem.IsWindows())) return;
+		if (!IsFfmpegAvailableForTest()) return;
 
 		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-ffmpeg-scan-" + Guid.NewGuid());
 		Directory.CreateDirectory(directory);
@@ -184,6 +189,20 @@ True peak:
 			}
 		} finally {
 			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	private static bool IsFfmpegAvailableForTest() {
+		try {
+			using var probe = Process.Start(new ProcessStartInfo("ffmpeg") {
+				ArgumentList = { "-version" },
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				UseShellExecute = false
+			});
+			return probe != null && probe.WaitForExit(5000) && probe.ExitCode == 0;
+		} catch (System.ComponentModel.Win32Exception) {
+			return false;
 		}
 	}
 
