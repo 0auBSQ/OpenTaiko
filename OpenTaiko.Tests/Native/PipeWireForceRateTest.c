@@ -9,6 +9,7 @@ struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *targ
 struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target, int (*fill)(void *, void *, uint32_t), void *user);
 uint32_t opw_graph_rate(const struct opw_output *output);
 int64_t opw_latency_us(const struct opw_output *output);
+int opw_failed(const struct opw_output *output);
 void opw_close(struct opw_output *output);
 
 static int fill_silence(void *user, void *buffer, uint32_t bytes) {
@@ -77,6 +78,15 @@ int main(void) {
 	opw_close(other);
 	other = NULL;
 	if (!expect_rate("all forces released", baseline, 48000)) goto done;
+	test = opw_open_v2(192000, 128, "isolated-sink", 1, fill_silence, NULL);
+	if (test == NULL) { fprintf(stderr, "Explicit default sink failed to open.\n"); goto done; }
+	struct timespec interval = { 0, 500000000 };
+	nanosleep(&interval, NULL);
+	if (opw_failed(test)) { fprintf(stderr, "Explicit default sink disconnected.\n"); goto done; }
+	if (!expect_rate("explicit default sink", test, 192000)) goto done;
+	opw_close(test);
+	test = opw_open_v2(48000, 128, "missing-test-sink", 0, fill_silence, NULL);
+	if (test != NULL) { fprintf(stderr, "Missing explicit sink unexpectedly opened.\n"); goto done; }
 	success = 1;
 done:
 	opw_close(test);

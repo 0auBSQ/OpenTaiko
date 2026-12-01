@@ -32,9 +32,19 @@ internal sealed record PipeWireCapabilities(int[] Rates, int[] Quantums, int Gra
 	internal string[] SinkLabels() {
 		var duplicateDescriptions = Sinks.GroupBy(sink => sink.Description, StringComparer.Ordinal)
 			.Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
-		return Sinks.Select(sink => duplicateDescriptions.Contains(sink.Description)
-			? $"{sink.Description} ({(string.IsNullOrEmpty(sink.BusPath) || Sinks.Count(other => other.Description == sink.Description && other.BusPath == sink.BusPath) > 1 ? sink.Name : sink.BusPath)})"
-			: sink.Description).ToArray();
+		var labels = Sinks.Select(sink => {
+			if (!duplicateDescriptions.Contains(sink.Description)) return sink.Description;
+			var match = Regex.Match(sink.BusPath ?? "", @"-usb-\d+:([\d.]+):");
+			return match.Success ? $"USB {match.Groups[1].Value}" : "Output";
+		}).ToArray();
+		for (int index = 0; index < labels.Length; index++) {
+			if (labels.Count(label => label == labels[index]) > 1) {
+				string duplicate = labels[index];
+				var indices = Enumerable.Range(0, labels.Length).Where(other => labels[other] == duplicate).ToArray();
+				for (int position = 0; position < indices.Length; position++) labels[indices[position]] = $"{duplicate} ({position + 1})";
+			}
+		}
+		return labels;
 	}
 
 	internal int[] StreamFrames(int streamRate) {

@@ -146,6 +146,7 @@ struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *targ
 	if (target != NULL && target[0] != '\0') {
 		pw_properties_set(properties, PW_KEY_TARGET_OBJECT, target);
 		pw_properties_set(properties, "node.dont-fallback", "true");
+		pw_properties_set(properties, "node.dont-move", "true");
 	}
 	output->stream = pw_stream_new_simple(pw_thread_loop_get_loop(output->loop),
 		"OpenTaiko", properties, &stream_events, output);

@@ -12,7 +12,11 @@ dotnet build OpenTaiko/OpenTaiko.csproj --configuration Release -p:EnablePipeWir
 
 The audio settings let you select an output sink, stream rate, and requested latency in frames. If an established stream disconnects, OpenTaiko tries PipeWire again, then BASS, then silent output. Isolated tests cover managed playback and disconnect recovery. The title reports PipeWire's stream-delay estimate when available; this is not total gameplay latency or a physical loopback measurement.
 
-Outputs with identical descriptions show their USB connection paths where available, or their PipeWire node names otherwise. When a sink has a unique USB path and audio profile, OpenTaiko saves that combination and resolves the current node name at startup. This distinguishes identical devices that do not report unique serial numbers, but changing USB ports or hub topology may require selecting the output again. Existing node-name selections remain supported.
+PipeWire backend, output, stream rate, force-rate, and quantum changes are applied in Settings after a short debounce; leaving the menu is not required. The audio device is rebuilt in place and the menu reports whether the requested backend was activated.
+
+Outputs with identical descriptions have short, distinct labels; the settings preview shows the full device description, USB connection path when available, and PipeWire node name. When a sink has a unique USB path and audio profile, OpenTaiko saves that combination and resolves the current node name at startup. This distinguishes identical devices that do not report unique serial numbers, but changing USB ports or hub topology may require selecting the output again. Existing node-name selections remain supported; virtual outputs without USB metadata use their node names.
+
+An explicitly selected output is fixed for the OpenTaiko PipeWire stream and cannot be moved with external audio controls; select **System default** if you prefer the session manager or an external tool to route it. PipeWire will not move that stream to another sink, but OpenTaiko may fall back to BASS if the selected output cannot be opened.
 
 The default request is 48 kHz and 32 frames. Rate choices are shown only when `pw-dump` identifies an ALSA USB sink and its explicit PCM playback rates can be read from `/proc/asound`. Graph-rate and quantum choices are shown only when PipeWire exposes those limits. These are stream requests, not hardware buffer settings; PipeWire may resample or use a different graph rate and quantum.
 
@@ -20,7 +24,7 @@ The optional **Force shared PipeWire graph rate** setting is off by default. Whe
 
 The force-rate bridge uses a versioned native entry point while retaining the legacy no-force entry point. The managed backend also requires the native disconnect-status entry point. If an older bridge is installed beside a newer executable, symbol lookup fails and normal BASS fallback is used. Publish the executable and native bridge from the same build.
 
-In one SMSL USB device comparison, PipeWire reported 3.33 ms downstream graph latency at 192 kHz / 256 frames, while BASS reported 8.00 ms at 48 kHz / 256 frames. The rates differ, so this is indicative rather than a like-for-like latency test. On that hardware, `pw-top` reported `ERR` for the experimental stream; the cause remains unknown. Treat the backend as experimental and test it with your own device before relying on it for gameplay.
+In one SMSL USB device comparison, PipeWire reported 3.33 ms downstream graph latency at 192 kHz / 256 frames, while BASS reported 8.00 ms at 48 kHz / 256 frames. The rates differ, so this is indicative rather than a like-for-like latency test. Treat the backend as experimental and test it with your own device before relying on it for gameplay.
 
 The hardware-free graph-rate and request-latency test can be run with `bash OpenTaiko.Tests/Native/test-pipewire-force-rate.sh`. After building the Release tests, set `OPENTAIKO_TEST_MANAGED=1` to also exercise the managed device in that private server on Linux x64. The test needs PipeWire, WirePlumber, D-Bus, the PipeWire development headers, and a C compiler.
 

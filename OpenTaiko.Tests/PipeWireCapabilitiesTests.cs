@@ -56,7 +56,7 @@ public class PipeWireCapabilitiesTests {
 		]
 		""";
 		var caps = PipeWireCapabilities.Parse(dump, _ => "");
-		Assert.Equal(new[] { "Speakers", "USB DAC (usb-a)", "USB DAC (usb-b)", "USB DAC (sink-c)" }, caps.SinkLabels());
+		Assert.Equal(new[] { "Speakers", "Output (1)", "Output (2)", "Output (3)" }, caps.SinkLabels());
 	}
 
 	[Fact]
@@ -70,10 +70,7 @@ public class PipeWireCapabilitiesTests {
 		]
 		""";
 		var caps = PipeWireCapabilities.Parse(dump, _ => "");
-		Assert.Equal(new[] {
-			"SMSL USB AUDIO Analog Stereo (pci-0000:8a:00.4-usb-0:1:1.0)",
-			"SMSL USB AUDIO Analog Stereo (pci-0000:22:00.0-usb-0:2.4:1.0)"
-		}, caps.SinkLabels());
+		Assert.Equal(new[] { "USB 1", "USB 2.4" }, caps.SinkLabels());
 		string target = caps.SinkTarget(caps.Sinks[1]);
 		var renamed = PipeWireCapabilities.Parse(dump.Replace("\"smsl\"", "\"temporary\"").Replace("\"smsl.2\"", "\"smsl\"").Replace("\"temporary\"", "\"smsl.2\""), _ => "");
 		Assert.Equal("smsl", renamed.ResolveSinkName(target));
@@ -102,8 +99,19 @@ public class PipeWireCapabilitiesTests {
 		]
 		""";
 		var caps = PipeWireCapabilities.Parse(dump, _ => "");
-		Assert.Equal(new[] { "USB DAC (sink-a)", "USB DAC (sink-b)" }, caps.SinkLabels());
+		Assert.Equal(new[] { "Output (1)", "Output (2)" }, caps.SinkLabels());
 		Assert.Equal("sink-a", caps.SinkTarget(caps.Sinks[0]));
+	}
+
+	[Fact]
+	public void VirtualOutputWithoutUsbMetadataRemainsSelectable() {
+		const string dump = """
+		[{"info":{"props":{"media.class":"Audio/Sink","node.name":"openface_mixer_playback","node.description":"Openface Mixer Playback"}}}]
+		""";
+		var caps = PipeWireCapabilities.Parse(dump, _ => throw new InvalidOperationException(), "openface_mixer_playback");
+		Assert.Equal(new[] { "Openface Mixer Playback" }, caps.SinkLabels());
+		Assert.Equal("openface_mixer_playback", caps.SinkTarget(caps.Sinks[0]));
+		Assert.Empty(caps.Rates);
 	}
 
 	[Fact]
@@ -140,7 +148,7 @@ public class PipeWireCapabilitiesTests {
 			Assert.StartsWith("pw-bus:", caps.SinkTarget(sink));
 			Assert.Equal(sink.Name, caps.ResolveSinkName(caps.SinkTarget(sink)));
 		});
-		Assert.Equal(matches.Length, Array.FindAll(caps.SinkLabels(), label => label.StartsWith(description + " (", StringComparison.Ordinal)).Length);
+		Assert.Equal(matches.Length, Array.FindAll(caps.SinkLabels(), label => label.StartsWith("USB ", StringComparison.Ordinal)).Length);
 	}
 
 	[Fact]

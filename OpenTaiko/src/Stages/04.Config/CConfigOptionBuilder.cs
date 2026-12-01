@@ -49,6 +49,7 @@ public static class CConfigOptionBuilder {
 
 	public sealed class Hooks {
 		public Action Refresh = () => { }; // any other settings or texts changed → rebuild model + push reload to Lua
+		public Action ApplyAudioSettings = () => { };
 		public Action<Action?> Calibration = onDone => { }; // launch the C# calibration tap-test
 		public Action ReloadSongs = () => { };
 		public Action HardReloadSongs = () => { };
@@ -175,21 +176,23 @@ public static class CConfigOptionBuilder {
 		if (OperatingSystem.IsLinux()) {
 			O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_LINUX_AUDIO", "Audio device type"), L("SETTINGS_SYSTEM_LINUX_AUDIO_DESC", "Select the Linux audio backend."),
 				new[] { "BASS", "PipeWire" }, cfg.bUsePipeWire ? 1 : 0,
-				index => { cfg.bUsePipeWire = index == 1; hooks.Refresh(); }));
+				index => { cfg.bUsePipeWire = index == 1; hooks.Refresh(); hooks.ApplyAudioSettings(); }));
 			if (cfg.bUsePipeWire) {
 			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIRE_FORCE_RATE", "Force shared PipeWire graph rate"),
 				L("SETTINGS_SYSTEM_PIPEWIRE_FORCE_RATE_DESC", "Forces the graph to the selected stream rate while OpenTaiko is active; may interrupt or resample other audio."),
-				cfg.bPipeWireForceGraphRate, value => cfg.bPipeWireForceGraphRate = value));
+				cfg.bPipeWireForceGraphRate, value => { cfg.bPipeWireForceGraphRate = value; hooks.ApplyAudioSettings(); }));
 			var capabilities = PipeWireCapabilities.Query(cfg.sPipeWireTarget);
 			if (capabilities.Sinks.Length > 0) {
 				var sinks = capabilities.Sinks;
 				int current = Array.FindIndex(sinks, sink => sink.Name == cfg.sPipeWireTarget || capabilities.SinkTarget(sink) == cfg.sPipeWireTarget) + 1;
 				bool unavailable = !string.IsNullOrEmpty(cfg.sPipeWireTarget) && current == 0;
 				var labels = new[] { "System default" }.Concat(capabilities.SinkLabels()).ToArray();
-				if (unavailable) { labels = labels.Concat(new[] { "Selected output unavailable" }).ToArray(); current = labels.Length - 1; }
+				var details = new[] { "" }.Concat(sinks.Select(sink => sink.Description + "\n" +
+					(!string.IsNullOrEmpty(sink.BusPath) ? $"USB path: {sink.BusPath}\n" : "") + $"PipeWire node: {sink.Name}")).ToArray();
+				if (unavailable) { labels = labels.Concat(new[] { "Selected output unavailable" }).ToArray(); details = details.Concat(new[] { cfg.sPipeWireTarget }).ToArray(); current = labels.Length - 1; }
 				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIREDEVICE", "PipeWire output device"),
 					L("SETTINGS_SYSTEM_PIPEWIREDEVICE_DESC", "Output for OpenTaiko; the system default is unchanged."),
-					labels, current, index => { if (index <= sinks.Length) { cfg.sPipeWireTarget = index == 0 ? "" : capabilities.SinkTarget(sinks[index - 1]); hooks.Refresh(); } }));
+					labels, current, index => { if (index <= sinks.Length) { cfg.sPipeWireTarget = index == 0 ? "" : capabilities.SinkTarget(sinks[index - 1]); hooks.Refresh(); hooks.ApplyAudioSettings(); } }, details: details));
 			}
 			if (capabilities.Rates.Length > 0) {
 				var rates = capabilities.Rates;
@@ -215,6 +218,7 @@ public static class CConfigOptionBuilder {
 								}
 								cfg.nPipeWireSampleRate = newRate;
 								hooks.Refresh();
+								hooks.ApplyAudioSettings();
 							}));
 			}
 			var quantums = capabilities.StreamFrames(cfg.nPipeWireSampleRate);
@@ -225,12 +229,12 @@ public static class CConfigOptionBuilder {
 				int offset = current < 0 ? 1 : 0;
 				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIREQUANTUM", "PipeWire latency request (stream frames)"),
 					L("SETTINGS_SYSTEM_PIPEWIREQUANTUM_DESC", "Requested stream frames, mapped to current graph limits; not the hardware buffer."),
-					labels, current < 0 ? 0 : current, index => { if (index >= offset) cfg.nPipeWireQuantum = quantums[index - offset]; }));
+					labels, current < 0 ? 0 : current, index => { if (index >= offset) { cfg.nPipeWireQuantum = quantums[index - offset]; hooks.ApplyAudioSettings(); } }));
 			}
 			}
 		}
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
-			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
+			cfg.nBassBufferSizeMs, 0, 99999, 1, v => { cfg.nBassBufferSizeMs = v; if (OperatingSystem.IsLinux()) hooks.ApplyAudioSettings(); }));
 		if (OperatingSystem.IsWindows()) {
 			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
 				cfg.nWASAPIBufferSizeMs, 0, 99999, 1, v => cfg.nWASAPIBufferSizeMs = v));
@@ -240,7 +244,7 @@ public static class CConfigOptionBuilder {
 					asio, Math.Clamp(cfg.nASIODevice, 0, asio.Length - 1), idx => cfg.nASIODevice = idx));
 		}
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_OSTIMER"), L("SETTINGS_SYSTEM_OSTIMER_DESC"),
-			cfg.bUseOSTimer, v => cfg.bUseOSTimer = v));
+			cfg.bUseOSTimer, v => { cfg.bUseOSTimer = v; if (OperatingSystem.IsLinux()) hooks.ApplyAudioSettings(); }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_TIMESTRETCH"), L("SETTINGS_SYSTEM_TIMESTRETCH_DESC"),
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
