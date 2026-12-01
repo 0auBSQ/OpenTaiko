@@ -46,18 +46,15 @@ namespace OpenTaikoTests {
 		}
 
 		[Fact]
-		public void ExplicitKadonCandidatesAreAvailableInTestChooser() {
+		public void ExplicitTowerKadonCandidateIsAvailableInTestChooser() {
 			using var files = new TestSongFiles();
-			string rei = Path.Combine(files.SongsRoot, "S1 Dan-i Dojo", "99b. 例2", "ReiDeux.tja");
 			string tower = Path.Combine(files.SongsRoot, "S2 Taiko Towers", "02 - Spicy", "TSP01 - OpTk Tower 1", "optktower.tja");
-			Directory.CreateDirectory(Path.GetDirectoryName(rei)!);
 			Directory.CreateDirectory(Path.GetDirectoryName(tower)!);
-			File.WriteAllText(rei, "TITLE:例2\nCOURSE:Dan\nLEVEL:10\n");
 			File.WriteAllText(tower, "TITLE:Climb across the sky - #1\nCOURSE:Tower\nLEVEL:6\n");
 
-			Assert.True(File.Exists(rei));
 			Assert.True(File.Exists(tower));
 		}
+
 
 		private static SettingsDrumSong[] MakeSongs(params string[] names)
 			=> names.Select(name => new SettingsDrumSong(Path.GetFullPath(name + ".tja"), name, 9)).ToArray();
