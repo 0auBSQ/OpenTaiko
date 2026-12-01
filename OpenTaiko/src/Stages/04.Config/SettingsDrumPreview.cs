@@ -414,6 +414,8 @@ public sealed class SettingsDrumPreview : IDisposable {
 					kas[kaVoice++ % VoicesPerHit]!.Play();
 					Hit = rightHand ? "PaRight" : "PaLeft";
 				} else if (cue.Kind == SettingsDrumCueKind.Pink) {
+					dons[donVoice++ % VoicesPerHit]!.Play();
+					kas[kaVoice++ % VoicesPerHit]!.Play();
 					Hit = rightHand ? "PinkRight" : "PinkLeft";
 				} else if (cue.Kind == SettingsDrumCueKind.KaDon) {
 					dons[donVoice++ % VoicesPerHit]!.Play();
