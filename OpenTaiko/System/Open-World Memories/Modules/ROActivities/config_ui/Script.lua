@@ -503,7 +503,9 @@ local function drawDrumPreview(x, y, w, h)
         base = SHARED:GetSharedTexture(baseName)
     end
     if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then return end
-    local scale = min(w / base.Width, h / base.Height, DRUM_SLOT_MAX_SCALE)
+    local scale = preview.IsKongaPreview
+        and min(w / base.Width, h / base.Height, 180 / base.Width)
+        or min(w / base.Width, h / base.Height, DRUM_SLOT_MAX_SCALE)
     local drawX = floor(x + (w - base.Width * scale) * 0.5)
     local drawY = floor(y + (h - base.Height * scale) * 0.5)
     base:SetScale(scale, scale)
@@ -516,12 +518,14 @@ local function drawDrumPreview(x, y, w, h)
     if preview.IsKongaPreview then
         if hit:sub(1, 4) == "Clap" then
             overlayNames = { "config_drum_clap" }
-        elseif hit:sub(1, 5) == "KaDon" then
-            overlayNames = { "config_drum_don_konga", "config_drum_ka_konga" }
-        elseif hit:sub(1, 2) == "Ka" then
-            overlayNames = { "config_drum_ka_konga" }
-        else
+        elseif hit:sub(1, 2) == "Po" then
             overlayNames = { "config_drum_don_konga" }
+        elseif hit:sub(1, 2) == "Pa" then
+            overlayNames = { "config_drum_ka_konga" }
+        elseif hit:sub(1, 4) == "Pink" then
+            overlayNames = { "config_drum_don_konga", "config_drum_ka_konga" }
+        else
+            overlayNames = { "config_drum_base_konga" }
         end
     else
         if hit:sub(1, 5) == "KaDon" then
@@ -541,7 +545,7 @@ local function drawDrumPreview(x, y, w, h)
             local overlayHalf = floor(overlay.Width / 2)
             overlay:SetScale(scale, scale)
             overlay:SetOpacity(opacity)
-            if #overlayNames > 1 then
+            if preview.IsKongaPreview then
                 overlay:Draw(drawX, drawY)
             else
                 overlay:DrawRect(drawX + (right and overlayHalf * scale or 0), drawY, right and overlayHalf or 0, 0, overlayHalf, overlay.Height)
@@ -557,8 +561,15 @@ local function drawDrumIndicators(x, y, w, preview)
         { "DonRight", "DON RIGHT", { 226, 82, 72 } },
         { "KaLeft", "KA LEFT", { 68, 139, 218 } },
         { "KaRight", "KA RIGHT", { 68, 139, 218 } },
+        { "PoLeft", "PO / RED", { 226, 82, 72 } },
+        { "PoRight", "PO / RED", { 226, 82, 72 } },
+        { "PaLeft", "PA / YELLOW", { 240, 180, 64 } },
+        { "PaRight", "PA / YELLOW", { 240, 180, 64 } },
+        { "PinkLeft", "PINK", { 224, 112, 176 } },
+        { "PinkRight", "PINK", { 224, 112, 176 } },
         { "ClapLeft", "CLAP LEFT", { 176, 118, 208 } },
-        { "ClapRight", "CLAP RIGHT", { 176, 118, 208 } },
+        { "ClapLeft", "CLAP", { 176, 118, 208 } },
+        { "ClapRight", "CLAP", { 176, 118, 208 } },
         { "KaDonLeft", "KADON LEFT", { 148, 90, 196 } },
         { "KaDonRight", "KADON RIGHT", { 148, 90, 196 } },
     }
