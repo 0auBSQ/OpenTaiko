@@ -196,6 +196,14 @@ public sealed class SettingsDrumPreview : IDisposable {
 	public string SongDetails { get; private set; } = "";
 	public string Hit { get; private set; } = "";
 	public double HitAgeMs => double.IsNegativeInfinity(lastHitMs) ? -1 : Math.Max(0, positionMs - lastHitMs);
+	public int HitBrightness {
+		get {
+			if (HitAgeMs < 0) return 0;
+			int brightness = 8 - (int)Math.Floor(HitAgeMs / 20.0);
+			return Math.Clamp(brightness, 0, 8);
+		}
+	}
+	public bool SimpleMode => OpenTaiko.ConfigIni.SimpleMode;
 	public long DurationMs { get; private set; }
 	public long ElapsedMs => Math.Clamp(positionMs, 0, DurationMs);
 	public long RemainingMs => Math.Max(0, DurationMs - ElapsedMs);
@@ -207,6 +215,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 			return span > 0 ? Math.Clamp((double)ElapsedMs / span, 0, 1) : 0;
 		}
 	}
+	public bool IsKongaPreview => cues.Any(cue => cue.Kind is SettingsDrumCueKind.Clap or SettingsDrumCueKind.KaDon);
 
 	internal void SetUnavailable(string message) {
 		Stop();

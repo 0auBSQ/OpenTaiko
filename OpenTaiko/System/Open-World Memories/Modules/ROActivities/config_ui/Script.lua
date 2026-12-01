@@ -496,7 +496,8 @@ local DRUM_SLOT_MAX_SCALE = 2.5
 local function drawDrumPreview(x, y, w, h)
     local preview = M.DrumPreview
     if not preview then return end
-    local base = SHARED:GetSharedTexture("config_drum_base")
+    local baseName = preview.IsKongaPreview and "config_drum_base_konga" or "config_drum_base"
+    local base = SHARED:GetSharedTexture(baseName)
     if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then return end
     local scale = min(w / base.Width, h / base.Height, DRUM_SLOT_MAX_SCALE)
     local drawX = floor(x + (w - base.Width * scale) * 0.5)
@@ -507,12 +508,21 @@ local function drawDrumPreview(x, y, w, h)
     local hit = preview.Hit
     local age = preview.HitAgeMs
     if age < 0 or age > 120 or hit == "" then return end
-    local overlayNames = hit:sub(1, 5) == "KaDon" and { "config_drum_don", "config_drum_ka" }
-        or hit:sub(1, 4) == "Clap" and { "config_drum_clap" }
-        or hit:sub(1, 2) == "Ka" and { "config_drum_ka" }
-        or { "config_drum_don" }
+    local overlayNames
+    if preview.IsKongaPreview then
+        overlayNames = hit:sub(1, 4) == "Clap" and { "config_drum_clap" }
+            or hit:sub(1, 5) == "KaDon" and { "config_drum_don_konga", "config_drum_ka_konga" }
+            or hit:sub(1, 2) == "Ka" and { "config_drum_ka_konga" }
+            or { "config_drum_don_konga" }
+    else
+        overlayNames = hit:sub(1, 5) == "KaDon" and { "config_drum_don", "config_drum_ka" }
+            or hit:sub(1, 4) == "Clap" and { "config_drum_clap" }
+            or hit:sub(1, 2) == "Ka" and { "config_drum_ka" }
+            or { "config_drum_don" }
+    end
     local right = hit:sub(-5) == "Right"
-    local opacity = max(0, 1 - age / 120)
+    local brightness = preview.HitBrightness
+    local opacity = preview.SimpleMode and (brightness > 0 and 1 or 0) or clamp(brightness * 73 / 255, 0, 1)
     for _, overlayName in ipairs(overlayNames) do
         local overlay = SHARED:GetSharedTexture(overlayName)
         if overlay and overlay.Ready and overlay.Width > 0 and overlay.Height > 0 then
@@ -653,6 +663,9 @@ function activate(model)
     if M.DrumDonPath and M.DrumDonPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_don", M.DrumDonPath) end
     if M.DrumKaPath and M.DrumKaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_ka", M.DrumKaPath) end
     if M.DrumClapPath and M.DrumClapPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_clap", M.DrumClapPath) end
+    if M.DrumBaseKongaPath and M.DrumBaseKongaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_base_konga", M.DrumBaseKongaPath) end
+    if M.DrumDonKongaPath and M.DrumDonKongaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_don_konga", M.DrumDonKongaPath) end
+    if M.DrumKaKongaPath and M.DrumKaKongaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_ka_konga", M.DrumKaKongaPath) end
     mode = "main"; scrollTarget, scrollCur = 0, 0; lastTs = 0
     wasCapturing = false; captureBtn = nil; lastThumbIdx, lastThumbOpt = nil, nil
     thumbWantIdx, thumbWantOpt, thumbWantSince = nil, nil, 0
@@ -855,6 +868,9 @@ function deactivate()
         SHARED:ClearSharedTexture("config_drum_don")
         SHARED:ClearSharedTexture("config_drum_ka")
         SHARED:ClearSharedTexture("config_drum_clap")
+        SHARED:ClearSharedTexture("config_drum_base_konga")
+        SHARED:ClearSharedTexture("config_drum_don_konga")
+        SHARED:ClearSharedTexture("config_drum_ka_konga")
     end
 end
 
