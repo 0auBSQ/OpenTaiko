@@ -557,10 +557,8 @@ end
 
 local function drawDrumIndicators(x, y, w, preview)
     local indicators = preview.IsKongaPreview and {
-        { "PoLeft", "PO / RED", { 226, 82, 72 } },
-        { "PoRight", "PO / RED", { 226, 82, 72 } },
-        { "PaLeft", "PA / YELLOW", { 240, 180, 64 } },
-        { "PaRight", "PA / YELLOW", { 240, 180, 64 } },
+        { "Po", "PO / RED", { 226, 82, 72 } },
+        { "Pa", "PA / YELLOW", { 240, 180, 64 } },
         { "Pink", "PINK", { 224, 112, 176 } },
         { "Clap", "CLAP", { 176, 118, 208 } },
     } or {
@@ -568,8 +566,7 @@ local function drawDrumIndicators(x, y, w, preview)
         { "DonRight", "DON RIGHT", { 226, 82, 72 } },
         { "KaLeft", "KA LEFT", { 68, 139, 218 } },
         { "KaRight", "KA RIGHT", { 68, 139, 218 } },
-        { "KaDonLeft", "KADON LEFT", { 148, 90, 196 } },
-        { "KaDonRight", "KADON RIGHT", { 148, 90, 196 } },
+        { "Kadon", "KADON", { 148, 90, 196 } },
     }
     local gap = 14
     local segmentW = (w - gap * (#indicators - 1)) / #indicators

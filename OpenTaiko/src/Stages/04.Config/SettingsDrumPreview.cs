@@ -421,10 +421,10 @@ public sealed class SettingsDrumPreview : IDisposable {
 					Hit = "Clap";
 				} else if (cue.Kind == SettingsDrumCueKind.Po) {
 					dons[donVoice++ % VoicesPerHit]!.Play();
-					Hit = rightHand ? "PoRight" : "PoLeft";
+					Hit = "Po";
 				} else if (cue.Kind == SettingsDrumCueKind.Pa) {
 					kas[kaVoice++ % VoicesPerHit]!.Play();
-					Hit = rightHand ? "PaRight" : "PaLeft";
+					Hit = "Pa";
 				} else if (cue.Kind == SettingsDrumCueKind.Pink) {
 					dons[donVoice++ % VoicesPerHit]!.Play();
 					kas[kaVoice++ % VoicesPerHit]!.Play();
@@ -432,7 +432,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 				} else if (cue.Kind == SettingsDrumCueKind.KaDon) {
 					dons[donVoice++ % VoicesPerHit]!.Play();
 					kas[kaVoice++ % VoicesPerHit]!.Play();
-					Hit = rightHand ? "KaDonRight" : "KaDonLeft";
+					Hit = "Kadon";
 				} else {
 					bool isKa = cue.Kind == SettingsDrumCueKind.Ka;
 					ISettingsPreviewSound sound = isKa ? kas[kaVoice++ % VoicesPerHit]! : dons[donVoice++ % VoicesPerHit]!;
