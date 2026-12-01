@@ -51,6 +51,7 @@ public static class CConfigOptionBuilder {
 		internal SettingsDrumPreview? DrumPreview;
 		internal Action ToggleDrumPreview = () => { };
 		internal Action<int> SelectDrumPreviewSong = _ => { };
+		internal Action<int> SelectDrumPreviewMode = _ => { };
 		public Action<Action?> Calibration = onDone => { }; // launch the C# calibration tap-test
 		public Action ReloadSongs = () => { };
 		public Action HardReloadSongs = () => { };

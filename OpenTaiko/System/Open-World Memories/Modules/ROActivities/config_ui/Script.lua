@@ -496,9 +496,11 @@ local DRUM_SLOT_MAX_SCALE = 2.5
 local function drawDrumPreview(x, y, w, h)
     local preview = M.DrumPreview
     if not preview then return end
-    local base = SHARED:GetSharedTexture("config_drum_base")
+    local baseName = preview.IsKongaPreview and "config_drum_base_konga" or "config_drum_base"
+    local base = SHARED:GetSharedTexture(baseName)
     if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then
-        return
+        baseName = "config_drum_base"
+        base = SHARED:GetSharedTexture(baseName)
     end
     if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then return end
     local scale = min(w / base.Width, h / base.Height, DRUM_SLOT_MAX_SCALE)
@@ -511,12 +513,24 @@ local function drawDrumPreview(x, y, w, h)
     local age = preview.HitAgeMs
     if age < 0 or age > 120 or hit == "" then return end
     local overlayNames
-    if hit:sub(1, 5) == "KaDon" then
-        overlayNames = { "config_drum_don", "config_drum_ka" }
-    elseif hit:sub(1, 2) == "Ka" then
-        overlayNames = { "config_drum_ka" }
+    if preview.IsKongaPreview then
+        if hit:sub(1, 4) == "Clap" then
+            overlayNames = { "config_drum_clap" }
+        elseif hit:sub(1, 5) == "KaDon" then
+            overlayNames = { "config_drum_don_konga", "config_drum_ka_konga" }
+        elseif hit:sub(1, 2) == "Ka" then
+            overlayNames = { "config_drum_ka_konga" }
+        else
+            overlayNames = { "config_drum_don_konga" }
+        end
     else
-        overlayNames = { "config_drum_don" }
+        if hit:sub(1, 5) == "KaDon" then
+            overlayNames = { "config_drum_don", "config_drum_ka" }
+        elseif hit:sub(1, 2) == "Ka" then
+            overlayNames = { "config_drum_ka" }
+        else
+            overlayNames = { "config_drum_don" }
+        end
     end
     local right = hit:sub(-5) == "Right"
     local brightness = preview.HitBrightness

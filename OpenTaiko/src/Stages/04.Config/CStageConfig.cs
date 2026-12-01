@@ -65,6 +65,7 @@ internal class CStageConfig : CStage {
 				Refresh = () => { _model = CConfigOptionBuilder.Build(_hooks!); UI?.Call("reload", _model); },
 				ToggleDrumPreview = ToggleDrumPreview,
 				SelectDrumPreviewSong = SelectDrumPreviewSong,
+				SelectDrumPreviewMode = SelectDrumPreviewMode,
 				Calibration = (onDone) => actCalibrationMode.Start(onDone),
 				ReloadSongs = () => tReloadSongs(false),
 				HardReloadSongs = () => tReloadSongs(true),
@@ -130,6 +131,15 @@ internal class CStageConfig : CStage {
 			_drumPreview.SetUnavailable(exception.Message);
 			if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
 			_resumeConfigMusic = false;
+		}
+	}
+
+	private void SelectDrumPreviewMode(int index) {
+		if (_drumPreview == null) return;
+		try {
+			_drumPreview.SelectDrumMode(index);
+		} catch (Exception exception) {
+			_drumPreview.SetUnavailable(exception.Message);
 		}
 	}
 

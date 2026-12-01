@@ -70,12 +70,16 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void SpecialDrumChannelsHaveDistinctCueKinds() {
-			Assert.Equal(SettingsDrumCueKind.Don, SettingsDrumCueKindMap.ForChannel(0x11));
-			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x12));
-			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x14));
-			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x1B));
-			Assert.Equal(SettingsDrumCueKind.KaDon, SettingsDrumCueKindMap.ForChannel(0x101));
-			Assert.Equal(SettingsDrumCueKind.Bomb, SettingsDrumCueKindMap.ForChannel(0x1C));
+			Assert.Equal(SettingsDrumCueKind.Don, SettingsDrumCueKindMap.ForChannel(0x11, SettingsDrumPreviewMode.Taiko));
+			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x12, SettingsDrumPreviewMode.Taiko));
+			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x14, SettingsDrumPreviewMode.Taiko));
+			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x1B, SettingsDrumPreviewMode.Taiko));
+			Assert.Equal(SettingsDrumCueKind.KaDon, SettingsDrumCueKindMap.ForChannel(0x101, SettingsDrumPreviewMode.Taiko));
+			Assert.Equal(SettingsDrumCueKind.Bomb, SettingsDrumCueKindMap.ForChannel(0x1C, SettingsDrumPreviewMode.Taiko));
+			Assert.Equal(SettingsDrumCueKind.Don, SettingsDrumCueKindMap.ForChannel(0x11, SettingsDrumPreviewMode.Konga));
+			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x12, SettingsDrumPreviewMode.Konga));
+			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x14, SettingsDrumPreviewMode.Konga));
+			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x1B, SettingsDrumPreviewMode.Konga));
 		}
 
 		private sealed class FakeSound : ISettingsPreviewSound {

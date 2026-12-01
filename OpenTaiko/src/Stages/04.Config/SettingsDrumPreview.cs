@@ -5,11 +5,13 @@ using FDK;
 namespace OpenTaiko;
 
 internal enum SettingsDrumCueKind { Don, Ka, Clap, KaDon, Bomb, Roll }
+internal enum SettingsDrumPreviewMode { Taiko, Konga }
 
 internal static class SettingsDrumCueKindMap {
-	internal static SettingsDrumCueKind? ForChannel(int channel) => channel switch {
+	internal static SettingsDrumCueKind? ForChannel(int channel, SettingsDrumPreviewMode mode) => channel switch {
 		0x11 or 0x13 or 0x1A => SettingsDrumCueKind.Don,
-		0x12 or 0x14 or 0x1B => SettingsDrumCueKind.Ka,
+		0x12 => SettingsDrumCueKind.Ka,
+		0x14 or 0x1B => mode == SettingsDrumPreviewMode.Konga ? SettingsDrumCueKind.Clap : SettingsDrumCueKind.Ka,
 		0x101 => SettingsDrumCueKind.KaDon,
 		0x1C => SettingsDrumCueKind.Bomb,
 		0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21 => SettingsDrumCueKind.Roll,
@@ -24,8 +26,9 @@ internal sealed class SettingsDrumChart {
 	internal int Level { get; private init; }
 	internal string AudioPath { get; private init; } = "";
 	internal SettingsDrumCue[] Cues { get; private init; } = [];
+	internal SettingsDrumPreviewMode? ChartMode { get; private init; }
 
-	internal static SettingsDrumChart Load(string chartPath) {
+	internal static SettingsDrumChart Load(string chartPath, SettingsDrumPreviewMode mode = SettingsDrumPreviewMode.Taiko) {
 		string fullPath = Path.GetFullPath(chartPath);
 		string text = CJudgeTextEncoding.ReadTextFile(fullPath) ?? throw new InvalidDataException("Chart is empty.");
 		Match wave = Regex.Match(text, @"^[ \t]*WAVE[ \t]*:[ \t]*([^\r\n]*)", RegexOptions.IgnoreCase | RegexOptions.Multiline);
@@ -53,7 +56,7 @@ internal sealed class SettingsDrumChart {
 			var cues = new List<SettingsDrumCue>();
 			foreach (CChip chip in chart.listChip) {
                                 if (!chip.IsEndedBranching && chip.nBranch != CTja.ECourse.eNormal) continue;
-                                SettingsDrumCueKind? kind = SettingsDrumCueKindMap.ForChannel(chip.nChannelNo);
+                                SettingsDrumCueKind? kind = SettingsDrumCueKindMap.ForChannel(chip.nChannelNo, mode);
                                 if (kind == null) continue;
                                 if (kind == SettingsDrumCueKind.Roll) {
                                         double endTime = chip.end.dbSoundTimems;
@@ -65,11 +68,17 @@ internal sealed class SettingsDrumChart {
                                         cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, kind.Value));
                                 }
                         }
+			SettingsDrumPreviewMode? chartMode = chart.SongListCourseMetadata[(int)selected].GameType switch {
+				EGameType.Konga => SettingsDrumPreviewMode.Konga,
+				EGameType.Taiko => SettingsDrumPreviewMode.Taiko,
+				_ => null,
+			};
 			return new SettingsDrumChart {
 				Difficulty = selected,
 				Level = chart.SongListCourseMetadata[(int)selected].LEVELtaiko,
 				AudioPath = audioPath,
-				Cues = cues.Where(cue => cue.TimeMs >= 0).OrderBy(cue => cue.TimeMs).ToArray()
+				Cues = cues.Where(cue => cue.TimeMs >= 0).OrderBy(cue => cue.TimeMs).ToArray(),
+				ChartMode = chartMode,
 			};
 		} finally {
 			chart.DeActivate();
@@ -149,6 +158,8 @@ public sealed class SettingsDrumPreview : IDisposable {
 	private bool disposed;
 	private double lastHitMs = double.NegativeInfinity;
 	private long positionMs;
+	private SettingsDrumPreviewMode drumMode = SettingsDrumPreviewMode.Taiko;
+	private bool drumModeManuallySelected;
 
 	public SettingsDrumPreview() {
 		songDeck = SettingsDrumSongCatalog.CreateDefaultDeck();
@@ -214,7 +225,9 @@ public sealed class SettingsDrumPreview : IDisposable {
 			return span > 0 ? Math.Clamp((double)ElapsedMs / span, 0, 1) : 0;
 		}
 	}
-	public bool IsKongaPreview => false;
+	public string[] DrumModes => ["Taiko", "Konga"];
+	public int SelectedDrumModeIndex => (int)drumMode;
+	public bool IsKongaPreview => drumMode == SettingsDrumPreviewMode.Konga;
 
 	internal void SetUnavailable(string message) {
 		Stop();
@@ -235,7 +248,11 @@ public sealed class SettingsDrumPreview : IDisposable {
 
 	private bool PrepareSelectedChart() {
 		try {
-			SettingsDrumChart chart = SettingsDrumChart.Load(chartPath);
+			SettingsDrumChart chart = SettingsDrumChart.Load(chartPath, drumMode);
+			if (!drumModeManuallySelected && chart.ChartMode.HasValue)
+				drumMode = chart.ChartMode.Value;
+			if (drumMode == SettingsDrumPreviewMode.Konga)
+				chart = SettingsDrumChart.Load(chartPath, drumMode);
 			if (chart.Cues.Length == 0) throw new InvalidDataException("Chart has no playable cues.");
 			cues = chart.Cues;
 			chartAudioPath = chart.AudioPath;
@@ -315,6 +332,22 @@ public sealed class SettingsDrumPreview : IDisposable {
 		songTitle = selected.Title;
 		if (!PrepareSelectedChart()) return false;
 		PrepareSongStream();
+		if (wasPlaying) return Start();
+		paused = wasPaused;
+		Status = wasPaused ? "Paused" : "Ready";
+		return true;
+	}
+
+	public bool SelectDrumMode(int index) {
+		if (disposed) return false;
+		SettingsDrumPreviewMode selected = index == 1 ? SettingsDrumPreviewMode.Konga : SettingsDrumPreviewMode.Taiko;
+		if (drumMode == selected) return true;
+		bool wasPlaying = IsPlaying;
+		bool wasPaused = paused;
+		ReleaseSounds(clearChart: false, releaseSong: true);
+		drumMode = selected;
+		drumModeManuallySelected = true;
+		if (!PrepareSelectedChart()) return false;
 		if (wasPlaying) return Start();
 		paused = wasPaused;
 		Status = wasPaused ? "Paused" : "Ready";
