@@ -16,6 +16,7 @@ public sealed class CLuaConfigModel {
 	public string DrumBasePath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Base.png"));
 	public string DrumDonPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Don.png"));
 	public string DrumKaPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Ka.png"));
+	public string DrumClapPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Clap.png"));
 
 	// Lists (not arrays) so Lua reads them uniformly with Options: 0-based [i] + .Count
 	public List<string> Categories { get; init; } = new();        // "System","Game","Theme"

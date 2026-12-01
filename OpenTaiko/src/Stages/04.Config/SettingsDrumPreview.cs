@@ -4,7 +4,9 @@ using FDK;
 
 namespace OpenTaiko;
 
-internal readonly record struct SettingsDrumCue(double TimeMs, bool IsKa);
+internal enum SettingsDrumCueKind { Don, Ka, Clap, KaDon, Bomb, Roll }
+
+internal readonly record struct SettingsDrumCue(double TimeMs, SettingsDrumCueKind Kind);
 
 internal sealed class SettingsDrumChart {
 	internal Difficulty Difficulty { get; private init; }
@@ -39,17 +41,25 @@ internal sealed class SettingsDrumChart {
 
 			var cues = new List<SettingsDrumCue>();
 			foreach (CChip chip in chart.listChip) {
-				if (!chip.IsEndedBranching && chip.nBranch != CTja.ECourse.eNormal) continue;
-				if (chip.nChannelNo is >= 0x11 and <= 0x14 or 0x1A or 0x1B) {
-					cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, chip.nChannelNo is 0x12 or 0x14 or 0x1B));
-				} else if (chip.nChannelNo is 0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21) {
-					double endTime = chip.end.dbSoundTimems;
-					if (chip.nChannelNo is 0x17 or 0x19 or 0x1D && chip.nBalloon > 0)
-						endTime = Math.Min(endTime, chip.dbSoundTimems + chip.nBalloon * 125.0);
-					for (double time = chip.dbSoundTimems; time < endTime; time += 125)
-						cues.Add(new SettingsDrumCue(time - bgm.dbSoundTimems, false));
-				}
-			}
+                                if (!chip.IsEndedBranching && chip.nBranch != CTja.ECourse.eNormal) continue;
+                                if (chip.nChannelNo is 0x14 or 0x1B)
+                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Clap));
+                                else if (chip.nChannelNo is 0x101)
+                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.KaDon));
+                                else if (chip.nChannelNo is 0x1C)
+                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Bomb));
+                                else if (chip.nChannelNo is 0x11 or 0x13 or 0x1A)
+                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Don));
+                                else if (chip.nChannelNo is 0x12)
+                                        cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, SettingsDrumCueKind.Ka));
+                                else if (chip.nChannelNo is 0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21) {
+                                        double endTime = chip.end.dbSoundTimems;
+                                        if (chip.nChannelNo is 0x17 or 0x19 or 0x1D && chip.nBalloon > 0)
+                                                endTime = Math.Min(endTime, chip.dbSoundTimems + chip.nBalloon * 125.0);
+                                        for (double time = chip.dbSoundTimems; time < endTime; time += 125)
+                                                cues.Add(new SettingsDrumCue(time - bgm.dbSoundTimems, SettingsDrumCueKind.Roll));
+                                }
+                        }
 			return new SettingsDrumChart {
 				Difficulty = selected,
 				Level = chart.SongListCourseMetadata[(int)selected].LEVELtaiko,
@@ -112,9 +122,11 @@ public sealed class SettingsDrumPreview : IDisposable {
 	private readonly SettingsDrumSongDeck? songDeck;
 	private readonly string donPath;
 	private readonly string kaPath;
+	private readonly string clapPath;
 	private readonly Func<string, ESoundGroup, ISettingsPreviewSound> createSound;
 	private readonly ISettingsPreviewSound?[] dons = new ISettingsPreviewSound?[VoicesPerHit];
 	private readonly ISettingsPreviewSound?[] kas = new ISettingsPreviewSound?[VoicesPerHit];
+	private readonly ISettingsPreviewSound?[] claps = new ISettingsPreviewSound?[VoicesPerHit];
 	private string chartPath;
 	private string songTitle;
 	private string chartAudioPath = "";
@@ -126,6 +138,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 	private int nextCue;
 	private int donVoice;
 	private int kaVoice;
+	private int clapVoice;
 	private bool rightHand;
 	private bool paused;
 	private bool disposed;
@@ -138,6 +151,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		songTitle = songDeck?.Current.Title ?? "Katharsis (9C + Makotora Remix)";
 		donPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "dong.wav"));
 		kaPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "ka.wav"));
+		clapPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "clap.ogg"));
 		createSound = (path, group) => new SettingsPreviewSound(OpenTaiko.SoundManager.tCreateSound(path, group)
 			?? throw new InvalidOperationException("Could not load sound: " + path));
 		PrepareSelectedChart();
@@ -149,6 +163,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		this.songTitle = Path.GetFileNameWithoutExtension(chartPath);
 		this.donPath = donPath;
 		this.kaPath = kaPath;
+		this.clapPath = Path.Combine(Path.GetDirectoryName(donPath) ?? "", "clap.ogg");
 		this.createSound = createSound;
 		PrepareSelectedChart();
 		PrepareSongStream();
@@ -160,6 +175,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		songTitle = songDeck.Current.Title;
 		this.donPath = donPath;
 		this.kaPath = kaPath;
+		this.clapPath = Path.Combine(Path.GetDirectoryName(donPath) ?? "", "clap.ogg");
 		this.createSound = createSound;
 		PrepareSelectedChart();
 		PrepareSongStream();
@@ -257,6 +273,8 @@ public sealed class SettingsDrumPreview : IDisposable {
 			for (int index = 0; index < VoicesPerHit; index++) {
 				dons[index] = createSound(donPath, ESoundGroup.SoundEffect);
 				kas[index] = createSound(kaPath, ESoundGroup.SoundEffect);
+				if (cues.Any(cue => cue.Kind == SettingsDrumCueKind.Clap) && File.Exists(clapPath))
+					claps[index] = createSound(clapPath, ESoundGroup.SoundEffect);
 			}
 			song.Play();
 			songStarted = true;
@@ -296,6 +314,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 			song.Pause();
 			foreach (ISettingsPreviewSound? sound in dons) sound?.Stop();
 			foreach (ISettingsPreviewSound? sound in kas) sound?.Stop();
+			foreach (ISettingsPreviewSound? sound in claps) sound?.Stop();
 			IsPlaying = false;
 			paused = true;
 			Status = "Paused";
@@ -332,11 +351,23 @@ public sealed class SettingsDrumPreview : IDisposable {
 			while (nextCue < cues.Length && cues[nextCue].TimeMs <= current) {
 				SettingsDrumCue cue = cues[nextCue++];
 				if (current - cue.TimeMs > MaxCueLatenessMs) continue;
-				ISettingsPreviewSound sound = cue.IsKa ? kas[kaVoice++ % VoicesPerHit]! : dons[donVoice++ % VoicesPerHit]!;
-				sound.Play();
-				Hit = cue.IsKa ? (rightHand ? "KaRight" : "KaLeft") : (rightHand ? "DonRight" : "DonLeft");
-				rightHand = !rightHand;
-				lastHitMs = cue.TimeMs;
+				if (cue.Kind == SettingsDrumCueKind.Bomb) continue;
+				if (cue.Kind == SettingsDrumCueKind.Clap) {
+                    ISettingsPreviewSound? clap = claps[clapVoice++ % VoicesPerHit];
+                    if (clap != null) clap.Play();
+                    Hit = rightHand ? "ClapRight" : "ClapLeft";
+                } else if (cue.Kind == SettingsDrumCueKind.KaDon) {
+                    dons[donVoice++ % VoicesPerHit]!.Play();
+                    kas[kaVoice++ % VoicesPerHit]!.Play();
+                    Hit = rightHand ? "KaDonRight" : "KaDonLeft";
+                } else {
+                    bool isKa = cue.Kind == SettingsDrumCueKind.Ka;
+                    ISettingsPreviewSound sound = isKa ? kas[kaVoice++ % VoicesPerHit]! : dons[donVoice++ % VoicesPerHit]!;
+                    sound.Play();
+                    Hit = isKa ? (rightHand ? "KaRight" : "KaLeft") : (rightHand ? "DonRight" : "DonLeft");
+                }
+                rightHand = !rightHand;
+                lastHitMs = cue.TimeMs;
 			}
 		} catch (Exception exception) { Fail(exception); }
 	}
@@ -371,10 +402,12 @@ public sealed class SettingsDrumPreview : IDisposable {
 		for (int index = 0; index < VoicesPerHit; index++) {
 			try { dons[index]?.Dispose(); } catch { }
 			try { kas[index]?.Dispose(); } catch { }
+			try { claps[index]?.Dispose(); } catch { }
 			dons[index] = null;
 			kas[index] = null;
+			claps[index] = null;
 		}
-		nextCue = donVoice = kaVoice = 0;
+		nextCue = donVoice = kaVoice = clapVoice = 0;
 		rightHand = false;
 		positionMs = 0;
 		lastHitMs = double.NegativeInfinity;

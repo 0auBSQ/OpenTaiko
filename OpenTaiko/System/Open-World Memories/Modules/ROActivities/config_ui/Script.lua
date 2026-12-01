@@ -507,7 +507,11 @@ local function drawDrumPreview(x, y, w, h)
     local hit = preview.Hit
     local age = preview.HitAgeMs
     if age < 0 or age > 120 or hit == "" then return end
-    local overlay = SHARED:GetSharedTexture(hit:sub(1, 2) == "Ka" and "config_drum_ka" or "config_drum_don")
+    local overlayName = hit:sub(1, 4) == "Clap" and "config_drum_clap"
+        or hit:sub(1, 5) == "KaDon" and "config_drum_don"
+        or hit:sub(1, 2) == "Ka" and "config_drum_ka"
+        or "config_drum_don"
+    local overlay = SHARED:GetSharedTexture(overlayName)
     if not overlay or not overlay.Ready or overlay.Width <= 0 or overlay.Height <= 0 then return end
     local half = floor(overlay.Width / 2)
     local right = hit:sub(-5) == "Right"
@@ -523,6 +527,8 @@ local function drawDrumIndicators(x, y, w, preview)
         { "DonRight", "DON RIGHT", { 226, 82, 72 } },
         { "KaLeft", "KA LEFT", { 68, 139, 218 } },
         { "KaRight", "KA RIGHT", { 68, 139, 218 } },
+        { "ClapLeft", "CLAP LEFT", { 176, 118, 208 } },
+        { "ClapRight", "CLAP RIGHT", { 176, 118, 208 } },
     }
     local gap = 14
     local segmentW = (w - gap * (#indicators - 1)) / #indicators
@@ -636,6 +642,7 @@ function activate(model)
     if M.DrumBasePath and M.DrumBasePath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_base", M.DrumBasePath) end
     if M.DrumDonPath and M.DrumDonPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_don", M.DrumDonPath) end
     if M.DrumKaPath and M.DrumKaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_ka", M.DrumKaPath) end
+    if M.DrumClapPath and M.DrumClapPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_clap", M.DrumClapPath) end
     mode = "main"; scrollTarget, scrollCur = 0, 0; lastTs = 0
     wasCapturing = false; captureBtn = nil; lastThumbIdx, lastThumbOpt = nil, nil
     thumbWantIdx, thumbWantOpt, thumbWantSince = nil, nil, 0
@@ -837,6 +844,7 @@ function deactivate()
         SHARED:ClearSharedTexture("config_drum_base")
         SHARED:ClearSharedTexture("config_drum_don")
         SHARED:ClearSharedTexture("config_drum_ka")
+        SHARED:ClearSharedTexture("config_drum_clap")
     end
 end
 
