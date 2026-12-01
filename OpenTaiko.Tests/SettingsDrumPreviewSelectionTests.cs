@@ -10,6 +10,24 @@ namespace OpenTaikoTests {
 	public sealed class SettingsDrumPreviewSelectionTests : IClassFixture<TjaFixture> {
 		public SettingsDrumPreviewSelectionTests(TjaFixture _) { }
 
+		[Theory]
+		[InlineData(0, true, 0)]
+		[InlineData(1, true, 1)]
+		[InlineData(0, false, 1)]
+		[InlineData(1, false, 0)]
+		public void SystemSoundResumeKeepsCurrentClone(int nextIndex, bool resume, int expectedNextIndex) {
+			Assert.Equal(expectedNextIndex, CSkin.CSystemSound.NextSoundIndexAfterPlayback(nextIndex, resume));
+		}
+
+		[Theory]
+		[InlineData(false, false, 0)]
+		[InlineData(true, false, 1)]
+		[InlineData(false, true, 2)]
+		[InlineData(true, true, 3)]
+		public void SystemSoundTracksOnlyPlayingClones(bool firstPlaying, bool secondPlaying, int expectedMask) {
+			Assert.Equal(expectedMask, CSkin.CSystemSound.PlayingCloneMask(firstPlaying, secondPlaying));
+		}
+
 		[Fact]
 		public void ReadyPreviewShowsDurationAndProfileWithoutPlayingAudio() {
 			using var first = new PreviewFiles("First hard song");
