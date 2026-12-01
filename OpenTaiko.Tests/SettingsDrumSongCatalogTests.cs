@@ -45,15 +45,7 @@ namespace OpenTaikoTests {
 			Assert.Equal(9, songs[0].Level);
 		}
 
-		[Fact]
-		public void ExplicitTowerKadonCandidateIsAvailableInTestChooser() {
-			using var files = new TestSongFiles();
-			string tower = Path.Combine(files.SongsRoot, "S2 Taiko Towers", "02 - Spicy", "TSP01 - OpTk Tower 1", "optktower.tja");
-			Directory.CreateDirectory(Path.GetDirectoryName(tower)!);
-			File.WriteAllText(tower, "TITLE:Climb across the sky - #1\nCOURSE:Tower\nLEVEL:6\n");
 
-			Assert.True(File.Exists(tower));
-		}
 
 
 		private static SettingsDrumSong[] MakeSongs(params string[] names)

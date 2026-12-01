@@ -10,9 +10,6 @@ internal sealed record SettingsDrumSong(string ChartPath, string Title, int Leve
 internal static class SettingsDrumSongCatalog {
 	internal const int MinimumLevel = 9;
 
-	private static readonly string[] KadonChartPaths = [
-		"S2 Taiko Towers/02 - Spicy/TSP01 - OpTk Tower 1/optktower.tja",
-	];
 
 	internal static SettingsDrumSong[] FindEligible(IEnumerable<CSongListNode> nodes, string bundledSongsRoot, int minimumLevel = MinimumLevel) {
 		string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(bundledSongsRoot)) + Path.DirectorySeparatorChar;
@@ -50,12 +47,6 @@ internal static class SettingsDrumSongCatalog {
 		string initialPath = Path.Combine(songsRoot, "05 OpenTaiko Chapter V", "180 - Katharsis Remix", "Katharsis.tja");
 		var nodes = OpenTaiko.SongManager?.listSongsDB?.Values;
 		SettingsDrumSong[] songs = nodes == null ? [] : FindEligible(nodes, songsRoot);
-		SettingsDrumSong[] kadonSongs = KadonChartPaths
-			.Select(relative => Path.Combine(songsRoot, relative.Replace('/', Path.DirectorySeparatorChar)))
-			.Where(File.Exists)
-			.Select(path => new SettingsDrumSong(path, "OpTk Tower 1 — Kadon", 6))
-			.ToArray();
-		songs = songs.Concat(kadonSongs).DistinctBy(song => song.ChartPath, StringComparer.OrdinalIgnoreCase).ToArray();
 		if (songs.Length == 0 && File.Exists(initialPath))
 			songs = [new SettingsDrumSong(initialPath, "Katharsis (9C + Makotora Remix)", 9)];
 		return songs.Length == 0 ? null : new SettingsDrumSongDeck(songs, initialPath);
