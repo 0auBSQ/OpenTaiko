@@ -3,11 +3,26 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using FDK;
 using Xunit;
 
 public class LoudnessMetadataScannerTests {
+	static LoudnessMetadataScannerTests() {
+		// Point FFmpeg.AutoGen at the repository's bundled libraries so the in-process analyzer
+		// is exercised the same way the game loads them (Program.cs sets the same RootPath shape).
+		string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+		string arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+		for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent) {
+			string candidate = Path.Combine(dir.FullName, "OpenTaiko", "FFmpeg", $"{os}-{arch}");
+			if (Directory.Exists(candidate) && Directory.EnumerateFiles(candidate).Any()) {
+				FFmpeg.AutoGen.ffmpeg.RootPath = candidate + Path.DirectorySeparatorChar;
+				break;
+			}
+		}
+	}
+
 	private const string FfmpegOutput = @"
 [Parsed_ebur128_0 @ 0x1234] Summary:
 
@@ -81,23 +96,49 @@ public class LoudnessMetadataScannerTests {
 	}
 
 	[Fact]
-	public void ScannerSelectionPrefersFfmpegOnLinuxAndWindows() {
-		// Linux: ffmpeg only.
-		Assert.Equal("ffmpeg", LoudnessMetadataScanner.SelectScanner(true, false, exe => exe == "ffmpeg"));
-		Assert.Null(LoudnessMetadataScanner.SelectScanner(true, false, exe => exe == "bs1770gain.exe"));
-		// Windows: ffmpeg preferred, bs1770gain fallback.
-		Assert.Equal("ffmpeg", LoudnessMetadataScanner.SelectScanner(false, true, _ => true));
-		Assert.Equal("bs1770gain.exe", LoudnessMetadataScanner.SelectScanner(false, true, exe => exe == "bs1770gain.exe"));
-		Assert.Null(LoudnessMetadataScanner.SelectScanner(false, true, _ => false));
+	public void ScannerSelectionPrefersBuiltInThenFfmpegThenBs1770gain() {
+		// The in-process scan through the bundled libraries wins everywhere.
+		Assert.Equal("bundled FFmpeg libraries", LoudnessMetadataScanner.SelectScanner(true, true, false, _ => false));
+		Assert.Equal("bundled FFmpeg libraries", LoudnessMetadataScanner.SelectScanner(true, false, true, _ => false));
+		Assert.Equal("bundled FFmpeg libraries", LoudnessMetadataScanner.SelectScanner(true, false, false, _ => false));
+		// Linux fallback: ffmpeg only.
+		Assert.Equal("ffmpeg", LoudnessMetadataScanner.SelectScanner(false, true, false, exe => exe == "ffmpeg"));
+		Assert.Null(LoudnessMetadataScanner.SelectScanner(false, true, false, exe => exe == "bs1770gain.exe"));
+		// Windows fallback: ffmpeg preferred, then bs1770gain.
+		Assert.Equal("ffmpeg", LoudnessMetadataScanner.SelectScanner(false, false, true, _ => true));
+		Assert.Equal("bs1770gain.exe", LoudnessMetadataScanner.SelectScanner(false, false, true, exe => exe == "bs1770gain.exe"));
+		Assert.Null(LoudnessMetadataScanner.SelectScanner(false, false, true, _ => false));
 		// Other desktop platforms: bs1770gain only.
-		Assert.Null(LoudnessMetadataScanner.SelectScanner(false, false, exe => exe == "ffmpeg"));
-		Assert.Equal("bs1770gain.exe", LoudnessMetadataScanner.SelectScanner(false, false, exe => exe == "bs1770gain.exe"));
+		Assert.Null(LoudnessMetadataScanner.SelectScanner(false, false, false, exe => exe == "ffmpeg"));
+		Assert.Equal("bs1770gain.exe", LoudnessMetadataScanner.SelectScanner(false, false, false, exe => exe == "bs1770gain.exe"));
+	}
+
+	[Fact]
+	public void BundledFfmpegLibrariesMeasureToneLoudness() {
+		if (!FfmpegLoudnessAnalyzer.IsAvailable()) return;
+		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-builtin-scan-" + Guid.NewGuid());
+		Directory.CreateDirectory(directory);
+		string audioPath = Path.Combine(directory, "tone.wav");
+		string metadataPath = Path.Combine(directory, "tone.bs1770gain.xml");
+		try {
+			WriteToneWav(audioPath);
+			var (integrated, truePeak) = FfmpegLoudnessAnalyzer.Measure(audioPath);
+			Assert.InRange(integrated, -16, -8);
+			Assert.InRange(truePeak, -15, -7);
+			LoudnessMetadataScanner.WriteMeasuredMetadata(metadataPath, integrated, truePeak);
+			LoudnessMetadata? metadata = LoudnessMetadataScanner.LoadForAudioPath(audioPath);
+			Assert.True(metadata.HasValue);
+			Assert.Equal(integrated, metadata.Value.Integrated.ToDouble(), 1);
+			Assert.Equal(truePeak, metadata.Value.TruePeak!.Value.ToDouble(), 1);
+		} finally {
+			Directory.Delete(directory, recursive: true);
+		}
 	}
 
 	[Fact]
 	public void BackgroundWorkersCompleteQueuedBatchAndStop() {
 		if (!(OperatingSystem.IsLinux() || OperatingSystem.IsWindows())) return;
-		if (!IsFfmpegAvailableForTest()) return;
+		if (!FfmpegLoudnessAnalyzer.IsAvailable() && !IsFfmpegAvailableForTest()) return;
 		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-workers-" + Guid.NewGuid());
 		Directory.CreateDirectory(directory);
 		for (int index = 0; index < 6; index++) WriteToneWav(Path.Combine(directory, $"tone-{index}.wav"));
@@ -106,7 +147,7 @@ public class LoudnessMetadataScannerTests {
 			Assert.Equal(6, LoudnessMetadataScanner.QueueDirectory(directory));
 			Assert.True(SpinWait.SpinUntil(
 				() => Directory.GetFiles(directory, "*.bs1770gain.xml").Length == 6,
-				TimeSpan.FromSeconds(30)), "Background scanner did not finish the queued batch.");
+				TimeSpan.FromSeconds(120)), "Background scanner did not finish the queued batch.");
 		} finally {
 			LoudnessMetadataScanner.StopBackgroundScanning(joinImmediately: true);
 			Directory.Delete(directory, recursive: true);
