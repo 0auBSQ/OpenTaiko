@@ -1,0 +1,391 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using FDK;
+
+namespace OpenTaiko;
+
+internal readonly record struct SettingsDrumCue(double TimeMs, bool IsKa);
+
+internal sealed class SettingsDrumChart {
+	internal Difficulty Difficulty { get; private init; }
+	internal int Level { get; private init; }
+	internal string AudioPath { get; private init; } = "";
+	internal SettingsDrumCue[] Cues { get; private init; } = [];
+
+	internal static SettingsDrumChart Load(string chartPath) {
+		string fullPath = Path.GetFullPath(chartPath);
+		string text = CJudgeTextEncoding.ReadTextFile(fullPath) ?? throw new InvalidDataException("Chart is empty.");
+		Match wave = Regex.Match(text, @"^[ \t]*WAVE[ \t]*:[ \t]*([^\r\n]*)", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+		if (!wave.Success) throw new InvalidDataException("Chart has no WAVE header.");
+		string waveName = wave.Groups[1].Value.Split("//", 2)[0].Trim()
+			.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+		if (waveName.Length == 0) throw new InvalidDataException("Chart has an empty WAVE header.");
+		text = Regex.Replace(text, @"^[ \t]*WAVE[ \t]*:[^\r\n]*", "", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+
+		CTja metadata = Parse(fullPath, text, Difficulty.Oni, false);
+		Difficulty selected = Difficulty.Oni;
+		while (selected >= Difficulty.Easy && !metadata.bChartExists[(int)selected]) selected--;
+		metadata.DeActivate();
+		if (selected < Difficulty.Easy) throw new InvalidDataException("No normal difficulty found.");
+
+		CTja chart = Parse(fullPath, text, selected, true);
+		try {
+			CChip bgm = chart.listChip.FirstOrDefault(chip => chip.nChannelNo == 0x01)
+				?? throw new InvalidDataException("Chart has no BGM chip.");
+			string resolvedName = CDTXCompanionFileFinder.FindFileName(chart.strFolderPath, chart.strFileName, waveName);
+			string audioFolder = string.IsNullOrEmpty(chart.PATH_WAV) ? chart.strFolderPath : Path.GetFullPath(chart.PATH_WAV, chart.strFolderPath);
+			string audioPath = Path.GetFullPath(Path.Combine(audioFolder, resolvedName));
+			if (!File.Exists(audioPath)) throw new FileNotFoundException("Chart audio is missing.", audioPath);
+
+			var cues = new List<SettingsDrumCue>();
+			foreach (CChip chip in chart.listChip) {
+				if (!chip.IsEndedBranching && chip.nBranch != CTja.ECourse.eNormal) continue;
+				if (chip.nChannelNo is >= 0x11 and <= 0x14 or 0x1A or 0x1B) {
+					cues.Add(new SettingsDrumCue(chip.dbSoundTimems - bgm.dbSoundTimems, chip.nChannelNo is 0x12 or 0x14 or 0x1B));
+				} else if (chip.nChannelNo is 0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21) {
+					double endTime = chip.end.dbSoundTimems;
+					if (chip.nChannelNo is 0x17 or 0x19 or 0x1D && chip.nBalloon > 0)
+						endTime = Math.Min(endTime, chip.dbSoundTimems + chip.nBalloon * 125.0);
+					for (double time = chip.dbSoundTimems; time < endTime; time += 125)
+						cues.Add(new SettingsDrumCue(time - bgm.dbSoundTimems, false));
+				}
+			}
+			return new SettingsDrumChart {
+				Difficulty = selected,
+				Level = chart.SongListCourseMetadata[(int)selected].LEVELtaiko,
+				AudioPath = audioPath,
+				Cues = cues.Where(cue => cue.TimeMs >= 0).OrderBy(cue => cue.TimeMs).ToArray()
+			};
+		} finally {
+			chart.DeActivate();
+		}
+	}
+
+	private static CTja Parse(string path, string text, Difficulty difficulty, bool loadChart) {
+		CultureInfo culture = Thread.CurrentThread.CurrentCulture;
+		CTja? chart = null;
+		bool activated = false;
+		try {
+			chart = new CTja();
+			chart.Activate(false);
+			activated = true;
+			chart.bLoadChart = loadChart;
+			chart.strFullPath = path;
+			chart.strFileName = Path.GetFileName(path);
+			chart.strFolderPath = Path.GetDirectoryName(path)! + Path.DirectorySeparatorChar;
+			chart.nPlayerSide = 0;
+			chart.tProcessAllText(text, difficulty, 0);
+			return chart;
+		} catch {
+			if (activated) chart!.DeActivate();
+			throw;
+		} finally {
+			Thread.CurrentThread.CurrentCulture = culture;
+		}
+	}
+}
+
+internal interface ISettingsPreviewSound : IDisposable {
+	long PositionMs { get; }
+	long DurationMs { get; }
+	bool Finished { get; }
+	void Play();
+	void Pause();
+	void Resume();
+	void Stop();
+}
+
+internal sealed class SettingsPreviewSound(CSound sound) : ISettingsPreviewSound {
+	public long PositionMs => sound.tGetPositionWallTimeMs();
+	public long DurationMs => (long)Math.Ceiling(sound.dbTotalPlayTime);
+	public bool Finished => sound.IsFinishedPlaying;
+	public void Play() => sound.PlayStart();
+	public void Pause() => sound.Pause();
+	public void Resume() => sound.Resume(false);
+	public void Stop() => sound.StopReset();
+	public void Dispose() => sound.tDispose(true);
+}
+
+public sealed class SettingsDrumPreview : IDisposable {
+	private const int VoicesPerHit = 4;
+	private const double MaxCueLatenessMs = 200;
+	private readonly SettingsDrumSongDeck? songDeck;
+	private readonly string donPath;
+	private readonly string kaPath;
+	private readonly Func<string, ESoundGroup, ISettingsPreviewSound> createSound;
+	private readonly ISettingsPreviewSound?[] dons = new ISettingsPreviewSound?[VoicesPerHit];
+	private readonly ISettingsPreviewSound?[] kas = new ISettingsPreviewSound?[VoicesPerHit];
+	private string chartPath;
+	private string songTitle;
+	private string chartAudioPath = "";
+	private long rhythmSpanMs;
+	private bool chartPrepared;
+	private ISettingsPreviewSound? song;
+	private bool songStarted;
+	private SettingsDrumCue[] cues = [];
+	private int nextCue;
+	private int donVoice;
+	private int kaVoice;
+	private bool rightHand;
+	private bool paused;
+	private bool disposed;
+	private double lastHitMs = double.NegativeInfinity;
+	private long positionMs;
+
+	public SettingsDrumPreview() {
+		songDeck = SettingsDrumSongCatalog.CreateDefaultDeck();
+		chartPath = songDeck?.Current.ChartPath ?? Path.Combine(OpenTaiko.strEXEFolder, "Songs", "05 OpenTaiko Chapter V", "180 - Katharsis Remix", "Katharsis.tja");
+		songTitle = songDeck?.Current.Title ?? "Katharsis (9C + Makotora Remix)";
+		donPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "dong.wav"));
+		kaPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "ka.wav"));
+		createSound = (path, group) => new SettingsPreviewSound(OpenTaiko.SoundManager.tCreateSound(path, group)
+			?? throw new InvalidOperationException("Could not load sound: " + path));
+		PrepareSelectedChart();
+		PrepareSongStream();
+	}
+
+	internal SettingsDrumPreview(string chartPath, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound) {
+		this.chartPath = chartPath;
+		this.songTitle = Path.GetFileNameWithoutExtension(chartPath);
+		this.donPath = donPath;
+		this.kaPath = kaPath;
+		this.createSound = createSound;
+		PrepareSelectedChart();
+		PrepareSongStream();
+	}
+
+	internal SettingsDrumPreview(SettingsDrumSongDeck songDeck, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound) {
+		this.songDeck = songDeck;
+		chartPath = songDeck.Current.ChartPath;
+		songTitle = songDeck.Current.Title;
+		this.donPath = donPath;
+		this.kaPath = kaPath;
+		this.createSound = createSound;
+		PrepareSelectedChart();
+		PrepareSongStream();
+	}
+
+	public bool IsPlaying { get; private set; }
+	public bool IsPaused => paused;
+	public string[] SongChoices => songDeck?.ChoiceLabels ?? [];
+	public int SelectedSongIndex => songDeck?.CurrentIndex ?? 0;
+	public int SongChoiceCount => songDeck?.ChoiceLabels.Length ?? 0;
+	public string Status { get; private set; } = "Stopped";
+	public string SongDetails { get; private set; } = "";
+	public string Hit { get; private set; } = "";
+	public double HitAgeMs => double.IsNegativeInfinity(lastHitMs) ? -1 : Math.Max(0, positionMs - lastHitMs);
+	public long DurationMs { get; private set; }
+	public long ElapsedMs => Math.Clamp(positionMs, 0, DurationMs);
+	public long RemainingMs => Math.Max(0, DurationMs - ElapsedMs);
+	public double Progress => DurationMs > 0 ? (double)ElapsedMs / DurationMs : 0;
+	public float[] RhythmProfile { get; private set; } = [];
+	public double RhythmProgress {
+		get {
+			long span = DurationMs > 0 ? DurationMs : rhythmSpanMs;
+			return span > 0 ? Math.Clamp((double)ElapsedMs / span, 0, 1) : 0;
+		}
+	}
+
+	internal void SetUnavailable(string message) {
+		Stop();
+		Status = "Preview unavailable: " + message;
+	}
+
+	internal static float[] CreateRhythmProfile(IReadOnlyList<SettingsDrumCue> cues, long durationMs, int binCount = 48) {
+		if (durationMs <= 0 || binCount <= 0) return [];
+		var counts = new int[binCount];
+		foreach (SettingsDrumCue cue in cues) {
+			if (cue.TimeMs < 0) continue;
+			int bin = Math.Clamp((int)(cue.TimeMs / durationMs * binCount), 0, binCount - 1);
+			counts[bin]++;
+		}
+		int busiestBin = counts.Max();
+		return busiestBin == 0 ? new float[binCount] : counts.Select(count => (float)count / busiestBin).ToArray();
+	}
+
+	private bool PrepareSelectedChart() {
+		try {
+			SettingsDrumChart chart = SettingsDrumChart.Load(chartPath);
+			if (chart.Cues.Length == 0) throw new InvalidDataException("Chart has no playable cues.");
+			cues = chart.Cues;
+			chartAudioPath = chart.AudioPath;
+			rhythmSpanMs = Math.Max(1, (long)Math.Ceiling(cues[^1].TimeMs));
+			SongDetails = $"{songTitle} - {chart.Difficulty} {chart.Level}";
+			RhythmProfile = CreateRhythmProfile(cues, rhythmSpanMs);
+			chartPrepared = true;
+			Status = "Ready";
+			return true;
+		} catch (Exception exception) {
+			chartPrepared = false;
+			cues = [];
+			RhythmProfile = [];
+			SongDetails = $"{songTitle} - Oni";
+			Status = "Preview unavailable: " + exception.Message;
+			return false;
+		}
+	}
+
+	private bool PrepareSongStream() {
+		if (!chartPrepared) return false;
+		if (song != null && DurationMs > 0) return true;
+		try {
+			if (!File.Exists(chartAudioPath)) throw new FileNotFoundException("Chart audio is missing.", chartAudioPath);
+			song = createSound(chartAudioPath, ESoundGroup.SongPlayback);
+			DurationMs = song.DurationMs;
+			if (DurationMs <= 0) throw new InvalidDataException("Song duration is unavailable.");
+			RhythmProfile = CreateRhythmProfile(cues, DurationMs);
+			Status = "Ready";
+			return true;
+		} catch (Exception exception) {
+			try { song?.Dispose(); } catch { }
+			song = null;
+			DurationMs = 0;
+			Status = "Preview unavailable: " + exception.Message;
+			return false;
+		}
+	}
+
+	public bool Start() {
+		if (disposed) { Status = "Disposed"; return false; }
+		if (IsPlaying) return true;
+		if (!chartPrepared && !PrepareSelectedChart()) return false;
+		try {
+			if (!File.Exists(donPath)) throw new FileNotFoundException("Don sound is missing.", donPath);
+			if (!File.Exists(kaPath)) throw new FileNotFoundException("Ka sound is missing.", kaPath);
+			if (!File.Exists(chartAudioPath)) throw new FileNotFoundException("Chart audio is missing.", chartAudioPath);
+			if (!PrepareSongStream() || song == null) throw new InvalidOperationException(Status);
+			for (int index = 0; index < VoicesPerHit; index++) {
+				dons[index] = createSound(donPath, ESoundGroup.SoundEffect);
+				kas[index] = createSound(kaPath, ESoundGroup.SoundEffect);
+			}
+			song.Play();
+			songStarted = true;
+			IsPlaying = true;
+			Status = "Playing";
+			return true;
+		} catch (Exception exception) {
+			ReleaseSounds(clearChart: false, releaseSong: true);
+			Status = "Preview unavailable: " + exception.Message;
+			return false;
+		}
+	}
+
+	public bool SelectSong(int index) {
+		if (disposed) { Status = "Disposed"; return false; }
+		if (songDeck == null) { Status = "Song selection is unavailable."; return false; }
+		int selectedIndex = Math.Clamp(index, 0, songDeck.ChoiceLabels.Length - 1);
+		if (selectedIndex == songDeck.CurrentIndex) return true;
+		bool wasPlaying = IsPlaying;
+		bool wasPaused = paused;
+		ReleaseSounds(clearChart: true, releaseSong: true);
+		SettingsDrumSong selected = songDeck.Select(selectedIndex);
+		chartPath = selected.ChartPath;
+		songTitle = selected.Title;
+		if (!PrepareSelectedChart()) return false;
+		PrepareSongStream();
+		if (wasPlaying) return Start();
+		paused = wasPaused;
+		Status = wasPaused ? "Paused" : "Ready";
+		return true;
+	}
+
+	public void Pause() {
+		if (!IsPlaying || song == null) return;
+		try {
+			positionMs = Math.Max(0, song.PositionMs);
+			song.Pause();
+			foreach (ISettingsPreviewSound? sound in dons) sound?.Stop();
+			foreach (ISettingsPreviewSound? sound in kas) sound?.Stop();
+			IsPlaying = false;
+			paused = true;
+			Status = "Paused";
+		} catch (Exception exception) { Fail(exception); }
+	}
+
+	public bool Resume() {
+		if (disposed) { Status = "Disposed"; return false; }
+		if (IsPlaying) return true;
+		if (!paused) { Status = "Preview is not paused"; return false; }
+		if (song == null || !songStarted) return Start();
+		try {
+			song.Resume();
+			paused = false;
+			IsPlaying = true;
+			Status = "Playing";
+			return true;
+		} catch (Exception exception) { Fail(exception); return false; }
+	}
+
+	public void Update() {
+		if (!IsPlaying || song == null) return;
+		try {
+			if (song.Finished) {
+				song.Play();
+				nextCue = 0;
+				positionMs = 0;
+				lastHitMs = double.NegativeInfinity;
+				Hit = "";
+			}
+			long current = song.PositionMs;
+			if (current < 0) throw new InvalidOperationException("Song playback position is unavailable.");
+			positionMs = current;
+			while (nextCue < cues.Length && cues[nextCue].TimeMs <= current) {
+				SettingsDrumCue cue = cues[nextCue++];
+				if (current - cue.TimeMs > MaxCueLatenessMs) continue;
+				ISettingsPreviewSound sound = cue.IsKa ? kas[kaVoice++ % VoicesPerHit]! : dons[donVoice++ % VoicesPerHit]!;
+				sound.Play();
+				Hit = cue.IsKa ? (rightHand ? "KaRight" : "KaLeft") : (rightHand ? "DonRight" : "DonLeft");
+				rightHand = !rightHand;
+				lastHitMs = cue.TimeMs;
+			}
+		} catch (Exception exception) { Fail(exception); }
+	}
+
+	public void Stop() {
+		ReleaseSounds(clearChart: false, releaseSong: true);
+		Status = disposed ? "Disposed" : chartPrepared ? "Ready" : "Stopped";
+	}
+
+	public void Dispose() {
+		if (disposed) return;
+		disposed = true;
+		ReleaseSounds(clearChart: true, releaseSong: true);
+		Status = "Disposed";
+	}
+
+	private void Fail(Exception exception) {
+		ReleaseSounds(clearChart: false, releaseSong: true);
+		Status = "Preview unavailable: " + exception.Message;
+	}
+
+	private void ReleaseSounds(bool clearChart, bool releaseSong) {
+		IsPlaying = false;
+		paused = false;
+		songStarted = false;
+		try { song?.Stop(); } catch { }
+		if (releaseSong) {
+			try { song?.Dispose(); } catch { }
+			song = null;
+			if (clearChart) DurationMs = 0;
+		}
+		for (int index = 0; index < VoicesPerHit; index++) {
+			try { dons[index]?.Dispose(); } catch { }
+			try { kas[index]?.Dispose(); } catch { }
+			dons[index] = null;
+			kas[index] = null;
+		}
+		nextCue = donVoice = kaVoice = 0;
+		rightHand = false;
+		positionMs = 0;
+		lastHitMs = double.NegativeInfinity;
+		Hit = "";
+		if (clearChart) {
+			cues = [];
+			chartAudioPath = "";
+			rhythmSpanMs = 0;
+			chartPrepared = false;
+			RhythmProfile = [];
+			SongDetails = "";
+		}
+	}
+}

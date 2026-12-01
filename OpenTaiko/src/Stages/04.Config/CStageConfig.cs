@@ -36,11 +36,7 @@ internal class CStageConfig : CStage {
 			// snapshot the entry values whose heavy apply is deferred to exit (skin / render scale / sound device)
 			_skinOrg = OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true);
 			_renderOrg = OpenTaiko.ConfigIni.fRenderScale;
-			_soundTypeOrg = OpenTaiko.ConfigIni.nSoundDeviceType;
-			_bassBufOrg = OpenTaiko.ConfigIni.nBassBufferSizeMs;
-			_wasapiBufOrg = OpenTaiko.ConfigIni.nWASAPIBufferSizeMs;
-			_asioOrg = OpenTaiko.ConfigIni.nASIODevice;
-			_osTimerOrg = OpenTaiko.ConfigIni.bUseOSTimer;
+			CaptureAudioSettingsSnapshot();
 
 			RebuildModel();
 			UI?.Activate(_model!);   // hand the schema to the Lua config_ui ROActivity (it draws its own calm gradient bg)
@@ -58,19 +54,83 @@ internal class CStageConfig : CStage {
 	private float _renderOrg;
 	private int _soundTypeOrg, _bassBufOrg, _wasapiBufOrg, _asioOrg;
 	private bool _osTimerOrg;
+	private SettingsDrumPreview? _drumPreview;
+	private bool _resumeConfigMusic;
 
 	private void RebuildModel() {
+		_drumPreview ??= new SettingsDrumPreview();
 		if (_hooks == null) {
 			_hooks = new CConfigOptionBuilder.Hooks {
 				// any other settings or texts changed → rebuild model + push reload to Lua
 				Refresh = () => { _model = CConfigOptionBuilder.Build(_hooks!); UI?.Call("reload", _model); },
+				ToggleDrumPreview = ToggleDrumPreview,
+				SelectDrumPreviewSong = SelectDrumPreviewSong,
 				Calibration = (onDone) => actCalibrationMode.Start(onDone),
 				ReloadSongs = () => tReloadSongs(false),
 				HardReloadSongs = () => tReloadSongs(true),
 				ImportScore = () => { try { new System.Threading.Thread(CScoreIni_Importer.ImportScoreInisToSavesDb3).Start(); } catch (Exception e) { Trace.TraceError(e.ToString()); } },
 			};
 		}
+		_hooks.DrumPreview = _drumPreview;
 		_model = CConfigOptionBuilder.Build(_hooks);
+	}
+
+	private void CaptureAudioSettingsSnapshot() {
+		var cfg = OpenTaiko.ConfigIni;
+		_soundTypeOrg = cfg.nSoundDeviceType;
+		_bassBufOrg = cfg.nBassBufferSizeMs;
+		_wasapiBufOrg = cfg.nWASAPIBufferSizeMs;
+		_asioOrg = cfg.nASIODevice;
+		_osTimerOrg = cfg.bUseOSTimer;
+	}
+
+	private void ApplyAudioSettingsForPreview() {
+		if (!tSoundDeviceChanged()) return;
+		tApplySoundDeviceIfChanged();
+		CaptureAudioSettingsSnapshot();
+	}
+
+	private void StopDrumPreview() {
+		_drumPreview?.Stop();
+		if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
+		_resumeConfigMusic = false;
+	}
+
+	private void ToggleDrumPreview() {
+		if (_drumPreview == null) return;
+		if (_drumPreview.IsPlaying) {
+			_drumPreview.Pause();
+			if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
+			_resumeConfigMusic = false;
+			return;
+		}
+
+		_resumeConfigMusic = OpenTaiko.Skin.bgmConfigScreen.bIsPlaying;
+		if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tPause();
+		try {
+			ApplyAudioSettingsForPreview();
+			bool started = _drumPreview.IsPaused ? _drumPreview.Resume() : _drumPreview.Start();
+			if (!started && _resumeConfigMusic) {
+				OpenTaiko.Skin.bgmConfigScreen.tResume();
+				_resumeConfigMusic = false;
+			}
+		} catch (Exception exception) {
+			_drumPreview.SetUnavailable(exception.Message);
+			if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
+			_resumeConfigMusic = false;
+		}
+	}
+
+	private void SelectDrumPreviewSong(int index) {
+		if (_drumPreview == null) return;
+		try {
+			ApplyAudioSettingsForPreview();
+			_drumPreview.SelectSong(index);
+		} catch (Exception exception) {
+			_drumPreview.SetUnavailable(exception.Message);
+			if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
+			_resumeConfigMusic = false;
+		}
 	}
 
 	private void tReloadSongs(bool hard) {
@@ -118,6 +178,9 @@ internal class CStageConfig : CStage {
 		Trace.TraceInformation("コンフィグステージを非活性化します。");
 		Trace.Indent();
 		try {
+			_drumPreview?.Dispose();
+			_drumPreview = null;
+			_resumeConfigMusic = false;
 			OpenTaiko.Skin.bgmConfigScreen.tStop();
 
 			UI?.Deactivate();
@@ -173,7 +236,12 @@ internal class CStageConfig : CStage {
 			actCalibrationMode.Update();
 			actCalibrationMode.Draw();
 		} else {
-			if (!OpenTaiko.Skin.bgmConfigScreen.bIsPlaying)
+			_drumPreview?.Update();
+			if (_resumeConfigMusic && _drumPreview?.IsPlaying == false && !_drumPreview.IsPaused) {
+				OpenTaiko.Skin.bgmConfigScreen.tResume();
+				_resumeConfigMusic = false;
+			}
+			if (_drumPreview?.IsPlaying != true && !OpenTaiko.Skin.bgmConfigScreen.bIsPlaying)
 				OpenTaiko.Skin.bgmConfigScreen.tPlay();
 
 			if (base.ePhaseID == CStage.EPhase.Common_NORMAL && !_leaving) {

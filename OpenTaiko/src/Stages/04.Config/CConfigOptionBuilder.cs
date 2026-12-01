@@ -48,6 +48,9 @@ public static class CConfigOptionBuilder {
 
 	public sealed class Hooks {
 		public Action Refresh = () => { }; // any other settings or texts changed → rebuild model + push reload to Lua
+		internal SettingsDrumPreview? DrumPreview;
+		internal Action ToggleDrumPreview = () => { };
+		internal Action<int> SelectDrumPreviewSong = _ => { };
 		public Action<Action?> Calibration = onDone => { }; // launch the C# calibration tap-test
 		public Action ReloadSongs = () => { };
 		public Action HardReloadSongs = () => { };
@@ -60,6 +63,7 @@ public static class CConfigOptionBuilder {
 	public static CLuaConfigModel Build(Hooks hooks) {
 		var m = new CLuaConfigModel {
 			Keys = new CLuaKeyConfigService(),
+			DrumPreview = hooks.DrumPreview,
 			Categories = new List<string> { "System", "Game", "Theme" },
 			CategoryLabels = new List<string> { L("SETTINGS_SYSTEM"), L("SETTINGS_GAME"), L("SETTINGS_THEME") },
 			CategoryDescs = new List<string> { L("SETTINGS_SYSTEM_DESC"), L("SETTINGS_GAME_DESC"), L("SETTINGS_THEME_DESC") },
@@ -189,6 +193,19 @@ public static class CConfigOptionBuilder {
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
 			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
+		string[] previewSongs = hooks.DrumPreview?.SongChoices ?? [];
+		if (previewSongs.Length > 0) {
+			var songChoice = CLuaConfigOption.Choice_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_AUDIO_TEST_SONG", "Taiko test song"),
+				L("SETTINGS_SYSTEM_AUDIO_TEST_SONG_DESC", "Choose a bundled Oni 9+ chart. The selected title and difficulty appear in the preview pane."),
+				previewSongs, hooks.DrumPreview!.SelectedSongIndex, hooks.SelectDrumPreviewSong);
+			songChoice.IsDrumSongChoice = true;
+			O.Add(songChoice);
+		}
+		var drumPreview = CLuaConfigOption.Action_(SYS, secAudio, L("SETTINGS_SYSTEM_AUDIO_TEST", "Test audio output"),
+			L("SETTINGS_SYSTEM_AUDIO_TEST_DESC", "Play the selected Taiko chart through the active audio device."), hooks.ToggleDrumPreview);
+		drumPreview.IsDrumPreview = true;
+		O.Add(drumPreview);
 
 		// Volume
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),

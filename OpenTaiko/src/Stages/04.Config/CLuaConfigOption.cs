@@ -17,6 +17,8 @@ public sealed class CLuaConfigOption {
 	public string Kind { get; init; } = "Toggle";        // "Toggle" | "Int" | "Choice" | "Action" | "KeyConfig" | "Key"
 	public string Name { get; init; } = "";              // localized label
 	public string Desc { get; init; } = "";              // localized description / help text
+	public bool IsDrumPreview { get; set; }
+	public bool IsDrumSongChoice { get; set; }
 
 	// --- value state (read by Lua; mutated only through the methods below) ---
 	public bool On { get; private set; }                 // Toggle
