@@ -9,8 +9,7 @@ internal enum SettingsDrumCueKind { Don, Ka, Clap, KaDon, Bomb, Roll }
 internal static class SettingsDrumCueKindMap {
 	internal static SettingsDrumCueKind? ForChannel(int channel) => channel switch {
 		0x11 or 0x13 or 0x1A => SettingsDrumCueKind.Don,
-		0x12 => SettingsDrumCueKind.Ka,
-		0x14 or 0x1B => SettingsDrumCueKind.Clap,
+		0x12 or 0x14 or 0x1B => SettingsDrumCueKind.Ka,
 		0x101 => SettingsDrumCueKind.KaDon,
 		0x1C => SettingsDrumCueKind.Bomb,
 		0x15 or 0x16 or 0x17 or 0x19 or 0x1D or 0x20 or 0x21 => SettingsDrumCueKind.Roll,
@@ -215,7 +214,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 			return span > 0 ? Math.Clamp((double)ElapsedMs / span, 0, 1) : 0;
 		}
 	}
-	public bool IsKongaPreview => cues.Any(cue => cue.Kind is SettingsDrumCueKind.Clap or SettingsDrumCueKind.KaDon);
+	public bool IsKongaPreview => false;
 
 	internal void SetUnavailable(string message) {
 		Stop();

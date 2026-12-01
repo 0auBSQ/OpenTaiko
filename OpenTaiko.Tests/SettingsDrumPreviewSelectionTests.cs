@@ -72,8 +72,8 @@ namespace OpenTaikoTests {
 		public void SpecialDrumChannelsHaveDistinctCueKinds() {
 			Assert.Equal(SettingsDrumCueKind.Don, SettingsDrumCueKindMap.ForChannel(0x11));
 			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x12));
-			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x14));
-			Assert.Equal(SettingsDrumCueKind.Clap, SettingsDrumCueKindMap.ForChannel(0x1B));
+			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x14));
+			Assert.Equal(SettingsDrumCueKind.Ka, SettingsDrumCueKindMap.ForChannel(0x1B));
 			Assert.Equal(SettingsDrumCueKind.KaDon, SettingsDrumCueKindMap.ForChannel(0x101));
 			Assert.Equal(SettingsDrumCueKind.Bomb, SettingsDrumCueKindMap.ForChannel(0x1C));
 		}
