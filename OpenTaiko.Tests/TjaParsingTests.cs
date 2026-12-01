@@ -38,6 +38,22 @@ namespace OpenTaikoTests {
 	public class TjaParsingTests : IClassFixture<TjaFixture> {
 		public TjaParsingTests(TjaFixture _) { }
 
+		[Fact]
+		public void LyricDirectivesWithBlankTextParseWithoutRenderer() {
+			string dir = Path.Combine(Path.GetTempPath(), "ot_tja_lyric_" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(dir);
+			try {
+				string chart = Path.Combine(dir, "blank-lyric.tja");
+				File.WriteAllText(chart, "TITLE:Blank lyric\nBPM:120\nCOURSE:Oni\nLEVEL:9\n#START\n#LYRIC first line\n1020,\n#LYRIC\n5008,\n#LYRIC second line\n1122,\n#END\n");
+				var tja = new CTja();
+				tja.Activate();
+				tja.tInput(chart, Difficulty.Oni, 0, true, 0);
+				Assert.NotNull(tja.listChip);
+			} finally {
+				try { Directory.Delete(dir, true); } catch { }
+			}
+		}
+
 		private static string CasesDir => Path.Combine(AppContext.BaseDirectory, "TjaCases");
 
 		// chip channels (see NotesManager.cs)
