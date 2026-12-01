@@ -35,15 +35,17 @@ public class PipeWireDeviceTests {
 		Assert.Equal(32, config.nPipeWireQuantum);
 	}
 
-	[Fact]
-	public void PipeWireSettingsRoundTrip() {
+	[Theory]
+	[InlineData("alsa_output.test")]
+	[InlineData("pw-bus:pci-0000%3A22%3A00.0-usb-0%3A2.4%3A1.0/analog-stereo")]
+	public void PipeWireSettingsRoundTrip(string target) {
 		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 		var config = new global::OpenTaiko.CConfigIni {
 			bUsePipeWire = true,
 			bPipeWireForceGraphRate = true,
 			nPipeWireSampleRate = 768000,
 			nPipeWireQuantum = 128,
-			sPipeWireTarget = "alsa_output.test",
+			sPipeWireTarget = target,
 		};
 		string filePath = Path.Combine(Path.GetTempPath(), $"opentaiko-pipewire-{Guid.NewGuid():N}.ini");
 		try {
@@ -54,7 +56,7 @@ public class PipeWireDeviceTests {
 			Assert.True(loaded.bPipeWireForceGraphRate);
 			Assert.Equal(768000, loaded.nPipeWireSampleRate);
 			Assert.Equal(128, loaded.nPipeWireQuantum);
-			Assert.Equal("alsa_output.test", loaded.sPipeWireTarget);
+			Assert.Equal(target, loaded.sPipeWireTarget);
 		} finally {
 			File.Delete(filePath);
 		}

@@ -121,7 +121,7 @@ internal class CStageConfig : CStage {
 			OpenTaiko.Skin.PreloadSystemSounds();
 		} else {
 						var device = OperatingSystem.IsLinux() && cfg.bUsePipeWire ? ESoundDeviceType.PipeWire : ESoundDeviceType.Bass;
-			OpenTaiko.SoundManager.tInitialize(device, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer, cfg.nPipeWireSampleRate, cfg.nPipeWireQuantum, cfg.sPipeWireTarget, cfg.bPipeWireForceGraphRate);
+			OpenTaiko.SoundManager.tInitialize(device, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer, cfg.nPipeWireSampleRate, cfg.nPipeWireQuantum, PipeWireCapabilities.ResolvePlaybackTarget(cfg.sPipeWireTarget), cfg.bPipeWireForceGraphRate);
 			OpenTaiko.app.ShowWindowTitle();
 		}
 	}

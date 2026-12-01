@@ -183,13 +183,13 @@ public static class CConfigOptionBuilder {
 			var capabilities = PipeWireCapabilities.Query(cfg.sPipeWireTarget);
 			if (capabilities.Sinks.Length > 0) {
 				var sinks = capabilities.Sinks;
-				int current = Array.FindIndex(sinks, sink => sink.Name == cfg.sPipeWireTarget) + 1;
+				int current = Array.FindIndex(sinks, sink => sink.Name == cfg.sPipeWireTarget || capabilities.SinkTarget(sink) == cfg.sPipeWireTarget) + 1;
 				bool unavailable = !string.IsNullOrEmpty(cfg.sPipeWireTarget) && current == 0;
-				var labels = new[] { "System default" }.Concat(sinks.Select(sink => sink.Description)).ToArray();
+				var labels = new[] { "System default" }.Concat(capabilities.SinkLabels()).ToArray();
 				if (unavailable) { labels = labels.Concat(new[] { "Selected output unavailable" }).ToArray(); current = labels.Length - 1; }
 				O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_PIPEWIREDEVICE", "PipeWire output device"),
 					L("SETTINGS_SYSTEM_PIPEWIREDEVICE_DESC", "Output for OpenTaiko; the system default is unchanged."),
-					labels, current, index => { if (index <= sinks.Length) { cfg.sPipeWireTarget = index == 0 ? "" : sinks[index - 1].Name; hooks.Refresh(); } }));
+					labels, current, index => { if (index <= sinks.Length) { cfg.sPipeWireTarget = index == 0 ? "" : capabilities.SinkTarget(sinks[index - 1]); hooks.Refresh(); } }));
 			}
 			if (capabilities.Rates.Length > 0) {
 				var rates = capabilities.Rates;
