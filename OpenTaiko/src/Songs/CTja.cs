@@ -2380,10 +2380,13 @@ internal class CTja : CActivity {
 			this.listChip.Add(chip);
 		} else if (command == "#LYRIC" && !usingLyricsFile && OpenTaiko.ConfigIni.nPlayerCount < 4) // Do not parse LYRIC tags if a lyric file is already loaded
 		{
-			if (this.bLoadChart)//起動時に重たくなってしまう問題の修正用
-				this.listLyric.Add(this.pfLyricsFont!.DrawText(argumentFull, OpenTaiko.Skin.Game_Lyric_ForeColor, OpenTaiko.Skin.Game_Lyric_BackColor, null, 30));
+			int lyricIndex = -1;
+			if (this.bLoadChart && this.pfLyricsFont != null && OpenTaiko.Skin != null && !string.IsNullOrWhiteSpace(argumentFull)) {
+				this.listLyric.Add(this.pfLyricsFont.DrawText(argumentFull, OpenTaiko.Skin.Game_Lyric_ForeColor, OpenTaiko.Skin.Game_Lyric_BackColor, null, 30));
+				lyricIndex = this.listLyric.Count - 1;
+			}
 
-			var chip = this.NewEventChipAtDefCursor(0xF1, this.listLyric.Count - 1);
+			var chip = this.NewEventChipAtDefCursor(0xF1, lyricIndex);
 			this.listChip.Add(chip);
 			this.bLyrics = true;
 		} else if (command == "#DIRECTION") {
@@ -4179,8 +4182,10 @@ internal class CTja : CActivity {
 
 					for (int listindex = 0; listindex < list.Count; listindex++) {
 						STLYRIC stlrc;
+						if (this.pfLyricsFont == null || OpenTaiko.Skin == null || string.IsNullOrWhiteSpace(line))
+							continue;
 						stlrc.Text = line;
-						stlrc.TextTex = this.pfLyricsFont!.DrawText(line, OpenTaiko.Skin.Game_Lyric_ForeColor, OpenTaiko.Skin.Game_Lyric_BackColor, null, 30);
+						stlrc.TextTex = this.pfLyricsFont.DrawText(line, OpenTaiko.Skin.Game_Lyric_ForeColor, OpenTaiko.Skin.Game_Lyric_BackColor, null, 30);
 						stlrc.Time = list[listindex];
 						stlrc.index = lrclist.Count;
 						lrclist.Add(stlrc);
