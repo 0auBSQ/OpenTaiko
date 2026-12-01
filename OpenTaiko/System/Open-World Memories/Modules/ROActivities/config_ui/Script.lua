@@ -528,7 +528,7 @@ local function drawDrumPreview(x, y, w, h)
             overlayNames = {}
         end
     else
-        if hit:sub(1, 5) == "KaDon" then
+        if hit == "Kadon" then
             overlayNames = { "config_drum_don", "config_drum_ka" }
         elseif hit:sub(1, 2) == "Ka" then
             overlayNames = { "config_drum_ka" }
