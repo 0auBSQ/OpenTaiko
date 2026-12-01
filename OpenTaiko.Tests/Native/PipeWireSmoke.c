@@ -9,7 +9,7 @@
 struct opw_output;
 struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, int (*fill)(void *, void *, uint32_t), void *user);
 int64_t opw_latency_us(const struct opw_output *output);
-void opw_close(struct opw_output *output);
+int opw_close(struct opw_output *output);
 
 struct test_state {
 	pthread_mutex_t mutex;

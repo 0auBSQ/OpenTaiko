@@ -17,6 +17,7 @@ struct opw_output {
 	void *user;
 	uint32_t rate;
 	enum pw_stream_state state;
+	bool loop_started;
 	bool was_streaming;
 	atomic_bool failed;
 	atomic_int_fast64_t latency_us;
@@ -91,16 +92,33 @@ static const struct pw_stream_events stream_events = {
 	.process = on_process,
 };
 
-void opw_close(struct opw_output *output) {
+int opw_close(struct opw_output *output) {
 	if (output == NULL)
-		return;
-	if (output->loop != NULL)
-		pw_thread_loop_stop(output->loop);
-	if (output->stream != NULL)
+		return 1;
+	int disconnected = output->stream == NULL || output->state == PW_STREAM_STATE_UNCONNECTED;
+	if (output->loop != NULL && output->stream != NULL && output->loop_started) {
+		pw_thread_loop_lock(output->loop);
+		pw_stream_disconnect(output->stream);
+		if (output->state != PW_STREAM_STATE_UNCONNECTED) {
+			struct timespec deadline;
+			int result = pw_thread_loop_get_time(output->loop, &deadline, SPA_NSEC_PER_SEC);
+			while (result == 0 && output->state != PW_STREAM_STATE_UNCONNECTED)
+				result = pw_thread_loop_timed_wait_full(output->loop, &deadline);
+		}
+		disconnected = output->state == PW_STREAM_STATE_UNCONNECTED;
 		pw_stream_destroy(output->stream);
+		output->stream = NULL;
+		pw_thread_loop_unlock(output->loop);
+	} else if (output->stream != NULL) {
+		pw_stream_destroy(output->stream);
+		output->stream = NULL;
+	}
+	if (output->loop != NULL && output->loop_started)
+		pw_thread_loop_stop(output->loop);
 	if (output->loop != NULL)
 		pw_thread_loop_destroy(output->loop);
 	free(output);
+	return disconnected;
 }
 
 struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, opw_fill_callback fill, void *user) {
@@ -165,6 +183,7 @@ struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *targ
 		goto fail;
 	if (pw_thread_loop_start(output->loop) < 0)
 		goto fail;
+	output->loop_started = true;
 	pw_thread_loop_lock(output->loop);
 	struct timespec deadline;
 	int result = pw_thread_loop_get_time(output->loop, &deadline, 3 * SPA_NSEC_PER_SEC);

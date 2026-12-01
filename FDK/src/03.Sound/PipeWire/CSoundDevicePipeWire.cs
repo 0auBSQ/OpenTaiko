@@ -100,7 +100,8 @@ internal sealed class CSoundDevicePipeWire : ISoundDevice {
 
 	internal void StopOutput() {
 		IntPtr handle = Interlocked.Exchange(ref outputHandle, IntPtr.Zero);
-		if (handle != IntPtr.Zero) PipeWireNative.Close(handle);
+		if (handle != IntPtr.Zero && PipeWireNative.Close(handle) == 0)
+			System.Diagnostics.Trace.TraceWarning("PipeWire stream disconnect was not acknowledged before timeout.");
 	}
 
 	public void Dispose() {
@@ -135,5 +136,5 @@ internal static class PipeWireNative {
 	internal static extern uint CallbackFrames(IntPtr output);
 
 	[DllImport(Library, EntryPoint = "opw_close", CallingConvention = CallingConvention.Cdecl)]
-	internal static extern void Close(IntPtr output);
+	internal static extern int Close(IntPtr output);
 }

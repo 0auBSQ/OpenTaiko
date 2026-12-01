@@ -9,7 +9,7 @@
 struct opw_output;
 struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *target, int force_graph_rate, int (*fill)(void *, void *, uint32_t), void *user);
 int opw_failed(const struct opw_output *output);
-void opw_close(struct opw_output *output);
+int opw_close(struct opw_output *output);
 
 static int fill_silence(void *user, void *buffer, uint32_t bytes) {
 	(void)user;

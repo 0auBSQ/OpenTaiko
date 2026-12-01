@@ -10,7 +10,7 @@ struct opw_output *opw_open(uint32_t rate, uint32_t quantum, const char *target,
 uint32_t opw_graph_rate(const struct opw_output *output);
 int64_t opw_latency_us(const struct opw_output *output);
 int opw_failed(const struct opw_output *output);
-void opw_close(struct opw_output *output);
+int opw_close(struct opw_output *output);
 
 static int fill_silence(void *user, void *buffer, uint32_t bytes) {
 	(void)user;
@@ -84,7 +84,14 @@ int main(void) {
 	nanosleep(&interval, NULL);
 	if (opw_failed(test)) { fprintf(stderr, "Explicit default sink disconnected.\n"); goto done; }
 	if (!expect_rate("explicit default sink", test, 192000)) goto done;
-	opw_close(test);
+	int disconnected = opw_close(test);
+	test = NULL;
+	if (!disconnected) { fprintf(stderr, "Explicit sink disconnect was not acknowledged.\n"); goto done; }
+	test = opw_open_v2(48000, 128, "isolated-sink-2", 0, fill_silence, NULL);
+	if (test == NULL || !expect_rate("switched output", test, 48000)) goto done;
+	disconnected = opw_close(test);
+	test = NULL;
+	if (!disconnected) { fprintf(stderr, "Switched sink disconnect was not acknowledged.\n"); goto done; }
 	test = opw_open_v2(48000, 128, "missing-test-sink", 0, fill_silence, NULL);
 	if (test != NULL) { fprintf(stderr, "Missing explicit sink unexpectedly opened.\n"); goto done; }
 	success = 1;
