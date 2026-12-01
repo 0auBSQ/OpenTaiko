@@ -556,20 +556,20 @@ local function drawDrumPreview(x, y, w, h)
 end
 
 local function drawDrumIndicators(x, y, w, preview)
-    local indicators = {
-        { "DonLeft", "DON LEFT", { 226, 82, 72 } },
-        { "DonRight", "DON RIGHT", { 226, 82, 72 } },
-        { "KaLeft", "KA LEFT", { 68, 139, 218 } },
-        { "KaRight", "KA RIGHT", { 68, 139, 218 } },
+    local indicators = preview.IsKongaPreview and {
         { "PoLeft", "PO / RED", { 226, 82, 72 } },
         { "PoRight", "PO / RED", { 226, 82, 72 } },
         { "PaLeft", "PA / YELLOW", { 240, 180, 64 } },
         { "PaRight", "PA / YELLOW", { 240, 180, 64 } },
         { "PinkLeft", "PINK", { 224, 112, 176 } },
         { "PinkRight", "PINK", { 224, 112, 176 } },
-        { "ClapLeft", "CLAP LEFT", { 176, 118, 208 } },
         { "ClapLeft", "CLAP", { 176, 118, 208 } },
         { "ClapRight", "CLAP", { 176, 118, 208 } },
+    } or {
+        { "DonLeft", "DON LEFT", { 226, 82, 72 } },
+        { "DonRight", "DON RIGHT", { 226, 82, 72 } },
+        { "KaLeft", "KA LEFT", { 68, 139, 218 } },
+        { "KaRight", "KA RIGHT", { 68, 139, 218 } },
         { "KaDonLeft", "KADON LEFT", { 148, 90, 196 } },
         { "KaDonRight", "KADON RIGHT", { 148, 90, 196 } },
     }
