@@ -85,8 +85,32 @@ namespace OpenTaikoTests {
 			Assert.Equal(SettingsDrumCueKind.Pink, SettingsDrumCueKindMap.ForChannel(0x101, SettingsDrumPreviewMode.Konga));
 		}
 
+		[Fact]
+		public void ChangingDrumModePreservesPlaybackPosition() {
+			using var files = new PreviewFiles("Mode change song");
+			var deck = new SettingsDrumSongDeck([
+				new SettingsDrumSong(files.Chart, "Mode change song", 9)
+			], files.Chart);
+			var sounds = new List<FakeSound>();
+			using var preview = new SettingsDrumPreview(deck, files.Don, files.Ka, (path, group) => {
+				var sound = new FakeSound();
+				sounds.Add(sound);
+				return sound;
+			});
+
+			Assert.True(preview.Start(), preview.Status);
+			FakeSound song = sounds[0];
+			song.PositionMs = 12345;
+			int playCount = song.PlayCount;
+			Assert.True(preview.SelectDrumMode(1));
+			Assert.True(preview.IsPlaying);
+			Assert.Equal(12345, song.PositionMs);
+			Assert.Equal(playCount, song.PlayCount);
+			Assert.True(preview.IsKongaPreview);
+		}
+
 		private sealed class FakeSound : ISettingsPreviewSound {
-			public long PositionMs { get; private set; }
+			public long PositionMs { get; set; }
 			public long DurationMs => 240000;
 			public bool Finished { get; private set; }
 			public bool Disposed { get; private set; }

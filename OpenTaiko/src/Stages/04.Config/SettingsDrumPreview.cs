@@ -346,16 +346,28 @@ public sealed class SettingsDrumPreview : IDisposable {
 		if (disposed) return false;
 		SettingsDrumPreviewMode selected = index == 1 ? SettingsDrumPreviewMode.Konga : SettingsDrumPreviewMode.Taiko;
 		if (drumMode == selected) return true;
-		bool wasPlaying = IsPlaying;
-		bool wasPaused = paused;
-		ReleaseSounds(clearChart: false, releaseSong: true);
+
 		drumMode = selected;
 		drumModeManuallySelected = true;
-		if (!PrepareSelectedChart()) return false;
-		if (wasPlaying) return Start();
-		paused = wasPaused;
-		Status = wasPaused ? "Paused" : "Ready";
-		return true;
+
+		try {
+			SettingsDrumChart chart = SettingsDrumChart.Load(chartPath, drumMode);
+			cues = chart.Cues;
+			rhythmSpanMs = Math.Max(1, (long)Math.Ceiling(cues.Length == 0 ? rhythmSpanMs : cues[^1].TimeMs));
+			RhythmProfile = CreateRhythmProfile(cues, DurationMs > 0 ? DurationMs : rhythmSpanMs);
+
+			long current = song?.PositionMs ?? positionMs;
+			nextCue = Array.FindIndex(cues, cue => cue.TimeMs >= current);
+			if (nextCue < 0) nextCue = cues.Length;
+
+			Status = IsPaused ? "Paused" : IsPlaying ? "Playing" : chartPrepared ? "Ready" : "Stopped";
+			return true;
+		} catch (Exception exception) {
+			drumMode = drumMode == SettingsDrumPreviewMode.Konga ? SettingsDrumPreviewMode.Taiko : SettingsDrumPreviewMode.Konga;
+			drumModeManuallySelected = false;
+			Status = "Preview unavailable: " + exception.Message;
+			return false;
+		}
 	}
 
 	public void Pause() {
