@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using OpenTaiko;
@@ -42,6 +43,45 @@ namespace OpenTaikoTests {
 
 			File.Delete(Path.Combine(dir, "Graphics", "1_Title", "Background.png"));
 			Assert.False(skin.bIsValid(dir));
+		}
+
+		[Theory]
+		[InlineData(null, "unknown")]
+		[InlineData("0.6.0.24", "0.6.0.24")]
+		public void IncompatibleSkinVersionReportsWarning(string? version, string expectedVersion) {
+			var skin = (CSkin)RuntimeHelpers.GetUninitializedObject(typeof(CSkin));
+			Add(Path.Combine("Graphics", "1_Title", "Background.png"));
+			if (version != null) File.WriteAllText(Path.Combine(dir, "SkinConfig.ini"), $"Version={version}\n");
+			using var output = new StringWriter();
+			using var listener = new TextWriterTraceListener(output);
+			Trace.Listeners.Add(listener);
+			try {
+				Assert.False(skin.bIsValid(dir, reportIncompatible: true));
+				listener.Flush();
+				Assert.Contains($"Skin '{Path.GetFileName(dir)}' is incompatible (version {expectedVersion})", output.ToString());
+			} finally {
+				Trace.Listeners.Remove(listener);
+			}
+		}
+
+		[Fact]
+		public void CompatibleOrIncompleteFoldersDoNotReportVersionWarnings() {
+			var skin = (CSkin)RuntimeHelpers.GetUninitializedObject(typeof(CSkin));
+			using var output = new StringWriter();
+			using var listener = new TextWriterTraceListener(output);
+			Trace.Listeners.Add(listener);
+			try {
+				Assert.False(skin.bIsValid(dir, reportIncompatible: true));
+				Add(Path.Combine("Graphics", "1_Title", "Background.png"));
+				Add(Path.Combine("Modules", "Stages", "_boot", "Script.lua"));
+				Add(Path.Combine("Modules", "Stages", "_title", "Script.lua"));
+				File.WriteAllText(Path.Combine(dir, "SkinConfig.ini"), "Version=0.7.0.0\n");
+				Assert.True(skin.bIsValid(dir, reportIncompatible: true));
+				listener.Flush();
+				Assert.DoesNotContain($"Skin '{Path.GetFileName(dir)}' is incompatible", output.ToString());
+			} finally {
+				Trace.Listeners.Remove(listener);
+			}
 		}
 	}
 }

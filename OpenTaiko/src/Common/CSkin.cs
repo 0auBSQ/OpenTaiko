@@ -896,7 +896,7 @@ internal class CSkin : IDisposable {
 		int size = 0;
 		for (int i = 0; i < tempSkinSubfolders.Length; i++) {
 			#region [ 検出したフォルダがスキンフォルダかどうか確認する]
-			if (!bIsValid(tempSkinSubfolders[i]))
+			if (!bIsValid(tempSkinSubfolders[i], reportIncompatible: true))
 				continue;
 			#endregion
 			#region [ スキンフォルダと確認できたものを、strSkinSubfoldersに入れる ]
@@ -1001,20 +1001,26 @@ internal class CSkin : IDisposable {
 	/// </summary>
 	/// <param name="skinPathFullName">妥当性を確認するスキンパス(フルパス)</param>
 	/// <returns>妥当ならtrue</returns>
-	public bool bIsValid(string skinPathFullName) {
+	public bool bIsValid(string skinPathFullName) => bIsValid(skinPathFullName, reportIncompatible: false);
+
+	internal bool bIsValid(string skinPathFullName, bool reportIncompatible) {
 		string filePathTitle;
 		filePathTitle = System.IO.Path.Combine(skinPathFullName, @$"Graphics{System.IO.Path.DirectorySeparatorChar}1_Title{System.IO.Path.DirectorySeparatorChar}Background.png");
 		if (!File.Exists(filePathTitle))
 			return false;
+		Version? version = ReadSkinVersion(skinPathFullName);
+		if (version == null || version < MinimumSkinVersion) {
+			Trace.TraceInformation("Skin ignored, made for an older version ({0}): {1}", version?.ToString() ?? "no version", skinPathFullName);
+			if (reportIncompatible) {
+				string name = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(skinPathFullName));
+				LogNotification.PopWarning($"Skin '{name}' is incompatible (version {version?.ToString() ?? "unknown"}); OpenTaiko requires skin version {MinimumSkinVersion} or newer.");
+			}
+			return false;
+		}
 		// the game enters these two stages at boot, so a skin without them cannot run
 		foreach (string stage in LuaStageWrapper.CoreStages) {
 			if (!File.Exists(System.IO.Path.Combine(skinPathFullName, "Modules", "Stages", stage, "Script.lua")))
 				return false;
-		}
-		Version? version = ReadSkinVersion(skinPathFullName);
-		if (version == null || version < MinimumSkinVersion) {
-			Trace.TraceInformation("Skin ignored, made for an older version ({0}): {1}", version?.ToString() ?? "no version", skinPathFullName);
-			return false;
 		}
 		return true;
 	}
