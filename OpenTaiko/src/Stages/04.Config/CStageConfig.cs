@@ -62,7 +62,7 @@ internal partial class CStageConfig : CStage {
 		if (_hooks == null) {
 			_hooks = new CConfigOptionBuilder.Hooks {
 				// any other settings or texts changed → rebuild model + push reload to Lua
-				Refresh = () => { _model = CConfigOptionBuilder.Build(_hooks!); UI?.Call("reload", _model); },
+				Refresh = () => { StopDrumPreview(); _model = CConfigOptionBuilder.Build(_hooks!); UI?.Call("reload", _model); },
 				ToggleDrumPreview = ToggleDrumPreview,
 				SelectDrumPreviewSong = SelectDrumPreviewSong,
 				SelectDrumPreviewMode = SelectDrumPreviewMode,
