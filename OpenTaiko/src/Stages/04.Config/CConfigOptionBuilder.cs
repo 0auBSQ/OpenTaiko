@@ -48,14 +48,14 @@ public static class CConfigOptionBuilder {
 
 	public sealed class Hooks {
 		public Action Refresh = () => { }; // any other settings or texts changed → rebuild model + push reload to Lua
-		internal SettingsDrumPreview? DrumPreview;
-		internal Action ToggleDrumPreview = () => { };
-		internal Action<int> SelectDrumPreviewSong = _ => { };
-		internal Action<int> SelectDrumPreviewMode = _ => { };
 		public Action<Action?> Calibration = onDone => { }; // launch the C# calibration tap-test
 		public Action ReloadSongs = () => { };
 		public Action HardReloadSongs = () => { };
 		public Action ImportScore = () => { };
+		internal SettingsDrumPreview? DrumPreview;
+		internal Action ToggleDrumPreview = () => { };
+		internal Action<int> SelectDrumPreviewSong = _ => { };
+		internal Action<int> SelectDrumPreviewMode = _ => { };
 	}
 
 	// the sorted skin subfolder list parallel to the skin chooser's choices (so index → folder)

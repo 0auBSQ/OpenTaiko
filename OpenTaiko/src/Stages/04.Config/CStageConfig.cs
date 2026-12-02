@@ -3,7 +3,7 @@ using FDK;
 
 namespace OpenTaiko;
 
-internal class CStageConfig : CStage {
+internal partial class CStageConfig : CStage {
 	// Properties
 
 	public CActCalibrationMode actCalibrationMode;
@@ -85,64 +85,6 @@ internal class CStageConfig : CStage {
 		_osTimerOrg = cfg.bUseOSTimer;
 	}
 
-	private void ApplyAudioSettingsForPreview() {
-		if (!tSoundDeviceChanged()) return;
-		tApplySoundDeviceIfChanged();
-		CaptureAudioSettingsSnapshot();
-	}
-
-	private void StopDrumPreview() {
-		_drumPreview?.Stop();
-		if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
-		_resumeConfigMusic = false;
-	}
-
-	private void ToggleDrumPreview() {
-		if (_drumPreview == null) return;
-		if (_drumPreview.IsPlaying) {
-			_drumPreview.Pause();
-			if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
-			_resumeConfigMusic = false;
-			return;
-		}
-
-		_resumeConfigMusic = OpenTaiko.Skin.bgmConfigScreen.bIsPlaying;
-		if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tPause();
-		try {
-			ApplyAudioSettingsForPreview();
-			bool started = _drumPreview.IsPaused ? _drumPreview.Resume() : _drumPreview.Start();
-			if (!started && _resumeConfigMusic) {
-				OpenTaiko.Skin.bgmConfigScreen.tResume();
-				_resumeConfigMusic = false;
-			}
-		} catch (Exception exception) {
-			_drumPreview.SetUnavailable(exception.Message);
-			if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
-			_resumeConfigMusic = false;
-		}
-	}
-
-	private void SelectDrumPreviewSong(int index) {
-		if (_drumPreview == null) return;
-		try {
-			ApplyAudioSettingsForPreview();
-			_drumPreview.SelectSong(index);
-		} catch (Exception exception) {
-			_drumPreview.SetUnavailable(exception.Message);
-			if (_resumeConfigMusic) OpenTaiko.Skin.bgmConfigScreen.tResume();
-			_resumeConfigMusic = false;
-		}
-	}
-
-	private void SelectDrumPreviewMode(int index) {
-		if (_drumPreview == null) return;
-		try {
-			_drumPreview.SelectDrumMode(index);
-		} catch (Exception exception) {
-			_drumPreview.SetUnavailable(exception.Message);
-		}
-	}
-
 	private void tReloadSongs(bool hard) {
 		if (OpenTaiko.EnumSongs.IsEnumerating) {
 			OpenTaiko.EnumSongs.Abort();
@@ -170,20 +112,20 @@ internal class CStageConfig : CStage {
 	private void tApplySoundDeviceIfChanged() {
 		if (!tSoundDeviceChanged()) return;
 		var cfg = OpenTaiko.ConfigIni;
+		lock (HitSoundOnArrival.Gate) {
 		if (OperatingSystem.IsWindows()) {
 			ESoundDeviceType t = cfg.nSoundDeviceType switch {
 				0 => ESoundDeviceType.Bass, 1 => ESoundDeviceType.ASIO,
 				2 => ESoundDeviceType.ExclusiveWASAPI, 3 => ESoundDeviceType.SharedWASAPI, _ => ESoundDeviceType.Unknown,
 			};
-			lock (HitSoundOnArrival.Gate)
-				OpenTaiko.SoundManager.tInitialize(t, cfg.nBassBufferSizeMs, cfg.nWASAPIBufferSizeMs, 0, cfg.nASIODevice, cfg.bUseOSTimer);
+			OpenTaiko.SoundManager.tInitialize(t, cfg.nBassBufferSizeMs, cfg.nWASAPIBufferSizeMs, 0, cfg.nASIODevice, cfg.bUseOSTimer);
 			OpenTaiko.app.ShowWindowTitle();
 			OpenTaiko.Skin.ReloadSystemSounds();
 			OpenTaiko.Skin.PreloadSystemSounds();
 		} else {
-			lock (HitSoundOnArrival.Gate)
-				OpenTaiko.SoundManager.tInitialize(ESoundDeviceType.Bass, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer);
+			OpenTaiko.SoundManager.tInitialize(ESoundDeviceType.Bass, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer);
 			OpenTaiko.app.ShowWindowTitle();
+		}
 		}
 	}
 	public override void DeActivate() {
