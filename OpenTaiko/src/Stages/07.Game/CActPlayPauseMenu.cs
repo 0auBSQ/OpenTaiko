@@ -12,18 +12,30 @@ internal class CActPlayPauseMenu : CActivity {
 	private static readonly (string Name, string Path)[] VoicePreviewSlots = {
 		(CCharacter.VOICE_MENU_SONGSELECT, "Sounds/Menu/SongSelect.ogg"),
 		(CCharacter.VOICE_MENU_SONGDECIDE, "Sounds/Menu/SongDecide.ogg"),
+		(CCharacter.VOICE_MENU_SONGDECIDE_AI, "Sounds/Menu/SongDecide_AI.ogg"),
 		(CCharacter.VOICE_MENU_DIFFSELECT, "Sounds/Menu/DiffSelect.ogg"),
+		(CCharacter.VOICE_MENU_DANSELECTSTART, "Sounds/Menu/DanSelectStart.ogg"),
+		(CCharacter.VOICE_MENU_DANSELECTPROMPT, "Sounds/Menu/DanSelectPrompt.ogg"),
+		(CCharacter.VOICE_MENU_DANSELECTCONFIRM, "Sounds/Menu/DanSelectConfirm.ogg"),
 		(CCharacter.VOICE_END_CLEAR, "Sounds/Clear/Clear.ogg"),
 		(CCharacter.VOICE_END_FAILED, "Sounds/Clear/Failed.ogg"),
 		(CCharacter.VOICE_END_FULLCOMBO, "Sounds/Clear/FullCombo.ogg"),
 		(CCharacter.VOICE_END_ALLPERFECT, "Sounds/Clear/AllPerfect.ogg"),
+		(CCharacter.VOICE_END_AIBATTLE_WIN, "Sounds/Clear/AIBattle_Win.ogg"),
+		(CCharacter.VOICE_END_AIBATTLE_LOSE, "Sounds/Clear/AIBattle_Lose.ogg"),
+		(CCharacter.VOICE_TITLE_SANKA, "Sounds/Title/Sanka.ogg"),
+		(CCharacter.VOICE_TOWER_MISS, "Sounds/Tower/Miss.ogg"),
 		(CCharacter.VOICE_RESULT_BESTSCORE, "Sounds/Result/BestScore.ogg"),
+		(CCharacter.VOICE_RESULT_CLEARFAILED, "Sounds/Result/ClearFailed.ogg"),
 		(CCharacter.VOICE_RESULT_CLEARSUCCESS, "Sounds/Result/ClearSuccess.ogg"),
-		(CCharacter.VOICE_RESULT_CLEARFAILED, "Sounds/Result/ClearFailed.ogg")
+		(CCharacter.VOICE_RESULT_DANFAILED, "Sounds/Result/DanFailed.ogg"),
+		(CCharacter.VOICE_RESULT_DANREDPASS, "Sounds/Result/DanRedPass.ogg"),
+		(CCharacter.VOICE_RESULT_DANGOLDPASS, "Sounds/Result/DanGoldPass.ogg")
 	};
 	private List<EOrder> menuActions = new();
 	private CCharacter? voicePreviewCharacter;
 	private string? voicePreviewName;
+	private CSound? numberedVoicePreviewSound;
 
 	private bool bRetrySelected;
 	private Stopwatch sw = new();
@@ -114,29 +126,48 @@ internal class CActPlayPauseMenu : CActivity {
 						break;
 					}
 				}
-				LogNotification.PopInfo("No voice sample found for the selected character or puchichara. Character voice slots are under Global/Characters/<folder>/Sounds; puchichara greetings use Global/PuchiChara/<folder>/Welcome.ogg.");
+				LogNotification.PopInfo("No voice sample found for the selected character or puchichara. See the character's Sounds/CharacterVoicesGoHere.txt; puchichara greetings use Welcome.ogg.");
 				break;
 		}
 	}
 
 	private bool TryPlayCharacterVoicePreview() {
+		ReleaseCharacterVoicePreview();
 		var character = CCharacter.GetCharacter(0);
 		foreach (var (name, relativePath) in VoicePreviewSlots) {
-			if (!File.Exists(Path.Combine(character.info._path, relativePath))) continue;
+			var voicePath = OpenTaiko.ResolveAssetPath(Path.Combine(character.info._path, relativePath));
+			if (!File.Exists(voicePath)) continue;
 
-			if (!ReferenceEquals(this.voicePreviewCharacter, character) || this.voicePreviewName != name) {
-				ReleaseCharacterVoicePreview();
-				character.LoadVoice(name);
-				this.voicePreviewCharacter = character;
-				this.voicePreviewName = name;
-			}
+			character.LoadVoice(name);
+			this.voicePreviewCharacter = character;
+			this.voicePreviewName = name;
 			character.PlayVoice(name);
+			return true;
+		}
+		return TryPlayNumberedVoice(character, "Combo") || TryPlayNumberedVoice(character, "Tower_Combo");
+	}
+
+	private bool TryPlayNumberedVoice(CCharacter character, string voiceFolder) {
+		var voiceDirectory = OpenTaiko.ResolveAssetPath(Path.Combine(character.info._path, "Sounds", voiceFolder));
+		if (!Directory.Exists(voiceDirectory)) return false;
+
+		foreach (var voicePath in Directory.GetFiles(voiceDirectory).OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)) {
+			if (!int.TryParse(Path.GetFileNameWithoutExtension(voicePath), out _)) continue;
+			var sound = OpenTaiko.SoundManager.tCreateSound(voicePath, ESoundGroup.Voice);
+			if (sound == null) continue;
+
+			OpenTaiko.SoundManager.AddMixer(sound);
+			this.numberedVoicePreviewSound = sound;
+			sound.PlayStart();
 			return true;
 		}
 		return false;
 	}
 
 	private void ReleaseCharacterVoicePreview() {
+		if (this.numberedVoicePreviewSound != null)
+			OpenTaiko.SoundManager.tDisposeSound(this.numberedVoicePreviewSound);
+		this.numberedVoicePreviewSound = null;
 		if (this.voicePreviewCharacter != null && this.voicePreviewName != null)
 			this.voicePreviewCharacter.DisposeVoice(this.voicePreviewName);
 		this.voicePreviewCharacter = null;
@@ -217,6 +248,8 @@ internal class CActPlayPauseMenu : CActivity {
 
 	public int Update() {
 		OpenTaiko.PopupMenuManager.Update();
+		if (this.numberedVoicePreviewSound?.IsFinishedPlaying == true)
+			ReleaseCharacterVoicePreview();
 		return 0;
 	}
 
