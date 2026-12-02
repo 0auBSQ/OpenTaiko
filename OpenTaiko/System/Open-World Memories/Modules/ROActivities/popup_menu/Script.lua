@@ -63,7 +63,8 @@ function activate(title, itemsJoined, size,
         local name, value = item:match("^(.-)\t(.*)$")
         if name == nil then name = item end
         local itemIndex = #itemTexs + 1
-        itemTexs[itemIndex] = font:GetText(name)
+        local maxNameWidth = value and valueX > nameX and math.max(1, valueX - nameX - 16) or 99999
+        itemTexs[itemIndex] = font:GetText(name, false, maxNameWidth)
         valueTexs[itemIndex] = value and font:GetText(value) or nil
     end
 end

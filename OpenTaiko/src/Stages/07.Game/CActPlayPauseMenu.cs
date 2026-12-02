@@ -89,7 +89,18 @@ internal class CActPlayPauseMenu : CActivity {
 				OpenTaiko.Skin.bgmTitleIn.tPlay();
 				break;
 			case EAudioGroup.Voice:
-				OpenTaiko.Skin.soundGameEndSound.tPlay();
+				var puchicharas = OpenTaiko.Tx.Puchichara;
+				var puchicharaIndex = PuchiChara.tGetPuchiCharaIndexByName(0);
+				if (puchicharaIndex < 0 || puchicharaIndex >= puchicharas.Length) {
+					LogNotification.PopInfo("No puchichara voice is assigned for preview.");
+					break;
+				}
+				var puchichara = puchicharas[puchicharaIndex];
+				if (!File.Exists(Path.Combine(puchichara._path, "Welcome.ogg"))) {
+					LogNotification.PopInfo("The selected puchichara has no voice clip. Add Welcome.ogg to its folder to preview voice volume.");
+					break;
+				}
+				puchichara.welcome.tPlay();
 				break;
 		}
 	}
