@@ -9,7 +9,21 @@ namespace OpenTaiko;
 internal class CActPlayPauseMenu : CActivity {
 	private enum EOrder { Continue, AudioSettings, ScrollSpeed, Redoing, Return }
 	private enum EAudioGroup { Master, SongPlayback, Voice, SoundEffect }
+	private static readonly (string Name, string Path)[] VoicePreviewSlots = {
+		(CCharacter.VOICE_MENU_SONGSELECT, "Sounds/Menu/SongSelect.ogg"),
+		(CCharacter.VOICE_MENU_SONGDECIDE, "Sounds/Menu/SongDecide.ogg"),
+		(CCharacter.VOICE_MENU_DIFFSELECT, "Sounds/Menu/DiffSelect.ogg"),
+		(CCharacter.VOICE_END_CLEAR, "Sounds/Clear/Clear.ogg"),
+		(CCharacter.VOICE_END_FAILED, "Sounds/Clear/Failed.ogg"),
+		(CCharacter.VOICE_END_FULLCOMBO, "Sounds/Clear/FullCombo.ogg"),
+		(CCharacter.VOICE_END_ALLPERFECT, "Sounds/Clear/AllPerfect.ogg"),
+		(CCharacter.VOICE_RESULT_BESTSCORE, "Sounds/Result/BestScore.ogg"),
+		(CCharacter.VOICE_RESULT_CLEARSUCCESS, "Sounds/Result/ClearSuccess.ogg"),
+		(CCharacter.VOICE_RESULT_CLEARFAILED, "Sounds/Result/ClearFailed.ogg")
+	};
 	private List<EOrder> menuActions = new();
+	private CCharacter? voicePreviewCharacter;
+	private string? voicePreviewName;
 
 	private bool bRetrySelected;
 	private Stopwatch sw = new();
@@ -35,6 +49,7 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	private void ResumeFromPauseMenu() {
+		ReleaseCharacterVoicePreview();
 		OpenTaiko.stageGameScreen.Resume();
 		OpenTaiko.PopupMenuManager.Close();
 	}
@@ -89,20 +104,43 @@ internal class CActPlayPauseMenu : CActivity {
 				OpenTaiko.Skin.bgmTitleIn.tPlay();
 				break;
 			case EAudioGroup.Voice:
+				if (TryPlayCharacterVoicePreview()) break;
 				var puchicharas = OpenTaiko.Tx.Puchichara;
 				var puchicharaIndex = PuchiChara.tGetPuchiCharaIndexByName(0);
-				if (puchicharaIndex < 0 || puchicharaIndex >= puchicharas.Length) {
-					LogNotification.PopInfo("No puchichara voice is assigned for preview.");
-					break;
+				if (puchicharaIndex >= 0 && puchicharaIndex < puchicharas.Length) {
+					var puchichara = puchicharas[puchicharaIndex];
+					if (File.Exists(Path.Combine(puchichara._path, "Welcome.ogg"))) {
+						puchichara.welcome.tPlay();
+						break;
+					}
 				}
-				var puchichara = puchicharas[puchicharaIndex];
-				if (!File.Exists(Path.Combine(puchichara._path, "Welcome.ogg"))) {
-					LogNotification.PopInfo("The selected puchichara has no voice clip. Add Welcome.ogg to its folder to preview voice volume.");
-					break;
-				}
-				puchichara.welcome.tPlay();
+				LogNotification.PopInfo("No voice sample found for the selected character or puchichara. Character voice slots are under Global/Characters/<folder>/Sounds; puchichara greetings use Global/PuchiChara/<folder>/Welcome.ogg.");
 				break;
 		}
+	}
+
+	private bool TryPlayCharacterVoicePreview() {
+		var character = CCharacter.GetCharacter(0);
+		foreach (var (name, relativePath) in VoicePreviewSlots) {
+			if (!File.Exists(Path.Combine(character.info._path, relativePath))) continue;
+
+			if (!ReferenceEquals(this.voicePreviewCharacter, character) || this.voicePreviewName != name) {
+				ReleaseCharacterVoicePreview();
+				character.LoadVoice(name);
+				this.voicePreviewCharacter = character;
+				this.voicePreviewName = name;
+			}
+			character.PlayVoice(name);
+			return true;
+		}
+		return false;
+	}
+
+	private void ReleaseCharacterVoicePreview() {
+		if (this.voicePreviewCharacter != null && this.voicePreviewName != null)
+			this.voicePreviewCharacter.DisposeVoice(this.voicePreviewName);
+		this.voicePreviewCharacter = null;
+		this.voicePreviewName = null;
 	}
 
 	private void AdjustPauseMenuSetting(int index, int direction) {
@@ -143,8 +181,7 @@ internal class CActPlayPauseMenu : CActivity {
 		if (index < 0 || index >= menuActions.Count) return;
 		switch (menuActions[index]) {
 			case EOrder.Continue:
-				OpenTaiko.stageGameScreen.Resume();
-				OpenTaiko.PopupMenuManager.Close();
+				ResumeFromPauseMenu();
 				break;
 			case EOrder.AudioSettings:
 				OpenAudioSettings();
@@ -152,11 +189,13 @@ internal class CActPlayPauseMenu : CActivity {
 			case EOrder.ScrollSpeed:
 				break;
 			case EOrder.Redoing:
+				ReleaseCharacterVoicePreview();
 				// Defer the retry: lock input + run the 1.5 s delay in OnUpdateSub (matches the old UpdateSub).
 				this.bRetrySelected = true;
 				OpenTaiko.PopupMenuManager.LockSelection();
 				break;
 			case EOrder.Return:
+				ReleaseCharacterVoicePreview();
 				OpenTaiko.stageGameScreen.tPlayAbort();
 				OpenTaiko.PopupMenuManager.Close();
 				break;
@@ -187,6 +226,7 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	public override void DeActivate() {
+		ReleaseCharacterVoicePreview();
 		if (OpenTaiko.PopupMenuManager.IsActive) OpenTaiko.PopupMenuManager.Close();
 		base.DeActivate();
 	}
