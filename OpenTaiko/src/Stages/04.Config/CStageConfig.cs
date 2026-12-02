@@ -7,6 +7,7 @@ internal class CStageConfig : CStage {
 	// Properties
 
 	public CActCalibrationMode actCalibrationMode;
+	private bool _reloadSkinRequested;
 
 
 	// Constructor
@@ -59,7 +60,6 @@ internal class CStageConfig : CStage {
 	private float _renderOrg;
 	private int _soundTypeOrg, _bassBufOrg, _wasapiBufOrg, _asioOrg;
 	private bool _osTimerOrg;
-	private bool _reloadSkinRequested;
 
 	private void RebuildModel() {
 		if (_hooks == null) {
