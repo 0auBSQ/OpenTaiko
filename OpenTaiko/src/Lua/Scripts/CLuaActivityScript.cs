@@ -14,7 +14,6 @@ namespace OpenTaiko {
 		// Main loops 
 		private NamedLuaFunction lfUpdate = new("update");
 		private NamedLuaFunction lfDraw = new("draw");
-		private readonly object?[] _updateArgs = new object?[2];
 		// Extra events
 		private NamedLuaFunction lfOnStart = new("onStart");
 		private NamedLuaFunction lfAfterSongEnum = new("afterSongEnum");
@@ -29,9 +28,7 @@ namespace OpenTaiko {
 		}
 
 		public object[]? Update(long timestamp, params object[] args) {
-			SetArg(_updateArgs, 0, timestamp);
-			_updateArgs[1] = args;
-			return RunLuaCode(lfUpdate, _updateArgs);
+			return RunLuaCode(lfUpdate, timestamp, args);
 		}
 
 		public object[]? Draw(params object[] args) {

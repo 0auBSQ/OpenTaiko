@@ -9,7 +9,7 @@ import gameplay_benchmark as benchmark
 
 def sample(value, renderer="renderer"):
     metrics = {field: value for field in benchmark.FIELDS}
-    return {"backend": "vulkan", "renderer": renderer, "viewportWidth": 1280, "viewportHeight": 720, "submission": metrics, "result": metrics}
+    return {"backend": "vulkan", "renderer": renderer, "viewportWidth": 1280, "viewportHeight": 720, "submission": metrics, "result": dict(metrics)}
 
 
 class GameplayBenchmarkTests(unittest.TestCase):
@@ -25,6 +25,34 @@ class GameplayBenchmarkTests(unittest.TestCase):
         after = {"config": {}, "summary": benchmark.summarize([sample(4)])}
         self.assertEqual(before["summary"][0]["result"]["P99Ms"], 5)
         self.assertEqual(benchmark.compare(after, before)[0]["result"]["P99MsChangePercent"], -20)
+
+    def test_no_regression_gate_rejects_latency_fps_allocation_and_zero_count_losses(self):
+        before_run = sample(1)
+        after_run = sample(1)
+        before_run["result"].update({"MeanMs": 1, "SlowestOnePercentFps": 100, "AllocatedBytesPerFrame": 0, "Over120Hz": 0})
+        after_run["result"].update({"MeanMs": 1.1, "SlowestOnePercentFps": 99, "AllocatedBytesPerFrame": 1, "Over120Hz": 1})
+        before = {"config": {}, "summary": [before_run]}
+        after = {"config": {}, "summary": [after_run]}
+
+        findings = benchmark.regression_findings(after, before)
+
+        self.assertEqual(len(findings), 4)
+        self.assertTrue(any("MeanMs" in finding for finding in findings))
+        self.assertTrue(any("SlowestOnePercentFps" in finding for finding in findings))
+        self.assertTrue(any("AllocatedBytesPerFrame" in finding for finding in findings))
+        self.assertTrue(any("Over120Hz" in finding for finding in findings))
+
+    def test_no_regression_gate_accepts_improvements_and_equal_metrics(self):
+        before_run = sample(1)
+        after_run = sample(1)
+        before_run["result"].update({"MeanMs": 1, "SlowestOnePercentFps": 100, "MaxMs": 1})
+        after_run["result"].update({"MeanMs": 0.9, "SlowestOnePercentFps": 101, "MaxMs": 1})
+        before = {"config": {}, "summary": [sample(1)]}
+        after = {"config": {}, "summary": [sample(1)]}
+        before["summary"][0]["result"].update(before_run["result"])
+        after["summary"][0]["result"].update(after_run["result"])
+
+        self.assertEqual(benchmark.regression_findings(after, before), [])
 
     def test_format_report_shows_kernel_and_metrics(self):
         report = {

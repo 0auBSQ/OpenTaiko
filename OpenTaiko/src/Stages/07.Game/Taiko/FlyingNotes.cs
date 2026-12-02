@@ -52,39 +52,12 @@ internal class FlyingNotes : CActivity {
 
 	// the flight positions of one frame: every multiple of step passed since the last frame, once each, then the
 	// current position; a step of 0 or less gives no multiples
-	internal static MidValueEnumerator MidValues(int old, int current, int step, bool needMid)
-		=> new(old, current, step, needMid);
-
-	internal struct MidValueEnumerator {
-		private readonly int current;
-		private readonly int step;
-		private readonly bool needMid;
-		private int nextMid;
-		private bool currentEmitted;
-
-		internal MidValueEnumerator(int old, int current, int step, bool needMid) {
-			this.current = current;
-			this.step = step;
-			this.needMid = needMid;
-			nextMid = step > 0 ? (old / step + 1) * step : 0;
-			currentEmitted = false;
-			Current = default;
+	internal static IEnumerable<(int mid, bool onStep)> MidValues(int old, int current, int step, bool needMid) {
+		if (needMid && step > 0) {
+			for (int mid = (old / step + 1) * step; mid <= current; mid += step)
+				yield return (mid, true);
 		}
-
-		public (int mid, bool onStep) Current { get; private set; }
-		public MidValueEnumerator GetEnumerator() => this;
-
-		public bool MoveNext() {
-			if (needMid && step > 0 && nextMid <= current) {
-				Current = (nextMid, true);
-				nextMid += step;
-				return true;
-			}
-			if (currentEmitted) return false;
-			Current = (current, false);
-			currentEmitted = true;
-			return true;
-		}
+		yield return (current, false);
 	}
 
 	// CActivity 実装

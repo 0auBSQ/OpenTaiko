@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using OpenTaiko;
 using Xunit;
@@ -6,21 +5,14 @@ using Xunit;
 namespace OpenTaikoTests {
 	// the fireworks along a big note's flight start once per step of the flight counter
 	public class FireworkStepTests {
-		private static (int mid, bool onStep)[] Values(int old, int current, int step, bool needMid) {
-			var values = new List<(int mid, bool onStep)>();
-			foreach (var value in FlyingNotes.MidValues(old, current, step, needMid))
-				values.Add(value);
-			return values.ToArray();
-		}
-
 		private static int[] Steps(int old, int current, int step)
-			=> Values(old, current, step, true).Where(v => v.onStep).Select(v => v.mid).ToArray();
+			=> FlyingNotes.MidValues(old, current, step, true).Where(v => v.onStep).Select(v => v.mid).ToArray();
 
 		[Theory]
 		[InlineData(0)]
 		[InlineData(-8)]
 		public void StepOfZeroOrLessGivesNoFireworks(int step) {
-			Assert.Equal(new[] { (140, false) }, Values(0, 140, step, true));
+			Assert.Equal(new[] { (140, false) }, FlyingNotes.MidValues(0, 140, step, true).ToArray());
 		}
 
 		[Fact]
@@ -33,8 +25,8 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void TheCurrentPositionComesLast() {
-			Assert.Equal(new[] { (8, true), (16, true), (16, false) }, Values(5, 16, 8, true));
-			Assert.Equal(new[] { (16, false) }, Values(5, 16, 8, false));
+			Assert.Equal(new[] { (8, true), (16, true), (16, false) }, FlyingNotes.MidValues(5, 16, 8, true).ToArray());
+			Assert.Equal(new[] { (16, false) }, FlyingNotes.MidValues(5, 16, 8, false).ToArray());
 		}
 	}
 

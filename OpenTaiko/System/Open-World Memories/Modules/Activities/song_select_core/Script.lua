@@ -534,10 +534,6 @@ function deactivate()
     end
 end
 
-function reloadLanguage()
-    SC.invalidateHelperText()
-end
-
 function afterSongEnum()
     local lsls = GenerateSongListSettings()
     lsls:SetExcludedGenreFolders({"段位道場", "太鼓タワー"})

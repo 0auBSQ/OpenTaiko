@@ -46,10 +46,16 @@ hidden, mutes audio, disables VSync, and does not save benchmark configuration.
 ```sh
 python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --output /tmp/gameplay-before.json
 # For a code comparison, change the code, then repeat with identical options:
-python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --compare /tmp/gameplay-before.json --output /tmp/gameplay-after.json
+python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --repeats 5 --compare /tmp/gameplay-before.json --output /tmp/gameplay-after.json --fail-on-regression
 python3 benchmarks/gameplay_benchmark.py --backend vulkan --difficulties 3,3 --cpu-load 2 --output /tmp/gameplay-two-player.json
 python3 benchmarks/gameplay_benchmark.py --backend opengl --pipelined --output /tmp/gameplay-pipelined.json
 ```
+
+`--fail-on-regression` requires `--compare` and exits nonzero if any median metric
+in either submission or result regresses, including frame-budget overruns or
+managed allocations. Use repeated runs and identical conditions; this strict
+gate intentionally rejects a mixed result instead of trading a worse tail for a
+better mean.
 
 The command prints a compact table with mean and p99 frame times, maximum frame
 time, average benchmark throughput, and 1% low throughput. `--output` saves the

@@ -16,6 +16,8 @@ import sys
 from render_benchmark import ROOT, OUTPUT_DIR, load_worker
 
 FIELDS = ("MeanMs", "P50Ms", "P95Ms", "P99Ms", "MaxMs", "AverageFps", "SlowestOnePercentFps", "WorstFrameFps", "Over120Hz", "Over60Hz", "Over30Hz", "AllocatedBytes", "AllocatedBytesPerFrame")
+LOWER_IS_BETTER = frozenset(("MeanMs", "P50Ms", "P95Ms", "P99Ms", "MaxMs", "Over120Hz", "Over60Hz", "Over30Hz", "AllocatedBytes", "AllocatedBytesPerFrame"))
+HIGHER_IS_BETTER = frozenset(("AverageFps", "SlowestOnePercentFps", "WorstFrameFps"))
 DEFAULT_CHART = OUTPUT_DIR / "Songs" / "05 OpenTaiko Chapter V" / "180 - Katharsis Remix" / "Katharsis.tja"
 
 
@@ -54,6 +56,29 @@ def compare(current, baseline):
                              if old[section][field] else None for field in FIELDS}
         comparison.append(item)
     return comparison
+
+
+def regression_findings(current, baseline):
+    if current["config"] != baseline["config"]:
+        raise ValueError("Benchmark settings or chart fingerprint differ from baseline.")
+    before = {item["backend"]: item for item in baseline["summary"]}
+    after = {item["backend"]: item for item in current["summary"]}
+    if before.keys() != after.keys():
+        raise ValueError("Benchmark backends differ from baseline.")
+    findings = []
+    for backend, new in sorted(after.items()):
+        old = before[backend]
+        if (old["renderer"], old["viewportWidth"], old["viewportHeight"]) != (new["renderer"], new["viewportWidth"], new["viewportHeight"]):
+            raise ValueError(f"Graphics context or viewport changed for {backend}.")
+        for phase in ("submission", "result"):
+            for field in FIELDS:
+                before_value = old[phase][field]
+                after_value = new[phase][field]
+                worse = (field in LOWER_IS_BETTER and after_value > before_value) or (
+                    field in HIGHER_IS_BETTER and after_value < before_value)
+                if worse:
+                    findings.append(f"{backend} {phase} {field}: {float(before_value):g} -> {float(after_value):g}")
+    return findings
 
 
 def load_baseline(path):
@@ -263,9 +288,12 @@ def main():
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path)
+    parser.add_argument("--fail-on-regression", action="store_true", help="Exit nonzero if any compared median metric regresses; use repeated runs to reduce noise.")
     parser.add_argument("--html-report", type=Path, help="Write a self-contained HTML graph and frame-time timeline.")
     parser.add_argument("--json-stdout", action="store_true", help="Print the full JSON report instead of the summary table.")
     args = parser.parse_args()
+    if args.fail_on_regression and not args.compare:
+        parser.error("--fail-on-regression requires --compare")
     try:
         difficulties = [int(value) for value in args.difficulties.split(",")]
     except ValueError:
@@ -314,6 +342,7 @@ def main():
                               "architecture": platform.machine()}
     if baseline is not None:
         report["comparison"] = compare(report, baseline)
+    regressions = regression_findings(report, baseline) if args.fail_on_regression else []
     if args.output:
         args.output.write_text(json.dumps(report, indent=2) + "\n")
     if args.html_report:
@@ -323,6 +352,8 @@ def main():
         print(json.dumps(report, indent=2))
     else:
         print(format_report(report, baseline))
+    if regressions:
+        raise ValueError("No-regression gate failed:\n  " + "\n  ".join(regressions))
 
 
 if __name__ == "__main__":
