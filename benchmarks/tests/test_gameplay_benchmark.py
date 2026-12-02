@@ -18,6 +18,38 @@ class GameplayBenchmarkTests(unittest.TestCase):
         self.assertEqual(before["summary"][0]["result"]["P99Ms"], 5)
         self.assertEqual(benchmark.compare(after, before)[0]["result"]["P99MsChangePercent"], -20)
 
+    def test_format_report_shows_kernel_and_metrics(self):
+        report = {
+            "config": {"chart": "/songs/test.tja", "difficulties": [3], "width": 1280,
+                       "height": 720, "frames": 60, "cpuLoad": 2, "gpuSynchronized": True},
+            "environment": {"system": "Linux", "kernel": "6.12.1", "architecture": "x86_64"},
+            "summary": benchmark.summarize([sample(4)]),
+        }
+        output = benchmark.format_report(report)
+        self.assertIn("Kernel: Linux 6.12.1 (x86_64)", output)
+        self.assertIn("| Metric", output)
+        self.assertIn("Average benchmark FPS", output)
+        self.assertIn("result (GPU-synced)", output)
+
+    def test_format_comparison_shows_kernel_pair_and_deltas(self):
+        config = {"chart": "/songs/test.tja", "difficulties": [3], "width": 1280,
+                  "height": 720, "frames": 60, "cpuLoad": 2, "gpuSynchronized": True}
+        before = {
+            "config": config,
+            "environment": {"system": "Linux", "kernel": "6.12.1", "architecture": "x86_64"},
+            "summary": benchmark.summarize([sample(4)]),
+        }
+        after = {
+            "config": config,
+            "environment": {"system": "Linux", "kernel": "6.12.2", "architecture": "x86_64"},
+            "summary": benchmark.summarize([sample(2)]),
+        }
+        after["comparison"] = benchmark.compare(after, before)
+        output = benchmark.format_report(after, before)
+        self.assertIn("6.12.1 (x86_64) -> Linux 6.12.2 (x86_64)", output)
+        self.assertIn("4.000 ms", output)
+        self.assertIn("-50.0%", output)
+
     def test_comparison_rejects_different_chart_or_renderer(self):
         before = {"config": {"chartSha256": "a"}, "summary": benchmark.summarize([sample(1)])}
         after = {"config": {"chartSha256": "b"}, "summary": benchmark.summarize([sample(1)])}

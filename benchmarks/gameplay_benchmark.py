@@ -6,6 +6,7 @@ import hashlib
 import json
 import multiprocessing
 import os
+import platform
 from pathlib import Path
 import statistics
 import subprocess
@@ -52,6 +53,81 @@ def compare(current, baseline):
                              if old[section][field] else None for field in FIELDS}
         comparison.append(item)
     return comparison
+
+
+def _format_table(headers, rows):
+    widths = [max(len(str(value)) for value in column) for column in zip(headers, *rows)]
+    lines = ["| " + " | ".join(str(value).ljust(width) for value, width in zip(headers, widths)) + " |",
+             "|-" + "-|-".join("-" * width for width in widths) + "-|"]
+    lines.extend("| " + " | ".join(str(value).ljust(width) for value, width in zip(row, widths)) + " |"
+                 for row in rows)
+    return "\n".join(lines)
+
+
+def _environment_label(environment):
+    system = environment.get("system", "unknown")
+    kernel = environment.get("kernel", "unknown")
+    architecture = environment.get("architecture")
+    label = f"{system} {kernel}"
+    return f"{label} ({architecture})" if architecture else label
+
+
+def _format_value(value, unit):
+    if unit == "FPS":
+        return f"{value:,.0f} FPS"
+    return f"{value:,.3f} ms"
+
+
+def format_report(report, baseline=None):
+    config = report["config"]
+    environment = report.get("environment", {})
+    if baseline is not None:
+        before_environment = baseline.get("environment", {})
+        heading = f"Kernel: {_environment_label(before_environment)} -> {_environment_label(environment)}"
+    else:
+        heading = f"Kernel: {_environment_label(environment)}"
+    players = len(config["difficulties"])
+    chart = Path(config["chart"]).name
+    lines = [
+        "Gameplay benchmark",
+        heading,
+        (f"Workload: {chart}, {players} player(s), {config['width']}x{config['height']}, "
+         f"{config['frames']} frames, {config['cpuLoad']} CPU-load workers, "
+            f"{report['summary'][0]['runs']} run(s), "
+            f"{'GPU-synced' if config['gpuSynchronized'] else 'pipelined'}"),
+    ]
+    for item in report["summary"]:
+        lines.append(f"Renderer ({item['backend']}): {item['renderer']}")
+
+    before_by_backend = {item["backend"]: item for item in baseline["summary"]} if baseline is not None else {}
+    comparison_by_backend = {item["backend"]: item for item in report.get("comparison", [])}
+    metrics = (("Mean frame time", "MeanMs", "ms"), ("p99 frame time", "P99Ms", "ms"),
+               ("Maximum frame time", "MaxMs", "ms"), ("Average benchmark FPS", "AverageFps", "FPS"),
+               ("1% low throughput", "SlowestOnePercentFps", "FPS"))
+    for current in report["summary"]:
+        backend = current["backend"]
+        for section in ("submission", "result"):
+            phase = "submission" if section == "submission" else (
+                "result (GPU-synced)" if config["gpuSynchronized"] else "result (pipelined)")
+            lines.append("")
+            lines.append(f"{backend} / {phase}")
+            rows = []
+            if baseline is not None:
+                previous = before_by_backend[backend]
+                changes = comparison_by_backend[backend][section]
+                for label, field, unit in metrics:
+                    delta = changes[field + "ChangePercent"]
+                    change = f"{delta:+.1f}%" if delta is not None else "n/a"
+                    rows.append([label, _format_value(previous[section][field], unit),
+                                 _format_value(current[section][field], unit), change])
+                lines.append(_format_table(["Metric", "Before", "Current", "Change"], rows))
+            else:
+                values = current[section]
+                rows = [[label, _format_value(values[field], unit)] for label, field, unit in metrics]
+                lines.append(_format_table(["Metric", "Value"], rows))
+    lines.extend(["", "FPS values are uncapped benchmark throughput, not displayed FPS. "
+                  "Negative time changes and positive FPS changes are improvements."])
+    return "\n".join(lines)
 
 
 def run_once(backend, args, chart):
@@ -104,6 +180,7 @@ def main():
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path)
+    parser.add_argument("--json-stdout", action="store_true", help="Print the full JSON report instead of the summary table.")
     args = parser.parse_args()
     try:
         difficulties = [int(value) for value in args.difficulties.split(",")]
@@ -145,13 +222,18 @@ def main():
             if worker.pid is not None:
                 worker.join()
     report = {"config": config, "runs": runs, "summary": summarize(runs)}
+    report["environment"] = {"system": platform.system(), "kernel": platform.release(),
+                              "architecture": platform.machine()}
+    baseline = None
     if args.compare:
-        report["comparison"] = compare(report, json.loads(args.compare.read_text()))
+        baseline = json.loads(args.compare.read_text())
+        report["comparison"] = compare(report, baseline)
     if args.output:
         args.output.write_text(json.dumps(report, indent=2) + "\n")
-        print(json.dumps({key: value for key, value in report.items() if key != "runs"}, indent=2))
-    else:
+    if args.json_stdout:
         print(json.dumps(report, indent=2))
+    else:
+        print(format_report(report, baseline))
 
 
 if __name__ == "__main__":

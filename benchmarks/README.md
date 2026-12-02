@@ -16,6 +16,25 @@ python3 benchmarks/gameplay_benchmark.py --backend vulkan --difficulties 3,3 --c
 python3 benchmarks/gameplay_benchmark.py --backend opengl --pipelined --output /tmp/gameplay-pipelined.json
 ```
 
+The command prints a compact table with mean and p99 frame times, maximum frame
+time, average benchmark throughput, and 1% low throughput. `--output` saves the
+full JSON report, including per-frame samples and the OS/kernel version. Use
+`--json-stdout` to print the full JSON instead of the table.
+
+To compare kernels, save a report on the first kernel, boot the next kernel, and
+run the same workload with `--compare`:
+
+```sh
+python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --output /tmp/kernel-a.json
+# Boot the other kernel, then:
+python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --compare /tmp/kernel-a.json --output /tmp/kernel-b.json
+```
+
+The table labels both kernel versions. The kernel is not part of the workload
+fingerprint, so this comparison is allowed; chart, settings, viewport, and
+renderer must still match. FPS values are uncapped benchmark throughput, not
+displayed FPS.
+
 The default chart is the bundled Katharsis chart in the Release output. Use
 `--chart /absolute/path/song.tja` for a chart in the configured song list.
 `--difficulties` selects one to five players; each value is a difficulty index
