@@ -1,4 +1,5 @@
 import sys
+import tempfile
 from pathlib import Path
 import unittest
 
@@ -12,6 +13,13 @@ def sample(value, renderer="renderer"):
 
 
 class GameplayBenchmarkTests(unittest.TestCase):
+    def test_missing_baseline_explains_first_run(self):
+        path = Path(tempfile.gettempdir()) / "missing-gameplay-baseline.json"
+        with self.assertRaisesRegex(ValueError, "This is the BEFORE run") as error:
+            benchmark.load_baseline(path)
+        self.assertIn("without --compare", str(error.exception))
+        self.assertIn(f"--output {path}", str(error.exception))
+
     def test_summary_and_comparison(self):
         before = {"config": {}, "summary": benchmark.summarize([sample(4), sample(6), sample(5)])}
         after = {"config": {}, "summary": benchmark.summarize([sample(4)])}
@@ -28,7 +36,8 @@ class GameplayBenchmarkTests(unittest.TestCase):
         output = benchmark.format_report(report)
         self.assertIn("Kernel: Linux 6.12.1 (x86_64)", output)
         self.assertIn("| Metric", output)
-        self.assertIn("Average benchmark FPS", output)
+        self.assertIn("Mean frame time", output)
+        self.assertIn("Frame-time metrics (mean/p99/max): lower is better. FPS metrics: higher is better.", output)
         self.assertIn("result (GPU-synced)", output)
 
     def test_format_comparison_shows_kernel_pair_and_deltas(self):
@@ -49,6 +58,30 @@ class GameplayBenchmarkTests(unittest.TestCase):
         self.assertIn("6.12.1 (x86_64) -> Linux 6.12.2 (x86_64)", output)
         self.assertIn("4.000 ms", output)
         self.assertIn("-50.0%", output)
+
+    def test_html_report_contains_comparison_graph_and_frame_timeline(self):
+        config = {"chart": "/songs/test.tja", "difficulties": [3], "width": 1280,
+                  "height": 720, "frames": 2, "cpuLoad": 0, "gpuSynchronized": True}
+        before_run = sample(4)
+        after_run = sample(2)
+        before_run["submission"]["SamplesMs"] = [4.0, 5.0]
+        before_run["result"]["SamplesMs"] = [4.0, 5.0]
+        after_run["submission"]["SamplesMs"] = [2.0, 3.0]
+        after_run["result"]["SamplesMs"] = [2.0, 3.0]
+        before = {"config": config, "environment": {"kernel": "6.12.1"}, "runs": [before_run]}
+        after = {"config": config, "environment": {"kernel": "6.12.2"}, "runs": [after_run]}
+
+        report_html = benchmark.build_html_report(after, before)
+
+        self.assertIn("Frame time by frame", report_html)
+        self.assertIn("Frame-time timeline", report_html)
+        self.assertIn("not a call-stack flamegraph", report_html)
+        self.assertIn("new uPlot(", report_html)
+        self.assertIn("Reset zoom", report_html)
+        self.assertIn("The MIT License (MIT)", report_html)
+        self.assertIn("Copyright (c) 2022 Leon Sorokin", report_html)
+        self.assertIn('"SamplesMs":[4.0,5.0]', report_html)
+        self.assertIn('"SamplesMs":[2.0,3.0]', report_html)
 
     def test_comparison_rejects_different_chart_or_renderer(self):
         before = {"config": {"chartSha256": "a"}, "summary": benchmark.summarize([sample(1)])}

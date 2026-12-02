@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import html
 import json
 import multiprocessing
 import os
@@ -53,6 +54,17 @@ def compare(current, baseline):
                              if old[section][field] else None for field in FIELDS}
         comparison.append(item)
     return comparison
+
+
+def load_baseline(path):
+    if not path.is_file():
+        raise ValueError(
+            f"Baseline report not found: {path}\n"
+            "This is the BEFORE run. First run the benchmark without --compare and save it with:\n"
+            f"  python3 benchmarks/gameplay_benchmark.py --backend vulkan --output {path}\n"
+            "Then use --compare with that report for the AFTER run."
+        )
+    return json.loads(path.read_text())
 
 
 def _format_table(headers, rows):
@@ -125,9 +137,80 @@ def format_report(report, baseline=None):
                 values = current[section]
                 rows = [[label, _format_value(values[field], unit)] for label, field, unit in metrics]
                 lines.append(_format_table(["Metric", "Value"], rows))
-    lines.extend(["", "FPS values are uncapped benchmark throughput, not displayed FPS. "
+    lines.extend(["", "Frame-time metrics (mean/p99/max): lower is better. FPS metrics: higher is better.",
+                  "FPS values are uncapped benchmark throughput, not displayed FPS. "
                   "Negative time changes and positive FPS changes are improvements."])
     return "\n".join(lines)
+
+
+def build_html_report(report, baseline=None):
+    data = {
+        "config": report["config"],
+        "current": report["runs"],
+        "baseline": baseline["runs"] if baseline else [],
+        "currentKernel": report.get("environment", {}),
+        "baselineKernel": baseline.get("environment", {}) if baseline else {},
+    }
+    payload = json.dumps(data, separators=(",", ":"), ensure_ascii=True).replace("<", "\\u003c")
+    title = html.escape(Path(report["config"]["chart"]).name)
+    vendor_dir = Path(__file__).resolve().parent / "vendor"
+    uplot_js = (vendor_dir / "uPlot.iife.min.js").read_text(encoding="utf-8")
+    uplot_css = (vendor_dir / "uPlot.min.css").read_text(encoding="utf-8")
+    uplot_license = html.escape((vendor_dir / "LICENSE-uPlot.txt").read_text(encoding="utf-8"))
+    template = r'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTaiko benchmark: __TITLE__</title>
+<style>
+:root{color-scheme:light;--ink:#172b3a;--muted:#526575;--line:#d5dfe5;--paper:#f4f7f8;--panel:#fff;--before:#d9822b;--after:#087e8b}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:32px 22px 56px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:0 0 14px}
+.meta{color:var(--muted);margin:0 0 22px}.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin:20px 0}
+label{display:grid;gap:5px;font-weight:650}select{font:inherit;padding:8px 34px 8px 10px;border:1px solid #9aabb6;border-radius:4px;background:white;color:var(--ink)}
+section{background:var(--panel);border:1px solid var(--line);padding:18px;margin-top:14px}
+.timeline{display:block;width:100%;height:60px;image-rendering:pixelated}#graph{height:360px}
+.chart-tools{display:flex;justify-content:flex-end;margin-bottom:8px}.chart-tools button{font:inherit;padding:6px 10px;border:1px solid #9aabb6;border-radius:4px;background:#fff;color:var(--ink);cursor:pointer}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}details{margin-top:22px;color:var(--muted);font-size:13px}details pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;padding:12px;border:1px solid var(--line)}
+@media(max-width:600px){main{padding:22px 12px 40px}section{padding:12px}#graph{height:300px}}
+</style>
+</head>
+<body><main>
+<h1>Gameplay benchmark</h1><p class="meta" id="meta"></p>
+<div class="controls"><label>Backend<select id="backend"></select></label><label>Metric phase<select id="phase"><option value="result">Full frame (GPU-synced)</option><option value="submission">CPU submission</option></select></label></div>
+<section><h2>Frame time by frame</h2><div class="chart-tools"><button id="reset-zoom" type="button">Reset zoom</button></div><div id="graph" aria-label="Interactive frame-time comparison graph"></div><p class="note">Hover for exact values, click legend labels to hide a series, and drag across the plot to zoom. Double-click or use Reset zoom to restore the full run. Lower frame time is better.</p></section>
+<section><h2>Frame-time timeline</h2><canvas class="timeline" id="timeline" aria-label="Per-frame frame-time heat strip"></canvas><div id="tooltip"></div><p class="note">Each bar is one frame; slower frames are warmer in color. This is a frame-time timeline, not a call-stack flamegraph: the benchmark does not collect stack samples.</p></section>
+<p class="note">Benchmark FPS is uncapped throughput, not displayed gameplay FPS. Results are hidden and VSync-off.</p>
+<details><summary>Chart library license</summary><pre>__UPLOT_LICENSE__</pre></details>
+</main>
+<script id="report-data" type="application/json">__REPORT_DATA__</script>
+<script>__UPLOT_JS__</script>
+<script>
+const data=JSON.parse(document.getElementById('report-data').textContent);
+const backend=document.getElementById('backend'),phase=document.getElementById('phase'),graph=document.getElementById('graph'),timeline=document.getElementById('timeline'),resetZoom=document.getElementById('reset-zoom');
+const tooltip=document.getElementById('tooltip');
+const backends=[...new Set(data.current.map(r=>r.backend))];
+for(const name of backends){const option=document.createElement('option');option.value=name;option.textContent=name;backend.append(option)}
+const label=e=>[e.system,e.kernel,e.architecture].filter(Boolean).join(' ');
+const beforeName=data.baseline.length?('Before: '+label(data.baselineKernel)):'Run';
+const afterName=data.baseline.length?('Current: '+label(data.currentKernel)):label(data.currentKernel);
+document.getElementById('meta').textContent=`${data.config.chart.split(/[\\/]/).pop()} · ${data.config.difficulties.length} player(s) · ${data.config.width}×${data.config.height} · ${data.config.frames} frames · ${data.config.cpuLoad} CPU-load workers`;
+function median(values){values.sort((a,b)=>a-b);const n=values.length;return n%2?values[(n-1)/2]:(values[n/2-1]+values[n/2])/2}
+function series(runs,name,section){const matches=runs.filter(r=>r.backend===name);if(!matches.length)return[];const count=Math.min(...matches.map(r=>r[section].SamplesMs.length));return Array.from({length:count},(_,i)=>median(matches.map(r=>r[section].SamplesMs[i])))}
+function setup(canvas){const ratio=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);return{ctx,w,h}}
+let chart;
+function renderChart(){if(chart)chart.destroy();const name=backend.value,section=phase.value,old=series(data.baseline,name,section),current=series(data.current,name,section),count=current.length,x=Array.from({length:count},(_,i)=>i+1);const values=data.baseline.length?[x,old,current]:[x,current];const chartSeries=[{label:'Frame'}];if(data.baseline.length)chartSeries.push({label:beforeName,stroke:'#d9822b',width:1.5});chartSeries.push({label:afterName,stroke:'#087e8b',width:1.8});
+chart=new uPlot({title:`${name} · ${section==='result'?(data.config.gpuSynchronized?'GPU-synced':'pipelined'):'CPU submission'}`,width:graph.clientWidth,height:graph.clientHeight,scales:{x:{time:false}},series:chartSeries,axes:[{label:'Frame'},{label:'Frame time (ms)'}],legend:{show:true},cursor:{drag:{x:true,y:false,setScale:true},focus:{prox:16}},hooks:{ready:[plot=>{plot.over.addEventListener('wheel',event=>{event.preventDefault();const scale=plot.scales.x,min=scale.min,max=scale.max;if(min==null||max==null)return;const rect=plot.over.getBoundingClientRect(),anchor=plot.posToVal(event.clientX-rect.left,'x'),factor=event.deltaY<0?0.8:1.25,low=Math.max(1,anchor+(min-anchor)*factor),high=Math.min(count,anchor+(max-anchor)*factor);if(high-low>1)plot.setScale('x',{min:low,max:high})},{passive:false});plot.over.addEventListener('dblclick',()=>plot.setScale('x',{min:1,max:count}))}]}},values,graph);
+const{ctx,w,h}=setup(timeline),scale=Math.max(...current,0.001);ctx.clearRect(0,0,w,h);current.forEach((value,index)=>{const x=index*w/current.length,next=(index+1)*w/current.length;ctx.fillStyle=`hsl(${120*(1-value/scale)},72%,46%)`;ctx.fillRect(x,0,Math.max(1,next-x),h)});timeline._values=current;
+}
+backend.addEventListener('change',renderChart);phase.addEventListener('change',renderChart);window.addEventListener('resize',renderChart);resetZoom.addEventListener('click',()=>chart?.setScale('x',{min:1,max:data.config.frames}));
+timeline.addEventListener('pointermove',event=>{const values=timeline._values||[];if(!values.length)return;const rect=timeline.getBoundingClientRect(),index=Math.min(values.length-1,Math.floor((event.clientX-rect.left)/rect.width*values.length));tooltip.textContent=`Frame ${index+1}: ${values[index].toFixed(3)} ms`;tooltip.style.display='block';tooltip.style.left=(event.clientX+12)+'px';tooltip.style.top=(event.clientY+12)+'px'});timeline.addEventListener('pointerleave',()=>tooltip.style.display='none');renderChart();
+</script></body></html>'''
+    template = template.replace("__TITLE__", title).replace("__REPORT_DATA__", payload)
+    template = template.replace("__UPLOT_LICENSE__", uplot_license)
+    template = template.replace("__UPLOT_JS__", uplot_js)
+    return template.replace("</style>", uplot_css + "\n</style>")
 
 
 def run_once(backend, args, chart):
@@ -180,6 +263,7 @@ def main():
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path)
+    parser.add_argument("--html-report", type=Path, help="Write a self-contained HTML graph and frame-time timeline.")
     parser.add_argument("--json-stdout", action="store_true", help="Print the full JSON report instead of the summary table.")
     args = parser.parse_args()
     try:
@@ -194,6 +278,10 @@ def main():
     args.difficulties = ",".join(str(value) for value in difficulties)
     if args.output and args.compare and args.output.resolve() == args.compare.resolve():
         parser.error("--output and --compare must name different files.")
+    if args.html_report and any(path and args.html_report.resolve() == path.resolve()
+                                for path in (args.output, args.compare)):
+        parser.error("--html-report must use a different file from --output and --compare.")
+    baseline = load_baseline(args.compare) if args.compare else None
     if not args.no_build:
         subprocess.run(["dotnet", "build", str(ROOT / "OpenTaiko" / "OpenTaiko.csproj"), "--configuration", "Release", "--no-restore"], check=True, stdout=sys.stderr)
     chart = args.chart.resolve()
@@ -224,12 +312,13 @@ def main():
     report = {"config": config, "runs": runs, "summary": summarize(runs)}
     report["environment"] = {"system": platform.system(), "kernel": platform.release(),
                               "architecture": platform.machine()}
-    baseline = None
-    if args.compare:
-        baseline = json.loads(args.compare.read_text())
+    if baseline is not None:
         report["comparison"] = compare(report, baseline)
     if args.output:
         args.output.write_text(json.dumps(report, indent=2) + "\n")
+    if args.html_report:
+        args.html_report.write_text(build_html_report(report, baseline), encoding="utf-8")
+        print(f"HTML report: {args.html_report}", file=sys.stderr)
     if args.json_stdout:
         print(json.dumps(report, indent=2))
     else:
