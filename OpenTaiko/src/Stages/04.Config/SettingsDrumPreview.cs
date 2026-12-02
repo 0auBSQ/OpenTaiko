@@ -171,7 +171,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 	public SettingsDrumPreview() {
 		updateTimer = new Timer(_ => UpdateInBackground(), null, Timeout.Infinite, Timeout.Infinite);
 		songDeck = SettingsDrumSongCatalog.CreateDefaultDeck();
-		chartPath = songDeck?.Current.ChartPath ?? Path.Combine(OpenTaiko.strEXEFolder, "Songs", "05 OpenTaiko Chapter V", "180 - Katharsis Remix", "Katharsis.tja");
+		chartPath = songDeck?.Current.ChartPath ?? OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Songs", "05 OpenTaiko Chapter V", "180 - Katharsis Remix", "Katharsis.tja"));
 		songTitle = songDeck?.Current.Title ?? "Katharsis (9C + Makotora Remix)";
 		donPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "dong.wav"));
 		kaPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "ka.wav"));
