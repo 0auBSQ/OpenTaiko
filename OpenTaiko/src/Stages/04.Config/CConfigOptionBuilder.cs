@@ -183,6 +183,12 @@ public static class CConfigOptionBuilder {
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
+		if (OperatingSystem.IsWindows()) {
+			var asio = CEnumerateAllAsioDevices.GetAllASIODevices();
+			if (asio != null && asio.Length > 0)
+				O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
+					asio, Math.Clamp(cfg.nASIODevice, 0, asio.Length - 1), idx => cfg.nASIODevice = idx));
+		}
 		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() || OpenTaiko.bUsesAutomaticAudioProfile)) {
 			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
 				L("SETTINGS_SYSTEM_MASTERLIMITER", "Master output limiter"),
@@ -200,12 +206,6 @@ public static class CConfigOptionBuilder {
 				L("SETTINGS_SYSTEM_LOUDNESSTARGET_DESC", "Target integrated loudness in LUFS."),
 				(int)Math.Round(cfg.TargetLoudness * 10), -240, -50, 5, v => cfg.TargetLoudness = v / 10.0,
 				x => $"{x.Value / 10.0:F1}"));
-		}
-		if (OperatingSystem.IsWindows()) {
-			var asio = CEnumerateAllAsioDevices.GetAllASIODevices();
-			if (asio != null && asio.Length > 0)
-				O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
-					asio, Math.Clamp(cfg.nASIODevice, 0, asio.Length - 1), idx => cfg.nASIODevice = idx));
 		}
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_OSTIMER"), L("SETTINGS_SYSTEM_OSTIMER_DESC"),
 			cfg.bUseOSTimer, v => cfg.bUseOSTimer = v));
