@@ -15,6 +15,17 @@ public class PipeWireDeviceCollection { }
 
 [Collection("PipeWire device")]
 public class PipeWireDeviceTests {
+	[Theory]
+	[InlineData(1000, 1000, 48000, 32, false)]
+	[InlineData(1000, 3000, 48000, 32, false)]
+	[InlineData(1000, 3001, 48000, 32, true)]
+	[InlineData(3001, 3001, 48000, 32, false)]
+	[InlineData(1000, 3001, 8000, 65536, false)]
+	[InlineData(1000, 33769, 8000, 65536, true)]
+	public void CallbackWatchdogAllowsNormalAndLargeBuffers(long last, long now, int rate, int frames, bool stalled) {
+		Assert.Equal(stalled, CSoundDevicePipeWire.CallbacksStalled(last, now, rate, frames));
+	}
+
 	[Fact]
 	public void LegacyBridgeMissingVersionedEntryPointFailsBeforeCallback() {
 		if (Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_LEGACY_BRIDGE") != "1") return;
@@ -86,6 +97,58 @@ public class PipeWireDeviceTests {
 		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_FORCE_RATE") != "1") return;
 		using var device = new CSoundDevicePipeWire(sampleRate, frames, forceGraphRate: forceGraphRate);
 		Assert.True(SpinWait.SpinUntil(() => device.Status.Contains($"graph {sampleRate} Hz") && !device.Status.Contains("callback 0 frames"), TimeSpan.FromSeconds(3)), device.Status);
+	}
+
+	[Fact]
+	public void PipeWireUnavailableAtStartupUsesSilentDevice() {
+		string? serverPid = Environment.GetEnvironmentVariable("OPENTAIKO_TEST_STALLED_PIPEWIRE_PID");
+		if (!OperatingSystem.IsLinux() || !int.TryParse(serverPid, out int processId)) return;
+		SoundManager? manager = null;
+		try {
+			using (var stop = Process.Start("/bin/kill", $"-STOP {processId}")!) {
+				stop.WaitForExit();
+				Assert.Equal(0, stop.ExitCode);
+			}
+			var elapsed = Stopwatch.StartNew();
+			manager = new SoundManager(null!, ESoundDeviceType.PipeWire, 10, 0, 0, 0, false, 48000, 256, "isolated-sink");
+			Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(8), "Startup exceeded its bounded timeout.");
+			Assert.Equal("Bass", manager.GetCurrentSoundDeviceType());
+			Assert.Equal(0, Bass.CurrentDevice);
+			Assert.NotNull(SoundManager.PlayTimer);
+			long before = SoundManager.PlayTimer.Device.ElapsedTimeMs;
+			Assert.True(SpinWait.SpinUntil(() => SoundManager.PlayTimer.Device.ElapsedTimeMs > before, TimeSpan.FromSeconds(3)), "Silent playback clock stopped.");
+		} finally {
+			using (var resume = Process.Start("/bin/kill", $"-CONT {processId}")!) resume.WaitForExit();
+			manager?.Dispose();
+		}
+	}
+
+	[Fact]
+	public void PipeWireCallbackStallTriggersSilentRecovery() {
+		string? serverPid = Environment.GetEnvironmentVariable("OPENTAIKO_TEST_STALLED_PIPEWIRE_PID");
+		if (!OperatingSystem.IsLinux() || !int.TryParse(serverPid, out int processId)) return;
+		var manager = new SoundManager(null!, ESoundDeviceType.PipeWire, 10, 0, 0, 0, false, 48000, 256, "isolated-sink");
+		try {
+			Assert.Equal("PipeWire", manager.GetCurrentSoundDeviceType());
+			Assert.False(SoundManager.IsDeviceChangeDue);
+			using (var stop = Process.Start("/bin/kill", $"-STOP {processId}")!) {
+				stop.WaitForExit();
+				Assert.Equal(0, stop.ExitCode);
+			}
+			Assert.True(SpinWait.SpinUntil(() => SoundManager.IsDeviceChangeDue, TimeSpan.FromSeconds(5)), "Missing callbacks did not trigger recovery.");
+			var elapsed = Stopwatch.StartNew();
+			SoundManager.tCheckDeviceChange();
+			Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(8), "Recovery exceeded its bounded timeout.");
+			Assert.Equal("Bass", manager.GetCurrentSoundDeviceType());
+			Assert.Equal(0, Bass.CurrentDevice);
+			Assert.NotNull(SoundManager.PlayTimer);
+			Assert.False(SoundManager.IsDeviceChangeDue);
+			long before = SoundManager.PlayTimer.Device.ElapsedTimeMs;
+			Assert.True(SpinWait.SpinUntil(() => SoundManager.PlayTimer.Device.ElapsedTimeMs > before, TimeSpan.FromSeconds(3)), "Recovered silent playback clock stopped.");
+		} finally {
+			using (var resume = Process.Start("/bin/kill", $"-CONT {processId}")!) resume.WaitForExit();
+			manager.Dispose();
+		}
 	}
 
 	[Fact]

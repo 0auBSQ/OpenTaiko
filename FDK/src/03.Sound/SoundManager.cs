@@ -272,6 +272,7 @@ public class SoundManager   // : CSound
 		foreach (var deviceType in DeviceTryOrder(soundDeviceType, OperatingSystem.IsWindows())) {
 			if (deviceType is ESoundDeviceType.ASIO && CSoundDeviceASIO.DriverAbandoned) continue;   // until a restart
 			SoundDeviceType = deviceType;
+			silentFallback = soundDeviceType == ESoundDeviceType.PipeWire && deviceType == ESoundDeviceType.Bass;
 			try {
 				tReloadSoundDeviceAndSound();
 				break;
@@ -282,9 +283,13 @@ public class SoundManager   // : CSound
 					Trace.TraceError(string.Format("Failed to initialize the sound device."));
 					break;
 				}
+			} finally {
+				silentFallback = false;
 			}
 		}
-		onSilentDevice = false;
+		onSilentDevice = soundDeviceType == ESoundDeviceType.PipeWire && SoundDeviceType == ESoundDeviceType.Bass;
+		if (onSilentDevice)
+			Trace.TraceWarning("PipeWire is unavailable; continuing silently. Reselect the output in audio settings to retry.");
 		WatchOutputDevices();
 		if (IsDeviceTypeSupported(soundDeviceType)) {
 			//Bass.BASS_SetConfig( BASSConfig.BASS_CONFIG_UPDATETHREADS, 4 );
@@ -446,7 +451,7 @@ public class SoundManager   // : CSound
 			if (SoundDevice is not CSoundDeviceASIO crashed) return;   // already off that driver
 			crashed.Abandon();
 		} else if (SoundDevice is CSoundDevicePipeWire pipeWire && pipeWire.HasFailed) {
-			Trace.TraceWarning("PipeWire disconnected; reopening the sound device.");
+			Trace.TraceWarning("PipeWire disconnected or stopped delivering audio; reopening the sound device.");
 		} else if (requestedDeviceType is ESoundDeviceType.ASIO && !CSoundDeviceASIO.DriverAbandoned) {
 			string? reason = AsioReopenReason();
 			if (reason == null) return;
@@ -459,13 +464,19 @@ public class SoundManager   // : CSound
 			if (deviceType is ESoundDeviceType.Unknown) continue;
 			if (deviceType is ESoundDeviceType.ASIO && (requestedDeviceType is not ESoundDeviceType.ASIO || CSoundDeviceASIO.DriverAbandoned)) continue;
 			SoundDeviceType = deviceType;
+			silentFallback = requestedDeviceType == ESoundDeviceType.PipeWire && deviceType == ESoundDeviceType.Bass;
 			try {
 				tReloadSoundDeviceAndSound();
-				onSilentDevice = false;
-				Trace.TraceInformation($"Sound device reopened ({deviceType}).");
+				onSilentDevice = silentFallback;
+				if (silentFallback)
+					Trace.TraceWarning("PipeWire is unavailable; continuing silently. Reselect the output in audio settings to retry.");
+				else
+					Trace.TraceInformation($"Sound device reopened ({deviceType}).");
 				return;
 			} catch (Exception e) {
 				Trace.TraceWarning($"Reopening the sound device as {deviceType} failed: {e.Message}");
+			} finally {
+				silentFallback = false;
 			}
 		}
 		// no output opens (none is plugged in): a silent device until Windows reports one again

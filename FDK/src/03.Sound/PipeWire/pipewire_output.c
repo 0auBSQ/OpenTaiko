@@ -54,7 +54,6 @@ static void on_process(void *user) {
 	if (buffer->requested > 0 && buffer->requested < frames)
 		frames = (uint32_t)buffer->requested;
 	uint32_t bytes = frames * stride;
-	atomic_store_explicit(&output->callback_frames, frames, memory_order_relaxed);
 	int filled = output->fill(output->user, data->data, bytes);
 	if (filled < 0 || (uint32_t)filled > bytes)
 		filled = 0;
@@ -84,6 +83,8 @@ static void on_process(void *user) {
 		atomic_store_explicit(&output->latency_us, graph_us + queued_us, memory_order_relaxed);
 	}
 	pw_stream_queue_buffer(output->stream, buffer);
+	if (atomic_exchange_explicit(&output->callback_frames, frames, memory_order_relaxed) == 0)
+		pw_thread_loop_signal(output->loop, false);
 }
 
 static const struct pw_stream_events stream_events = {
@@ -187,9 +188,10 @@ struct opw_output *opw_open_v2(uint32_t rate, uint32_t quantum, const char *targ
 	pw_thread_loop_lock(output->loop);
 	struct timespec deadline;
 	int result = pw_thread_loop_get_time(output->loop, &deadline, 3 * SPA_NSEC_PER_SEC);
-	while (result == 0 && output->state != PW_STREAM_STATE_STREAMING && output->state != PW_STREAM_STATE_ERROR)
+	while (result == 0 && output->state != PW_STREAM_STATE_ERROR &&
+		(output->state != PW_STREAM_STATE_STREAMING || atomic_load_explicit(&output->callback_frames, memory_order_relaxed) == 0))
 		result = pw_thread_loop_timed_wait_full(output->loop, &deadline);
-	bool ready = output->state == PW_STREAM_STATE_STREAMING;
+	bool ready = output->state == PW_STREAM_STATE_STREAMING && atomic_load_explicit(&output->callback_frames, memory_order_relaxed) > 0;
 	pw_thread_loop_unlock(output->loop);
 	if (!ready)
 		goto fail;
