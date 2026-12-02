@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using FDK;
 using OpenTaiko;
 using Xunit;
@@ -68,7 +70,7 @@ namespace OpenTaikoTests {
 				var sound = new FakeSound();
 				sounds.Add(sound);
 				return sound;
-			});
+			}, backgroundUpdates: true);
 
 			Assert.True(preview.Start(), preview.Status);
 			FakeSound firstSongStream = sounds[0];
@@ -84,6 +86,93 @@ namespace OpenTaikoTests {
 			Assert.Contains("First hard song", preview.SongDetails);
 			Assert.True(preview.Resume(), preview.Status);
 			Assert.True(preview.IsPlaying);
+			Assert.False(preview.IsPaused);
+		}
+
+		[Fact]
+		public void BackgroundPreviewSchedulesAndLoopsWithoutFrames() {
+			using var files = new PreviewFiles("Background song");
+			var chart = SettingsDrumChart.Load(files.Chart);
+			var sounds = new List<FakeSound>();
+			using var preview = new SettingsDrumPreview(files.Chart, files.Don, files.Ka, (path, group) => {
+				var sound = new FakeSound();
+				sounds.Add(sound);
+				return sound;
+			}, backgroundUpdates: true);
+			Assert.True(preview.Start(), preview.Status);
+			int previousHits;
+			lock (preview) {
+				previousHits = sounds.Skip(1).Sum(sound => sound.PlayCount);
+				sounds[0].PositionMs = (long)Math.Ceiling(chart.Cues.First(cue => cue.TimeMs > 0).TimeMs);
+			}
+			Assert.True(SpinWait.SpinUntil(() => {
+				lock (preview) return sounds.Skip(1).Sum(sound => sound.PlayCount) > previousHits;
+			}, TimeSpan.FromSeconds(2)));
+			lock (preview) sounds[0].Finished = true;
+			Assert.True(SpinWait.SpinUntil(() => {
+				lock (preview) return sounds[0].PlayCount == 2;
+			}, TimeSpan.FromSeconds(2)));
+			preview.Pause();
+			lock (preview) sounds[0].Finished = true;
+			preview.Update();
+			lock (preview) Assert.Equal(2, sounds[0].PlayCount);
+			Assert.True(preview.Resume(), preview.Status);
+			Assert.True(SpinWait.SpinUntil(() => {
+				lock (preview) return sounds[0].PlayCount == 3;
+			}, TimeSpan.FromSeconds(2)));
+			preview.Stop();
+			Assert.All(sounds, sound => Assert.True(sound.Disposed));
+			preview.Dispose();
+			preview.Stop();
+			Assert.Equal("Disposed", preview.Status);
+		}
+
+		[Fact]
+		public void BackgroundPreviewWaitsForDeviceChangesAndReleasesSoundsOnError() {
+			using var files = new PreviewFiles("Device change song");
+			var sounds = new List<FakeSound>();
+			using var preview = new SettingsDrumPreview(files.Chart, files.Don, files.Ka, (path, group) => {
+				var sound = new FakeSound();
+				sounds.Add(sound);
+				return sound;
+			}, backgroundUpdates: true);
+			Assert.True(preview.Start(), preview.Status);
+			lock (HitSoundOnArrival.Gate) {
+				lock (preview) sounds[0].Finished = true;
+				Assert.False(SpinWait.SpinUntil(() => {
+					lock (preview) return sounds[0].PlayCount > 1;
+				}, TimeSpan.FromMilliseconds(100)));
+			}
+			Assert.True(SpinWait.SpinUntil(() => {
+				lock (preview) return sounds[0].PlayCount == 2;
+			}, TimeSpan.FromSeconds(2)));
+			lock (preview) sounds[0].PositionMs = -1;
+			Assert.True(SpinWait.SpinUntil(() => !preview.IsPlaying, TimeSpan.FromSeconds(2)));
+			lock (preview) {
+				Assert.Contains("position is unavailable", preview.Status);
+				Assert.All(sounds, sound => Assert.True(sound.Disposed));
+			}
+			Assert.True(preview.Start(), preview.Status);
+		}
+
+		[Fact]
+		public void SwitchingToKongaLoadsClapVoices() {
+			using var files = new PreviewFiles("Konga mode song");
+			File.WriteAllText(files.Chart, "TITLE:Mode\nBPM:120\nWAVE:audio.wav\nCOURSE:Oni\nLEVEL:9\n#START\n4000,\n#END\n");
+			string clap = Path.Combine(Path.GetDirectoryName(files.Don)!, "clap.ogg");
+			File.WriteAllBytes(clap, Array.Empty<byte>());
+			var claps = new List<FakeSound>();
+			using var preview = new SettingsDrumPreview(files.Chart, files.Don, files.Ka, (path, group) => {
+				var sound = new FakeSound();
+				if (path == clap) claps.Add(sound);
+				return sound;
+			});
+			Assert.True(preview.Start(), preview.Status);
+			Assert.True(preview.SelectDrumMode(1));
+			preview.Update();
+			Assert.Equal(4, claps.Count);
+			Assert.Equal(1, claps.Sum(sound => sound.PlayCount));
+			Assert.Equal("Clap", preview.Hit);
 		}
 
 		[Fact]
@@ -130,7 +219,7 @@ namespace OpenTaikoTests {
 		private sealed class FakeSound : ISettingsPreviewSound {
 			public long PositionMs { get; set; }
 			public long DurationMs => 240000;
-			public bool Finished { get; private set; }
+			public bool Finished { get; set; }
 			public bool Disposed { get; private set; }
 			public int PlayCount { get; private set; }
 			public void Play() { PlayCount++; PositionMs = 0; Finished = false; }

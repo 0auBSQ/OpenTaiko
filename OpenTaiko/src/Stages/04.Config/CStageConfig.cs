@@ -66,7 +66,7 @@ internal class CStageConfig : CStage {
 				ToggleDrumPreview = ToggleDrumPreview,
 				SelectDrumPreviewSong = SelectDrumPreviewSong,
 				SelectDrumPreviewMode = SelectDrumPreviewMode,
-				Calibration = (onDone) => actCalibrationMode.Start(onDone),
+				Calibration = (onDone) => { StopDrumPreview(); actCalibrationMode.Start(onDone); },
 				ReloadSongs = () => tReloadSongs(false),
 				HardReloadSongs = () => tReloadSongs(true),
 				ImportScore = () => { try { new System.Threading.Thread(CScoreIni_Importer.ImportScoreInisToSavesDb3).Start(); } catch (Exception e) { Trace.TraceError(e.ToString()); } },
@@ -175,12 +175,14 @@ internal class CStageConfig : CStage {
 				0 => ESoundDeviceType.Bass, 1 => ESoundDeviceType.ASIO,
 				2 => ESoundDeviceType.ExclusiveWASAPI, 3 => ESoundDeviceType.SharedWASAPI, _ => ESoundDeviceType.Unknown,
 			};
-			OpenTaiko.SoundManager.tInitialize(t, cfg.nBassBufferSizeMs, cfg.nWASAPIBufferSizeMs, 0, cfg.nASIODevice, cfg.bUseOSTimer);
+			lock (HitSoundOnArrival.Gate)
+				OpenTaiko.SoundManager.tInitialize(t, cfg.nBassBufferSizeMs, cfg.nWASAPIBufferSizeMs, 0, cfg.nASIODevice, cfg.bUseOSTimer);
 			OpenTaiko.app.ShowWindowTitle();
 			OpenTaiko.Skin.ReloadSystemSounds();
 			OpenTaiko.Skin.PreloadSystemSounds();
 		} else {
-			OpenTaiko.SoundManager.tInitialize(ESoundDeviceType.Bass, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer);
+			lock (HitSoundOnArrival.Gate)
+				OpenTaiko.SoundManager.tInitialize(ESoundDeviceType.Bass, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer);
 			OpenTaiko.app.ShowWindowTitle();
 		}
 	}
@@ -246,7 +248,6 @@ internal class CStageConfig : CStage {
 			actCalibrationMode.Update();
 			actCalibrationMode.Draw();
 		} else {
-			_drumPreview?.Update();
 			if (_resumeConfigMusic && _drumPreview?.IsPlaying == false && !_drumPreview.IsPaused) {
 				OpenTaiko.Skin.bgmConfigScreen.tResume();
 				_resumeConfigMusic = false;

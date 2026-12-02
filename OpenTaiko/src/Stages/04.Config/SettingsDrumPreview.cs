@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using FDK;
 
@@ -142,6 +143,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 	private readonly string kaPath;
 	private readonly string clapPath;
 	private readonly Func<string, ESoundGroup, ISettingsPreviewSound> createSound;
+	private readonly Timer? updateTimer;
 	private readonly ISettingsPreviewSound?[] dons = new ISettingsPreviewSound?[VoicesPerHit];
 	private readonly ISettingsPreviewSound?[] kas = new ISettingsPreviewSound?[VoicesPerHit];
 	private readonly ISettingsPreviewSound?[] claps = new ISettingsPreviewSound?[VoicesPerHit];
@@ -160,12 +162,14 @@ public sealed class SettingsDrumPreview : IDisposable {
 	private bool rightHand;
 	private bool paused;
 	private bool disposed;
+	private volatile bool isPlaying;
 	private double lastHitMs = double.NegativeInfinity;
 	private long positionMs;
 	private SettingsDrumPreviewMode drumMode = SettingsDrumPreviewMode.Taiko;
 	private bool drumModeManuallySelected;
 
 	public SettingsDrumPreview() {
+		updateTimer = new Timer(_ => UpdateInBackground(), null, Timeout.Infinite, Timeout.Infinite);
 		songDeck = SettingsDrumSongCatalog.CreateDefaultDeck();
 		chartPath = songDeck?.Current.ChartPath ?? Path.Combine(OpenTaiko.strEXEFolder, "Songs", "05 OpenTaiko Chapter V", "180 - Katharsis Remix", "Katharsis.tja");
 		songTitle = songDeck?.Current.Title ?? "Katharsis (9C + Makotora Remix)";
@@ -178,7 +182,8 @@ public sealed class SettingsDrumPreview : IDisposable {
 		PrepareSongStream();
 	}
 
-	internal SettingsDrumPreview(string chartPath, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound) {
+	internal SettingsDrumPreview(string chartPath, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound, bool backgroundUpdates = false) {
+		if (backgroundUpdates) updateTimer = new Timer(_ => UpdateInBackground(), null, Timeout.Infinite, Timeout.Infinite);
 		this.chartPath = chartPath;
 		this.songTitle = Path.GetFileNameWithoutExtension(chartPath);
 		this.donPath = donPath;
@@ -189,7 +194,8 @@ public sealed class SettingsDrumPreview : IDisposable {
 		PrepareSongStream();
 	}
 
-	internal SettingsDrumPreview(SettingsDrumSongDeck songDeck, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound) {
+	internal SettingsDrumPreview(SettingsDrumSongDeck songDeck, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound, bool backgroundUpdates = false) {
+		if (backgroundUpdates) updateTimer = new Timer(_ => UpdateInBackground(), null, Timeout.Infinite, Timeout.Infinite);
 		this.songDeck = songDeck;
 		chartPath = songDeck.Current.ChartPath;
 		songTitle = songDeck.Current.Title;
@@ -201,7 +207,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		PrepareSongStream();
 	}
 
-	public bool IsPlaying { get; private set; }
+	public bool IsPlaying { get => isPlaying; private set => isPlaying = value; }
 	public bool IsPaused => paused;
 	public string[] SongChoices => songDeck?.ChoiceLabels ?? [];
 	public int SelectedSongIndex => songDeck?.CurrentIndex ?? 0;
@@ -233,6 +239,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 	public int SelectedDrumModeIndex => (int)drumMode;
 	public bool IsKongaPreview => drumMode == SettingsDrumPreviewMode.Konga;
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	internal void SetUnavailable(string message) {
 		Stop();
 		Status = "Preview unavailable: " + message;
@@ -296,6 +303,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		}
 	}
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public bool Start() {
 		if (disposed) { Status = "Disposed"; return false; }
 		if (IsPlaying) return true;
@@ -308,13 +316,15 @@ public sealed class SettingsDrumPreview : IDisposable {
 			for (int index = 0; index < VoicesPerHit; index++) {
 				dons[index] = createSound(donPath, ESoundGroup.SoundEffect);
 				kas[index] = createSound(kaPath, ESoundGroup.SoundEffect);
-				if (cues.Any(cue => cue.Kind == SettingsDrumCueKind.Clap) && File.Exists(clapPath))
+				if (File.Exists(clapPath))
 					claps[index] = createSound(clapPath, ESoundGroup.SoundEffect);
 			}
 			song.Play();
 			songStarted = true;
+			paused = false;
 			IsPlaying = true;
 			Status = "Playing";
+			updateTimer?.Change(0, 5);
 			return true;
 		} catch (Exception exception) {
 			ReleaseSounds(clearChart: false, releaseSong: true);
@@ -323,6 +333,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		}
 	}
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public bool SelectSong(int index) {
 		if (disposed) { Status = "Disposed"; return false; }
 		if (songDeck == null) { Status = "Song selection is unavailable."; return false; }
@@ -342,6 +353,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		return true;
 	}
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public bool SelectDrumMode(int index) {
 		if (disposed) return false;
 		SettingsDrumPreviewMode selected = index == 1 ? SettingsDrumPreviewMode.Konga : SettingsDrumPreviewMode.Taiko;
@@ -370,6 +382,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		}
 	}
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public void Pause() {
 		if (!IsPlaying || song == null) return;
 		try {
@@ -381,9 +394,11 @@ public sealed class SettingsDrumPreview : IDisposable {
 			IsPlaying = false;
 			paused = true;
 			Status = "Paused";
+			updateTimer?.Change(Timeout.Infinite, Timeout.Infinite);
 		} catch (Exception exception) { Fail(exception); }
 	}
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public bool Resume() {
 		if (disposed) { Status = "Disposed"; return false; }
 		if (IsPlaying) return true;
@@ -394,10 +409,20 @@ public sealed class SettingsDrumPreview : IDisposable {
 			paused = false;
 			IsPlaying = true;
 			Status = "Playing";
+			updateTimer?.Change(0, 5);
 			return true;
 		} catch (Exception exception) { Fail(exception); return false; }
 	}
 
+	private void UpdateInBackground() {
+		if (!Monitor.TryEnter(HitSoundOnArrival.Gate)) return;
+		try {
+			if (!Monitor.TryEnter(this)) return;
+			try { Update(); } finally { Monitor.Exit(this); }
+		} finally { Monitor.Exit(HitSoundOnArrival.Gate); }
+	}
+
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public void Update() {
 		if (!IsPlaying || song == null) return;
 		try {
@@ -441,15 +466,19 @@ public sealed class SettingsDrumPreview : IDisposable {
 		} catch (Exception exception) { Fail(exception); }
 	}
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public void Stop() {
+		if (disposed) return;
 		ReleaseSounds(clearChart: false, releaseSong: true);
 		Status = disposed ? "Disposed" : chartPrepared ? "Ready" : "Stopped";
 	}
 
+	[MethodImpl(MethodImplOptions.Synchronized)]
 	public void Dispose() {
 		if (disposed) return;
 		disposed = true;
 		ReleaseSounds(clearChart: true, releaseSong: true);
+		updateTimer?.Dispose();
 		Status = "Disposed";
 	}
 
@@ -459,6 +488,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 	}
 
 	private void ReleaseSounds(bool clearChart, bool releaseSong) {
+		updateTimer?.Change(Timeout.Infinite, Timeout.Infinite);
 		IsPlaying = false;
 		paused = false;
 		songStarted = false;
