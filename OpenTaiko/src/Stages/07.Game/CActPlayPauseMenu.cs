@@ -7,7 +7,7 @@ namespace OpenTaiko;
 // shared CPopupMenuManager (which renders via the popup_menu ROActivity). Replaces the old CActSelectPopupMenu-based
 // implementation; the Pause/Resume/tPlayRetry/tPlayAbort state logic stays in CStagePlayScreenCommon.
 internal class CActPlayPauseMenu : CActivity {
-	private enum EOrder { Continue, AudioSettings, Redoing, Return }
+	private enum EOrder { Continue, AudioSettings, ScrollSpeed, Redoing, Return }
 	private enum EAudioGroup { Master, SongPlayback, Voice, SoundEffect }
 	private List<EOrder> menuActions = new();
 
@@ -27,6 +27,14 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	private void OpenPauseMenu() {
+		var items = BuildPauseMenuItems();
+		OpenTaiko.PopupMenuManager.Open(
+			CLangManager.LangInstance.GetString("PAUSE_TITLE"),
+			items, 0, OnDecide, null, escEnabled: false, onUpdateSub: OnUpdateSub,
+			onAdjust: AdjustPauseMenuSetting);
+	}
+
+	private string[] BuildPauseMenuItems() {
 		var items = new List<string>();
 		menuActions = new List<EOrder>();
 
@@ -34,6 +42,8 @@ internal class CActPlayPauseMenu : CActivity {
 		menuActions.Add(EOrder.Continue);
 		items.Add(CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL"));
 		menuActions.Add(EOrder.AudioSettings);
+		items.Add($"{CLangManager.LangInstance.GetString("SETTINGS_KEYASSIGN_TRAINING_INCREASESCROLL")}\t< {OpenTaiko.ConfigIni.nScrollSpeed[0]} >");
+		menuActions.Add(EOrder.ScrollSpeed);
 		// Restart is unavailable in Dan mode and after a song-jump (matches the original).
 		if (OpenTaiko.SongMount.nChoosenSongDifficulty[0] != (int)Difficulty.Dan && !OpenTaiko.SongMount.bIsAfterSongJump) {
 			items.Add(CLangManager.LangInstance.GetString("PAUSE_RESTART"));
@@ -41,17 +51,14 @@ internal class CActPlayPauseMenu : CActivity {
 		}
 		items.Add(CLangManager.LangInstance.GetString("PAUSE_EXIT"));
 		menuActions.Add(EOrder.Return);
-
-		OpenTaiko.PopupMenuManager.Open(
-			CLangManager.LangInstance.GetString("PAUSE_TITLE"),
-			items.ToArray(), 0, OnDecide, null, escEnabled: false, onUpdateSub: OnUpdateSub);
+		return items.ToArray();
 	}
 
 	private void OpenAudioSettings() {
 		OpenTaiko.PopupMenuManager.Open(
-		$"{CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL")} (←/→, Esc)",
+			CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL"),
 			BuildAudioItems(), 0, OnAudioDecide, OpenPauseMenu, escEnabled: true,
-			onAdjust: AdjustAudioLevel);
+			onAdjust: AdjustAudioLevel, playDecideSound: false);
 	}
 
 	private static string[] BuildAudioItems() => new[] {
@@ -62,11 +69,33 @@ internal class CActPlayPauseMenu : CActivity {
 	};
 
 	private static string FormatAudioItem(string labelKey, int level)
-		=> $"{CLangManager.LangInstance.GetString(labelKey)}: {level}%";
+		=> $"{CLangManager.LangInstance.GetString(labelKey)}\t< {level}% >";
 
 	private void OnAudioDecide(int index) {
-		if (index >= 0 && index < Enum.GetValues<EAudioGroup>().Length)
-			AdjustAudioLevel(index, 1);
+		if (index < (int)EAudioGroup.Master || index > (int)EAudioGroup.SoundEffect) return;
+
+		switch ((EAudioGroup)index) {
+			case EAudioGroup.Master:
+			case EAudioGroup.SoundEffect:
+				OpenTaiko.Skin.soundDecideSFX.tPlay();
+				break;
+			case EAudioGroup.SongPlayback:
+				OpenTaiko.Skin.bgmTitleIn.tPlay();
+				break;
+			case EAudioGroup.Voice:
+				OpenTaiko.Skin.soundGameStartSound.tPlay();
+				break;
+		}
+	}
+
+	private void AdjustPauseMenuSetting(int index, int direction) {
+		if (index < 0 || index >= menuActions.Count || menuActions[index] != EOrder.ScrollSpeed) return;
+
+		OpenTaiko.ConfigIni.nScrollSpeed[0] = Math.Clamp(
+			OpenTaiko.ConfigIni.nScrollSpeed[0] + direction,
+			CConfigIni.MinimumScrollSpeed,
+			CConfigIni.MaximumScrollSpeed);
+		OpenTaiko.PopupMenuManager.RefreshItems(BuildPauseMenuItems());
 	}
 
 	private void AdjustAudioLevel(int index, int direction) {
@@ -102,6 +131,8 @@ internal class CActPlayPauseMenu : CActivity {
 				break;
 			case EOrder.AudioSettings:
 				OpenAudioSettings();
+				break;
+			case EOrder.ScrollSpeed:
 				break;
 			case EOrder.Redoing:
 				// Defer the retry: lock input + run the 1.5 s delay in OnUpdateSub (matches the old UpdateSub).
