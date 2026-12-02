@@ -203,6 +203,15 @@ public static class CConfigOptionBuilder {
 			songChoice.IsDrumSongChoice = true;
 			O.Add(songChoice);
 		}
+		    string[] drumModes = hooks.DrumPreview?.DrumModes ?? [];
+		    if (drumModes.Length > 1) {
+			    var drumModeChoice = CLuaConfigOption.Choice_(SYS, secAudio,
+				    L("SETTINGS_SYSTEM_AUDIO_TEST_MODE", "Test drum type"),
+				    L("SETTINGS_SYSTEM_AUDIO_TEST_MODE_DESC", "Choose whether the test chart is previewed with Taiko drums or Konga drums."),
+				    drumModes, hooks.DrumPreview!.SelectedDrumModeIndex, hooks.SelectDrumPreviewMode);
+			    drumModeChoice.IsDrumModeChoice = true;
+			    O.Add(drumModeChoice);
+		    }
 		var drumPreview = CLuaConfigOption.Action_(SYS, secAudio, L("SETTINGS_SYSTEM_AUDIO_TEST", "Test audio output"),
 			L("SETTINGS_SYSTEM_AUDIO_TEST_DESC", "Play the selected Taiko chart through the active audio device."), hooks.ToggleDrumPreview);
 		drumPreview.IsDrumPreview = true;

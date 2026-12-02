@@ -29,6 +29,7 @@ public sealed class CLuaConfigOption {
 	public int ChoiceCount => Choices.Length;            // convenience for the Lua side (avoids #array)
 	public bool IsDrumPreview { get; set; }
 	public bool IsDrumSongChoice { get; set; }
+	public bool IsDrumModeChoice { get; set; }
 
 	/// <summary>Optional per-choice preview image paths (parallel to <see cref="Choices"/>). The skin chooser fills
 	/// this so the Lua preview pane can show the selected skin's thumbnail; empty for every other option.</summary>
