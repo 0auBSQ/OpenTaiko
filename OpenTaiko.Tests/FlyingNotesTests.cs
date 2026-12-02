@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using OpenTaiko;
 using Xunit;
@@ -59,6 +60,27 @@ namespace OpenTaikoTests {
 			Assert.False(FlyingNotes.Flies(cfg, NotesManager.ENoteType.Unknown));
 			cfg.SimpleMode = true;
 			Assert.False(FlyingNotes.Flies(cfg, NotesManager.ENoteType.Don));
+		}
+
+		[Fact]
+		public void MidValuesEnumeratesPassedStepsThenCurrentWithoutHeapIterator() {
+			var values = new List<(int mid, bool onStep)>();
+			foreach (var value in FlyingNotes.MidValues(4, 25, 10, needMid: true))
+				values.Add(value);
+
+			Assert.Equal(new[] { (10, true), (20, true), (25, false) }, values);
+			Assert.True(typeof(FlyingNotes.MidValueEnumerator).IsValueType);
+		}
+
+		[Theory]
+		[InlineData(0, true)]
+		[InlineData(10, false)]
+		public void MidValuesAlwaysEmitsCurrentWhenNoIntermediateSteps(int step, bool needMid) {
+			var values = new List<(int mid, bool onStep)>();
+			foreach (var value in FlyingNotes.MidValues(4, 25, step, needMid))
+				values.Add(value);
+
+			Assert.Equal(new[] { (25, false) }, values);
 		}
 	}
 }

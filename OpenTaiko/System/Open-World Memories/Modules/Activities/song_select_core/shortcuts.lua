@@ -55,6 +55,7 @@ local function keyLabel(name)
 end
 
 M.keys = {}      -- id -> key name ("" = unbound)
+local helperTextKey, helperTextValue
 
 -- off in Event Mode
 local EVENT_DISABLED = { favorite = true, favorites_folder = true, auto_p1 = true, auto_p2 = true }
@@ -84,6 +85,7 @@ function M.reload()
         local ok, v = pcall(function() return THEME:GetThemeSetting("songselect_key_" .. d.id) end)
         if ok and type(v) == "string" then M.keys[d.id] = v else M.keys[d.id] = d.default end
     end
+    helperTextKey, helperTextValue = nil, nil
 end
 
 -- modifier shortcuts fire on release after a tap (< TAP_MS)
@@ -119,9 +121,17 @@ end
 
 -- helper line text; nil when help is unbound
 function M.helperText()
-    local l = keyLabel(M.keys["help"])
-    if l == nil then return nil end
-    return "[" .. l .. "] - " .. tr("SONGSELECT_SHORTCUTS_HELPER", "Show shortcuts")
+    local key = M.keys["help"]
+    if key == nil or key == "" then return nil end
+    if key ~= helperTextKey or helperTextValue == nil then
+        helperTextKey = key
+        helperTextValue = "[" .. keyLabel(key) .. "] - " .. tr("SONGSELECT_SHORTCUTS_HELPER", "Show shortcuts")
+    end
+    return helperTextValue
+end
+
+function M.invalidateHelperText()
+    helperTextKey, helperTextValue = nil, nil
 end
 
 -- ==== Help panel ====
