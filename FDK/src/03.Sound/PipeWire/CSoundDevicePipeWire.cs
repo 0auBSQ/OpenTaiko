@@ -35,6 +35,19 @@ internal sealed class CSoundDevicePipeWire : ISoundDevice {
 	internal static bool CallbacksStalled(long lastCallback, long now, int rate, int frames)
 		=> now - lastCallback > Math.Max(2000L, (long)frames * 4000 / rate);
 
+	internal static bool ProbeOutput(int rate, int frames, string? target) {
+		PipeWireNative.FillCallback silence = (_, _, _) => 0;
+		try {
+			IntPtr handle = PipeWireNative.Open((uint)rate, (uint)frames, target, 0, silence, IntPtr.Zero);
+			if (handle == IntPtr.Zero) return false;
+			return PipeWireNative.Close(handle) != 0;
+		} catch {
+			return false;
+		} finally {
+			GC.KeepAlive(silence);
+		}
+	}
+
 	public int nMasterVolume {
 		get => Bass.ChannelGetAttribute(mixerHandle, ChannelAttribute.Volume, out float value) ? (int)(value * 100) : 0;
 		set => Bass.ChannelSetAttribute(mixerHandle, ChannelAttribute.Volume, Math.Clamp(value, 0, 100) / 100f);

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ ${1:-} != --private-session ]]; then
-	exec timeout 35s dbus-run-session -- bash "$0" --private-session
+	exec timeout 60s dbus-run-session -- bash "$0" --private-session
 fi
 
 directory=$(cd "$(dirname "$0")" && pwd)

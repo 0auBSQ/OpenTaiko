@@ -288,8 +288,9 @@ public class SoundManager   // : CSound
 			}
 		}
 		onSilentDevice = soundDeviceType == ESoundDeviceType.PipeWire && SoundDeviceType == ESoundDeviceType.Bass;
+		pipeWireRecovery = onSilentDevice ? new PipeWireRecovery(Environment.TickCount64) : null;
 		if (onSilentDevice)
-			Trace.TraceWarning("PipeWire is unavailable; continuing silently. Reselect the output in audio settings to retry.");
+			Trace.TraceWarning("PipeWire is unavailable; continuing silently while checking for output recovery in the background.");
 		WatchOutputDevices();
 		if (IsDeviceTypeSupported(soundDeviceType)) {
 			//Bass.BASS_SetConfig( BASSConfig.BASS_CONFIG_UPDATETHREADS, 4 );
@@ -434,7 +435,8 @@ public class SoundManager   // : CSound
 		get {
 			long tick = Interlocked.Read(ref deviceChangeTick);
 			return (tick >= 0 && Environment.TickCount64 - tick >= DeviceChangeSettleMs) || AsioCrashGuard.CrashPending
-				|| SoundDevice is CSoundDevicePipeWire pipeWire && pipeWire.HasFailed;
+				|| SoundDevice is CSoundDevicePipeWire pipeWire && pipeWire.HasFailed
+				|| onSilentDevice && requestedDeviceType == ESoundDeviceType.PipeWire && PollPipeWireRecovery();
 		}
 	}
 
@@ -452,6 +454,8 @@ public class SoundManager   // : CSound
 			crashed.Abandon();
 		} else if (SoundDevice is CSoundDevicePipeWire pipeWire && pipeWire.HasFailed) {
 			Trace.TraceWarning("PipeWire disconnected or stopped delivering audio; reopening the sound device.");
+		} else if (onSilentDevice && requestedDeviceType == ESoundDeviceType.PipeWire && pipeWireRecovery?.Ready == true) {
+			Trace.TraceInformation("PipeWire output is available again; restoring audio.");
 		} else if (requestedDeviceType is ESoundDeviceType.ASIO && !CSoundDeviceASIO.DriverAbandoned) {
 			string? reason = AsioReopenReason();
 			if (reason == null) return;
@@ -468,8 +472,9 @@ public class SoundManager   // : CSound
 			try {
 				tReloadSoundDeviceAndSound();
 				onSilentDevice = silentFallback;
+				pipeWireRecovery = onSilentDevice ? new PipeWireRecovery(Environment.TickCount64) : null;
 				if (silentFallback)
-					Trace.TraceWarning("PipeWire is unavailable; continuing silently. Reselect the output in audio settings to retry.");
+					Trace.TraceWarning("PipeWire is unavailable; continuing silently while checking for output recovery in the background.");
 				else
 					Trace.TraceInformation($"Sound device reopened ({deviceType}).");
 				return;
@@ -485,6 +490,7 @@ public class SoundManager   // : CSound
 		try {
 			tReloadSoundDeviceAndSound();
 			onSilentDevice = true;
+			pipeWireRecovery = requestedDeviceType == ESoundDeviceType.PipeWire ? new PipeWireRecovery(Environment.TickCount64) : null;
 			Trace.TraceWarning("No output device can be opened; sounds play silently until one is available.");
 		} catch (Exception e) {
 			Trace.TraceError("Even the silent sound device could not be opened: " + e);
@@ -493,6 +499,15 @@ public class SoundManager   // : CSound
 		}
 	}
 	private static bool onSilentDevice;
+	private static PipeWireRecovery? pipeWireRecovery;
+
+	private static bool PollPipeWireRecovery() {
+		int rate = pipeWireRate;
+		int frames = pipeWireFrames;
+		string? target = pipeWireTarget;
+		return pipeWireRecovery?.Poll(Environment.TickCount64,
+			() => Task.Run(() => CSoundDevicePipeWire.ProbeOutput(rate, frames, target))) == true;
+	}
 
 	// BASSASIO calls this on the driver's thread when the driver asks to be reset (its device went away or
 	// changed) or changes its sample rate: the game thread looks at the driver once the notifications settled

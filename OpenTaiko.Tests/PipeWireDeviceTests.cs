@@ -117,6 +117,7 @@ public class PipeWireDeviceTests {
 			Assert.NotNull(SoundManager.PlayTimer);
 			long before = SoundManager.PlayTimer.Device.ElapsedTimeMs;
 			Assert.True(SpinWait.SpinUntil(() => SoundManager.PlayTimer.Device.ElapsedTimeMs > before, TimeSpan.FromSeconds(3)), "Silent playback clock stopped.");
+			AssertAutomaticRestoration(processId, manager);
 		} finally {
 			using (var resume = Process.Start("/bin/kill", $"-CONT {processId}")!) resume.WaitForExit();
 			manager?.Dispose();
@@ -145,10 +146,34 @@ public class PipeWireDeviceTests {
 			Assert.False(SoundManager.IsDeviceChangeDue);
 			long before = SoundManager.PlayTimer.Device.ElapsedTimeMs;
 			Assert.True(SpinWait.SpinUntil(() => SoundManager.PlayTimer.Device.ElapsedTimeMs > before, TimeSpan.FromSeconds(3)), "Recovered silent playback clock stopped.");
+			var probeWait = Stopwatch.StartNew();
+			var spinner = new SpinWait();
+			while (probeWait.Elapsed < TimeSpan.FromSeconds(9)) {
+				var poll = Stopwatch.StartNew();
+				Assert.False(SoundManager.IsDeviceChangeDue);
+				Assert.True(poll.Elapsed < TimeSpan.FromSeconds(1), "Background probing blocked the game thread.");
+				spinner.SpinOnce();
+			}
+			AssertAutomaticRestoration(processId, manager);
 		} finally {
 			using (var resume = Process.Start("/bin/kill", $"-CONT {processId}")!) resume.WaitForExit();
 			manager.Dispose();
 		}
+	}
+
+	private static void AssertAutomaticRestoration(int processId, SoundManager manager) {
+		var timer = SoundManager.PlayTimer;
+		using (var resume = Process.Start("/bin/kill", $"-CONT {processId}")!) {
+			resume.WaitForExit();
+			Assert.Equal(0, resume.ExitCode);
+		}
+		Assert.True(SpinWait.SpinUntil(() => SoundManager.IsDeviceChangeDue, TimeSpan.FromSeconds(12)), "Recovered PipeWire output was not detected.");
+		SoundManager.tCheckDeviceChange();
+		Assert.Equal("PipeWire", manager.GetCurrentSoundDeviceType());
+		Assert.Same(timer, SoundManager.PlayTimer);
+		Assert.False(SoundManager.IsDeviceChangeDue);
+		long before = SoundManager.PlayTimer.Device.ElapsedTimeMs;
+		Assert.True(SpinWait.SpinUntil(() => SoundManager.PlayTimer.Device.ElapsedTimeMs > before, TimeSpan.FromSeconds(3)), "Restored PipeWire playback clock stopped.");
 	}
 
 	[Fact]
