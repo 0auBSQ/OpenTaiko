@@ -89,7 +89,7 @@ internal class CActPlayPauseMenu : CActivity {
 				OpenTaiko.Skin.bgmTitleIn.tPlay();
 				break;
 			case EAudioGroup.Voice:
-				OpenTaiko.Skin.soundGameStartSound.tPlay();
+				OpenTaiko.Skin.soundGameEndSound.tPlay();
 				break;
 		}
 	}
