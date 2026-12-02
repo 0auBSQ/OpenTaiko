@@ -7,7 +7,8 @@ namespace OpenTaiko;
 // shared CPopupMenuManager (which renders via the popup_menu ROActivity). Replaces the old CActSelectPopupMenu-based
 // implementation; the Pause/Resume/tPlayRetry/tPlayAbort state logic stays in CStagePlayScreenCommon.
 internal class CActPlayPauseMenu : CActivity {
-	private enum EOrder { Continue, Redoing, Return }
+	private enum EOrder { Continue, AudioSettings, Redoing, Return }
+	private enum EAudioGroup { Master, SongPlayback, Voice, SoundEffect }
 	private List<EOrder> menuActions = new();
 
 	private bool bRetrySelected;
@@ -22,12 +23,17 @@ internal class CActPlayPauseMenu : CActivity {
 	public void tActivatePopupMenu(EKeyConfigPart einst) {
 		this.bRetrySelected = false;
 		this.sw.Reset();
+		OpenPauseMenu();
+	}
 
+	private void OpenPauseMenu() {
 		var items = new List<string>();
 		menuActions = new List<EOrder>();
 
 		items.Add(CLangManager.LangInstance.GetString("PAUSE_RESUME"));
 		menuActions.Add(EOrder.Continue);
+		items.Add(CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL"));
+		menuActions.Add(EOrder.AudioSettings);
 		// Restart is unavailable in Dan mode and after a song-jump (matches the original).
 		if (OpenTaiko.SongMount.nChoosenSongDifficulty[0] != (int)Difficulty.Dan && !OpenTaiko.SongMount.bIsAfterSongJump) {
 			items.Add(CLangManager.LangInstance.GetString("PAUSE_RESTART"));
@@ -41,6 +47,50 @@ internal class CActPlayPauseMenu : CActivity {
 			items.ToArray(), 0, OnDecide, null, escEnabled: false, onUpdateSub: OnUpdateSub);
 	}
 
+	private void OpenAudioSettings() {
+		OpenTaiko.PopupMenuManager.Open(
+		$"{CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL")} (←/→, Esc)",
+			BuildAudioItems(), 0, OnAudioDecide, OpenPauseMenu, escEnabled: true,
+			onAdjust: AdjustAudioLevel);
+	}
+
+	private static string[] BuildAudioItems() => new[] {
+		FormatAudioItem("SETTINGS_SYSTEM_MASTERVOL", OpenTaiko.ConfigIni.MasterLevel),
+		FormatAudioItem("SETTINGS_SYSTEM_SONGVOL", OpenTaiko.ConfigIni.SongPlaybackLevel),
+		FormatAudioItem("SETTINGS_SYSTEM_VOICEVOL", OpenTaiko.ConfigIni.VoiceLevel),
+		FormatAudioItem("SETTINGS_SYSTEM_SEVOL", OpenTaiko.ConfigIni.SoundEffectLevel)
+	};
+
+	private static string FormatAudioItem(string labelKey, int level)
+		=> $"{CLangManager.LangInstance.GetString(labelKey)}: {level}%";
+
+	private void OnAudioDecide(int index) {
+		if (index >= 0 && index < Enum.GetValues<EAudioGroup>().Length)
+			AdjustAudioLevel(index, 1);
+	}
+
+	private void AdjustAudioLevel(int index, int direction) {
+		if (index < (int)EAudioGroup.Master || index > (int)EAudioGroup.SoundEffect) return;
+
+		var group = (EAudioGroup)index;
+		var currentLevel = group switch {
+			EAudioGroup.Master => OpenTaiko.ConfigIni.MasterLevel,
+			EAudioGroup.SongPlayback => OpenTaiko.ConfigIni.SongPlaybackLevel,
+			EAudioGroup.Voice => OpenTaiko.ConfigIni.VoiceLevel,
+			EAudioGroup.SoundEffect => OpenTaiko.ConfigIni.SoundEffectLevel,
+			_ => 0
+		};
+		OpenTaiko.SoundGroupLevelController?.SetLevel(
+			group switch {
+				EAudioGroup.Master => ESoundGroup.Master,
+				EAudioGroup.SongPlayback => ESoundGroup.SongPlayback,
+				EAudioGroup.Voice => ESoundGroup.Voice,
+				EAudioGroup.SoundEffect => ESoundGroup.SoundEffect,
+				_ => ESoundGroup.Unknown
+			}, Math.Clamp(currentLevel + direction * 5, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel));
+		OpenTaiko.PopupMenuManager.RefreshItems(BuildAudioItems());
+	}
+
 	public void tDeativatePopupMenu() => OpenTaiko.PopupMenuManager.Close();
 
 	private void OnDecide(int index) {
@@ -49,6 +99,9 @@ internal class CActPlayPauseMenu : CActivity {
 			case EOrder.Continue:
 				OpenTaiko.stageGameScreen.Resume();
 				OpenTaiko.PopupMenuManager.Close();
+				break;
+			case EOrder.AudioSettings:
+				OpenAudioSettings();
 				break;
 			case EOrder.Redoing:
 				// Defer the retry: lock input + run the 1.5 s delay in OnUpdateSub (matches the old UpdateSub).
