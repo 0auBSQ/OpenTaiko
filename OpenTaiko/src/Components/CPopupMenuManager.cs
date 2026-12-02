@@ -100,7 +100,7 @@ internal class CPopupMenuManager {
 		if (!_active) return;
 
 		if (!_locked) {
-			// Cancel (only when the caller enabled it; both pause menus disable it)
+			// Cancel is enabled selectively by the active menu.
 			if ((OpenTaiko.InputManager.Keyboard.KeyPressed((int)SlimDXKeys.Key.Escape)
 				 || OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.FT))
 				&& _escEnabled) {

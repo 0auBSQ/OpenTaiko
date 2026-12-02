@@ -30,8 +30,13 @@ internal class CActPlayPauseMenu : CActivity {
 		var items = BuildPauseMenuItems();
 		OpenTaiko.PopupMenuManager.Open(
 			CLangManager.LangInstance.GetString("PAUSE_TITLE"),
-			items, 0, OnDecide, null, escEnabled: false, onUpdateSub: OnUpdateSub,
+			items, 0, OnDecide, ResumeFromPauseMenu, escEnabled: true, onUpdateSub: OnUpdateSub,
 			onAdjust: AdjustPauseMenuSetting);
+	}
+
+	private void ResumeFromPauseMenu() {
+		OpenTaiko.stageGameScreen.Resume();
+		OpenTaiko.PopupMenuManager.Close();
 	}
 
 	private string[] BuildPauseMenuItems() {
@@ -42,7 +47,8 @@ internal class CActPlayPauseMenu : CActivity {
 		menuActions.Add(EOrder.Continue);
 		items.Add(CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL"));
 		menuActions.Add(EOrder.AudioSettings);
-		items.Add($"{CLangManager.LangInstance.GetString("SETTINGS_KEYASSIGN_TRAINING_INCREASESCROLL")}\t< {OpenTaiko.ConfigIni.nScrollSpeed[0]} >");
+		var scrollSpeed = (OpenTaiko.ConfigIni.nScrollSpeed[0] + 1.0) / 10.0;
+		items.Add($"{CLangManager.LangInstance.GetString("SETTINGS_KEYASSIGN_TRAINING_INCREASESCROLL")}\t< {scrollSpeed:F1}x >");
 		menuActions.Add(EOrder.ScrollSpeed);
 		// Restart is unavailable in Dan mode and after a song-jump (matches the original).
 		if (OpenTaiko.SongMount.nChoosenSongDifficulty[0] != (int)Difficulty.Dan && !OpenTaiko.SongMount.bIsAfterSongJump) {
