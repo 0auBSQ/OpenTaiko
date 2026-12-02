@@ -16,12 +16,14 @@ local fontSize = 18
 
 local titleTex = nil
 local itemTexs = {}
+local valueTexs = {}
 
 -- positions (skin PopupMenu_*), filled by activate()
 local pTitleBgX, pTitleBgY = 460, 40
 local pTitleX, pTitleY = 540, 44
 local pHlX, pHlY = 480, 46
 local pNameX, pNameY = 480, 77
+local pValueX, pValueY = 630, 77
 local moveX, moveY = 0, 32
 
 local function split(s)
@@ -39,13 +41,14 @@ function onStart()
 end
 
 function activate(title, itemsJoined, size,
-                  titleBgX, titleBgY, titleX, titleY, hlX, hlY, nameX, nameY, mvX, mvY)
+                  titleBgX, titleBgY, titleX, titleY, hlX, hlY, nameX, nameY, valueX, valueY, mvX, mvY)
     _active = true
 
     pTitleBgX, pTitleBgY = titleBgX, titleBgY
     pTitleX, pTitleY = titleX, titleY
     pHlX, pHlY = hlX, hlY
     pNameX, pNameY = nameX, nameY
+    pValueX, pValueY = valueX, valueY
     moveX, moveY = mvX, mvY
 
     -- GetText caches by string: reopening the same menu is free
@@ -55,8 +58,13 @@ function activate(title, itemsJoined, size,
     end
     titleTex = font:GetText(title)
     itemTexs = {}
-    for _, name in ipairs(split(itemsJoined)) do
-        itemTexs[#itemTexs + 1] = font:GetText(name)
+    valueTexs = {}
+    for _, item in ipairs(split(itemsJoined)) do
+        local name, value = item:match("^(.-)\t(.*)$")
+        if name == nil then name = item end
+        local itemIndex = #itemTexs + 1
+        itemTexs[itemIndex] = font:GetText(name)
+        valueTexs[itemIndex] = value and font:GetText(value) or nil
     end
 end
 
@@ -88,6 +96,7 @@ function draw(selected)
 
     for i, t in ipairs(itemTexs) do
         if t ~= nil then t:Draw(pNameX + (i - 1) * moveX, pNameY + (i - 1) * moveY) end
+        if valueTexs[i] ~= nil then valueTexs[i]:Draw(pValueX + (i - 1) * moveX, pValueY + (i - 1) * moveY) end
     end
 end
 

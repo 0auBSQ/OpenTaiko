@@ -21,6 +21,7 @@ internal class CPopupMenuManager {
 	private int _fontSize;
 	private int _selected;
 	private bool _escEnabled;
+	private bool _playDecideSound = true;
 	private bool _locked;            // a selection that defers (the retry) locks further input, like the old bSelected
 	private Action<int>? _onDecide;
 	private Action? _onCancel;
@@ -40,13 +41,14 @@ internal class CPopupMenuManager {
 	/// <paramref name="onUpdateSub"/> runs every frame while open (used for the deferred retry).</summary>
 	public void Open(string title, string[] items, int defaultIndex,
 					 Action<int> onDecide, Action? onCancel, bool escEnabled, Action? onUpdateSub = null,
-					 Action<int, int>? onAdjust = null) {
+					 Action<int, int>? onAdjust = null, bool playDecideSound = true) {
 		_items = items ?? Array.Empty<string>();
 		_title = title;
 		_selected = (defaultIndex >= 0 && defaultIndex < _items.Length) ? defaultIndex : 0;
 		_onDecide = onDecide;
 		_onCancel = onCancel;
 		_onAdjust = onAdjust;
+		_playDecideSound = playDecideSound;
 		_onUpdateSub = onUpdateSub;
 		_escEnabled = escEnabled;
 		_locked = false;
@@ -72,6 +74,7 @@ internal class CPopupMenuManager {
 			OpenTaiko.Skin.PopupMenu_Title[0], OpenTaiko.Skin.PopupMenu_Title[1],
 			OpenTaiko.Skin.PopupMenu_Menu_Highlight[0], OpenTaiko.Skin.PopupMenu_Menu_Highlight[1],
 			OpenTaiko.Skin.PopupMenu_MenuItem_Name[0], OpenTaiko.Skin.PopupMenu_MenuItem_Name[1],
+			OpenTaiko.Skin.PopupMenu_MenuItem_Value[0], OpenTaiko.Skin.PopupMenu_MenuItem_Value[1],
 			OpenTaiko.Skin.PopupMenu_Move[0], OpenTaiko.Skin.PopupMenu_Move[1]);
 	}
 
@@ -115,7 +118,7 @@ internal class CPopupMenuManager {
 				|| OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.LRed)
 				|| OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.RRed)
 				|| (OpenTaiko.ConfigIni.bEnterIsNotUsedInKeyAssignments && OpenTaiko.InputManager.Keyboard.KeyPressed((int)SlimDXKeys.Key.Return))) {
-				OpenTaiko.Skin.soundDecideSFX.tPlay();
+				if (_playDecideSound) OpenTaiko.Skin.soundDecideSFX.tPlay();
 				_onDecide?.Invoke(_selected);
 			}
 
