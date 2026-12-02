@@ -602,6 +602,10 @@ public abstract partial class Game : IDisposable {
 		|| windowing_override == "sdl") {
 			if (OperatingSystem.IsLinux() && waylandSession && (string.IsNullOrEmpty(sdlVideoDriver) || waylandRequested))
 				PreferSystemSdlForWayland();
+			if (OperatingSystem.IsLinux()) {
+				var sdl = Silk.NET.SDL.SdlProvider.UninitializedSDL.Value;
+				sdl.SetHintWithPriority("SDL_HIDAPI_LIBUSB", "0", Silk.NET.SDL.HintPriority.Default);
+			}
 			if (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) &&
 				string.IsNullOrEmpty(sdlVideoDriver)) {
 				var sdl = Silk.NET.SDL.SdlProvider.UninitializedSDL.Value;
