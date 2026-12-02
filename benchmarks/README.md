@@ -1,6 +1,31 @@
 # Rendering benchmark
 
-## Real gameplay benchmark
+## Start here: gameplay or kernel testing
+
+Run these commands from the repository root. For a whole-game performance test
+or a Linux kernel comparison, this is the only script you need:
+
+```sh
+# First time only (or after dependency changes):
+dotnet restore OpenTaiko/OpenTaiko.csproj
+
+# First kernel: run the default Vulkan workload and save its report.
+python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --output /tmp/kernel-a.json
+
+# Boot the other kernel, then run the same workload with --compare.
+python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --compare /tmp/kernel-a.json --output /tmp/kernel-b.json
+```
+
+It builds the Release game, runs the bundled Katharsis chart for one player, and
+prints a readable result table. Keep the chart, settings, and system load the
+same between runs. The JSON files preserve full samples for later analysis.
+
+**Which script?** `gameplay_benchmark.py` tests whole-game autoplay and kernels.
+`run_matrix.py` tests batches of synthetic sprite-rendering scenes.
+`render_benchmark.py` runs one sprite profile; you usually do not need it
+directly. `__pycache__/` is generated Python bytecode; ignore it.
+
+## Gameplay benchmark options
 
 `gameplay_benchmark.py` loads a chart through the normal song list and runs
 autoplay using the game's fixed-step virtual clock. It measures the game loop,
@@ -21,19 +46,9 @@ time, average benchmark throughput, and 1% low throughput. `--output` saves the
 full JSON report, including per-frame samples and the OS/kernel version. Use
 `--json-stdout` to print the full JSON instead of the table.
 
-To compare kernels, save a report on the first kernel, boot the next kernel, and
-run the same workload with `--compare`:
-
-```sh
-python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --output /tmp/kernel-a.json
-# Boot the other kernel, then:
-python3 benchmarks/gameplay_benchmark.py --backend vulkan --cpu-load 2 --compare /tmp/kernel-a.json --output /tmp/kernel-b.json
-```
-
-The table labels both kernel versions. The kernel is not part of the workload
-fingerprint, so this comparison is allowed; chart, settings, viewport, and
-renderer must still match. FPS values are uncapped benchmark throughput, not
-displayed FPS.
+The kernel is not part of the workload fingerprint, so comparisons across
+kernel boots are allowed; chart, settings, viewport, and renderer must still
+match. FPS values are uncapped benchmark throughput, not displayed FPS.
 
 The default chart is the bundled Katharsis chart in the Release output. Use
 `--chart /absolute/path/song.tja` for a chart in the configured song list.
