@@ -46,6 +46,31 @@ microbenchmark gains are not whole-game FPS gains.
 
 ## Validation and next measurement
 
+### First-roll compilation experiment
+
+Optimized diagnostic profiling on the RX 9070 XT traced a recurring roughly
+5 ms CPU-bound frame to the first drumroll at 49.41 seconds in Katharsis.
+Preparing the roll-processing methods during game-stage activation, without
+executing them, reduced that first-use stall. Preparation runs once per process
+and is skipped on runtimes without dynamic code support. It moves compilation
+work into loading; it does not remove that work or change note execution.
+
+Normal Release Vulkan runs used 1280x720, two CPU-load workers, 900 warmup and
+1,800 measured frames. The input-allocation experiment was not included.
+These are medians of per-run metrics, not pooled samples:
+
+| Workload | Mean before / after | p99 before / after | Maximum before / after | 1% low before / after |
+| --- | ---: | ---: | ---: | ---: |
+| 1P, final three-run comparison | 0.391 / 0.384 ms | 0.635 / 0.607 ms | 5.402 / 2.654 ms | 883 / 971 |
+| 2P, three runs per side | 0.602 / 0.592 ms | 0.873 / 0.849 ms | 5.748 / 2.788 ms | 767 / 906 |
+
+An earlier five-run 1P comparison also reduced the maximum from 5.467 to
+2.671 ms, while p99 was essentially unchanged. The worst-frame improvement held
+when measurement order was reversed. These measurements disable tiered JIT;
+visible gameplay with normal runtime tiering, other charts, and other hardware
+still need validation. This addresses a particular first-use compilation stall,
+not all rendering spikes or input latency.
+
 The mod-icon selection test exercises original ordering and fallback behavior
 over thousands of combinations, including duplicate and missing optional enum
 values. Matrix tests cover random and extreme scales; sprite benchmarks check

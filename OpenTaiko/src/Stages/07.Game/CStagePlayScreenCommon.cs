@@ -65,6 +65,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	// `yield return progress` after the pre-setup and the child actors and again before the note-state build, so
 	// the song load can advance it a slice per frame instead of one blocking call.
 	public virtual System.Collections.Generic.IEnumerator<float> ActivateSteps() {
+		PrepareRollMethods();
 		ScenePreset = HScenePreset.GetBGPreset();
 
 		OpenTaiko.HttpEventReporter!.ReportGameplayStart();
@@ -1318,6 +1319,16 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 			this.AutorollBalloon(chip, msTjaTime, iPlayer, gt);
 		else if (NotesManager.IsGenericRoll(chip) && !NotesManager.IsRollEnd(chip))
 			this.AutorollRoll(chip, msTjaTime, iPlayer, gt);
+	}
+
+	private static bool rollMethodsPrepared;
+	internal static void PrepareRollMethods() {
+		if (rollMethodsPrepared || !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported) return;
+		foreach (string name in new[] { "Autoroll", "AutorollRoll", "AutorollBalloon", "AutoplayDoHit", "AutoplayTryHit", "tRollProcess" }) {
+			var method = typeof(CStagePlayScreenCommon).GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+			System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method!.MethodHandle);
+		}
+		rollMethodsPrepared = true;
 	}
 
 	protected void AutorollRoll(CChip pChip, double msTjaTime, int iPlayer, EGameType gt) {
