@@ -661,7 +661,7 @@ internal class OpenTaiko : Game {
 
 	// The one-setting automatic audio profile (library-median loudness target + fixed peak
 	// protection) drives the audio settings on these platforms; the others expose manual controls.
-	internal static bool bUsesAutomaticAudioProfile => OperatingSystem.IsLinux() || OperatingSystem.IsWindows();
+	internal static bool bUsesAutomaticAudioProfile => OperatingSystem.IsLinux() || OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
 	internal static double ApplyAutomaticAudioProfile() {
 		if (!bUsesAutomaticAudioProfile) return ConfigIni.TargetLoudness;
