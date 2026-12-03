@@ -83,6 +83,8 @@ internal sealed class SongLoadStep : IStepLoad {
 // A cancelled load (ESC) mounts the cancel target and reveals it with the same FadeIn, so every trip ends with
 // fadeIn(1). On finish Draw() returns non-zero and the main loop swaps to the (already-mounted) Target.
 internal class CStageTransition : CStage {
+	internal static bool SkipMenuAnimations(string? setting, bool loaderDrivesBar, bool revealsGameplay)
+		=> setting == "1" && !loaderDrivesBar && !revealsGameplay;
 	private enum Phase { Idle, FadeOut, Load, FadeIn }
 	private Phase _phase = Phase.Idle;
 
@@ -101,6 +103,7 @@ internal class CStageTransition : CStage {
 	private CLoadSession? _session;     // the unified load driver (null = reveal an already-mounted target)
 	private bool _loaderDrivesBar;      // song load: the loader owns CLoadingProgress + the screen shows at once
 	private bool _revealsGameplay;      // song load → gameplay: draw note chips through the load + fade-in
+	private bool _skipMenuAnimations;
 	private CStage? _cancelTarget;      // ESC during the load → here
 	private long _phaseStart;
 	private long _loadStart;
@@ -160,6 +163,8 @@ internal class CStageTransition : CStage {
 		_session = load != null ? new CLoadSession(load, manageAssetPhase: !opts.NoAssetPhase) : null;
 		_loaderDrivesBar = opts.LoaderDrivesBar;
 		_revealsGameplay = opts.RevealsGameplay;
+		_skipMenuAnimations = SkipMenuAnimations(OpenTaiko.Databases?.DBThemeSettings?.GetSetting("skip_menu_transitions"),
+			opts.LoaderDrivesBar, opts.RevealsGameplay);
 		_cancelTarget = opts.CancelTarget;
 		_script = script;
 		Canceled = false;
@@ -179,7 +184,7 @@ internal class CStageTransition : CStage {
 	private void DrawLoading(float progress) {
 		double el = Elapsed(_loadStart);
 		if (el > LoadingScreenDelaySeconds) _script?.Loading(progress, el);
-		else _script?.FadeOut(1.0);
+		else if (!_skipMenuAnimations) _script?.FadeOut(1.0);
 	}
 
 	public override int Draw() {
@@ -187,8 +192,8 @@ internal class CStageTransition : CStage {
 			case Phase.FadeOut: {
 				int ret = _outgoing?.Draw() ?? 0;
 				bool endEarly = (EReturnValue)ret != EReturnValue.Continuation;
-				double t = endEarly ? 1.0 : Math.Clamp(Elapsed(_phaseStart) / FadeOutSeconds, 0.0, 1.0);
-				_script?.FadeOut(t);
+				double t = endEarly || _skipMenuAnimations ? 1.0 : Math.Clamp(Elapsed(_phaseStart) / FadeOutSeconds, 0.0, 1.0);
+				if (!_skipMenuAnimations) _script?.FadeOut(t);
 				if (t >= 1.0) {
 					OpenTaiko.app.UnmountActivity(_outgoing);
 					_outgoing = null;
@@ -255,7 +260,7 @@ internal class CStageTransition : CStage {
 					if (_revealsGameplay) OpenTaiko.CollectBeforePlay();   // the settle time starts after it
 					_loadDone = Stopwatch.GetTimestamp();
 				}
-				if (_loadDone != 0 && Elapsed(_loadDone) >= SettleSeconds) {
+				if (_loadDone != 0 && (_skipMenuAnimations || Elapsed(_loadDone) >= SettleSeconds)) {
 					_phase = Phase.FadeIn;
 					_phaseStart = Stopwatch.GetTimestamp();
 					_fadeInFirstFrame = true;
@@ -275,8 +280,8 @@ internal class CStageTransition : CStage {
 					_fadeInFirstFrame = false;
 					_phaseStart = Stopwatch.GetTimestamp();
 				}
-				double t = endEarly ? 1.0 : Math.Clamp(Elapsed(_phaseStart) / FadeInSeconds, 0.0, 1.0);
-				_script?.FadeIn(t);
+				double t = endEarly || _skipMenuAnimations ? 1.0 : Math.Clamp(Elapsed(_phaseStart) / FadeInSeconds, 0.0, 1.0);
+				if (!_skipMenuAnimations) _script?.FadeIn(t);
 				if (t >= 1.0) {
 					_phase = Phase.Idle;
 					return 1;   // done — main loop swaps rCurrentStage to Target
@@ -297,6 +302,7 @@ internal class CStageTransition : CStage {
 		_session = null;
 		_loaderDrivesBar = false;
 		_revealsGameplay = false;
+		_skipMenuAnimations = false;
 		Canceled = false;
 		Target = null;
 		_cancelTarget = null;
