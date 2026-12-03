@@ -178,12 +178,14 @@ local function buildSearch()
                onChange = function(v) search.to = math.floor(v + 0.5); recount() end }
     y = y + rowH
     local any = tr("SONGSELECT_SEARCH_ANY", "Any")
+    local primarySearch
     for _, f in ipairs({ { "SONGSELECT_SEARCH_ALL_FIELDS", "Search all fields", "title" }, { "SONGSELECT_SEARCH_SUBTITLE", "Song subtitle", "subtitle" },
                          { "SONGSELECT_SEARCH_CHARTER", "Charter", "charter" } }) do
         row(f[1], f[2])
-        ui:textbox{ x = fieldX, y = y + textbox.y, w = fieldW, h = textbox.h, value = search[f[3]], placeholder = any, maxLen = 64,
+        local field = ui:textbox{ x = fieldX, y = y + textbox.y, w = fieldW, h = textbox.h, value = search[f[3]], placeholder = any, maxLen = 64,
                     onChange = function(t) search[f[3]] = t; recount() end,
                     onSubmit = function(t) search[f[3]] = t; return submitSearch() end }
+        if f[3] == "title" then primarySearch = field end
         y = y + rowH
     end
     counter.label = ui:label{ text = "", x = labelX, y = y + SEARCH.counter_y, size = "small", color = COL_MUTED, maxWidth = panel.w - 2 * SEARCH.margin_x }
@@ -202,6 +204,7 @@ local function buildSearch()
                sfx = { click = "" }, onClick = submitSearch }
     ui:button{ text = tr("SONGSELECT_SEARCH_CANCEL", "Cancel"), x = panel.x + panel.w / 2 + bt.gap / 2, y = by, w = bt.w, h = bt.h,
                onClick = function() sounds.Cancel:Play(); wantClose = true end }
+    if ui:focus(primarySearch) then primarySearch:onActivate(true) end
 end
 
 -- ==== Lifecycle ====

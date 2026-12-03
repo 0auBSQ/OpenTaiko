@@ -40,9 +40,9 @@ function TextBox:onEndCapturing(silence)
     self._ti = nil
 end
 
-function TextBox:onActivate()
+function TextBox:onActivate(silence)
     if self.capturing then return end
-    self:setCapturing(true)
+    self:setCapturing(true, silence)
     self._ti = INPUT:CreateTextInput(self.value or "", self.maxLen)
     self._lastText = self.value or ""
     self.mgr:captureKeys(self)
