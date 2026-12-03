@@ -177,7 +177,7 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	private void AdjustPauseMenuSetting(int index, int direction) {
-		if (!OpenTaiko.ConfigIni.bTokkunMode || index < 0 || index >= menuActions.Count || menuActions[index] != EOrder.ScrollSpeed) return;
+		if (!(OpenTaiko.ConfigIni.bTokkunMode && index >= 0 && index < menuActions.Count && menuActions[index] == EOrder.ScrollSpeed)) return;
 
 		OpenTaiko.ConfigIni.nScrollSpeed[0] = Math.Clamp(
 			OpenTaiko.ConfigIni.nScrollSpeed[0] + direction,
