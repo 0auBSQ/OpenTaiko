@@ -13,6 +13,12 @@ def sample(value, renderer="renderer"):
 
 
 class GameplayBenchmarkTests(unittest.TestCase):
+    def test_gamemoderun_wraps_game_command_when_enabled(self):
+        command = ["/game/OpenTaiko", "--mode=benchmark"]
+        self.assertEqual(benchmark.build_launch_command(command, gamemoderun=True),
+                         ["gamemoderun", *command])
+        self.assertEqual(benchmark.build_launch_command(command), command)
+
     def test_missing_baseline_explains_first_run(self):
         path = Path(tempfile.gettempdir()) / "missing-gameplay-baseline.json"
         with self.assertRaisesRegex(ValueError, "This is the BEFORE run") as error:
@@ -29,8 +35,10 @@ class GameplayBenchmarkTests(unittest.TestCase):
     def test_no_regression_gate_rejects_latency_fps_allocation_and_zero_count_losses(self):
         before_run = sample(1)
         after_run = sample(1)
-        before_run["result"].update({"MeanMs": 1, "SlowestOnePercentFps": 100, "AllocatedBytesPerFrame": 0, "Over120Hz": 0})
-        after_run["result"].update({"MeanMs": 1.1, "SlowestOnePercentFps": 99, "AllocatedBytesPerFrame": 1, "Over120Hz": 1})
+        before_run["result"].update({"MeanMs": 1, "SlowestOnePercentFps": 100,
+                                     "AllocatedBytesPerFrame": 0, "Over120Hz": 0})
+        after_run["result"].update({"MeanMs": 1.1, "SlowestOnePercentFps": 99,
+                                    "AllocatedBytesPerFrame": 1, "Over120Hz": 1})
         before = {"config": {}, "summary": [before_run]}
         after = {"config": {}, "summary": [after_run]}
 
@@ -53,6 +61,29 @@ class GameplayBenchmarkTests(unittest.TestCase):
         after["summary"][0]["result"].update(after_run["result"])
 
         self.assertEqual(benchmark.regression_findings(after, before), [])
+
+    def test_regression_gate_can_ignore_only_config_file_hash(self):
+        before = {"config": {"configSha256": "before", "frames": 60},
+                  "summary": benchmark.summarize([sample(1)])}
+        after = {"config": {"configSha256": "after", "frames": 60},
+                 "summary": benchmark.summarize([sample(1)])}
+
+        with self.assertRaisesRegex(ValueError, "fingerprint"):
+            benchmark.regression_findings(after, before)
+        self.assertEqual(benchmark.regression_findings(after, before, ignore_config_hash=True), [])
+
+    def test_comparison_can_ignore_only_config_file_hash(self):
+        before = {"config": {"configSha256": "before", "chartSha256": "same", "frames": 60},
+                  "summary": benchmark.summarize([sample(4)])}
+        after = {"config": {"configSha256": "after", "chartSha256": "same", "frames": 60},
+                 "summary": benchmark.summarize([sample(2)])}
+        with self.assertRaisesRegex(ValueError, "fingerprint"):
+            benchmark.compare(after, before)
+        self.assertEqual(benchmark.compare(after, before, ignore_config_hash=True)[0]["result"]["MeanMsChangePercent"], -50)
+
+        after["config"]["frames"] = 120
+        with self.assertRaisesRegex(ValueError, "fingerprint"):
+            benchmark.compare(after, before, ignore_config_hash=True)
 
     def test_format_report_shows_kernel_and_metrics(self):
         report = {

@@ -9,6 +9,7 @@ import multiprocessing
 import os
 import platform
 from pathlib import Path
+import shutil
 import statistics
 import subprocess
 import sys
@@ -38,9 +39,16 @@ def summarize(runs):
     return result
 
 
-def compare(current, baseline):
-    if current["config"] != baseline["config"]:
+def _validate_config_match(current_config, baseline_config, ignore_config_hash):
+    if ignore_config_hash:
+        current_config = {key: value for key, value in current_config.items() if key != "configSha256"}
+        baseline_config = {key: value for key, value in baseline_config.items() if key != "configSha256"}
+    if current_config != baseline_config:
         raise ValueError("Benchmark settings or chart fingerprint differ from baseline.")
+
+
+def compare(current, baseline, ignore_config_hash=False):
+    _validate_config_match(current["config"], baseline["config"], ignore_config_hash)
     before = {item["backend"]: item for item in baseline["summary"]}
     after = {item["backend"]: item for item in current["summary"]}
     if before.keys() != after.keys():
@@ -58,9 +66,8 @@ def compare(current, baseline):
     return comparison
 
 
-def regression_findings(current, baseline):
-    if current["config"] != baseline["config"]:
-        raise ValueError("Benchmark settings or chart fingerprint differ from baseline.")
+def regression_findings(current, baseline, ignore_config_hash=False):
+    _validate_config_match(current["config"], baseline["config"], ignore_config_hash)
     before = {item["backend"]: item for item in baseline["summary"]}
     after = {item["backend"]: item for item in current["summary"]}
     if before.keys() != after.keys():
@@ -79,6 +86,10 @@ def regression_findings(current, baseline):
                 if worse:
                     findings.append(f"{backend} {phase} {field}: {float(before_value):g} -> {float(after_value):g}")
     return findings
+
+
+def build_launch_command(command, gamemoderun=False):
+    return ["gamemoderun", *command] if gamemoderun else command
 
 
 def load_baseline(path):
@@ -131,7 +142,8 @@ def format_report(report, baseline=None):
         (f"Workload: {chart}, {players} player(s), {config['width']}x{config['height']}, "
          f"{config['frames']} frames, {config['cpuLoad']} CPU-load workers, "
             f"{report['summary'][0]['runs']} run(s), "
-            f"{'GPU-synced' if config['gpuSynchronized'] else 'pipelined'}"),
+            f"{'GPU-synced' if config['gpuSynchronized'] else 'pipelined'}, "
+            f"GameMode {'enabled' if report.get('gameMode') else 'disabled'}"),
     ]
     for item in report["summary"]:
         lines.append(f"Renderer ({item['backend']}): {item['renderer']}")
@@ -171,6 +183,7 @@ def format_report(report, baseline=None):
 def build_html_report(report, baseline=None):
     data = {
         "config": report["config"],
+        "gameMode": report.get("gameMode", False),
         "current": report["runs"],
         "baseline": baseline["runs"] if baseline else [],
         "currentKernel": report.get("environment", {}),
@@ -220,7 +233,7 @@ for(const name of backends){const option=document.createElement('option');option
 const label=e=>[e.system,e.kernel,e.architecture].filter(Boolean).join(' ');
 const beforeName=data.baseline.length?('Before: '+label(data.baselineKernel)):'Run';
 const afterName=data.baseline.length?('Current: '+label(data.currentKernel)):label(data.currentKernel);
-document.getElementById('meta').textContent=`${data.config.chart.split(/[\\/]/).pop()} · ${data.config.difficulties.length} player(s) · ${data.config.width}×${data.config.height} · ${data.config.frames} frames · ${data.config.cpuLoad} CPU-load workers`;
+document.getElementById('meta').textContent=`${data.config.chart.split(/[\\/]/).pop()} · ${data.config.difficulties.length} player(s) · ${data.config.width}×${data.config.height} · ${data.config.frames} frames · ${data.config.cpuLoad} CPU-load workers · GameMode ${data.gameMode?'on':'off'}`;
 function median(values){values.sort((a,b)=>a-b);const n=values.length;return n%2?values[(n-1)/2]:(values[n/2-1]+values[n/2])/2}
 function series(runs,name,section){const matches=runs.filter(r=>r.backend===name);if(!matches.length)return[];const count=Math.min(...matches.map(r=>r[section].SamplesMs.length));return Array.from({length:count},(_,i)=>median(matches.map(r=>r[section].SamplesMs[i])))}
 function setup(canvas){const ratio=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);return{ctx,w,h}}
@@ -253,6 +266,7 @@ def run_once(backend, args, chart):
                "--fps", str(args.virtual_fps), "--frames", str(args.frames), "--warmup", str(args.warmup), "-p", backend]
     if not args.pipelined:
         command.append("--gpu-sync")
+    command = build_launch_command(command, args.gamemoderun)
     result = subprocess.run(command, cwd=OUTPUT_DIR, env=env, text=True, capture_output=True, timeout=args.timeout)
     if result.returncode:
         raise RuntimeError(f"{backend} gameplay benchmark failed ({result.returncode}):\n{result.stdout}\n{result.stderr}")
@@ -284,16 +298,19 @@ def main():
     parser.add_argument("--jit", choices=("optimized", "default"), default="optimized")
     parser.add_argument("--cpu-load", type=int, default=0)
     parser.add_argument("--pipelined", action="store_true", help="Do not force GPU completion every frame.")
+    parser.add_argument("--gamemoderun", action="store_true", help="Launch OpenTaiko through GameMode.")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare", type=Path)
     parser.add_argument("--fail-on-regression", action="store_true", help="Exit nonzero if any compared median metric regresses; use repeated runs to reduce noise.")
+    parser.add_argument("--ignore-config-hash", action="store_true",
+                        help="Allow comparison when only the Config.ini hash differs; other settings must still match.")
     parser.add_argument("--html-report", type=Path, help="Write a self-contained HTML graph and frame-time timeline.")
     parser.add_argument("--json-stdout", action="store_true", help="Print the full JSON report instead of the summary table.")
     args = parser.parse_args()
-    if args.fail_on_regression and not args.compare:
-        parser.error("--fail-on-regression requires --compare")
+    if args.gamemoderun and not shutil.which("gamemoderun"):
+        parser.error("--gamemoderun requires gamemoderun to be installed and available in PATH.")
     try:
         difficulties = [int(value) for value in args.difficulties.split(",")]
     except ValueError:
@@ -304,6 +321,10 @@ def main():
             and 0 <= args.cpu_load <= 16 and args.timeout > 0):
         parser.error("Invalid workload, difficulty, repeat, CPU load, or timeout setting.")
     args.difficulties = ",".join(str(value) for value in difficulties)
+    if args.ignore_config_hash and not args.compare:
+        parser.error("--ignore-config-hash requires --compare.")
+    if args.fail_on_regression and not args.compare:
+        parser.error("--fail-on-regression requires --compare")
     if args.output and args.compare and args.output.resolve() == args.compare.resolve():
         parser.error("--output and --compare must name different files.")
     if args.html_report and any(path and args.html_report.resolve() == path.resolve()
@@ -337,12 +358,12 @@ def main():
         for worker in workers:
             if worker.pid is not None:
                 worker.join()
-    report = {"config": config, "runs": runs, "summary": summarize(runs)}
+    report = {"config": config, "runs": runs, "summary": summarize(runs), "gameMode": args.gamemoderun}
     report["environment"] = {"system": platform.system(), "kernel": platform.release(),
                               "architecture": platform.machine()}
     if baseline is not None:
-        report["comparison"] = compare(report, baseline)
-    regressions = regression_findings(report, baseline) if args.fail_on_regression else []
+        report["comparison"] = compare(report, baseline, ignore_config_hash=args.ignore_config_hash)
+    regressions = regression_findings(report, baseline, ignore_config_hash=args.ignore_config_hash) if args.fail_on_regression else []
     if args.output:
         args.output.write_text(json.dumps(report, indent=2) + "\n")
     if args.html_report:
