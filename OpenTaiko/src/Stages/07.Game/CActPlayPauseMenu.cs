@@ -74,9 +74,11 @@ internal class CActPlayPauseMenu : CActivity {
 		menuActions.Add(EOrder.Continue);
 		items.Add(CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL"));
 		menuActions.Add(EOrder.AudioSettings);
-		var scrollSpeed = (OpenTaiko.ConfigIni.nScrollSpeed[0] + 1.0) / 10.0;
-		items.Add($"{CLangManager.LangInstance.GetString("SETTINGS_KEYASSIGN_TRAINING_INCREASESCROLL")}\t< {scrollSpeed:F1}x >");
-		menuActions.Add(EOrder.ScrollSpeed);
+		if (OpenTaiko.ConfigIni.bTokkunMode) {
+			var scrollSpeed = (OpenTaiko.ConfigIni.nScrollSpeed[0] + 1.0) / 10.0;
+			items.Add($"{CLangManager.LangInstance.GetString("SETTINGS_KEYASSIGN_TRAINING_INCREASESCROLL")}\t< {scrollSpeed:F1}x >");
+			menuActions.Add(EOrder.ScrollSpeed);
+		}
 		// Restart is unavailable in Dan mode and after a song-jump (matches the original).
 		if (OpenTaiko.SongMount.nChoosenSongDifficulty[0] != (int)Difficulty.Dan && !OpenTaiko.SongMount.bIsAfterSongJump) {
 			items.Add(CLangManager.LangInstance.GetString("PAUSE_RESTART"));
@@ -175,7 +177,7 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	private void AdjustPauseMenuSetting(int index, int direction) {
-		if (index < 0 || index >= menuActions.Count || menuActions[index] != EOrder.ScrollSpeed) return;
+		if (!OpenTaiko.ConfigIni.bTokkunMode || index < 0 || index >= menuActions.Count || menuActions[index] != EOrder.ScrollSpeed) return;
 
 		OpenTaiko.ConfigIni.nScrollSpeed[0] = Math.Clamp(
 			OpenTaiko.ConfigIni.nScrollSpeed[0] + direction,
