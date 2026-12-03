@@ -154,8 +154,11 @@ public static unsafe class FfmpegLoudnessAnalyzer {
 	}
 
 	// The ebur128 filter stamps cumulative values on each frame at 100 ms block boundaries:
-	// lavfi.r128.I in LUFS, lavfi.r128.true_peaks_ch%d as linear amplitudes (FFmpeg 5.1
+	// lavfi.r128.I in LUFS, lavfi.r128.<mode>_peaks_ch%d as linear amplitudes (FFmpeg 5.1
 	// libavfilter/f_ebur128.c). The last stamped frame carries the final measurement.
+	// <mode> is "true", except in builds where <stdbool.h> defines `true` (Apple clang): the
+	// filter's stringify macro then spells it "1". Only true-peak mode is enabled, so every
+	// "_peaks_ch" key is a true peak.
 	private static void ReadFrameMetadata(AVFrame* frame, ref double integrated, ref double truePeakLinear) {
 		AVDictionaryEntry* entry = ffmpeg.av_dict_get(frame->metadata, "lavfi.r128.I", null, 0);
 		if (entry != null &&
@@ -163,8 +166,9 @@ public static unsafe class FfmpegLoudnessAnalyzer {
 			integrated = i;
 
 		entry = null;
-		while ((entry = ffmpeg.av_dict_get(frame->metadata, "lavfi.r128.true_peaks_ch", entry, ffmpeg.AV_DICT_IGNORE_SUFFIX)) != null) {
-			if (double.TryParse(Marshal.PtrToStringAnsi((IntPtr)entry->value), NumberStyles.Float, CultureInfo.InvariantCulture, out double peak))
+		while ((entry = ffmpeg.av_dict_get(frame->metadata, "lavfi.r128.", entry, ffmpeg.AV_DICT_IGNORE_SUFFIX)) != null) {
+			if (Marshal.PtrToStringAnsi((IntPtr)entry->key) is { } key && key.Contains("_peaks_ch", StringComparison.Ordinal) &&
+				double.TryParse(Marshal.PtrToStringAnsi((IntPtr)entry->value), NumberStyles.Float, CultureInfo.InvariantCulture, out double peak))
 				truePeakLinear = Math.Max(truePeakLinear, Math.Abs(peak));
 		}
 	}
