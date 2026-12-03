@@ -137,8 +137,9 @@ public class LoudnessMetadataScannerTests {
 
 	[Fact]
 	public void BackgroundWorkersCompleteQueuedBatchAndStop() {
-		if (!(OperatingSystem.IsLinux() || OperatingSystem.IsWindows())) return;
-		if (!FfmpegLoudnessAnalyzer.IsAvailable() && !IsFfmpegAvailableForTest()) return;
+		// macOS has no ffmpeg CLI fallback: only the bundled libraries can scan there.
+		bool cliFallback = (OperatingSystem.IsLinux() || OperatingSystem.IsWindows()) && IsFfmpegAvailableForTest();
+		if (!FfmpegLoudnessAnalyzer.IsAvailable() && !cliFallback) return;
 		string directory = Path.Combine(Path.GetTempPath(), "opentaiko-loudness-workers-" + Guid.NewGuid());
 		Directory.CreateDirectory(directory);
 		for (int index = 0; index < 6; index++) WriteToneWav(Path.Combine(directory, $"tone-{index}.wav"));
