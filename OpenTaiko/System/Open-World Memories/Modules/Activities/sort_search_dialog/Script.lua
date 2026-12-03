@@ -3,6 +3,7 @@
 
 local PopUI = require("PopUI")
 local SongSearch = require("SongSearch")
+local SongTitle = require("Songs.Title")
 
 -- positions, sizes and colours: Config/layout.json
 local Config = require("Core.Config")
@@ -101,6 +102,9 @@ end
 -- OK hands the parameters over through Lib/SongSearch (ss_search_ready); song_select_core opens the results
 local LEVEL_MAX = SongSearch.LEVEL_MAX
 local search = { diffIdx = 1, from = 0, to = LEVEL_MAX, title = "", subtitle = "", charter = "" }
+local songIndex, liveSearch = nil, nil
+local previewLabels = {}
+local PREVIEW_LIMIT = 8
 
 local function optionLabel(opt)
     if opt.key ~= nil then return tr(opt.key, opt.label or opt.key) end
@@ -117,11 +121,31 @@ local function searchParams()
     }
 end
 
--- the live count runs on every change, not every frame (it walks the whole folder)
+local function submitSearch()
+    SongSearch.write(GetSaveFile(activePlayer), searchParams())
+    wantClose = true
+    return true
+end
+
 local function recount()
-    local n = SongSearch.count(activeBaseFolder, searchParams())
-    counter.text = string.format(tr("SONGSELECT_SEARCH_COUNT", "%d songs found"), n)
+    liveSearch = SongSearch.newLiveSearch(searchParams(), PREVIEW_LIMIT)
+    for _, label in ipairs(previewLabels) do label:setText("") end
+    counter.text = "Searching..."
     if counter.label then counter.label:setText(counter.text) end
+end
+
+local function updateCount()
+    if songIndex == nil or liveSearch == nil then return end
+    local complete = SongSearch.stepLiveSearch(songIndex, liveSearch, 250)
+    for index, label in ipairs(previewLabels) do
+        local node = liveSearch.preview[index]
+        label:setText(node and (SongTitle.of(node) or "") or "")
+    end
+    if complete then
+        counter.text = string.format(tr("SONGSELECT_SEARCH_COUNT", "%d songs found"), liveSearch.count)
+        if counter.label then counter.label:setText(counter.text) end
+        liveSearch = nil
+    end
 end
 
 local function buildSearch()
@@ -154,19 +178,28 @@ local function buildSearch()
                onChange = function(v) search.to = math.floor(v + 0.5); recount() end }
     y = y + rowH
     local any = tr("SONGSELECT_SEARCH_ANY", "Any")
-    for _, f in ipairs({ { "SONGSELECT_SEARCH_SONG_TITLE", "Song title", "title" }, { "SONGSELECT_SEARCH_SUBTITLE", "Song subtitle", "subtitle" },
+    for _, f in ipairs({ { "SONGSELECT_SEARCH_ALL_FIELDS", "Search all fields", "title" }, { "SONGSELECT_SEARCH_SUBTITLE", "Song subtitle", "subtitle" },
                          { "SONGSELECT_SEARCH_CHARTER", "Charter", "charter" } }) do
         row(f[1], f[2])
         ui:textbox{ x = fieldX, y = y + textbox.y, w = fieldW, h = textbox.h, value = search[f[3]], placeholder = any, maxLen = 64,
-                    onChange = function(t) search[f[3]] = t; recount() end }
+                    onChange = function(t) search[f[3]] = t; recount() end,
+                    onSubmit = function(t) search[f[3]] = t; return submitSearch() end }
         y = y + rowH
     end
     counter.label = ui:label{ text = "", x = labelX, y = y + SEARCH.counter_y, size = "small", color = COL_MUTED, maxWidth = panel.w - 2 * SEARCH.margin_x }
+    local previewX = panel.x + panel.w + 20
+    local previewWidth = math.min(420, SW - previewX - 20)
+    ui:panel{ x = previewX, y = panel.y, w = previewWidth, h = panel.h, title = tr("SONGSELECT_SEARCH_PREVIEW", "Matching songs") }
+    previewLabels = {}
+    for index = 1, PREVIEW_LIMIT do
+        previewLabels[index] = ui:label{ text = "", x = previewX + 24, y = panel.y + 90 + (index - 1) * 62,
+                                         size = "small", color = UI_THEME.colors.text, maxWidth = previewWidth - 48 }
+    end
     recount()
     local bt = SEARCH.buttons
     local by = panel.y + panel.h - bt.bottom
     ui:button{ text = tr("SONGSELECT_SEARCH_OK", "Search"), x = panel.x + panel.w / 2 - bt.gap / 2 - bt.w, y = by, w = bt.w, h = bt.h, accent = true,
-               onClick = function() SongSearch.write(GetSaveFile(activePlayer), searchParams()); sounds.Decide:Play(); wantClose = true end }
+               sfx = { click = "" }, onClick = submitSearch }
     ui:button{ text = tr("SONGSELECT_SEARCH_CANCEL", "Cancel"), x = panel.x + panel.w / 2 + bt.gap / 2, y = by, w = bt.w, h = bt.h,
                onClick = function() sounds.Cancel:Play(); wantClose = true end }
 end
@@ -182,6 +215,7 @@ end
 -- player: whose save file; mode = "sort" (default) | "search"; baseFolder: the folder the search counts in
 function activate(player, mode, baseFolder)
     activePlayer, activeMode, activeBaseFolder = player or 0, mode or "sort", baseFolder
+    songIndex = activeMode == "search" and SongSearch.newIndex(activeBaseFolder) or nil
     wantClose, justOpened = false, true
     if ui ~= nil then ui:disposeWidgets() end
     ui = PopUI.new{
@@ -197,6 +231,7 @@ end
 
 function deactivate()
     if ui ~= nil then ui:disposeWidgets(); ui = nil end
+    songIndex, liveSearch, previewLabels = nil, nil, {}
     sortButtons, counter.label = {}, nil
 end
 
@@ -204,6 +239,7 @@ function update(ts)
     if ui == nil then return end
     if justOpened then justOpened = false; return end   -- the press that opened the dialog never reaches it
     local r = ui:update(ts)
+    updateCount()
     if r == "cancel" and not ui:isCapturing() then sounds.Cancel:Play(); wantClose = true end
     if wantClose then DEACTIVATE() end
 end

@@ -28,10 +28,14 @@ namespace OpenTaiko {
 		// Kept alive in a field so the native side never calls into a collected delegate.
 		private readonly ImGuiInputTextCallback _cb;
 		private int _cursorBytePos;       // ImGui's caret, in UTF-8 BYTES (read every frame via the callback)
+		private int _selectionStartBytePos;
+		private int _selectionEndBytePos;
 		private bool _needFocus = true;   // (re)acquire keyboard focus; re-armed whenever focus is lost so it can't soft-lock
 
 		private int InputCallback(ImGuiInputTextCallbackData* data) {
 			_cursorBytePos = data->CursorPos;
+			_selectionStartBytePos = data->SelectionStart;
+			_selectionEndBytePos = data->SelectionEnd;
 			return 0;
 		}
 
@@ -112,6 +116,15 @@ namespace OpenTaiko {
 		}
 
 		public string Text = "";
+		public bool HasSelection => _selectionStartBytePos != _selectionEndBytePos;
+		public string BeforeSelection => Text.Substring(0, ByteToCharIndex(Text, Math.Min(_selectionStartBytePos, _selectionEndBytePos)));
+		public string SelectedText {
+			get {
+				int start = ByteToCharIndex(Text, Math.Min(_selectionStartBytePos, _selectionEndBytePos));
+				int end = ByteToCharIndex(Text, Math.Max(_selectionStartBytePos, _selectionEndBytePos));
+				return Text.Substring(start, end - start);
+			}
+		}
 		/// <summary>
 		/// The current text with a blinking caret inserted at ImGui's real caret position (so Left/Right/Home/End are
 		/// visible), to imitate an input text box. For the actual text, use <seealso cref="Text"/>.

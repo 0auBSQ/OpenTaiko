@@ -24,13 +24,31 @@ local function acceptsDifficulty(diff, i)
     return i == diff
 end
 
+local function normalize(value)
+    return (value or ""):lower():gsub("[%p%s]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function matches(value, query)
+    if query == "" then return true end
+    local text = normalize(value)
+    if text:find(query, 1, true) then return true end
+    for term in query:gmatch("%S+") do
+        if #term == 1 then
+            if not (" " .. text .. " "):find(" " .. term .. " ", 1, true) then return false end
+        elseif not text:find(term, 1, true) then
+            return false
+        end
+    end
+    return true
+end
+
 -- params: diff, levelFrom, levelTo, levelToOpenEnd, title, subtitle, charter -> fn(node)
 -- whole levels: a chart's "+" is ignored
 function M.buildPredicate(params)
     local diff = params.diff or -1
-    local titlePat    = (params.title    or ""):lower()
-    local subtitlePat = (params.subtitle or ""):lower()
-    local charterPat  = (params.charter  or ""):lower()
+    local titlePat    = normalize(params.title)
+    local subtitlePat = normalize(params.subtitle)
+    local charterPat  = normalize(params.charter)
     local effFrom = (params.levelFrom == nil or params.levelFrom == -1) and -math.huge or params.levelFrom
     local effTo   = (params.levelToOpenEnd or params.levelTo == nil or params.levelTo == -1) and math.huge or params.levelTo
 
@@ -42,8 +60,7 @@ function M.buildPredicate(params)
             if not sf:GetGlobalTrigger(".vault_opened") then return false end
             if not sf:GetGlobalTrigger(".vault_song_unlocked_" .. (node.UniqueId or "")) then return false end
         end
-        if titlePat    ~= "" and not (SongTitle.of(node) or ""):lower():find(titlePat, 1, true) then return false end
-        if subtitlePat ~= "" and not (SongTitle.subtitleOf(node) or ""):lower():find(subtitlePat, 1, true) then return false end
+        if not matches(SongTitle.subtitleOf(node), subtitlePat) then return false end
 
         local charts = {}
         for i = 0, 4 do
@@ -53,6 +70,12 @@ function M.buildPredicate(params)
             end
         end
         if #charts == 0 then return false end
+
+        local searchText = (SongTitle.of(node) or "") .. " " .. (SongTitle.subtitleOf(node) or "")
+        for _, chart in ipairs(charts) do
+            searchText = searchText .. " " .. (chart.NotesDesigner or "")
+        end
+        if not matches(searchText, titlePat) then return false end
 
         local levelOk = false
         for _, chart in ipairs(charts) do
@@ -64,7 +87,7 @@ function M.buildPredicate(params)
         if charterPat ~= "" then
             local ok = false
             for _, chart in ipairs(charts) do
-                if (chart.NotesDesigner or ""):lower():find(charterPat, 1, true) then ok = true; break end
+                if matches(chart.NotesDesigner, charterPat) then ok = true; break end
             end
             if not ok then return false end
         end
@@ -82,6 +105,49 @@ function M.collectSongs(folderNode, predicate, results)
             M.collectSongs(node, predicate, results)
         end
     end
+end
+
+function M.newIndex(folderNode)
+    local index = { songs = {}, stack = {}, complete = folderNode == nil }
+    if folderNode ~= nil then index.stack[1] = { node = folderNode, nextChild = 0 } end
+    return index
+end
+
+function M.stepIndex(index, budget)
+    while budget > 0 and #index.stack > 0 do
+        local frame = index.stack[#index.stack]
+        if frame.nextChild >= frame.node.ChildrenCount then
+            table.remove(index.stack)
+        else
+            local node = frame.node:Child(frame.nextChild)
+            frame.nextChild = frame.nextChild + 1
+            budget = budget - 1
+            if node.IsSong then
+                index.songs[#index.songs + 1] = node
+            elseif node.IsFolder then
+                index.stack[#index.stack + 1] = { node = node, nextChild = 0 }
+            end
+        end
+    end
+    index.complete = #index.stack == 0
+end
+
+function M.newLiveSearch(params, previewLimit)
+    return { predicate = M.buildPredicate(params), position = 1, count = 0, preview = {}, limit = previewLimit or 0 }
+end
+
+function M.stepLiveSearch(index, live, budget)
+    if not index.complete then M.stepIndex(index, budget) end
+    local last = math.min(#index.songs, live.position + budget - 1)
+    for position = live.position, last do
+        local node = index.songs[position]
+        if live.predicate(node) then
+            live.count = live.count + 1
+            if #live.preview < live.limit then live.preview[#live.preview + 1] = node end
+        end
+    end
+    live.position = last + 1
+    return index.complete and live.position > #index.songs
 end
 
 function M.count(folderNode, params)

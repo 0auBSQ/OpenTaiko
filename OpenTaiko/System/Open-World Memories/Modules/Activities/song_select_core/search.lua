@@ -10,7 +10,7 @@ function M.init(g)
     G = g
 end
 
--- picks up the dialog's parameters (Lib/SongSearch, ss_search_ready), searches the current folder
+-- picks up the dialog's parameters (Lib/SongSearch, ss_search_ready), searches the song library
 -- and opens the results as a virtual folder
 -- once per frame while sort_search_dialog is inactive; true when a search was applied
 function M.checkSearchReady()
@@ -19,9 +19,7 @@ function M.checkSearchReady()
     if math.floor(sav:GetGlobalCounter("ss_search_ready") + 0.5) ~= 1 then return false end
     sav:SetGlobalCounter("ss_search_ready", 0)
 
-    -- the search scope: the current folder, or the root at the top level
-    local ssn        = G.songList:GetSelectedSongNode()
-    local baseFolder = (ssn ~= nil and not ssn.IsRoot) and ssn.Parent or G.songList:GetRoot()
+    local baseFolder = G.songList:GetRoot()
 
     local results = {}
     if baseFolder ~= nil then
