@@ -65,10 +65,13 @@ public class MasterOutputLimiterTests {
 
 	[Fact]
 	public void BassDecodeMixerOutputIsLimitedInPlace() {
-		if (!OperatingSystem.IsLinux()) return;
-		string nativeDirectory = Path.Combine(AppContext.BaseDirectory, "Libs", "linux-x64");
-		string bassPath = Path.Combine(nativeDirectory, "libbass.so");
-		string bassMixPath = Path.Combine(nativeDirectory, "libbassmix.so");
+		if (!(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())) return;
+		string nativeDirectory = Path.Combine(AppContext.BaseDirectory, "Libs",
+			OperatingSystem.IsMacOS() ? "osx-" + RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant() : "linux-x64");
+		string extension = OperatingSystem.IsMacOS() ? "dylib" : "so";
+		string bassPath = Path.Combine(nativeDirectory, $"libbass.{extension}");
+		string bassMixPath = Path.Combine(nativeDirectory, $"libbassmix.{extension}");
+		if (OperatingSystem.IsMacOS() && !File.Exists(bassPath)) return;   // no BASS for this Mac's architecture in the tree
 		Assert.True(File.Exists(bassPath), $"BASS test library missing: {bassPath}");
 		Assert.True(File.Exists(bassMixPath), $"BASSmix test library missing: {bassMixPath}");
 		NativeLibrary.SetDllImportResolver(typeof(Bass).Assembly, (name, _, _) =>
