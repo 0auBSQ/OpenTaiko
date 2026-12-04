@@ -480,11 +480,11 @@ function update()
 
         -- mouse move hovers, click decides
         local mdx, mdy = INPUT:GetMouseDelta()
-        if (mdx ~= 0 or mdy ~= 0) and INPUT:IsMouseInside() then
+        if INPUT:IsMouseActive() and (mdx ~= 0 or mdy ~= 0) and INPUT:IsMouseInside() then
             mouse_over = entryAt(INPUT:GetMouseXY())
             if mouse_over ~= nil then selectEntry(mouse_over) end
         end
-        local clicked = INPUT:MousePressed("Left") and mouse_over ~= nil and entryAt(INPUT:GetMouseXY()) == menu_sel
+        local clicked = INPUT:IsMouseActive() and INPUT:MousePressed("Left") and mouse_over ~= nil and entryAt(INPUT:GetMouseXY()) == menu_sel
 
         if navPn.decide() or clicked then return decide() end
         return

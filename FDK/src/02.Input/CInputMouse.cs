@@ -7,6 +7,8 @@ namespace FDK;
 public class CInputMouse : CInputButtonsBase, IInputDevice, IDisposable {
 	public const int MouseButtonCount = 8;
 	public (int x, int y) Position = (-1, -1);
+	private long activityVersion;
+	public long ActivityVersion => Interlocked.Read(ref this.activityVersion);
 
 	// wheel movement since the last TakeScroll (notch units): added on the window thread, taken on the game thread
 	private readonly object scrollLock = new();
@@ -69,10 +71,14 @@ public class CInputMouse : CInputButtonsBase, IInputDevice, IDisposable {
 	}
 
 	private void Mouse_MouseMove(IMouse mouse, Vector2 vector2) {
-		Position = ((int)mouse.Position.X, (int)mouse.Position.Y);
+		var position = ((int)mouse.Position.X, (int)mouse.Position.Y);
+		bool moved = Position != (-1, -1) && Position != position;
+		Position = position;
+		if (moved) Interlocked.Increment(ref this.activityVersion);
 	}
 
 	private void Mouse_Scroll(IMouse mouse, ScrollWheel wheel) {
+		if (wheel.X != 0 || wheel.Y != 0) Interlocked.Increment(ref this.activityVersion);
 		lock (this.scrollLock) {
 			this.scrollX += wheel.X;
 			this.scrollY += wheel.Y;

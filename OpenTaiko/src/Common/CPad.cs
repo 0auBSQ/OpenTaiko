@@ -65,8 +65,8 @@ public class CPad {
 				if (pads.Count <= 0)
 					continue;
 				this.detectedDevice[device.CurrentType] = true;
-				foreach (EPad pad in pads)
-					list.Add((pad, event2, list.Count));
+				for (int index = 0; index < pads.Count; index++)
+					list.Add((pads[index], event2, list.Count));
 			}
 		}
 		list.Sort((lhs, rhs) => (lhs.inputEvent.nTimeStamp, lhs.order).CompareTo((rhs.inputEvent.nTimeStamp, rhs.order)));
@@ -131,7 +131,9 @@ public class CPad {
 
 	public bool IsUsedByPlayer(InputDeviceType device, int id, int key, int iPlayer) {
 		var pads = this.InputToPads(device, id, key);
-		return pads.Any(pad => NotesManager.GetPadPlayer(pad) == iPlayer);
+		for (int index = 0; index < pads.Count; index++)
+			if (NotesManager.GetPadPlayer(pads[index]) == iPlayer) return true;
+		return false;
 	}
 
 	public bool IsUsedByPlayer(IInputDevice? device, int key, int iPlayer)
@@ -145,16 +147,17 @@ public class CPad {
 	private CConfigIni rConfigIni;
 	private CInputManager inputManager;
 
-	private readonly Dictionary<(InputDeviceType type, int id, int key), SortedSet<EPad>> inputToPadCache = new();
+	private static readonly List<EPad> emptyPadSet = new();
+	private readonly Dictionary<(InputDeviceType type, int id, int key), List<EPad>> inputToPadCache = new();
 	private bool inputToPadCacheValid = false;
 
-	private SortedSet<EPad> InputToPads(InputDeviceType type, int id, int key) {
+	private IReadOnlyList<EPad> InputToPads(InputDeviceType type, int id, int key) {
 		var cacheKey = (type, id, key);
 		if (!this.inputToPadCacheValid)
 			this.RebuildInputToPadCache();
 		if (this.inputToPadCache.TryGetValue(cacheKey, out var res))
 			return res;
-		return [];
+		return emptyPadSet;
 	}
 
 	private void RebuildInputToPadCache() {
@@ -172,10 +175,13 @@ public class CPad {
 						pads = [];
 						this.inputToPadCache.Add(cacheKey, pads);
 					}
-					pads.Add(pad);
+					if (!pads.Contains(pad)) pads.Add(pad);
 				}
 			}
 		}
+		foreach (var pads in inputToPadCache.Values) pads.Sort();
+		// Keep the cache valid until bindings change, so lookups do not rebuild it every time.
+		inputToPadCacheValid = true;
 	}
 	//-----------------
 	#endregion
