@@ -32,6 +32,8 @@ local function matches(value, query)
     if query == "" then return true end
     local text = normalize(value)
     if text:find(query, 1, true) then return true end
+    local compactQuery = query:gsub("%s+", "")
+    if #compactQuery > 1 and text:gsub("%s+", ""):find(compactQuery, 1, true) then return true end
     for term in query:gmatch("%S+") do
         if #term == 1 then
             if not (" " .. text .. " "):find(" " .. term .. " ", 1, true) then return false end
