@@ -72,4 +72,9 @@ internal sealed class SettingsDrumSongDeck {
 	}
 
 	internal SettingsDrumSong Select(int index) => Current = songs[Math.Clamp(index, 0, songs.Length - 1)];
+
+	internal SettingsDrumSongDeck WithCurrent(SettingsDrumSong current) {
+		var available = songs.Any(song => pathComparer.Equals(song.ChartPath, current.ChartPath)) ? songs : [current, .. songs];
+		return new SettingsDrumSongDeck(available, current.ChartPath);
+	}
 }

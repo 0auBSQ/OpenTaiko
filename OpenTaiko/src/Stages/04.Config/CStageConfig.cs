@@ -56,9 +56,11 @@ internal partial class CStageConfig : CStage {
 	private bool _osTimerOrg;
 	private SettingsDrumPreview? _drumPreview;
 	private bool _resumeConfigMusic;
+	private bool _previewCatalogPending;
 
 	private void RebuildModel() {
 		_drumPreview ??= new SettingsDrumPreview();
+		_previewCatalogPending = OpenTaiko.EnumSongs?.IsSongListEnumCompletelyDone != true;
 		if (_hooks == null) {
 			_hooks = new CConfigOptionBuilder.Hooks {
 				// any other settings or texts changed → rebuild model + push reload to Lua
@@ -66,6 +68,7 @@ internal partial class CStageConfig : CStage {
 				ToggleDrumPreview = ToggleDrumPreview,
 				SelectDrumPreviewSong = SelectDrumPreviewSong,
 				SelectDrumPreviewMode = SelectDrumPreviewMode,
+				SelectDrumPreviewHitSound = index => _drumPreview?.SelectHitSound(index),
 				Calibration = (onDone) => { StopDrumPreview(); actCalibrationMode.Start(onDone); },
 				ReloadSongs = () => tReloadSongs(false),
 				HardReloadSongs = () => tReloadSongs(true),
@@ -171,6 +174,15 @@ internal partial class CStageConfig : CStage {
 	public override int Draw() {
 		if (base.IsDeActivated)
 			return 0;
+
+		if (_previewCatalogPending && OpenTaiko.EnumSongs?.IsSongListEnumCompletelyDone == true &&
+			_model?.Keys.IsCapturing == false && !actCalibrationMode.IsStarted && !_leaving) {
+			_previewCatalogPending = false;
+			if (_drumPreview?.RefreshSongDeck(SettingsDrumSongCatalog.CreateDefaultDeck()) == true && _hooks != null) {
+				_model = CConfigOptionBuilder.Build(_hooks);
+				UI?.Call("reload", _model);
+			}
+		}
 
 		if (base.IsFirstDraw) {
 			_leaving = false;

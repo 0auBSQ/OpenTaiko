@@ -30,6 +30,7 @@ public sealed class CLuaConfigOption {
 	public bool IsDrumPreview { get; set; }
 	public bool IsDrumSongChoice { get; set; }
 	public bool IsDrumModeChoice { get; set; }
+	public bool IsDrumHitSoundChoice { get; set; }
 
 	/// <summary>Optional per-choice preview image paths (parallel to <see cref="Choices"/>). The skin chooser fills
 	/// this so the Lua preview pane can show the selected skin's thumbnail; empty for every other option.</summary>

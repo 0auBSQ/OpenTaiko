@@ -56,6 +56,7 @@ public static class CConfigOptionBuilder {
 		internal Action ToggleDrumPreview = () => { };
 		internal Action<int> SelectDrumPreviewSong = _ => { };
 		internal Action<int> SelectDrumPreviewMode = _ => { };
+		internal Action<int> SelectDrumPreviewHitSound = _ => { };
 	}
 
 	// the sorted skin subfolder list parallel to the skin chooser's choices (so index → folder)
@@ -212,6 +213,15 @@ public static class CConfigOptionBuilder {
 			    drumModeChoice.IsDrumModeChoice = true;
 			    O.Add(drumModeChoice);
 		    }
+		string[] hitSounds = hooks.DrumPreview?.HitSoundChoices ?? [];
+		if (hitSounds.Length > 0) {
+			var hitSoundChoice = CLuaConfigOption.Choice_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_AUDIO_TEST_HITSOUND", "Test hitsounds"),
+				L("SETTINGS_SYSTEM_AUDIO_TEST_HITSOUND_DESC", "Choose a hitsound set for the audio preview."),
+				hitSounds, hooks.DrumPreview!.SelectedHitSoundIndex, hooks.SelectDrumPreviewHitSound);
+			hitSoundChoice.IsDrumHitSoundChoice = true;
+			O.Add(hitSoundChoice);
+		}
 		var drumPreview = CLuaConfigOption.Action_(SYS, secAudio, L("SETTINGS_SYSTEM_AUDIO_TEST", "Test audio output"),
 			L("SETTINGS_SYSTEM_AUDIO_TEST_DESC", "Play the selected Taiko chart through the active audio device."), hooks.ToggleDrumPreview);
 		drumPreview.IsDrumPreview = true;

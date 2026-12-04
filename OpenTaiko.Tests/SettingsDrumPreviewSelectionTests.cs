@@ -193,6 +193,100 @@ namespace OpenTaikoTests {
 		}
 
 		[Fact]
+		public void HitSoundChooserSelectsAValidPackWithoutChangingTheSong() {
+			using var files = new PreviewFiles("Sound choices");
+			using var replacement = new PreviewFiles("Second pack");
+			SettingsPreviewHitSound[] packs = [
+				new("Original", "original", files.Don, files.Ka, ""),
+				new("Second", "second", replacement.Don, replacement.Ka, ""),
+				new("Broken", "broken", "missing", replacement.Ka, "")
+			];
+			var paths = new List<string>();
+			using var preview = new SettingsDrumPreview(files.Chart, files.Don, files.Ka, (path, group) => {
+				paths.Add(path);
+				return new FakeSound();
+			}, availableHitSounds: packs);
+			Assert.Equal(new[] { "Original", "Second", "Broken" }, preview.HitSoundChoices);
+			Assert.True(preview.SelectHitSound(1));
+			Assert.Equal(1, preview.SelectedHitSoundIndex);
+			Assert.False(preview.SelectHitSound(2));
+			Assert.Equal(1, preview.SelectedHitSoundIndex);
+			Assert.True(preview.Start(), preview.Status);
+			Assert.Equal(4, paths.Count(path => path == replacement.Don));
+			Assert.Equal(4, paths.Count(path => path == replacement.Ka));
+		}
+
+		[Fact]
+		public void RefreshingSongDeckPreservesPlayingSongAndAddsChoices() {
+			using var first = new PreviewFiles("Fallback song");
+			using var second = new PreviewFiles("Discovered song");
+			var fallback = new SettingsDrumSong(first.Chart, "Fallback song", 9);
+			var discovered = new SettingsDrumSong(second.Chart, "Discovered song", 10);
+			var sounds = new List<FakeSound>();
+			using var preview = new SettingsDrumPreview(new SettingsDrumSongDeck([fallback], first.Chart), first.Don, first.Ka, (path, group) => {
+				var sound = new FakeSound();
+				sounds.Add(sound);
+				return sound;
+			});
+			Assert.True(preview.Start(), preview.Status);
+			var song = sounds[0];
+			song.PositionMs = 12345;
+			Assert.True(preview.RefreshSongDeck(new SettingsDrumSongDeck([discovered], second.Chart)));
+			Assert.Equal(new[] { "01 / 02", "02 / 02" }, preview.SongChoices);
+			Assert.Equal(0, preview.SelectedSongIndex);
+			Assert.True(preview.IsPlaying);
+			Assert.Equal(12345, song.PositionMs);
+			Assert.Equal(1, song.PlayCount);
+			Assert.False(song.Disposed);
+			Assert.True(preview.SelectSong(1));
+			Assert.Contains("Discovered song", preview.SongDetails);
+		}
+
+		[Fact]
+		public void RefreshingSongDeckKeepsCurrentSongWhenCatalogOrderChanges() {
+			using var first = new PreviewFiles("First song");
+			using var second = new PreviewFiles("Second song");
+			var firstSong = new SettingsDrumSong(first.Chart, "First song", 9);
+			var secondSong = new SettingsDrumSong(second.Chart, "Second song", 9);
+			using var preview = new SettingsDrumPreview(new SettingsDrumSongDeck([firstSong], first.Chart), first.Don, first.Ka, (path, group) => new FakeSound());
+			Assert.True(preview.RefreshSongDeck(new SettingsDrumSongDeck([secondSong, firstSong], second.Chart)));
+			Assert.Equal(1, preview.SelectedSongIndex);
+			Assert.Contains("First song", preview.SongDetails);
+		}
+
+		[Fact]
+		public void ChangingHitSoundsKeepsSongPlayingAndRollsBackOnFailure() {
+			using var files = new PreviewFiles("Sound selection song");
+			using var replacement = new PreviewFiles("Other sounds");
+			var sounds = new List<(string Path, FakeSound Sound)>();
+			using var preview = new SettingsDrumPreview(files.Chart, files.Don, files.Ka, (path, group) => {
+				var sound = new FakeSound();
+				sounds.Add((path, sound));
+				return sound;
+			});
+			Assert.True(preview.Start(), preview.Status);
+			var song = sounds[0].Sound;
+			song.PositionMs = 12345;
+			var previousVoices = sounds.Skip(1).Select(item => item.Sound).ToArray();
+			Assert.True(preview.SelectHitSounds(replacement.Don, replacement.Ka, ""));
+			Assert.True(preview.IsPlaying);
+			Assert.Equal(12345, song.PositionMs);
+			Assert.Equal(1, song.PlayCount);
+			Assert.All(previousVoices, sound => Assert.True(sound.Disposed));
+			Assert.Equal(4, sounds.Count(item => item.Path == replacement.Don));
+			Assert.Equal(4, sounds.Count(item => item.Path == replacement.Ka));
+			var replacementVoices = sounds.Skip(1 + previousVoices.Length).Select(item => item.Sound).ToArray();
+			Assert.False(preview.SelectHitSounds("missing", replacement.Ka, ""));
+			Assert.True(preview.IsPlaying);
+			Assert.All(replacementVoices, sound => Assert.False(sound.Disposed));
+			preview.Pause();
+			Assert.True(preview.SelectHitSounds(files.Don, files.Ka, ""));
+			Assert.True(preview.IsPaused);
+			Assert.True(preview.Resume());
+			Assert.Equal(12345, song.PositionMs);
+		}
+
+		[Fact]
 		public void ChangingDrumModePreservesPlaybackPosition() {
 			using var files = new PreviewFiles("Mode change song");
 			var deck = new SettingsDrumSongDeck([

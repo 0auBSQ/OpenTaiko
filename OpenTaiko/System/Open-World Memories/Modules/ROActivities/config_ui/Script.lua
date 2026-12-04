@@ -609,7 +609,7 @@ local function drawPreview()
     local innerX, innerY, innerW = PX + pad, VY + pad, PW - 2 * pad
     local title, desc, opt = currentTitleDesc()
     local preview = M.DrumPreview
-    local previewFocused = opt and (opt.IsDrumPreview or opt.IsDrumSongChoice or opt.IsDrumModeChoice)
+    local previewFocused = opt and (opt.IsDrumPreview or opt.IsDrumSongChoice or opt.IsDrumModeChoice or opt.IsDrumHitSoundChoice)
     if preview and (preview.IsPlaying or preview.IsPaused or previewFocused) then
         local song = preview.SongDetails
         local songTitle, difficulty = song and song:match("^(.-) %- (.*)$")

@@ -25,6 +25,7 @@ internal static class SettingsDrumCueKindMap {
 }
 
 internal readonly record struct SettingsDrumCue(double TimeMs, SettingsDrumCueKind Kind);
+internal readonly record struct SettingsPreviewHitSound(string Name, string FolderName, string Don, string Ka, string Clap);
 
 internal sealed class SettingsDrumChart {
 	internal Difficulty Difficulty { get; private init; }
@@ -138,10 +139,12 @@ internal sealed class SettingsPreviewSound(CSound sound) : ISettingsPreviewSound
 public sealed class SettingsDrumPreview : IDisposable {
 	private const int VoicesPerHit = 4;
 	private const double MaxCueLatenessMs = 200;
-	private readonly SettingsDrumSongDeck? songDeck;
-	private readonly string donPath;
-	private readonly string kaPath;
-	private readonly string clapPath;
+	private SettingsDrumSongDeck? songDeck;
+	private SettingsPreviewHitSound[] hitSounds = [];
+	private int selectedHitSoundIndex;
+	private string donPath;
+	private string kaPath;
+	private string clapPath;
 	private readonly Func<string, ESoundGroup, ISettingsPreviewSound> createSound;
 	private readonly Timer? updateTimer;
 	private readonly ISettingsPreviewSound?[] dons = new ISettingsPreviewSound?[VoicesPerHit];
@@ -176,13 +179,33 @@ public sealed class SettingsDrumPreview : IDisposable {
 		donPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "dong.wav"));
 		kaPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "ka.wav"));
 		clapPath = OpenTaiko.ResolveAssetPath(Path.Combine(OpenTaiko.strEXEFolder, "Global", "HitSounds", "Taiko", "clap.ogg"));
+		var available = OpenTaiko.Skin.hsHitSoundsInformations;
+		if (available != null) {
+			hitSounds = Enumerable.Range(0, available.Count)
+				.Select(index => {
+					string don = available.GetDonPath(index);
+					string clap = Path.Combine(Path.GetDirectoryName(don) ?? "", "clap");
+					return new SettingsPreviewHitSound(available.names[index]?.GetString("???") ?? available.GetFolderName(index),
+						available.GetFolderName(index), don, available.GetKaPath(index), File.Exists(clap + ".ogg") ? clap + ".ogg" : clap + ".wav");
+				})
+				.Where(entry => File.Exists(entry.Don) && File.Exists(entry.Ka)).ToArray();
+			int selected = Array.FindIndex(hitSounds, entry => string.Equals(entry.FolderName,
+				OpenTaiko.SaveFileInstances[0]?.data?.SelectedHitsounds, StringComparison.OrdinalIgnoreCase));
+			if (hitSounds.Length > 0) {
+				selectedHitSoundIndex = Math.Max(0, selected);
+				var entry = hitSounds[selectedHitSoundIndex];
+				donPath = entry.Don;
+				kaPath = entry.Ka;
+				clapPath = entry.Clap;
+			}
+		}
 		createSound = (path, group) => new SettingsPreviewSound(OpenTaiko.SoundManager.tCreateSound(path, group)
 			?? throw new InvalidOperationException("Could not load sound: " + path));
 		PrepareSelectedChart();
 		PrepareSongStream();
 	}
 
-	internal SettingsDrumPreview(string chartPath, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound, bool backgroundUpdates = false) {
+	internal SettingsDrumPreview(string chartPath, string donPath, string kaPath, Func<string, ESoundGroup, ISettingsPreviewSound> createSound, bool backgroundUpdates = false, SettingsPreviewHitSound[]? availableHitSounds = null) {
 		if (backgroundUpdates) updateTimer = new Timer(_ => UpdateInBackground(), null, Timeout.Infinite, Timeout.Infinite);
 		this.chartPath = chartPath;
 		this.songTitle = Path.GetFileNameWithoutExtension(chartPath);
@@ -190,6 +213,7 @@ public sealed class SettingsDrumPreview : IDisposable {
 		this.kaPath = kaPath;
 		this.clapPath = Path.Combine(Path.GetDirectoryName(donPath) ?? "", "clap.ogg");
 		this.createSound = createSound;
+		hitSounds = availableHitSounds ?? [];
 		PrepareSelectedChart();
 		PrepareSongStream();
 	}
@@ -236,6 +260,8 @@ public sealed class SettingsDrumPreview : IDisposable {
 		}
 	}
 	public string[] DrumModes => ["Taiko", "Konga"];
+	public string[] HitSoundChoices => hitSounds.Select(entry => entry.Name).ToArray();
+	public int SelectedHitSoundIndex => selectedHitSoundIndex;
 	public int SelectedDrumModeIndex => (int)drumMode;
 	public bool IsKongaPreview => drumMode == SettingsDrumPreviewMode.Konga;
 
@@ -331,6 +357,68 @@ public sealed class SettingsDrumPreview : IDisposable {
 			Status = "Preview unavailable: " + exception.Message;
 			return false;
 		}
+	}
+
+	[MethodImpl(MethodImplOptions.Synchronized)]
+	public bool SelectHitSound(int index) {
+		if (index < 0 || index >= hitSounds.Length) return false;
+		var entry = hitSounds[index];
+		if (!SelectHitSounds(entry.Don, entry.Ka, entry.Clap)) return false;
+		selectedHitSoundIndex = index;
+		return true;
+	}
+
+	[MethodImpl(MethodImplOptions.Synchronized)]
+	internal bool SelectHitSounds(string newDonPath, string newKaPath, string newClapPath) {
+		if (disposed) return false;
+		var newDons = new ISettingsPreviewSound?[VoicesPerHit];
+		var newKas = new ISettingsPreviewSound?[VoicesPerHit];
+		var newClaps = new ISettingsPreviewSound?[VoicesPerHit];
+		try {
+			if (!File.Exists(newDonPath)) throw new FileNotFoundException("Don sound is missing.", newDonPath);
+			if (!File.Exists(newKaPath)) throw new FileNotFoundException("Ka sound is missing.", newKaPath);
+			if (songStarted) {
+				for (int index = 0; index < VoicesPerHit; index++) {
+					newDons[index] = createSound(newDonPath, ESoundGroup.SoundEffect);
+					newKas[index] = createSound(newKaPath, ESoundGroup.SoundEffect);
+					if (File.Exists(newClapPath)) newClaps[index] = createSound(newClapPath, ESoundGroup.SoundEffect);
+				}
+				for (int index = 0; index < VoicesPerHit; index++) {
+					try { dons[index]?.Dispose(); } catch { }
+					try { kas[index]?.Dispose(); } catch { }
+					try { claps[index]?.Dispose(); } catch { }
+					dons[index] = newDons[index];
+					kas[index] = newKas[index];
+					claps[index] = newClaps[index];
+				}
+			}
+			donPath = newDonPath;
+			kaPath = newKaPath;
+			clapPath = newClapPath;
+			Status = IsPaused ? "Paused" : IsPlaying ? "Playing" : chartPrepared ? "Ready" : "Stopped";
+			return true;
+		} catch (Exception exception) {
+			foreach (var sound in newDons.Concat(newKas).Concat(newClaps)) {
+				try { sound?.Dispose(); } catch { }
+			}
+			Status = "Preview unavailable: " + exception.Message;
+			return false;
+		}
+	}
+
+	[MethodImpl(MethodImplOptions.Synchronized)]
+	internal bool RefreshSongDeck(SettingsDrumSongDeck? updated) {
+		if (disposed || updated == null) return false;
+		if (songDeck != null) {
+			songDeck = updated.WithCurrent(songDeck.Current);
+		} else {
+			songDeck = updated;
+			chartPath = updated.Current.ChartPath;
+			songTitle = updated.Current.Title;
+			PrepareSelectedChart();
+			PrepareSongStream();
+		}
+		return true;
 	}
 
 	[MethodImpl(MethodImplOptions.Synchronized)]
