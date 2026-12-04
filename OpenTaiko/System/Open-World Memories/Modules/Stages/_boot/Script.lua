@@ -10,6 +10,7 @@ local MENU = Layout.first_time_menu
 local sounds = {}
 
 local video = nil
+local skipIntro = false
 
 local text = nil
 local text_enter = TEXTURE:CreateTexture()
@@ -198,7 +199,7 @@ function update()
 					firsttime = false
 					database:Write("new_user", "false")
 					counter:Start()
-					video:Start()
+					if video ~= nil then video:Start() end
 				else
 					volselected = not volselected
 					if volselected then
@@ -218,6 +219,7 @@ function update()
 			end
 		end
 	else
+		if skipIntro then return Exit("title", nil) end
 		if confirmed() then
 			sounds.Skip:Play()
 			return Exit("title", nil)
@@ -239,9 +241,15 @@ function activate()
 	text = TEXT:Create(Layout.font_size)
 	text_enter = text:GetText(pressEnterText())
 	-- the intro plays its own audio track, clocked together with the picture
-	local intro = "Videos/intro.mp4"
-	if LANG:GetLanguageId() == "en" then intro = "Videos/intro_en.mp4" end
-	video = VIDEO:CreateVideo(intro, true)
+	local introSetting = THEME:GetThemeSetting("skip_startup_intro")
+	skipIntro = introSetting == "1" or introSetting == "true"
+	if not skipIntro then
+		local intro = "Videos/intro.mp4"
+		if LANG:GetLanguageId() == "en" then intro = "Videos/intro_en.mp4" end
+		video = VIDEO:CreateVideo(intro, true)
+	else
+		video = nil
+	end
 	
 	sounds.Decide = SHARED:GetSharedSound("Decide")
 	sounds.Skip = SHARED:GetSharedSound("Skip")
@@ -253,7 +261,7 @@ function activate()
 
 	if not firsttime then
 		counter:Start()
-		video:Start()
+		if video ~= nil then video:Start() end
 	else
 		bg = TEXTURE:CreateTexture("Textures/Tile.png")
 		sounds.Song = SOUND:CreateBGM("Sounds/StartupSong.ogg")
