@@ -17,6 +17,7 @@ public sealed class CLuaConfigOption {
 	public string Kind { get; init; } = "Toggle";        // "Toggle" | "Int" | "Choice" | "Action" | "KeyConfig" | "Key"
 	public string Name { get; init; } = "";              // localized label
 	public string Desc { get; init; } = "";              // localized description / help text
+	public string Status { get; set; } = "";
 
 	// --- value state (read by Lua; mutated only through the methods below) ---
 	public bool On { get; private set; }                 // Toggle
@@ -25,6 +26,7 @@ public sealed class CLuaConfigOption {
 	public int Max { get; init; }
 	public int Step { get; init; } = 1;
 	public string[] Choices { get; init; } = Array.Empty<string>();  // Choice
+	public string[] ChoiceDetails { get; init; } = Array.Empty<string>();
 	public int Index { get; private set; }               // Choice selected index
 	public int ChoiceCount => Choices.Length;            // convenience for the Lua side (avoids #array)
 
@@ -46,6 +48,7 @@ public sealed class CLuaConfigOption {
 
 	/// <summary>Human-readable current value ("ON"/"OFF" handled Lua-side; here: choice label, int, scaled double…).</summary>
 	public string Display() => _display(this);
+	public string Detail() => Index >= 0 && Index < ChoiceDetails.Length ? ChoiceDetails[Index] : "";
 
 	// --- mutators (called from Lua) ---
 	public void Toggle() { On = !On; _apply(); }
@@ -98,8 +101,8 @@ public sealed class CLuaConfigOption {
 		o._apply = () => apply(o.Value);
 		return o;
 	}
-	internal static CLuaConfigOption Choice_(string cat, string sec, string name, string desc, string[] choices, int cur, Action<int> apply, string[]? thumbnails = null) {
-		var o = new CLuaConfigOption { Category = cat, Section = sec, Kind = "Choice", Name = name, Desc = desc, Choices = choices, Thumbnails = thumbnails ?? Array.Empty<string>() };
+	internal static CLuaConfigOption Choice_(string cat, string sec, string name, string desc, string[] choices, int cur, Action<int> apply, string[]? thumbnails = null, string[]? details = null) {
+		var o = new CLuaConfigOption { Category = cat, Section = sec, Kind = "Choice", Name = name, Desc = desc, Choices = choices, Thumbnails = thumbnails ?? Array.Empty<string>(), ChoiceDetails = details ?? Array.Empty<string>() };
 		o.Index = (choices.Length == 0) ? 0 : Math.Clamp(cur, 0, choices.Length - 1);
 		o._apply = () => apply(o.Index);
 		o._display = x => (x.Choices.Length > 0 && x.Index >= 0 && x.Index < x.Choices.Length) ? x.Choices[x.Index] : "";

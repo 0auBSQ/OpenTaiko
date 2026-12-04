@@ -691,6 +691,11 @@ internal class OpenTaiko : Game {
 		try
 #endif
 		{
+			if (OperatingSystem.IsLinux() && SoundManager.GetCurrentSoundDeviceType() == "PipeWire" && Game.TimeMs - lastPipeWireTitleCheck >= 1000) {
+				lastPipeWireTitleCheck = Game.TimeMs;
+				long delay = SoundManager.GetSoundDelay();
+				if (delay != lastPipeWireTitleDelay) ShowWindowTitle();
+			}
 			// an output device came or went (headphones unplugged): the sound device follows the default one.
 			// Instant hit sounds start from the input threads, so they wait for it; an export mutes the device
 			// itself and keeps it.
@@ -1656,7 +1661,11 @@ internal class OpenTaiko : Game {
 			Trace.Indent();
 			try {
 				ESoundDeviceType soundDeviceType;
-				switch (OpenTaiko.ConfigIni.nSoundDeviceType) {
+				if (OperatingSystem.IsLinux() && OpenTaiko.ConfigIni.bUsePipeWire) {
+					soundDeviceType = ESoundDeviceType.PipeWire;
+				} else if (OperatingSystem.IsLinux()) {
+					soundDeviceType = ESoundDeviceType.Bass;
+				} else switch (OpenTaiko.ConfigIni.nSoundDeviceType) {
 					case 0:
 						soundDeviceType = ESoundDeviceType.Bass;
 						break;
@@ -1680,7 +1689,11 @@ internal class OpenTaiko : Game {
 					// CDTXMania.ConfigIni.nASIOBufferSizeMs,
 					0,
 					OpenTaiko.ConfigIni.nASIODevice,
-					OpenTaiko.ConfigIni.bUseOSTimer
+					OpenTaiko.ConfigIni.bUseOSTimer,
+					OpenTaiko.ConfigIni.nPipeWireSampleRate,
+					OpenTaiko.ConfigIni.nPipeWireQuantum,
+					PipeWireCapabilities.ResolvePlaybackTarget(OpenTaiko.ConfigIni.sPipeWireTarget),
+					OpenTaiko.ConfigIni.bPipeWireForceGraphRate
 				);
 				//Sound管理 = FDK.CSound管理.Instance;
 				//Sound管理.t初期化( soundDeviceType, 0, 0, CDTXMania.ConfigIni.nASIODevice, base.Window.Handle );
@@ -1827,6 +1840,8 @@ internal class OpenTaiko : Game {
 	}
 
 	private CStageLibraryCheck? stageLibraryCheck;
+	private long lastPipeWireTitleCheck;
+	private long lastPipeWireTitleDelay = -1;
 
 	private void tEnterStartupStage() {
 		// The skin's Lua modules are NOT loaded here anymore. The boot stage loads them incrementally in its
@@ -1842,7 +1857,9 @@ internal class OpenTaiko : Game {
 	public void ShowWindowTitle() {
 		string delay = "";
 		if (SoundManager.GetCurrentSoundDeviceType() != "DirectSound") {
-			delay = "(" + SoundManager.GetSoundDelay() + "ms)";
+			long measuredDelay = SoundManager.GetSoundDelay();
+			lastPipeWireTitleDelay = measuredDelay;
+			delay = measuredDelay < 0 ? "(latency pending)" : "(" + measuredDelay + "ms)";
 		}
 		AssemblyName asmApp = Assembly.GetExecutingAssembly().GetName();
 		base.Text = asmApp.Name + " Ver." + VERSION + " - (" + GraphicsDeviceType_ + ") - (" + SoundManager.GetCurrentSoundDeviceType() + delay + ")";

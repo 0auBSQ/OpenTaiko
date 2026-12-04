@@ -498,6 +498,15 @@ local function drawPreview()
         -- wrap width less desc_wrap_inset (glyph box padding): right margin equals the left
         y = y + ui:drawWrapped(descFont, desc, innerX, y, innerW - PREVIEW.desc_wrap_inset, DESC_COLOR) + PREVIEW.desc_gap
     end
+    if opt and opt.ChoiceDetails and opt.ChoiceDetails.Length > 0 then
+        local detail = opt:Detail()
+        if detail and detail ~= "" then
+            y = y + ui:drawWrapped(descFont, detail, innerX, y, innerW - PREVIEW.desc_wrap_inset, DESC_COLOR) + PREVIEW.desc_gap
+        end
+    end
+    if opt and opt.Status and opt.Status ~= "" then
+        y = y + ui:drawWrapped(descFont, opt.Status, innerX, y, innerW - PREVIEW.desc_wrap_inset, DESC_COLOR) + PREVIEW.desc_gap
+    end
     if opt and opt.Thumbnails ~= nil then drawThumb(opt, innerX, y, innerW, PREVIEW.thumb_h) end
     -- multi-bind hint while configuring keys
     if mode == "bind" then

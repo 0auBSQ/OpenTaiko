@@ -6,4 +6,5 @@ public enum ESoundDeviceType {
 	SharedWASAPI,
 	ASIO,
 	Unknown,
+	PipeWire,
 }

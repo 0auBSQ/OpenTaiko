@@ -35,4 +35,19 @@
   <ItemGroup Label="Resources">
     <EmbeddedResource Include="mplus-1p-medium.ttf" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenTaiko.Tests" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(EnablePipeWireNative)' == 'true'">
+    <PipeWireBridgeDirectory>$(MSBuildProjectDirectory)/obj/pipewire/$(Configuration)</PipeWireBridgeDirectory>
+    <PipeWireBridgePath>$(PipeWireBridgeDirectory)/libopentaiko-pipewire.so</PipeWireBridgePath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EnablePipeWireNative)' == 'true'">
+    <None Include="$(PipeWireBridgePath)" Link="libopentaiko-pipewire.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <Target Name="BuildPipeWireBridge" BeforeTargets="PrepareForBuild" Condition="'$(EnablePipeWireNative)' == 'true'">
+    <Error Condition="!$([MSBuild]::IsOSPlatform('Linux'))" Text="The PipeWire bridge can only be built on Linux." />
+    <MakeDir Directories="$(PipeWireBridgeDirectory)" />
+    <Exec Command="cc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared &quot;$(MSBuildProjectDirectory)/src/03.Sound/PipeWire/pipewire_output.c&quot; -o &quot;$(PipeWireBridgePath)&quot; `pkg-config --cflags --libs libpipewire-0.3`" />
+  </Target>
 </Project>

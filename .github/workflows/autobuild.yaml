@@ -6,10 +6,45 @@ on:
   push:
     branches:
       - main
+      - audio-pipewire-low-latency
+  pull_request:
+    branches:
+      - main
 
 jobs:
+  pipewire-bridge:
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    permissions:
+      contents: read
+    steps:
+      - name: Install native build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config libpipewire-0.3-dev git ca-certificates
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build PipeWire bridge
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/pipewire-bridge"
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared -Wl,-z,defs \
+            FDK/src/03.Sound/PipeWire/pipewire_output.c \
+            -o "$RUNNER_TEMP/pipewire-bridge/libopentaiko-pipewire.so" \
+            $(pkg-config --cflags --libs libpipewire-0.3)
+
+      - name: Upload PipeWire bridge
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipewire-bridge-linux-x64
+          path: ${{ runner.temp }}/pipewire-bridge/libopentaiko-pipewire.so
+          if-no-files-found: error
+
   build:
     runs-on: windows-latest
+    needs: pipewire-bridge
 
     permissions:
       # Give the default GITHUB_TOKEN write permission to commit and push the
@@ -35,6 +70,7 @@ jobs:
           dir
 
       - name: Get each commit message for version checking
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: get-latest-commits
         run: |
           $messages = ConvertFrom-Json $env:messagesJson
@@ -49,16 +85,19 @@ jobs:
           messagesJson: ${{ toJSON(github.event.commits.*.message) }}
 
       - name: Get project version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: kzrnm/get-net-sdk-project-versions-action@v2
         id: get-version
         with:
           proj-path: OpenTaiko/OpenTaiko.csproj
 
       - name: Store projectVersion in environment
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           echo "projectVersion=${{ steps.get-version.outputs.version }}" >> $env:GITHUB_ENV
 
       - name: Extract latest version info from each commit message
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: extract-versions
         run: |
           $hasVersion = $false
@@ -87,19 +126,21 @@ jobs:
           echo "versionLast=$version" >> $env:GITHUB_ENV
 
       - name: Bump OpenTaiko version if necessary
-        if: env.version != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.version != ''
         run: |
           $newVersion = $env:version
           Write-Host "Updating version in OpenTaiko.csproj to $newVersion"
           (Get-Content OpenTaiko/OpenTaiko.csproj) -replace '<Version>.*<\/Version>', "<Version>$newVersion</Version>" | Set-Content OpenTaiko/OpenTaiko.csproj
 
       - name: Get current date
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: get-date
         run: |
           $date = Get-Date -Format "yyyy-MM-dd"
           echo "date=$date" >> $env:GITHUB_ENV
 
       - name: Update CHANGELOG.md
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           $versions = Get-Content -Path $env:versionsPath
           $date = $env:date
@@ -163,6 +204,7 @@ jobs:
           }
 
       - name: Commit CHANGELOG.md and OpenTaiko.csproj changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           git config --global user.name "github-actions"
           git config --global user.email "actions@github.com"
@@ -193,6 +235,12 @@ jobs:
         run: |
           build-linux-x64.bat
 
+      - name: Add PipeWire bridge to Linux publish directory
+        uses: actions/download-artifact@v4
+        with:
+          name: pipewire-bridge-linux-x64
+          path: OpenTaiko/bin/Release/net10.0/linux-x64/publish
+
       - name: Create Archive (Linux x64)
         shell: cmd
         run: |
@@ -201,7 +249,32 @@ jobs:
           7z u ../../../../../OpenTaiko.Linux.x64.zip "publish/Libs/linux-x64/*" "publish/FFmpeg/linux-x64/*" "publish/Songs/L2 Custom Charts/*" "publish/Songs/L3 Downloaded Songs/*"
           cd ..\..\..\..\..\
 
+      - name: Verify Linux release archive
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead("$PWD/OpenTaiko.Linux.x64.zip")
+          try {
+              foreach ($entry in @('publish/OpenTaiko', 'publish/libopentaiko-pipewire.so')) {
+                  $match = $archive.GetEntry($entry)
+                  if ($null -eq $match -or $match.Length -eq 0) { throw "Missing or empty archive entry: $entry" }
+              }
+          } finally {
+              $archive.Dispose()
+          }
+
+      - name: Upload test archives
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: opentaiko-test-archives
+          path: |
+            OpenTaiko.Win.x64.zip
+            OpenTaiko.Linux.x64.zip
+          if-no-files-found: error
+
       - name: Pin Version for Install Script (Linux x64)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           $version = $env:versionLast
           Write-Host "Pin version in linux_installer_standalone.bash to $version"
@@ -209,13 +282,14 @@ jobs:
               Set-Content special/linux_installer_standalone.bash
 
       - name: Check if tag exists
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: mukunku/tag-exists-action@v1.6.0
         id: check-tag
         with:
           tag: ${{ env.version }}
 
       - name: Create Release
-        if: steps.check-tag.outputs.exists == 'false' && env.version != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.check-tag.outputs.exists == 'false' && env.version != ''
         uses: actions/create-release@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -229,6 +303,7 @@ jobs:
           prerelease: false
 
       - name: Upload All Builds for the Latest Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: xresloader/upload-to-github-release@v1.6.0
         with:
           file: "OpenTaiko.Win.x64.zip;OpenTaiko.Linux.x64.zip;special/linux_installer_standalone.bash"

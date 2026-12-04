@@ -168,14 +168,16 @@ function List:draw()
             local val = opt:Display() or ""
             if val ~= "" then
                 local vw = self.mgr:measureText(sz, val)
-                local vx = self.x + self.w - 36 - vw
+                local nameWidth = self.mgr:measureText(sz, tostring(opt.Name or ""))
+                local maxWidth = math.max(1, self.w - nameWidth - 150)
+                local vx = self.x + self.w - 36 - math.min(vw, maxWidth)
                 local editing = isSel and self.focused and (opt.Kind == "Int" or opt.Kind == "Choice")
                 if editing then
                     local prefix, suffix = "‹ ", " ›"
                     self.mgr:drawText(sz, prefix, math.floor(vx - self.mgr:measureText(sz, prefix)), ty, nameCol)
-                    self.mgr:drawText(sz, val .. suffix, math.floor(vx), ty, nameCol)
+                    self.mgr:drawText(sz, val .. suffix, math.floor(vx), ty, nameCol, 1, 1, maxWidth)
                 else
-                    self.mgr:drawText(sz, val, math.floor(vx), ty, nameCol)
+                    self.mgr:drawText(sz, val, math.floor(vx), ty, nameCol, 1, 1, maxWidth)
                 end
             end
         end
