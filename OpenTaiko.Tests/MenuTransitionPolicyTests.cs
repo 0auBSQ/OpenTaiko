@@ -21,4 +21,12 @@ public class MenuTransitionPolicyTests {
 	public void ClosingScreenObeysFastTransitionSetting(string? setting, bool expected) {
 		Assert.Equal(expected, CStageShutdown.SkipClosingScreen(setting));
 	}
+
+	[Theory]
+	[InlineData(null, false)]
+	[InlineData("0", false)]
+	[InlineData("1", true)]
+	public void LuaStageExitObeysFastTransitionSetting(string? setting, bool expected) {
+		Assert.Equal(expected, LuaStageWrapper.SkipStageTransition(setting));
+	}
 }
