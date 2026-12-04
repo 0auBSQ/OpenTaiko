@@ -4,6 +4,14 @@ namespace OpenTaiko.Tests;
 
 public class MenuTransitionPolicyTests {
 	[Theory]
+	[InlineData(false, false, true)]
+	[InlineData(false, true, true)]
+	[InlineData(true, false, false)]
+	[InlineData(true, true, true)]
+	public void SongLoadsAlwaysRunFadeLifecycleCallbacks(bool skip, bool songLoad, bool expected) {
+		Assert.Equal(expected, CStageTransition.RunFadeCallbacks(skip, songLoad));
+	}
+	[Theory]
 	[InlineData(null, false, false, false)]
 	[InlineData("0", false, false, false)]
 	[InlineData("1", false, false, true)]

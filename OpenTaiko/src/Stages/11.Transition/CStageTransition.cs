@@ -85,6 +85,8 @@ internal sealed class SongLoadStep : IStepLoad {
 internal class CStageTransition : CStage {
 	internal static bool SkipMenuAnimations(string? setting, bool loaderDrivesBar, bool revealsGameplay)
 		=> setting == "1";
+	internal static bool RunFadeCallbacks(bool skipMenuAnimations, bool loaderDrivesBar)
+		=> !skipMenuAnimations || loaderDrivesBar;
 	private enum Phase { Idle, FadeOut, Load, FadeIn }
 	private Phase _phase = Phase.Idle;
 
@@ -193,7 +195,7 @@ internal class CStageTransition : CStage {
 				int ret = _outgoing?.Draw() ?? 0;
 				bool endEarly = (EReturnValue)ret != EReturnValue.Continuation;
 				double t = endEarly || _skipMenuAnimations ? 1.0 : Math.Clamp(Elapsed(_phaseStart) / FadeOutSeconds, 0.0, 1.0);
-				if (!_skipMenuAnimations) _script?.FadeOut(t);
+				if (RunFadeCallbacks(_skipMenuAnimations, _loaderDrivesBar)) _script?.FadeOut(t);
 				if (t >= 1.0) {
 					OpenTaiko.app.UnmountActivity(_outgoing);
 					_outgoing = null;
@@ -281,7 +283,7 @@ internal class CStageTransition : CStage {
 					_phaseStart = Stopwatch.GetTimestamp();
 				}
 				double t = endEarly || _skipMenuAnimations ? 1.0 : Math.Clamp(Elapsed(_phaseStart) / FadeInSeconds, 0.0, 1.0);
-				if (!_skipMenuAnimations) _script?.FadeIn(t);
+				if (RunFadeCallbacks(_skipMenuAnimations, _loaderDrivesBar)) _script?.FadeIn(t);
 				if (t >= 1.0) {
 					_phase = Phase.Idle;
 					return 1;   // done — main loop swaps rCurrentStage to Target
