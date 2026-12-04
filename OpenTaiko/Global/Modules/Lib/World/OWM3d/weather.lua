@@ -12,8 +12,10 @@ Weather.__index = Weather
 -- emit(self, scene, dt, i, px, py, pz, gy) runs while the state's channel intensity i > 0.01
 local STATES = {}
 
+-- area scale (set per frame from the view; 1 = as authored): reach grows with it, counts with its square
 local function emitRain(self, scene, dt, i, px, py, pz, gy, mul, wind)
-    local drops = 200 * mul * i * dt
+    local s = self.areaScale or 1
+    local drops = 200 * mul * i * dt * s * s
     local nDrops = floor(drops) + ((random() < drops % 1) and 1 or 0)
     scene:PsSetSprite(self.ps, SPR_STREAK)
     if scene.PsSetNextCurves then scene:PsSetNextCurves(self.ps, 0, 0) end
@@ -24,8 +26,8 @@ local function emitRain(self, scene, dt, i, px, py, pz, gy, mul, wind)
         local keep = 1 - max(0, (rr - 11) / 3)
         if random() < keep then
             local a = random() * 6.2832
-            local ox = px + math.cos(a) * rr * random()
-            local oz = pz + sin(a) * rr * random()
+            local ox = px + math.cos(a) * rr * random() * s
+            local oz = pz + sin(a) * rr * random() * s
             local top = (py or 0) + 8 + random() * 4
             local g = gy(ox, oz)
             if top < g + 1 then top = g + 6 end
@@ -35,13 +37,13 @@ local function emitRain(self, scene, dt, i, px, py, pz, gy, mul, wind)
                 175, 195, 225, 0.42, 0.30, 0.30, life, 0, 0, 0)
         end
     end
-    local sp = 130 * mul * i * dt
+    local sp = 130 * mul * i * dt * s * s
     local nSp = floor(sp) + ((random() < sp % 1) and 1 or 0)
     scene:PsSetSprite(self.ps, SPR_SPLASH)
     if scene.PsSetNextCurves then scene:PsSetNextCurves(self.ps, 2, 1) end
     for _ = 1, nSp do
-        local ox = px + (random() * 2 - 1) * 10
-        local oz = pz + (random() * 2 - 1) * 10
+        local ox = px + (random() * 2 - 1) * 10 * s
+        local oz = pz + (random() * 2 - 1) * 10 * s
         local g = gy(ox, oz)
         scene:PsEmit(self.ps, ox, g + 0.03, oz, 0, 0.3, 0,
             190, 210, 235, 0.4, 0.05, 0.40, 0.24, 0, 2.0, 0)
@@ -69,40 +71,43 @@ STATES.storm = { wet = 1, fogScale = 0.45, gradeDim = 1.6,
 
 STATES.snow = { wet = 0.15, fogScale = 0.7, gradeDim = 0.3,
     emit = function(self, scene, dt, i, px, py, pz, gy)
-        local flakes = 60 * i * dt
+        local s = self.areaScale or 1
+        local flakes = 60 * i * dt * s * s
         local n = floor(flakes) + ((random() < flakes % 1) and 1 or 0)
         if n > 0 then
             local P = require("World.OWM3d.particles")
             P.applySetup(scene, self.ps, "snow")
             for _ = 1, n do
-                P.PRESETS.snow(scene, self.ps, px, (py or 0), pz, { spread = 24 })
+                P.PRESETS.snow(scene, self.ps, px, (py or 0), pz, { spread = 24 * s })
             end
         end
     end }
 
 STATES.sakura = { wet = 0, fogScale = 1, gradeDim = 0,
     emit = function(self, scene, dt, i, px, py, pz, gy)
-        local petals = 26 * i * dt
+        local s = self.areaScale or 1
+        local petals = 26 * i * dt * s * s
         local n = floor(petals) + ((random() < petals % 1) and 1 or 0)
         if n > 0 then
             local P = require("World.OWM3d.particles")
             P.applySetup(scene, self.ps, "sakura")
             for _ = 1, n do
-                P.PRESETS.sakura(scene, self.ps, px, (py or 0) + 2, pz, { spread = 22 })
+                P.PRESETS.sakura(scene, self.ps, px, (py or 0) + 2, pz, { spread = 22 * s })
             end
         end
     end }
 
 STATES.embers = { wet = 0, fogScale = 0.85, gradeDim = 0.4,
     emit = function(self, scene, dt, i, px, py, pz, gy)
-        local n0 = 22 * i * dt
+        local s = self.areaScale or 1
+        local n0 = 22 * i * dt * s * s
         local n = floor(n0) + ((random() < n0 % 1) and 1 or 0)
         if n > 0 then
             local P = require("World.OWM3d.particles")
             P.applySetup(scene, self.ps, "embers")
             for _ = 1, n do
                 P.PRESETS.embers(scene, self.ps,
-                    px + (random() * 2 - 1) * 14, (py or 0) + random() * 5, pz + (random() * 2 - 1) * 14,
+                    px + (random() * 2 - 1) * 14 * s, (py or 0) + random() * 5, pz + (random() * 2 - 1) * 14 * s,
                     { spread = 2, speed = 0.6, life = 3.5 })
             end
         end
@@ -224,6 +229,11 @@ function Weather:update(dt, px, py, pz, groundYFn)
     world.weatherFogScale = fs
 
     if not self.enabled then return end
+    -- areaRef (set by a stage): view distance where the authored area fits; the area grows past it, up to 2x
+    local cam = world.cam
+    local s = 1
+    if self.areaRef and cam and cam.dist then s = min(2, max(1, cam.dist / self.areaRef)) end
+    self.areaScale = s
     if px ~= nil then
         local gy = function(wx, wz)
             if groundYFn then return groundYFn(wx, wz) end

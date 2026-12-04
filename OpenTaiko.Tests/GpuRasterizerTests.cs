@@ -483,7 +483,7 @@ namespace OpenTaikoTests {
 			var lx = new double[pts.Length]; var ly = new double[pts.Length];
 			for (int t = 0; t < 600; t++) {
 				fx += rng.NextDouble() * 2 - 1; fy += rng.NextDouble() * 0.4 - 0.2; fz += rng.NextDouble() * 2 - 1;
-				var (er, eu) = GpuRasterizer.SnapLight(a, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				var (er, eu) = GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
 				Assert.InRange((fx * b.r[0] + fy * b.r[1] + fz * b.r[2] - er) / texel, -1e-6, 1 + 1e-6);   // the focus stays on the map's centre texel
 				for (int i = 0; i < pts.Length; i++) {
 					double step = PhaseStep(pts[i], b, er, eu, texel, ref lx[i], ref ly[i]);
@@ -491,9 +491,9 @@ namespace OpenTaikoTests {
 				}
 			}
 			// a still focus under a still sun: the same bits every frame (the cached map stays valid)
-			var first = GpuRasterizer.SnapLight(a, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+			var first = GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
 			for (int t = 0; t < 100; t++)
-				Assert.Equal(first, GpuRasterizer.SnapLight(a, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel));
+				Assert.Equal(first, GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel));
 		}
 
 		[Fact]
@@ -507,7 +507,7 @@ namespace OpenTaikoTests {
 			double sum = 0, sumOrigin = 0; int n = 0;
 			for (int t = 0; t < 600; t++) {
 				var b = LightFrame(80 + t * 0.00235, 45 + t * 0.002);   // the iso clock: a game day in 24 minutes, 60 fps
-				var (er, eu) = GpuRasterizer.SnapLight(a, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				var (er, eu) = GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
 				double oer = Math.Floor((fx * b.r[0] + fy * b.r[1] + fz * b.r[2]) / texel) * texel, oeu = Math.Floor((fx * b.u[0] + fy * b.u[1] + fz * b.u[2]) / texel) * texel;   // a grid tied to the world origin
 				for (int i = 0; i < pts.Length; i++) {
 					double s = PhaseStep(pts[i], b, er, eu, texel, ref lx[i], ref ly[i]), so = PhaseStep(pts[i], b, oer, oeu, texel, ref ox[i], ref oy[i]);
@@ -516,6 +516,42 @@ namespace OpenTaikoTests {
 			}
 			Assert.True(sum / n < 0.03, "grid near the focus slides " + sum / n + " texel a frame");
 			Assert.True(sumOrigin / n > 0.1, "grid at the world origin slides " + sumOrigin / n + " texel a frame");
+		}
+
+		[Fact]
+		public void ShadowSnapGridTurnsAboutThePivotWhileTheMapFollowsTheFocus() {
+			var rng = new Random(14);
+			double texel = 2.0 * 48 / 1920;
+			const double ahead = 28.8;   // field/camera.lua: the focus 0.6 half extents ahead of the walker
+			double px = 900, py = 30, pz = 900;
+			var a = new[] { px, py, pz }; var af = new[] { px + ahead, py, pz };
+			var pts = PointsAround(rng, px, py, pz, 6, 64);
+			var lx = new double[pts.Length]; var ly = new double[pts.Length]; var ox = new double[pts.Length]; var oy = new double[pts.Length];
+			double sum = 0, sumFocus = 0; int n = 0;
+			for (int t = 0; t < 600; t++) {
+				var b = LightFrame(80 + t * 0.00235, 45 + t * 0.002);
+				double fx = px + ahead, fy = py, fz = pz;
+				var (er, eu) = GpuRasterizer.SnapLight(a, px, py, pz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				Assert.InRange((fx * b.r[0] + fy * b.r[1] + fz * b.r[2] - er) / texel, -1e-6, 1 + 1e-6);   // the map stays on the focus
+				Assert.InRange((fx * b.u[0] + fy * b.u[1] + fz * b.u[2] - eu) / texel, -1e-6, 1 + 1e-6);
+				var (fr, fu) = GpuRasterizer.SnapLight(af, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				for (int i = 0; i < pts.Length; i++) {
+					double s = PhaseStep(pts[i], b, er, eu, texel, ref lx[i], ref ly[i]), so = PhaseStep(pts[i], b, fr, fu, texel, ref ox[i], ref oy[i]);
+					if (t > 0) { sum += s; sumFocus += so; n++; }
+				}
+			}
+			Assert.True(sum / n < 0.015, "grid near the walker slides " + sum / n + " texel a frame");
+			Assert.True(sumFocus / n > 2 * sum / n, "grid tied to the focus slides " + sumFocus / n + " texel a frame near the walker");
+			// a walk under a still sun: the grid stays while the pivot and the focus move
+			var w = LightFrame(70, 40);
+			for (int t = 0; t < 600; t++) {
+				px += rng.NextDouble() * 2 - 1; py += rng.NextDouble() * 0.4 - 0.2; pz += rng.NextDouble() * 2 - 1;
+				var (er, eu) = GpuRasterizer.SnapLight(a, px, py, pz, px + ahead, py, pz, w.r[0], w.r[1], w.r[2], w.u[0], w.u[1], w.u[2], w.l[0], w.l[1], w.l[2], texel);
+				for (int i = 0; i < pts.Length; i++) {
+					double step = PhaseStep(pts[i], w, er, eu, texel, ref lx[i], ref ly[i]);
+					if (t > 0) Assert.True(step < 1e-6, "static point slid " + step + " texel");
+				}
+			}
 		}
 
 		[Fact]

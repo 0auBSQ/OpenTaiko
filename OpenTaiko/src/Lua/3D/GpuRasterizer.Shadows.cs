@@ -107,10 +107,12 @@ namespace OpenTaiko {
 			double uX = rY * fZ - rZ * fY, uY = rZ * fX - rX * fZ, uZ = rX * fY - rY * fX;
 			double sH = 1.0 / HALF, sD = 2.0 / DEPTH;
 			double ef = ex * fX + ey * fY + ez * fZ;
-			// texel snap on a grid tied to a point near the focus: a turning sun turns the grid about that point
+			// texel snap on a grid tied to a point near the view centre: a turning sun turns the grid about that point
 			double texel = (2.0 * HALF) / SHADOW_SIZE;
-			_snapAt ??= new[] { fxC, fyC, fzC };
-			var (er, eu) = SnapLight(_snapAt, fxC, fyC, fzC, rX, rY, rZ, uX, uY, uZ, lx, ly, lz, texel);
+			ViewPivot(s, fxC, fyC, fzC, HALF, out double pxC, out double pzC);
+			// half a texel off the pivot: a focus on the pivot stays clear of the grid lines
+			_snapAt ??= new[] { pxC - (rX + uX) * texel * 0.5, fyC - (rY + uY) * texel * 0.5, pzC - (rZ + uZ) * texel * 0.5 };
+			var (er, eu) = SnapLight(_snapAt, pxC, fyC, pzC, fxC, fyC, fzC, rX, rY, rZ, uX, uY, uZ, lx, ly, lz, texel);
 			var m = _lightVP;   // column-major (m[col*4+row])
 			m[0] = (float)(rX * sH); m[1] = (float)(uX * sH); m[2] = (float)(fX * sD); m[3] = 0;
 			m[4] = (float)(rY * sH); m[5] = (float)(uY * sH); m[6] = (float)(fY * sD); m[7] = 0;
@@ -118,18 +120,27 @@ namespace OpenTaiko {
 			m[12] = (float)(-er * sH); m[13] = (float)(-eu * sH); m[14] = (float)(-ef * sD - 1.0); m[15] = 1;
 		}
 		private double[]? _snapAt;   // world point the texel grid is tied to
-		/// <summary>Light-space x and y of the focus f, snapped to whole texels from the anchor a; the anchor then moves to
-		/// f by those texels across the light and freely along it, which leaves the grid in place.</summary>
-		internal static (double er, double eu) SnapLight(double[] a, double fx, double fy, double fz, double rX, double rY, double rZ,
-			double uX, double uY, double uZ, double lX, double lY, double lZ, double texel) {
-			double dx = fx - a[0], dy = fy - a[1], dz = fz - a[2];
+		/// <summary>The line of sight at the focus height (x, z); the focus when the camera looks level or the point is a
+		/// half extent away.</summary>
+		internal static void ViewPivot(Lua3DScene s, double fx, double fy, double fz, double half, out double px, out double pz) {
+			px = fx; pz = fz;
+			if (s._Fy > -0.05) return;
+			double t = (fy - s._camY) / s._Fy;
+			double vx = s._camX + s._Fx * t, vz = s._camZ + s._Fz * t;
+			if (t > 0 && (vx - fx) * (vx - fx) + (vz - fz) * (vz - fz) < half * half) { px = vx; pz = vz; }
+		}
+		/// <summary>Light-space x and y of the focus f, snapped to whole texels from the anchor a; the anchor follows the
+		/// pivot p by whole texels across the light and freely along it, which leaves the grid in place.</summary>
+		internal static (double er, double eu) SnapLight(double[] a, double px, double py, double pz, double fx, double fy, double fz,
+			double rX, double rY, double rZ, double uX, double uY, double uZ, double lX, double lY, double lZ, double texel) {
+			double dx = px - a[0], dy = py - a[1], dz = pz - a[2];
 			double sr = Math.Floor((dx * rX + dy * rY + dz * rZ) / texel) * texel;
 			double su = Math.Floor((dx * uX + dy * uY + dz * uZ) / texel) * texel;
 			double sl = dx * lX + dy * lY + dz * lZ;
-			double er = a[0] * rX + a[1] * rY + a[2] * rZ + sr, eu = a[0] * uX + a[1] * uY + a[2] * uZ + su;
-			// kept while the focus stays in its texel: a still scene keeps the same matrix bits and its cached map
+			// kept while the pivot stays in its texel: a still scene keeps the same matrix bits and its cached map
 			if (sr != 0 || su != 0 || Math.Abs(sl) >= texel) { a[0] += rX * sr + uX * su + lX * sl; a[1] += rY * sr + uY * su + lY * sl; a[2] += rZ * sr + uZ * su + lZ * sl; }
-			return (er, eu);
+			double ar = a[0] * rX + a[1] * rY + a[2] * rZ, au = a[0] * uX + a[1] * uY + a[2] * uZ;
+			return (ar + Math.Floor((fx * rX + fy * rY + fz * rZ - ar) / texel) * texel, au + Math.Floor((fx * uX + fy * uY + fz * uZ - au) / texel) * texel);
 		}
 
 		// whether a world box (centre, half extents) reaches into the shadow map's light box: clip -1..1 across, and
