@@ -791,6 +791,8 @@ public abstract partial class Game : IDisposable {
 	}
 
 	// game thread: owns the GL context and runs Update and Draw until a quit is requested, then shuts the game down
+	public static Action<double, double, long>? BenchmarkFrameCompleted;
+	public static bool BenchmarkSynchronizeGpu;
 	private void GameThreadMain() {
 		Thread.CurrentThread.CurrentCulture = _gameCulture!;
 		Thread.CurrentThread.CurrentUICulture = _gameUICulture!;
@@ -802,6 +804,9 @@ public abstract partial class Game : IDisposable {
 			var clock = Stopwatch.StartNew();
 			double last = 0;
 			while (!this._quitRequested) {
+				var benchmarkCallback = BenchmarkFrameCompleted;
+				long benchmarkStart = benchmarkCallback != null ? Stopwatch.GetTimestamp() : 0;
+				long benchmarkAllocated = benchmarkCallback != null ? GC.GetAllocatedBytesForCurrentThread() : 0;
 				CFrameProfiler.FrameBegin();
 				double now = clock.Elapsed.TotalSeconds;
 				double delta = Math.Max(now - last, 1e-6);
@@ -811,6 +816,12 @@ public abstract partial class Game : IDisposable {
 				if (this._quitRequested)
 					break;
 				this.Window_Render(delta);
+				if (benchmarkCallback != null) {
+					double frameMs = Stopwatch.GetElapsedTime(benchmarkStart).TotalMilliseconds;
+					if (BenchmarkSynchronizeGpu) Gl.Finish();
+					benchmarkCallback(frameMs, Stopwatch.GetElapsedTime(benchmarkStart).TotalMilliseconds,
+						GC.GetAllocatedBytesForCurrentThread() - benchmarkAllocated);
+				}
 			}
 		} catch (Exception e) {
 			this._gameThreadException = ExceptionDispatchInfo.Capture(e);
