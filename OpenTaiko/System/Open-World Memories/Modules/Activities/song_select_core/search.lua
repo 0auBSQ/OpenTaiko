@@ -21,13 +21,7 @@ function M.checkSearchReady()
 
     local baseFolder = G.songList:GetRoot()
 
-    local results = {}
-    if baseFolder ~= nil then
-        SongSearch.collectSongs(baseFolder, SongSearch.buildPredicate(SongSearch.read(sav)), results)
-    end
-
-    if #results > 0 then
-        G.songList:OpenVirtualFolder(baseFolder, results, "Search Results")
+    if G.songList:OpenSearchResults(baseFolder, "Search Results") then
         G.applySort()
         G.navRefreshPage()
         G.sounds.Decide:Play()

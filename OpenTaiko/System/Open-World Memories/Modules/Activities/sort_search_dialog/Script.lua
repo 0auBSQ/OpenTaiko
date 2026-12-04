@@ -103,6 +103,7 @@ end
 local LEVEL_MAX = SongSearch.LEVEL_MAX
 local search = { diffIdx = 1, from = 0, to = LEVEL_MAX, title = "", subtitle = "", charter = "" }
 local songIndex, liveSearch = nil, nil
+local snapshotPosition, snapshotDone, submitPending, submitted = 1, false, false, false
 local previewLabels = {}
 local PREVIEW_LIMIT = 8
 
@@ -122,13 +123,17 @@ local function searchParams()
 end
 
 local function submitSearch()
-    SongSearch.write(GetSaveFile(activePlayer), searchParams())
-    wantClose = true
+    submitPending = true
+    liveSearch = true
     return true
 end
 
 local function recount()
-    liveSearch = SongSearch.newLiveSearch(searchParams(), PREVIEW_LIMIT)
+    local params = searchParams()
+    SONGSEARCH:Request(params.diff, params.levelFrom, params.levelToOpenEnd and -1 or params.levelTo,
+        params.title, params.subtitle, params.charter)
+    liveSearch = true
+    submitPending = false
     for _, label in ipairs(previewLabels) do label:setText("") end
     counter.text = "Searching..."
     if counter.label then counter.label:setText(counter.text) end
@@ -136,14 +141,40 @@ end
 
 local function updateCount()
     if songIndex == nil or liveSearch == nil then return end
-    local complete = SongSearch.stepLiveSearch(songIndex, liveSearch, 250)
+    if not snapshotDone then
+        SONGSEARCH:BeginSlice()
+        local visited = 0
+        repeat
+            SongSearch.stepIndex(songIndex, 1)
+            visited = visited + 1
+            while snapshotPosition <= #songIndex.songs do
+                local node = songIndex.songs[snapshotPosition]
+                snapshotPosition = snapshotPosition + 1
+                local allowed = not node.IsLocked
+                if allowed and node.Genre == "Secret Vault" then
+                    local save = GetSaveFile(0)
+                    allowed = save:GetGlobalTrigger(".vault_opened") and save:GetGlobalTrigger(".vault_song_unlocked_" .. (node.UniqueId or ""))
+                end
+                if allowed then SONGSEARCH:AddSong(node, SongTitle.of(node) or "", SongTitle.subtitleOf(node) or "") end
+            end
+        until songIndex.complete or visited >= 64 or not SONGSEARCH:HasSliceTime()
+        if songIndex.complete then
+            SONGSEARCH:FinishSnapshot()
+            snapshotDone = true
+        end
+    end
+    local complete = SONGSEARCH:Poll()
     for index, label in ipairs(previewLabels) do
-        local node = liveSearch.preview[index]
+        local node = complete and SONGSEARCH:Result(index - 1) or nil
         label:setText(node and (SongTitle.of(node) or "") or "")
     end
     if complete then
-        counter.text = string.format(tr("SONGSELECT_SEARCH_COUNT", "%d songs found"), liveSearch.count)
+        counter.text = string.format(tr("SONGSELECT_SEARCH_COUNT", "%d songs found"), SONGSEARCH.Count)
         if counter.label then counter.label:setText(counter.text) end
+        if submitPending then
+            SongSearch.write(GetSaveFile(activePlayer), searchParams())
+            submitted, wantClose = true, true
+        end
         liveSearch = nil
     end
 end
@@ -218,6 +249,8 @@ end
 -- player: whose save file; mode = "sort" (default) | "search"; baseFolder: the folder the search counts in
 function activate(player, mode, baseFolder)
     activePlayer, activeMode, activeBaseFolder = player or 0, mode or "sort", baseFolder
+    SONGSEARCH:Begin(baseFolder)
+    snapshotPosition, snapshotDone, submitPending, submitted = 1, false, false, false
     songIndex = activeMode == "search" and SongSearch.newIndex(activeBaseFolder) or nil
     wantClose, justOpened = false, true
     if ui ~= nil then ui:disposeWidgets() end
@@ -233,6 +266,7 @@ function activate(player, mode, baseFolder)
 end
 
 function deactivate()
+    if not submitted then SONGSEARCH:Reset() end
     if ui ~= nil then ui:disposeWidgets(); ui = nil end
     songIndex, liveSearch, previewLabels = nil, nil, {}
     sortButtons, counter.label = {}, nil
