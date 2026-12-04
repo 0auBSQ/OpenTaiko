@@ -239,15 +239,27 @@ local function drawBoxes(alpha)
         if isStatic then boxTex:SetUseNoiseEffect(true) end
         boxTex:SetColor(mkCol(m.c))
         boxTex:SetOpacity(alpha)
+        local distance = math.abs(i - scrollPos)
+        local itemScale = 1.10 - math.min(distance, 1.0) * 0.14
+        if distance > 1.0 then
+            itemScale = 0.96 - math.min(distance - 1.0, 1.0) * 0.04
+        end
+        itemScale = math.max(0.92, itemScale)
+        boxTex:SetScale(itemScale, itemScale)
         boxTex:DrawAtAnchor(MENU.center_x, boxY, "center")
+        boxTex:SetScale(1, 1)
         boxTex:SetOpacity(1)
         boxTex:SetColor(mkCol(white))
+
         if isStatic then boxTex:SetUseNoiseEffect(false) end
 
         if i == curIdx and hoverTex ~= nil then
             if isStatic then hoverTex:SetUseNoiseEffect(true) end
             hoverTex:SetOpacity(alpha)
+            local hoverScale = 1.10 - math.min(math.abs(i - scrollPos), 1.0) * 0.14
+            hoverTex:SetScale(hoverScale, hoverScale)
             hoverTex:DrawAtAnchor(MENU.center_x, boxY, "center")
+            hoverTex:SetScale(1, 1)
             hoverTex:SetOpacity(1)
             if isStatic then hoverTex:SetUseNoiseEffect(false) end
         end
@@ -259,6 +271,11 @@ local function drawBoxes(alpha)
             titleTex:SetOpacity(alpha)
             titleTex:DrawAtAnchor(MENU.center_x, boxY - bh / 2 + MENU.title_top, "top")
             titleTex:SetOpacity(1)
+            if i == curIdx then
+                titleTex:SetOpacity(math.min(1.0, alpha + 0.08))
+            end
+            titleTex:DrawAtAnchor(MENU.center_x, boxY - bh / 2 + MENU.title_top, "top")
+            titleTex:SetOpacity(1)
             if isStatic then titleTex:SetUseNoiseEffect(false) end
         end
 
@@ -267,6 +284,11 @@ local function drawBoxes(alpha)
         if descTex ~= nil then
             if isStatic then descTex:SetUseNoiseEffect(true) end
             descTex:SetOpacity(alpha)
+            descTex:DrawAtAnchor(MENU.center_x, boxY - bh / 2 + MENU.desc_top, "top")
+            descTex:SetOpacity(1)
+            if i == curIdx then
+                descTex:SetOpacity(math.min(1.0, alpha + 0.06))
+            end
             descTex:DrawAtAnchor(MENU.center_x, boxY - bh / 2 + MENU.desc_top, "top")
             descTex:SetOpacity(1)
             if isStatic then descTex:SetUseNoiseEffect(false) end
@@ -359,10 +381,17 @@ local function fastTransitions()
     return ok and (v == "1" or v == "true")
 end
 
+local function skipMenuTransitions()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+    return ok and (v == "1" or v == "true")
+end
+
 local function doExit()
     local m = menus[curIdx]
     if m.back then pcall(function() SHARED:SetSharedString("my_room_return", m.back) end) end
-    if     m.via == "stage"       then return Exit("stage",  m.stage, (m.fastTrans and fastTransitions()) and m.fastTrans or m.trans)
+    if m.via == "stage" then
+        if skipMenuTransitions() then return Exit("stage", m.stage) end
+        return Exit("stage", m.stage, (m.fastTrans and fastTransitions()) and m.fastTrans or m.trans)
     elseif m.via == "config"      then return Exit("legacy", "config", m.trans)
     elseif m.via == "exit"        then return Exit("legacy", "exit", m.trans)
     elseif m.via == "onlinelounge"then return Exit("legacy", "onlinelounge", m.trans)
@@ -472,9 +501,13 @@ function update(ts)
 
     -- exponential smoothing (frame-rate independent)
     local SCROLL = Animation.menu_scroll
-    local alpha = 1.0 - math.exp(-dt / SCROLL.time_constant_ms)
-    scrollPos = scrollPos + (curIdx - scrollPos) * alpha
-    if math.abs(scrollPos - curIdx) < SCROLL.snap_distance then scrollPos = curIdx end
+    if skipMenuTransitions() then
+        scrollPos = curIdx
+    else
+        local alpha = 1.0 - math.exp(-dt / SCROLL.time_constant_ms)
+        scrollPos = scrollPos + (curIdx - scrollPos) * alpha
+        if math.abs(scrollPos - curIdx) < SCROLL.snap_distance then scrollPos = curIdx end
+    end
 
     -- locked vault static bursts
     local ST = Animation.locked_static
