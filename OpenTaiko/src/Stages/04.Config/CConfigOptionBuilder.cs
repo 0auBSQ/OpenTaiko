@@ -52,6 +52,11 @@ public static class CConfigOptionBuilder {
 		public Action ReloadSongs = () => { };
 		public Action HardReloadSongs = () => { };
 		public Action ImportScore = () => { };
+		internal SettingsDrumPreview? DrumPreview;
+		internal Action ToggleDrumPreview = () => { };
+		internal Action<int> SelectDrumPreviewSong = _ => { };
+		internal Action<int> SelectDrumPreviewMode = _ => { };
+		internal Action<int> SelectDrumPreviewHitSound = _ => { };
 	}
 
 	// the sorted skin subfolder list parallel to the skin chooser's choices (so index → folder)
@@ -60,6 +65,7 @@ public static class CConfigOptionBuilder {
 	public static CLuaConfigModel Build(Hooks hooks) {
 		var m = new CLuaConfigModel {
 			Keys = new CLuaKeyConfigService(),
+			DrumPreview = hooks.DrumPreview,
 			Categories = new List<string> { "System", "Game", "Theme" },
 			CategoryLabels = new List<string> { L("SETTINGS_SYSTEM"), L("SETTINGS_GAME"), L("SETTINGS_THEME") },
 			CategoryDescs = new List<string> { L("SETTINGS_SYSTEM_DESC"), L("SETTINGS_GAME_DESC"), L("SETTINGS_THEME_DESC") },
@@ -189,6 +195,37 @@ public static class CConfigOptionBuilder {
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
 			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
+		string[] previewSongs = hooks.DrumPreview?.SongChoices ?? [];
+		if (previewSongs.Length > 0) {
+			var songChoice = CLuaConfigOption.Choice_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_AUDIO_TEST_SONG", "Taiko test song"),
+				L("SETTINGS_SYSTEM_AUDIO_TEST_SONG_DESC", "Choose a bundled Oni 9+ chart. The selected title and difficulty appear in the preview pane."),
+				previewSongs, hooks.DrumPreview!.SelectedSongIndex, hooks.SelectDrumPreviewSong);
+			songChoice.IsDrumSongChoice = true;
+			O.Add(songChoice);
+		}
+		    string[] drumModes = hooks.DrumPreview?.DrumModes ?? [];
+		    if (drumModes.Length > 1) {
+			    var drumModeChoice = CLuaConfigOption.Choice_(SYS, secAudio,
+				    L("SETTINGS_SYSTEM_AUDIO_TEST_MODE", "Test drum type"),
+				    L("SETTINGS_SYSTEM_AUDIO_TEST_MODE_DESC", "Choose whether the test chart is previewed with Taiko drums or Konga drums."),
+				    drumModes, hooks.DrumPreview!.SelectedDrumModeIndex, hooks.SelectDrumPreviewMode);
+			    drumModeChoice.IsDrumModeChoice = true;
+			    O.Add(drumModeChoice);
+		    }
+		string[] hitSounds = hooks.DrumPreview?.HitSoundChoices ?? [];
+		if (hitSounds.Length > 0) {
+			var hitSoundChoice = CLuaConfigOption.Choice_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_AUDIO_TEST_HITSOUND", "Test hitsounds"),
+				L("SETTINGS_SYSTEM_AUDIO_TEST_HITSOUND_DESC", "Choose a hitsound set for the audio preview."),
+				hitSounds, hooks.DrumPreview!.SelectedHitSoundIndex, hooks.SelectDrumPreviewHitSound);
+			hitSoundChoice.IsDrumHitSoundChoice = true;
+			O.Add(hitSoundChoice);
+		}
+		var drumPreview = CLuaConfigOption.Action_(SYS, secAudio, L("SETTINGS_SYSTEM_AUDIO_TEST", "Test audio output"),
+			L("SETTINGS_SYSTEM_AUDIO_TEST_DESC", "Play the selected Taiko chart through the active audio device."), hooks.ToggleDrumPreview);
+		drumPreview.IsDrumPreview = true;
+		O.Add(drumPreview);
 
 		// Volume
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),

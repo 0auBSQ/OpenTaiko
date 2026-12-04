@@ -146,7 +146,14 @@ local function makeControl(opt)
             wrap = true, onChange = function(i) opt:SetIndex(i - 1) end }
         return w, false
     elseif kind == "Action" then
-        local w = ui:button{ text = tr("SETTINGS_UI_RUN", "Run"), h = BUTTON_H, onClick = function() opt:Activate() end }
+        local isPreview = opt.IsDrumPreview
+        local label = isPreview and tr("SETTINGS_UI_PLAY", "Play") or tr("SETTINGS_UI_RUN", "Run")
+        local w = ui:button{ text = label, h = BUTTON_H, w = isPreview and W_CHOOSER or nil, onClick = function(self)
+            opt:Activate()
+            if isPreview and M.DrumPreview then
+                self:setText(M.DrumPreview.IsPlaying and tr("SETTINGS_UI_PAUSE", "Pause") or tr("SETTINGS_UI_PLAY", "Play"))
+            end
+        end }
         return w, false
     elseif kind == "KeyConfig" then
         local w = ui:button{ text = tr("SETTINGS_UI_CONFIGURE", "Configure"), h = BUTTON_H,
@@ -484,10 +491,164 @@ local function drawThumb(opt, x, y, w, h)
     end
 end
 
+local DRUM_SLOT_MAX_SCALE = 2.5
+
+local function drawDrumPreview(x, y, w, h)
+    local preview = M.DrumPreview
+    if not preview then return end
+    local baseName = preview.IsKongaPreview and "config_drum_base_konga" or "config_drum_base"
+    local base = SHARED:GetSharedTexture(baseName)
+    if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then
+        baseName = "config_drum_base"
+        base = SHARED:GetSharedTexture(baseName)
+    end
+    if not base or not base.Ready or base.Width <= 0 or base.Height <= 0 then return end
+    local scale = preview.IsKongaPreview
+        and min(w / base.Width, h / base.Height, 180 / base.Width)
+        or min(w / base.Width, h / base.Height, DRUM_SLOT_MAX_SCALE)
+    local drawX = floor(x + (w - base.Width * scale) * 0.5)
+    local drawY = floor(y + (h - base.Height * scale) * 0.5)
+    base:SetScale(scale, scale)
+    base:Draw(drawX, drawY)
+    if not preview.IsPlaying then return end
+    local hit = preview.Hit
+    local age = preview.HitAgeMs
+    if age < 0 or age > 120 or hit == "" then return end
+    local overlayNames
+    if preview.IsKongaPreview then
+        if hit:sub(1, 4) == "Clap" then
+            overlayNames = { "config_drum_clap" }
+        elseif hit:sub(1, 2) == "Po" then
+            overlayNames = { "config_drum_don_konga" }
+        elseif hit:sub(1, 2) == "Pa" then
+            overlayNames = { "config_drum_ka_konga" }
+        elseif hit == "DonKa" then
+            overlayNames = { "config_drum_don_konga", "config_drum_ka_konga" }
+        else
+            overlayNames = {}
+        end
+    else
+        if hit == "DonKa" then
+            overlayNames = { "config_drum_don", "config_drum_ka" }
+        elseif hit:sub(1, 2) == "Ka" then
+            overlayNames = { "config_drum_ka" }
+        else
+            overlayNames = { "config_drum_don" }
+        end
+    end
+    local right = hit:sub(-5) == "Right"
+    local brightness = preview.HitBrightness
+    local opacity = preview.SimpleMode and (brightness > 0 and 1 or 0) or clamp(brightness * 73 / 255, 0, 1)
+    for _, overlayName in ipairs(overlayNames) do
+        local overlay = SHARED:GetSharedTexture(overlayName)
+        if overlay and overlay.Ready and overlay.Width > 0 and overlay.Height > 0 then
+            local overlayHalf = floor(overlay.Width / 2)
+            overlay:SetScale(scale, scale)
+            overlay:SetOpacity(opacity)
+            if preview.IsKongaPreview then
+                overlay:Draw(drawX, drawY)
+            else
+                overlay:DrawRect(drawX + (right and overlayHalf * scale or 0), drawY, right and overlayHalf or 0, 0, overlayHalf, overlay.Height)
+            end
+            overlay:SetOpacity(1)
+        end
+    end
+end
+
+local function drawDrumIndicators(x, y, w, preview)
+    local indicators = preview.IsKongaPreview and {
+        { "Po", "PO / RED", { 226, 82, 72 } },
+        { "Pa", "PA / YELLOW", { 240, 180, 64 } },
+        { "Clap", "CLAP", { 176, 118, 208 } },
+    } or {
+        { "DonLeft", "DON LEFT", { 226, 82, 72 } },
+        { "DonRight", "DON RIGHT", { 226, 82, 72 } },
+        { "KaLeft", "KA LEFT", { 68, 139, 218 } },
+        { "KaRight", "KA RIGHT", { 68, 139, 218 } },
+    }
+    local gap = 14
+    local segmentW = (w - gap * (#indicators - 1)) / #indicators
+    local age = preview.HitAgeMs
+    for index, indicator in ipairs(indicators) do
+        local active = preview.IsPlaying and preview.Hit == indicator[1] and age >= 0 and age < 180
+        local alpha = active and floor(70 + 185 * (1 - age / 180)) or 44
+        local left = x + (index - 1) * (segmentW + gap)
+        ui:rect(left, y, segmentW, 4, indicator[3][1], indicator[3][2], indicator[3][3], alpha)
+        local color = active and { indicator[3][1], indicator[3][2], indicator[3][3] } or { 126, 140, 158 }
+        ui:drawText(16, indicator[2], left, y + 10, color, active and (0.55 + 0.45 * (1 - age / 180)) or 0.7, 1, segmentW)
+    end
+end
+
+local function formatClock(milliseconds)
+    local seconds = floor(max(0, milliseconds) / 1000)
+    return string.format("%d:%02d", floor(seconds / 60), seconds % 60)
+end
+
+local function drawRhythmProfile(x, y, w, h, preview)
+    local profile = preview.RhythmProfile
+    if not profile or not profile.Length or profile.Length == 0 then return end
+    local gap = 2
+    local barW = (w - gap * (profile.Length - 1)) / profile.Length
+    local baseY = y + h - 1
+    ui:rect(x, baseY, w, 1, 150, 164, 178, 120)
+    for index = 0, profile.Length - 1 do
+        local density = profile[index]
+        if density > 0 then
+            local barH = max(2, floor(density * (h - 5)))
+            ui:rect(x + index * (barW + gap), baseY - barH, barW, barH, 96, 168, 176, 190)
+        end
+    end
+    if preview.IsPlaying or preview.IsPaused then
+        local playheadX = x + w * clamp(preview.RhythmProgress, 0, 1)
+        ui:rect(playheadX - 1, y, 2, h, 226, 103, 78, 245)
+    end
+end
+
 local function drawPreview()
     local pad = PREVIEW.padding
     local innerX, innerY, innerW = PX + pad, VY + pad, PW - 2 * pad
     local title, desc, opt = currentTitleDesc()
+    local preview = M.DrumPreview
+    local previewFocused = opt and (opt.IsDrumPreview or opt.IsDrumSongChoice or opt.IsDrumModeChoice or opt.IsDrumHitSoundChoice)
+    if preview and (preview.IsPlaying or preview.IsPaused or previewFocused) then
+        local song = preview.SongDetails
+        local songTitle, difficulty = song and song:match("^(.-) %- (.*)$")
+        local state = preview.IsPlaying and "PLAYING" or preview.IsPaused and "PAUSED" or "READY"
+        ui:drawText(16, state, innerX, innerY, { 96, 132, 180 }, 0.9)
+        local position = preview.SongChoiceCount > 0
+            and string.format("%02d / %02d", preview.SelectedSongIndex + 1, preview.SongChoiceCount) or ""
+        local level = (difficulty and difficulty:gsub(" ", " / "):upper() or "ONI / 9") .. (position ~= "" and ("    " .. position) or "")
+        ui:drawText(16, level, innerX + innerW - ui:measureText(16, level), innerY, { 72, 108, 156 }, 0.9)
+        innerY = innerY + ui:textHeight(16) + 10
+        ui:drawText(nameFont, songTitle or song or "Katharsis", innerX, innerY, THEME.colors.primary2, 1, 1, innerW)
+        innerY = innerY + ui:textHeight(nameFont) + 10
+        if preview.Status and preview.Status ~= "Playing" and preview.Status ~= "Paused" and preview.Status ~= "Stopped" and preview.Status ~= "Ready" then
+            ui:drawText(descFont, preview.Status, innerX, innerY, DESC_COLOR, 1, 1, innerW)
+        end
+        innerY = innerY + ui:textHeight(descFont) + 8
+        ui:rect(innerX, innerY, innerW, 2, 126, 196, 200, 150)
+        innerY = innerY + 20
+        drawDrumIndicators(innerX, innerY, innerW, preview)
+        innerY = innerY + 38
+        local timelineY = VY + VH - pad - 54
+        local hasProfile = preview.RhythmProfile and preview.RhythmProfile.Length > 0
+        local graphY = timelineY - (hasProfile and 68 or 0)
+        drawDrumPreview(innerX, innerY, innerW, max(0, graphY - innerY - (hasProfile and 14 or 0)))
+        if hasProfile then
+            ui:drawText(14, "NOTE DENSITY", innerX, graphY, { 96, 108, 128 }, 0.9)
+            drawRhythmProfile(innerX, graphY + 18, innerW, 40, preview)
+        end
+        if preview.DurationMs > 0 then
+            ui:rect(innerX, timelineY, innerW, 5, 194, 205, 216, 170)
+            local progressWidth = (preview.IsPlaying or preview.IsPaused) and innerW * clamp(preview.Progress, 0, 1) or 0
+            if progressWidth > 0 then ui:rect(innerX, timelineY, progressWidth, 5, 96, 168, 176, 255) end
+            local elapsed = formatClock(preview.ElapsedMs) .. " / " .. formatClock(preview.DurationMs)
+            local remaining = formatClock(preview.RemainingMs) .. " LEFT"
+            ui:drawText(16, elapsed, innerX, timelineY + 13, { 96, 108, 128 }, 0.9)
+            ui:drawText(18, remaining, innerX + innerW - ui:measureText(18, remaining), timelineY + 10, { 72, 108, 156 }, 1)
+        end
+        return
+    end
     -- glyph text: title squished to the pane width; description word-wrapped, its height places the thumbnail
     local y = innerY
     if title and title ~= "" then
@@ -514,6 +675,13 @@ function onStart() end
 -- model.Keys: key-config service; model.RequestExit()/model.PlaySfx(name): callbacks.
 function activate(model)
     M = model
+    if M.DrumBasePath and M.DrumBasePath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_base", M.DrumBasePath) end
+    if M.DrumDonPath and M.DrumDonPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_don", M.DrumDonPath) end
+    if M.DrumKaPath and M.DrumKaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_ka", M.DrumKaPath) end
+    if M.DrumClapPath and M.DrumClapPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_clap", M.DrumClapPath) end
+    if M.DrumBaseKongaPath and M.DrumBaseKongaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_base_konga", M.DrumBaseKongaPath) end
+    if M.DrumDonKongaPath and M.DrumDonKongaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_don_konga", M.DrumDonKongaPath) end
+    if M.DrumKaKongaPath and M.DrumKaKongaPath ~= "" then SHARED:SetSharedTextureUsingAbsolutePath("config_drum_ka_konga", M.DrumKaKongaPath) end
     mode = "main"; scrollTarget, scrollCur = 0, 0; lastTs = 0
     wasCapturing = false; captureBtn = nil; lastThumbIdx, lastThumbOpt = nil, nil
     thumbWantIdx, thumbWantOpt, thumbWantSince = nil, nil, 0
@@ -654,6 +822,9 @@ function update(ts)
     if pages.current then
         for _, e in ipairs(pages.current.entries) do
             if e.ctrl and e.ctrl._isTextInput and not e.ctrl._capturing then e.ctrl.value = tostring(e.opt.Value) end
+            if e.ctrl and e.opt and e.opt.IsDrumPreview and M.DrumPreview then
+                e.ctrl:setText(M.DrumPreview.IsPlaying and tr("SETTINGS_UI_PAUSE", "Pause") or tr("SETTINGS_UI_PLAY", "Play"))
+            end
         end
     end
 
@@ -707,7 +878,16 @@ end
 function deactivate()
     if ui then ui:disposeWidgets(); ui:clear() end
     if bgCanvas then bgCanvas:Dispose(); bgCanvas = nil end
-    if SHARED ~= nil then SHARED:ClearSharedTexture("config_skin_thumb") end
+    if SHARED ~= nil then
+        SHARED:ClearSharedTexture("config_skin_thumb")
+        SHARED:ClearSharedTexture("config_drum_base")
+        SHARED:ClearSharedTexture("config_drum_don")
+        SHARED:ClearSharedTexture("config_drum_ka")
+        SHARED:ClearSharedTexture("config_drum_clap")
+        SHARED:ClearSharedTexture("config_drum_base_konga")
+        SHARED:ClearSharedTexture("config_drum_don_konga")
+        SHARED:ClearSharedTexture("config_drum_ka_konga")
+    end
 end
 
 function afterSongEnum() end
