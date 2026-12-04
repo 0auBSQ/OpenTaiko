@@ -601,8 +601,7 @@ function M.handleSongSelectInput(Sort, Diff)
         stopHold()
         local sd = G.act_inner["sort_search_dialog"]
         if sd ~= nil and not sd.IsActive and G.songList ~= nil then
-            local ssn        = G.songList:GetSelectedSongNode()
-            local baseFolder = (ssn ~= nil and not ssn.IsRoot) and ssn.Parent or G.songList:GetRoot()
+            local baseFolder = G.songList:GetRoot()
             sd:Activate(G.highlightedPlayer, "search", baseFolder)
         end
     elseif navPn.right() and G.songList ~= nil then
