@@ -13,4 +13,12 @@ public class MenuTransitionPolicyTests {
 	public void OnlyEnabledMenuTransitionsSkipAnimations(string? setting, bool loaderDrivesBar, bool revealsGameplay, bool expected) {
 		Assert.Equal(expected, CStageTransition.SkipMenuAnimations(setting, loaderDrivesBar, revealsGameplay));
 	}
+
+	[Theory]
+	[InlineData(null, false)]
+	[InlineData("0", false)]
+	[InlineData("1", true)]
+	public void ClosingScreenObeysFastTransitionSetting(string? setting, bool expected) {
+		Assert.Equal(expected, CStageShutdown.SkipClosingScreen(setting));
+	}
 }
