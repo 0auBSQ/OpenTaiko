@@ -84,7 +84,7 @@ internal sealed class SongLoadStep : IStepLoad {
 // fadeIn(1). On finish Draw() returns non-zero and the main loop swaps to the (already-mounted) Target.
 internal class CStageTransition : CStage {
 	internal static bool SkipMenuAnimations(string? setting, bool loaderDrivesBar, bool revealsGameplay)
-		=> setting == "1" && !loaderDrivesBar && !revealsGameplay;
+		=> setting == "1";
 	private enum Phase { Idle, FadeOut, Load, FadeIn }
 	private Phase _phase = Phase.Idle;
 

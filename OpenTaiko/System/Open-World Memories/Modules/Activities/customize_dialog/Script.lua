@@ -790,9 +790,14 @@ function update()
     local function exitDialog(save_changes)
         reactive = false
         if save_changes then applyChanges() end
-        startCounter("exit", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
-            DEACTIVATE()
-        end)
+        if skipMenuTransitions() then
+            updateTransitionVisuals(0)
+            reactive = true
+        else
+            startCounter("enter", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
+                reactive = true
+            end)
+        end
     end
 
     if currentScreen == "main" then
@@ -1044,4 +1049,9 @@ function onDestroy()
     if textLarge ~= nil then textLarge:Dispose() ; textLarge = nil end
     for _, t in pairs(tx) do t:Dispose() end
     tx = {}
+end
+
+local function skipMenuTransitions()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+    return ok and (v == "1" or v == "true")
 end
