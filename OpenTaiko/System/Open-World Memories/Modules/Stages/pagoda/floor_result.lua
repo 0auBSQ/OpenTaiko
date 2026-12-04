@@ -510,8 +510,13 @@ function M.update(dt, nav)
     dissolveLit()
 
     if _phase == "fadein" then
-        _fade = 1 - Easing.outQuad(_phaseT / FADE_SEC)
-        if _phaseT >= FADE_SEC then _fade = 0 ; setPhase("settle") end
+        local ok, skipSetting = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+        if ok and (skipSetting == "1" or skipSetting == "true") then
+            _fade = 0 ; setPhase("settle")
+        else
+            _fade = 1 - Easing.outQuad(_phaseT / FADE_SEC)
+            if _phaseT >= FADE_SEC then _fade = 0 ; setPhase("settle") end
+        end
 
     elseif _phase == "settle" then
         if _phaseT >= SETTLE_SEC then
@@ -581,6 +586,13 @@ function M.update(dt, nav)
         if _phaseT >= FLOWN_BEAT then setPhase("fadeout") end
 
     elseif _phase == "fadeout" then
+        local ok, skipSetting = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+        if ok and (skipSetting == "1" or skipSetting == "true") then
+            if _cut ~= nil then return endCut() end
+            if _outcome == "clear" then return finish("clear") end
+            startFlight()
+            return nil
+        end
         _fade = math.min(1, _phaseT / FADE_SEC)
         if _phaseT >= FADE_SEC then
             if _cut ~= nil then return endCut() end

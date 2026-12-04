@@ -43,6 +43,10 @@ function update(ts)
     local dt = math.min(0.1, fps.deltaTime)
     t = t + dt
     if screen ~= nil then screen:Update() end
+    local ok, skipSetting = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+    if ok and (skipSetting == "1" or skipSetting == "true") then
+        return Exit("title", nil)
+    end
     if fading then
         fadeT = fadeT + dt
         if fadeT >= FADE_SEC then return Exit("title", nil) end

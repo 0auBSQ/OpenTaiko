@@ -4,6 +4,8 @@ using FDK;
 namespace OpenTaiko;
 
 internal class CStageShutdown : CStage {
+	internal static bool SkipClosingScreen(string? setting) => setting == "1";
+
 	// Constructor
 
 	public CStageShutdown() {
@@ -19,6 +21,13 @@ internal class CStageShutdown : CStage {
 		Trace.TraceInformation("終了ステージを活性化します。");
 		Trace.Indent();
 		try {
+			var skipSetting = OpenTaiko.Databases?.DBThemeSettings?.GetSetting("skip_menu_transitions");
+			if (skipSetting == "1") {
+				base.Activate();
+				base.IsFirstDraw = false;
+				return;
+			}
+
 			this.ctTimeStall = new CCounter();
 
 			if (Screen == null) Trace.TraceWarning("No exit_screen ROActivity in this skin; the closing screen stays empty.");
@@ -62,6 +71,9 @@ internal class CStageShutdown : CStage {
 		base.ReleaseManagedResource();
 	}
 	public override int Draw() {
+		var skipSetting = OpenTaiko.Databases?.DBThemeSettings?.GetSetting("skip_menu_transitions");
+		if (SkipClosingScreen(skipSetting)) return 1;
+
 		/*
         if( !TJAPlayer3.ConfigIni.bEndingAnime ) //2017.01.27 DD
         {

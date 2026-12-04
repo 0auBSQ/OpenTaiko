@@ -5,6 +5,11 @@ local Config = require("Core.Config")
 local Layout = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 
+local function skipMenuTransitions()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+    return ok and (v == "1" or v == "true")
+end
+
 -- a skin locale string (Locales/<lang>/), the English fallback when the key is missing
 local function tr(key, fallback)
     local ok, s = pcall(function() return THEME:GetSkinString(key) end)
@@ -443,17 +448,26 @@ function update()
             if selectedIndex == OK_INDEX then
                 sounds.Decide:Play()
                 reactive = false
-                startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                if skipMenuTransitions() then
                     saveOptions()
                     DEACTIVATE()
-                end)
+                else
+                    startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                        saveOptions()
+                        DEACTIVATE()
+                    end)
+                end
 
             elseif selectedIndex == CANCEL_INDEX then
                 sounds.Cancel:Play()
                 reactive = false
-                startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                if skipMenuTransitions() then
                     DEACTIVATE()
-                end)
+                else
+                    startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                        DEACTIVATE()
+                    end)
+                end
 
             else
                 -- Enter edit mode for this option
@@ -465,9 +479,13 @@ function update()
             -- Escape from menu without saving
             sounds.Cancel:Play()
             reactive = false
-            startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+            if skipMenuTransitions() then
                 DEACTIVATE()
-            end)
+            else
+                startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                    DEACTIVATE()
+                end)
+            end
         end
 
     else
@@ -534,9 +552,14 @@ function activate(pl, restrict)
     sounds.Decide    = SHARED:GetSharedSound("Decide")
     sounds.SongDecide = SHARED:GetSharedSound("SongDecide")
 
-    startCounter("screen_transition", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
+    if skipMenuTransitions() then
+        updateTransitionVisuals(0)
         reactive = true
-    end)
+    else
+        startCounter("screen_transition", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
+            reactive = true
+        end)
+    end
 end
 
 function deactivate()
