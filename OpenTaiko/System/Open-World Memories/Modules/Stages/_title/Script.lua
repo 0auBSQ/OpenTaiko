@@ -479,9 +479,13 @@ function update(ts)
 
     -- exponential smoothing (frame-rate independent)
     local SCROLL = Animation.menu_scroll
-    local alpha = 1.0 - math.exp(-dt / SCROLL.time_constant_ms)
-    scrollPos = scrollPos + (curIdx - scrollPos) * alpha
-    if math.abs(scrollPos - curIdx) < SCROLL.snap_distance then scrollPos = curIdx end
+    if skipMenuTransitions() then
+        scrollPos = curIdx
+    else
+        local alpha = 1.0 - math.exp(-dt / SCROLL.time_constant_ms)
+        scrollPos = scrollPos + (curIdx - scrollPos) * alpha
+        if math.abs(scrollPos - curIdx) < SCROLL.snap_distance then scrollPos = curIdx end
+    end
 
     -- locked vault static bursts
     local ST = Animation.locked_static
