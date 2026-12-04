@@ -576,7 +576,7 @@ end
 function draw(mode)
     if G.eventOver then return end   -- leaving for the thank-you screen: nothing under the fade
     -- loading / no songs: status message only
-    if IsSongsEnumerating() then
+    if IsSongsEnumerating() or (G.songList == nil and not IsSongsEnumDone()) then
         drawWaitScreen(G.skinText("VAULT_LOADING", "Loading songs, please wait..."))
         return
     end

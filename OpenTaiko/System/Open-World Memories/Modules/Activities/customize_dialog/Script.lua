@@ -10,6 +10,11 @@ local Config = require("Core.Config")
 local Layout = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 
+local function skipMenuTransitions()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+    return ok and (v == "1" or v == "true")
+end
+
 -- skin locale string (Locales/<lang>/); fallback when missing
 local function tr(key, fallback)
     local ok, s = pcall(function() return THEME:GetSkinString(key) end)
@@ -791,11 +796,10 @@ function update()
         reactive = false
         if save_changes then applyChanges() end
         if skipMenuTransitions() then
-            updateTransitionVisuals(0)
-            reactive = true
+            DEACTIVATE()
         else
-            startCounter("enter", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
-                reactive = true
+            startCounter("exit", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                DEACTIVATE()
             end)
         end
     end
@@ -990,9 +994,14 @@ function activate(pl)
     sounds.Decide = SHARED:GetSharedSound("Decide")
     sounds.Cancel = SHARED:GetSharedSound("Cancel")
 
-    startCounter("enter", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
+    if skipMenuTransitions() then
+        updateTransitionVisuals(0)
         reactive = true
-    end)
+    else
+        startCounter("enter", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
+            reactive = true
+        end)
+    end
 
     startCounter("sine", 0, 360, 1 / FLOAT.speed_deg_per_s, "loop", function(val)
         sineY = math.sin(val * math.pi / 180) * FLOAT.amplitude_px
@@ -1049,9 +1058,4 @@ function onDestroy()
     if textLarge ~= nil then textLarge:Dispose() ; textLarge = nil end
     for _, t in pairs(tx) do t:Dispose() end
     tx = {}
-end
-
-local function skipMenuTransitions()
-    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
-    return ok and (v == "1" or v == "true")
 end

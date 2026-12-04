@@ -5,6 +5,11 @@ local Config = require("Core.Config")
 local Layout = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 
+local function skipMenuTransitions()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+    return ok and (v == "1" or v == "true")
+end
+
 -- a skin locale string (Locales/<lang>/), the English fallback when the key is missing
 local function tr(key, fallback)
     local ok, s = pcall(function() return THEME:GetSkinString(key) end)
@@ -585,9 +590,4 @@ function onDestroy()
     for _, t in pairs(tx) do
         t:Dispose()
     end
-end
-
-local function skipMenuTransitions()
-    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
-    return ok and (v == "1" or v == "true")
 end
