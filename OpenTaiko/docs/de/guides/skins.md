@@ -14,7 +14,7 @@ Ein Skin enthält auch die Lua-Module, die jeden Bildschirm ausführen. Das Spie
 
 ## Schritt 1: Verstehen, was einen Ordner zu einem Skin macht
 
-Beim Start listet das Spiel die Unterordner von `System/` auf. Ein Ordner zählt nur dann als Skin, wenn darin `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` und `Modules/Stages/_title/Script.lua` existieren; jeden anderen Ordner überspringt das Spiel. Fehlt der ausgewählte Skin-Ordner oder besteht er diese Prüfung nicht, fällt das Spiel auf `System/Default/` zurück, dann auf den ersten gültigen Skin in alphabetischer Reihenfolge, dann auf `System/` selbst.
+Beim Start listet das Spiel die Unterordner von `System/` auf. Ein Ordner zählt nur dann als Skin, wenn darin `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` und `Modules/Stages/_title/Script.lua` existieren; jeden anderen Ordner überspringt das Spiel. Fehlt der ausgewählte Skin-Ordner oder besteht er diese Prüfung nicht, fällt das Spiel auf `System/Default/` zurück, dann auf den ersten gültigen Skin in alphabetischer Reihenfolge, dann auf `System/` selbst.
 
 Diese Prüfung betrachtet nur diese drei Dateien. Schritt 8 nennt die übrigen Module, die zusätzlich existieren müssen, bevor der Skin läuft.
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## Fehlerbehebung und Hinweise
 
-- Die Auswahl listet den Skin nicht auf: `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` oder `Modules/Stages/_title/Script.lua` fehlt, oder der Ordner liegt nicht direkt unter `System/`.
+- Die Auswahl listet den Skin nicht auf: `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` oder `Modules/Stages/_title/Script.lua` fehlt, oder der Ordner liegt nicht direkt unter `System/`.
 - Das Spiel meldet direkt nach der Auswahl des Skins einen Fehler: Ein weiteres erforderliches Modul fehlt (Schritt 8), oder ein Modul hat einen Lua-Fehler ausgelöst. Testen Sie einen Skin, indem Sie zu ihm wechseln.
 - Ein `SkinConfig.ini`-Schlüssel hat keine Wirkung: Der Schlüssel ist falsch geschrieben, die Zeile enthält mehr als ein `=`, oder der Wert konnte nicht geparst werden. Der Parser ignoriert unbekannte Schlüssel, ohne sie zu melden.
 - `Resolutions=` zeigt nur `1`: Die Liste hat Semikolons verwendet (ein Kommentarzeichen), oder jeder Wert lag außerhalb von 0 < Wert <= 1.
