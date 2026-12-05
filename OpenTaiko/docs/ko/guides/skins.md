@@ -14,7 +14,7 @@
 
 ## 1단계: 무엇이 폴더를 스킨으로 만드는지 이해하기
 
-시작 시 게임은 `System/`의 하위 폴더를 나열합니다. 폴더 안에 `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua`, `Modules/Stages/_title/Script.lua`가 모두 있을 때만 스킨으로 셉니다. 다른 폴더는 게임이 건너뜁니다. 선택된 스킨 폴더가 없거나 이 검사를 통과하지 못하면 게임은 `System/Default/`로, 그다음 알파벳 순으로 첫 유효한 스킨으로, 그다음 `System/` 자체로 대체합니다.
+시작 시 게임은 `System/`의 하위 폴더를 나열합니다. 폴더 안에 `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua`, `Modules/Stages/_title/Script.lua`가 모두 있을 때만 스킨으로 셉니다. 다른 폴더는 게임이 건너뜁니다. 선택된 스킨 폴더가 없거나 이 검사를 통과하지 못하면 게임은 `System/Default/`로, 그다음 알파벳 순으로 첫 유효한 스킨으로, 그다음 `System/` 자체로 대체합니다.
 
 이 검사는 이 세 파일만 확인합니다. 스킨이 실행되기 위해 함께 있어야 하는 나머지 모듈은 8단계에서 명시합니다.
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## 문제 해결과 참고
 
-- 선택기에 스킨이 나오지 않음: `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua`, `Modules/Stages/_title/Script.lua` 중 하나가 없거나 폴더가 `System/` 바로 아래에 있지 않습니다.
+- 선택기에 스킨이 나오지 않음: `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua`, `Modules/Stages/_title/Script.lua` 중 하나가 없거나 폴더가 `System/` 바로 아래에 있지 않습니다.
 - 스킨을 선택한 직후 게임이 오류를 냄: 다른 필수 모듈이 없거나(8단계) 어떤 모듈이 Lua 오류를 발생시켰습니다. 스킨은 전환해서 테스트하십시오.
 - `SkinConfig.ini` 키가 효과가 없음: 키 철자가 틀렸거나, 줄에 `=`가 둘 이상 있거나, 값 파싱에 실패했습니다. 파서는 알 수 없는 키를 보고하지 않고 무시합니다.
 - `Resolutions=`에 `1`만 표시됨: 목록에 세미콜론(주석 표시)을 썼거나 모든 값이 0 < 값 <= 1 밖이었습니다.

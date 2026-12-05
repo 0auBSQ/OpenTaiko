@@ -40,8 +40,8 @@ namespace OpenTaikoTests {
 			File.WriteAllText(Path.Combine(dir, "SkinConfig.ini"), "Name=New\nVersion=0.7.0.0\n");
 			Assert.True(skin.bIsValid(dir));
 
-			File.Delete(Path.Combine(dir, "Graphics", "1_Title", "Background.png"));
-			Assert.False(skin.bIsValid(dir));
+			File.Delete(Path.Combine(dir, "Graphics", "1_Title", "Background.png")); // optional
+			Assert.True(skin.bIsValid(dir));
 		}
 	}
 }

@@ -996,27 +996,31 @@ internal class CSkin : IDisposable {
 	}
 
 	/// <summary>
-	/// スキンパス名が妥当かどうか
-	/// (タイトル画像にアクセスできるかどうかで判定する)
+	/// Returns whether the skin path contains valid skin.
+	/// (Requires compatible skin version and core stages)
 	/// </summary>
-	/// <param name="skinPathFullName">妥当性を確認するスキンパス(フルパス)</param>
-	/// <returns>妥当ならtrue</returns>
+	/// <param name="skinPathFullName">Full path to the skin to validate</param>
+	/// <returns>true if valid</returns>
 	public bool bIsValid(string skinPathFullName) {
-		string filePathTitle;
-		filePathTitle = System.IO.Path.Combine(skinPathFullName, @$"Graphics{System.IO.Path.DirectorySeparatorChar}1_Title{System.IO.Path.DirectorySeparatorChar}Background.png");
-		if (!File.Exists(filePathTitle))
-			return false;
-		// the game enters these two stages at boot, so a skin without them cannot run
-		foreach (string stage in LuaStageWrapper.CoreStages) {
-			if (!File.Exists(System.IO.Path.Combine(skinPathFullName, "Modules", "Stages", stage, "Script.lua")))
-				return false;
-		}
 		Version? version = ReadSkinVersion(skinPathFullName);
 		if (version == null || version < MinimumSkinVersion) {
 			Trace.TraceInformation("Skin ignored, made for an older version ({0}): {1}", version?.ToString() ?? "no version", skinPathFullName);
 			return false;
 		}
-		return true;
+		string filePathTitle;
+		filePathTitle = System.IO.Path.Combine(skinPathFullName, @$"Graphics{System.IO.Path.DirectorySeparatorChar}1_Title{System.IO.Path.DirectorySeparatorChar}Background.png");
+		if (!File.Exists(filePathTitle))
+			Trace.TraceInformation("Warning: Skin lacks preview image: {0}", filePathTitle);
+		// the game enters these two stages at boot, so a skin without them cannot run
+		bool hasCoreStages = true;
+		foreach (string stage in LuaStageWrapper.CoreStages) {
+			string filePathStage = System.IO.Path.Combine(skinPathFullName, "Modules", "Stages", stage, "Script.lua");
+			if (!File.Exists(filePathStage)) {
+				Trace.TraceInformation("Skin ignored, lacks core stage: {0}", filePathStage);
+				hasCoreStages = false;
+			}
+		}
+		return hasCoreStages;
 	}
 
 	// skins made for an older game version are neither offered nor loaded

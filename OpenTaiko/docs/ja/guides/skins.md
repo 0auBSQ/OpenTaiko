@@ -14,7 +14,7 @@
 
 ## ステップ 1: フォルダをスキンたらしめるものを理解する
 
-起動時にゲームは `System/` のサブフォルダを列挙します。フォルダは、その中に `Graphics/1_Title/Background.png`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` がすべて存在する場合にのみスキンとみなされ、それ以外のフォルダはゲームがスキップします。選択されたスキンフォルダが存在しないかこのチェックを通らない場合、ゲームは `System/Default/`、次にアルファベット順で最初の有効なスキン、次に `System/` 自体にフォールバックします。
+起動時にゲームは `System/` のサブフォルダを列挙します。フォルダは、その中に `SkinConfig.ini`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` がすべて存在する場合にのみスキンとみなされ、それ以外のフォルダはゲームがスキップします。選択されたスキンフォルダが存在しないかこのチェックを通らない場合、ゲームは `System/Default/`、次にアルファベット順で最初の有効なスキン、次に `System/` 自体にフォールバックします。
 
 このチェックが見るのはこの 3 つのファイルだけです。ステップ 8 で、スキンが動作する前に存在していなければならないその他のモジュールを挙げます。
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## トラブルシューティングと注意点
 
-- 選択画面にスキンが載らない: `Graphics/1_Title/Background.png`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` のいずれかがないか、フォルダが `System/` の直下にありません。
+- 選択画面にスキンが載らない: `SkinConfig.ini`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` のいずれかがないか、フォルダが `System/` の直下にありません。
 - スキンを選択した直後にゲームがエラーになる: ほかの必要なモジュールがない (ステップ 8) か、いずれかのモジュールが Lua エラーを発生させています。スキンは切り替えてテストしてください。
 - `SkinConfig.ini` のキーが効かない: キーのスペルが違う、行に複数の `=` がある、または値の解析に失敗しています。パーサーは不明なキーを報告せずに無視します。
 - `Resolutions=` に `1` しか表示されない: リストがセミコロン (コメント記号) を使っているか、すべての値が 0 < 値 <= 1 の範囲外です。
