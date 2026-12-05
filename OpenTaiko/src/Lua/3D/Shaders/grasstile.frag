@@ -3,7 +3,7 @@
 precision highp float;
 in vec2 vUV; in vec3 vCol; in vec3 vLight; in vec4 vMisc; in float vCamZ; in vec3 vFog;
 uniform sampler2D uAtlasTex;
-uniform vec4 uP[10];          // 1.w contrast, 4.z cut-out, 7 tip, 8 dry
+uniform vec4 uP[12];          // 1.w contrast, 4.z cut-out, 7 tip, 8 dry, 11 straw
 uniform vec3 uAvgAtlas;
 uniform int uFog; uniform vec3 uFogCol; uniform float uFogStart; uniform float uFogInv;
 out vec4 frag;
@@ -34,6 +34,10 @@ void main(){
     // atlas detail on the ground colour; flowers keep their own
     vec3 tinted = vCol * mix(vec3(1.0), t.rgb / max(uAvgAtlas, vec3(0.04)), uP[1].w);
     vec3 g = mix(tinted, t.rgb, max(uP[8].w, vMisc.z));
+    // dry: straw colour, atlas luminance kept
+    const vec3 LUM = vec3(0.299, 0.587, 0.114);
+    vec3 straw = uP[11].rgb * mix(1.0, dot(t.rgb, LUM) / max(dot(uAvgAtlas, LUM), 0.04), uP[1].w);
+    g = mix(g, straw, vMisc.w * (1.0 - vMisc.z));
     g *= mix(vec3(uP[7].w), uP[7].rgb, smoothstep(0.0, 0.9, y));
     vec3 li = vLight;
 #ifdef SHADOWS

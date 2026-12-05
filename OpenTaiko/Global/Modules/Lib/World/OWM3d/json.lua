@@ -266,6 +266,7 @@ function Json.parse(d, dir)
                     builtin = str(t, "builtin", nil),
                     file    = str(t, "file", nil),
                     filter  = str(t, "filter", "nearest"),
+                    grass   = num(t, "grass", nil),   -- grass density 0..2, nil = map default
                 }
             end
         end)

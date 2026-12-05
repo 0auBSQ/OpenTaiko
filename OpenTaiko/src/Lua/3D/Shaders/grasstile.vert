@@ -7,7 +7,8 @@ uniform float uSx, uSy, uA, uB, uTime;
 uniform vec4 uTile;       // focus x, z, tile size, 1 / map size
 uniform vec4 uField;      // last column, last row, 1 / cell size, ground uv per unit
 uniform vec4 uSplatP;     // 1 / splat x, z, min weight, max slope
-uniform vec4 uP[10];      // 0 density, 1 range, 2 size, 3 wind, 4 wind2, 5 kind, 6 atlas, 7 tip, 8 dry, 9 ground
+uniform vec4 uP[12];      // 0 density, 1 range, 2 size, 3 wind, 4 wind2, 5 kind, 6 atlas, 7 tip, 8 dry, 9 ground,
+                          // 10 layer densities, 11 straw
 uniform vec4 uCell[16];   // card width, height (world units)
 uniform vec3 uAvgGround;
 uniform vec4 uTerr[6];
@@ -41,7 +42,7 @@ uniform mat4 uLightVP;
 out vec3 vSun;            // sun light, its shadow map taken per pixel
 out vec3 vShadowP;        // shadow map uv, biased depth
 #endif
-out vec2 vUV; out vec3 vCol; out vec3 vLight; out vec4 vMisc; out float vCamZ;   // vMisc: card height, gust, flower, unused
+out vec2 vUV; out vec3 vCol; out vec3 vLight; out vec4 vMisc; out float vCamZ;   // vMisc: card height, gust, flower, dry share
 out vec3 vFog;
 uniform vec3 uFogCol;
 uniform vec4 uFogSky[6];      // 0 horizon, 1 zenith, 2 below, 3 glow, 4 glow dir, 5 high ground
@@ -80,12 +81,14 @@ void main(){
     float thr = 1.0 - smoothstep(uP[1].x, uP[1].y, dist);
     float slope; vec3 gn; float gy = groundY(xz, slope, gn);
     vec4 sw = textureLod(uSplat, xz * uSplatP.xy, 0.0);
-    float gw = sw.r / max(sw.r + sw.g + sw.b + sw.a, 1e-4);
-    vec3 mask = textureLod(uMask, xz * uTile.w, 0.0).rgb * 2.0;
+    float gw = dot(sw, uP[10]) / max(sw.r + sw.g + sw.b + sw.a, 1e-4);   // layer densities
+    vec4 mk = textureLod(uMask, xz * uTile.w, 0.0);
+    vec3 mask = mk.rgb * 2.0;
     float present = smoothstep(uSplatP.z, min(uSplatP.z + 0.3, 1.0), gw) * (1.0 - smoothstep(uSplatP.w * 0.7, uSplatP.w, slope));
     float ps = max(uP[0].w, 1.0);
     float pn = vnoise(xz / ps) * 0.6 + vnoise(xz / (ps * 0.34) + 17.0) * 0.4;
-    float dens = present * min(mask.r, 1.0) * mix(uP[0].z, 1.0, smoothstep(0.30, 0.62, pn));
+    // density over 1 fills the sparse patches
+    float dens = present * min(mask.r, 1.0) * mix(uP[0].z, 1.0, smoothstep(0.30, 0.62, pn)) * max(gw, 1.0);
     float k = clamp((thr * dens - r1) * 5.0, 0.0, 1.0);
     if (k <= 0.0){
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vUV = vec2(0.0); vCol = vec3(0.0); vLight = vec3(0.0); vMisc = vec4(0.0); vCamZ = 0.0; vFog = vec3(0.0);
@@ -94,7 +97,7 @@ void main(){
 #endif
         return;
     }
-    float fl = uP[5].x * mask.g * (0.25 + 2.2 * smoothstep(0.50, 0.80, vnoise(xz / max(uP[5].y, 1.0) + 31.0)));
+    float fl = uP[5].x * mask.g * mk.a * (0.25 + 2.2 * smoothstep(0.50, 0.80, vnoise(xz / max(uP[5].y, 1.0) + 31.0)));
     bool flower = r3 < fl && uP[6].w > 0.5;
     float cell = flower ? uP[6].z + floor(r4 * uP[6].w) : floor(r4 * uP[6].z);
     vec2 cs = uCell[int(cell)].xy;
@@ -151,7 +154,7 @@ void main(){
         } else l += uLightCol[i] * (0.6 / (d2 + 1.0));
     }
     vLight = l;
-    vMisc = vec4(ct, gust, flower ? 1.0 : 0.0, 0.0);
+    vMisc = vec4(ct, gust, flower ? 1.0 : 0.0, 1.0 - mk.a);
     vec3 r = wp - uCam;
     float px = dot(r, uR), py = dot(r, uU), pz = dot(r, uF);
     vCamZ = pz;

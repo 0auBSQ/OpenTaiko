@@ -180,7 +180,8 @@ namespace OpenTaiko {
 			Gl.ActiveTexture(TextureUnit.Texture0);
 			uint atlas = SpriteFor(s, s._gtAtlas), splat = SpriteFor(s, s._gtSplat), ground = TexFor(s, s._gtGround);
 			if (atlas == 0 || splat == 0 || ground == 0) return;
-			uint tint = s._gtTint >= 0 ? TexFor(s, s._gtTint) : 0, mask = s._gtMask >= 0 ? TexFor(s, s._gtMask) : 0;
+			uint tint = s._gtTint >= 0 ? TexFor(s, s._gtTint) : 0;
+			uint mask = s._gtMaskSpr >= 0 ? SpriteFor(s, s._gtMaskSpr) : s._gtMask >= 0 ? TexFor(s, s._gtMask) : 0;
 			if (_neutralTint == 0) _neutralTint = OneTexel(128, 128, 128);
 			if (tint == 0) tint = _neutralTint;
 			if (mask == 0) mask = _neutralTint;
@@ -192,7 +193,7 @@ namespace OpenTaiko {
 			Gl.Uniform4(gp.Tile, (float)s._gtFx, (float)s._gtFz, _gtSize, 1f / s._gtMapSize);
 			Gl.Uniform4(gp.Field, (float)(s._gtHW - 1), (float)(s._gtHH - 1), 1f / s._gtHCell, s._gtTexScale);
 			Gl.Uniform4(gp.SplatP, 1f / s._gtSplatW, 1f / s._gtSplatH, s._gtP[36], s._gtP[37]);
-			Gl.Uniform4(gp.P, 10u, (ReadOnlySpan<float>)s._gtP);
+			Gl.Uniform4(gp.P, 12u, (ReadOnlySpan<float>)s._gtP);
 			Gl.Uniform4(gp.Cell, 16u, (ReadOnlySpan<float>)s._gtCells);
 			Gl.Uniform4(gp.Terr, 6u, (ReadOnlySpan<float>)s._terrP);
 			var (ar, ag, ab) = TexAverage(s, s._gtGround);

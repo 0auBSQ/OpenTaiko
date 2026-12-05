@@ -79,7 +79,7 @@ local function ensureGrassSprite(scene)
 end
 
 -- ==== Opt-in looks ====
-local SPLAT_SPR, ATLAS_SPR = 917, 918
+local SPLAT_SPR, ATLAS_SPR, MASK_SPR = 917, 918, 919
 
 local function normPath(p)
     local parts = {}
@@ -102,6 +102,17 @@ local function loadTexture(world, path, key, filter)
         tex:Dispose()
     end)
     return ok and id or nil
+end
+
+-- grass mask as a sprite: alpha kept (green share)
+local function loadMaskSprite(scene, path)
+    return (pcall(function()
+        local tex = TEXTURE:CreateTextureSync(normPath(path))
+        if (tex.Width or 0) <= 0 then tex:Dispose(); error("missing") end
+        scene:RegisterSpriteFromTexture(MASK_SPR, tex)
+        scene:SetSpriteFilter(MASK_SPR, "linear")
+        tex:Dispose()
+    end))
 end
 
 local function at(t, i, d) return (type(t) == "table" and t[i]) or d end
@@ -162,8 +173,13 @@ function Terrain.setGrass(world, T, dir)
         cur._atlasAt = ok and (base .. cur.atlas) or nil
     end
     if cur.mask and base .. cur.mask ~= cur._maskAt then
-        ctx.maskId = loadTexture(world, base .. cur.mask, "terrain:grassmask", "linear")
-        cur._maskAt = ctx.maskId and (base .. cur.mask) or nil
+        if scene.GrassTileMaskSprite then
+            ctx.maskSpr = loadMaskSprite(scene, base .. cur.mask) and MASK_SPR or nil
+            cur._maskAt = ctx.maskSpr and (base .. cur.mask) or nil
+        else
+            ctx.maskId = loadTexture(world, base .. cur.mask, "terrain:grassmask", "linear")
+            cur._maskAt = ctx.maskId and (base .. cur.mask) or nil
+        end
     end
     if not cur._atlasAt then
         scene:GrassTileEnable(false)
@@ -173,6 +189,7 @@ function Terrain.setGrass(world, T, dir)
     if scene.GrassTileOwner then scene:GrassTileOwner(world.floorObj) end
     scene:GrassTileMaps(SPLAT_SPR, ctx.splatW, ctx.splatH, ctx.groundTex, ctx.uvScale,
         ctx.tintId or -1, ctx.maskId or -1, ctx.mapSize, ATLAS_SPR)
+    if scene.GrassTileMaskSprite then scene:GrassTileMaskSprite(ctx.maskSpr or -1) end
     local look = world._terrLook or {}
     local wx, wz = at(cur.wind, 1, 0.8), at(cur.wind, 2, 0.6)
     local wl = math.sqrt(wx * wx + wz * wz)
@@ -187,6 +204,9 @@ function Terrain.setGrass(world, T, dir)
     scene:GrassTileParam("tip", at(cur.tip, 1, 1.0), at(cur.tip, 2, 1.0), at(cur.tip, 3, 0.95), cur.rootShade or 0.85)
     scene:GrassTileParam("dry", at(cur.dry, 1, 1.12), at(cur.dry, 2, 1.04), at(cur.dry, 3, 0.78), cur.ownColour or 0.5)
     scene:GrassTileParam("ground", cur.minWeight or 0.45, cur.maxSlope or 0.7, look.scale2 or 0.137, look.macro or 0.6)
+    local lg = ctx.layerGrass or { 1, 0, 0, 0 }
+    scene:GrassTileParam("layers", lg[1], lg[2], lg[3], lg[4])
+    scene:GrassTileParam("straw", at(cur.straw, 1, 0.66), at(cur.straw, 2, 0.56), at(cur.straw, 3, 0.36), 1)
     local avg = cur.avg or {}
     scene:GrassTileParam("avg", (avg[1] or avg.r or 87) / 255, (avg[2] or avg.g or 131) / 255, (avg[3] or avg.b or 55) / 255, 0)
     local cells = cur.cells or {}
@@ -209,6 +229,17 @@ function Terrain.wire(world, def, hf, layerTex, uvScale)
     local ctx = { hf = hf, minY = terr.minY or 0, maxY = terr.maxY or 20, cs = cs,
                   splatW = terr.w * cs, splatH = terr.h * cs, groundTex = groundTex, uvScale = uvScale,
                   mapSize = maps.size or ((terr.w - 1) * cs) }
+    -- per-layer grass density from the texture rows (0..2); no row value: layer 1 only
+    for i = 1, 4 do
+        local row = terr.layers[i] and (def.textures or {})[terr.layers[i]]
+        if type(row) == "table" and type(row.grass) == "number" then
+            ctx.layerGrass = ctx.layerGrass or { 1, 0, 0, 0 }
+            ctx.layerGrass[i] = max(0, min(2, row.grass))
+        end
+    end
+    if ctx.layerGrass then
+        for i = 1, 4 do if not terr.layers[i] then ctx.layerGrass[i] = 0 end end
+    end
     world._terrCtx, world._terrLook, world._grassTile = ctx, nil, nil
     if scene.ObjSetTerrainMaps and (maps.normal or maps.tint) then
         -- aniso: 0 = plain mipmaps, 2/4/16 = that level, else 8x
@@ -243,6 +274,8 @@ function Terrain.unwire(world)
         if ctx.tintId then scene:UnregisterTexture(ctx.tintId) end
         if ctx.maskId then scene:UnregisterTexture(ctx.maskId) end
     end
+    if ctx and ctx.maskSpr and scene.UnregisterSprite then scene:UnregisterSprite(MASK_SPR) end
+    if scene.GrassTileMaskSprite then scene:GrassTileMaskSprite(-1) end
     if world._grassTile and scene.UnregisterSprite then scene:UnregisterSprite(ATLAS_SPR) end
     world._terrCtx, world._terrLook, world._grassTile = nil, nil, nil
 end

@@ -10,7 +10,7 @@ namespace OpenTaiko {
 		internal float _gtSplatW = 1, _gtSplatH = 1, _gtTexScale = 1, _gtMapSize = 1;
 		internal double _gtFx, _gtFz;
 		internal int _gtDrawn, _gtCount;
-		// ten vec4: density, range, size, wind, wind2, kind, atlas, tip, dry, ground
+		// twelve vec4: density, range, size, wind, wind2, kind, atlas, tip, dry, ground, layers, straw
 		internal readonly float[] _gtP = {
 			6f, 1f, 0.15f, 11f,
 			30f, 75f, 0.35f, 0.8f,
@@ -22,6 +22,8 @@ namespace OpenTaiko {
 			1.0f, 1.0f, 0.95f, 0.85f,
 			1.12f, 1.04f, 0.78f, 0.5f,
 			0.45f, 0.7f, 0.137f, 0.8f,
+			1f, 0f, 0f, 0f,
+			0.66f, 0.56f, 0.36f, 1f,
 		};
 		internal readonly float[] _gtCells = new float[64];
 		internal readonly float[] _gtAtlasAvg = { 0.34f, 0.5f, 0.22f };
@@ -40,7 +42,8 @@ namespace OpenTaiko {
 		}
 
 		/// <summary>Grass tile textures; negative id = none. Sizes in world units, uvScale in repeats per unit.
-		/// Grass follows splat layer 1; mask R density, G flower share, B height (128 = unchanged).</summary>
+		/// Grass follows the splat layers by the "layers" densities; mask R density, G flower share,
+		/// B height (128 = unchanged), A green share (only through GrassTileMaskSprite).</summary>
 		public void GrassTileMaps(int splatSprite, double splatW, double splatH, int groundTex, double uvScale,
 			int tintTex, int maskTex, double mapSize, int atlasSprite) {
 			_gtSplat = splatSprite; _gtSplatW = (float)(splatW <= 0 ? 1 : splatW); _gtSplatH = (float)(splatH <= 0 ? 1 : splatH);
@@ -49,17 +52,23 @@ namespace OpenTaiko {
 			_gtAtlas = atlasSprite;
 		}
 
+		internal int _gtMaskSpr = -1;
+		/// <summary>Grass mask as a sprite, alpha kept (green share); -1 = the GrassTileMaps texture mask.</summary>
+		public void GrassTileMaskSprite(int spriteId) { _gtMaskSpr = spriteId; }
+
 		/// <summary>Grass tile setting; sizes in world units, shares 0..1.
 		/// density: cards per unit^2, quality, patch keep share, patch size. range: thin start, end, tilt, contrast.
 		/// size: min, max width factor, min, max height factor. wind: dir x, z, strength, gust size.
 		/// wind2: gust speed per second, flutter, alpha cut. kind: flower share, flower patch, dry patch, dry amount.
 		/// atlas: columns, rows, grass cells, flower cells (grass first). tip: r, g, b mul, root shade.
-		/// dry: r, g, b mul, own-colour share. ground: min layer 1 weight, max slope, second scale, strength.
+		/// dry: r, g, b mul, own-colour share. ground: min grass weight, max slope, second scale, strength.
+		/// layers: grass density of splat layers 1..4 (0..2, default 1, 0, 0, 0). straw: r, g, b of dry cards.
 		/// avg: r, g, b of the atlas grass cells.</summary>
 		public void GrassTileParam(string name, double x, double y, double z, double w) {
 			if (name == "avg") { _gtAtlasAvg[0] = (float)x; _gtAtlasAvg[1] = (float)y; _gtAtlasAvg[2] = (float)z; return; }
 			int slot = name switch {
-				"density" => 0, "range" => 1, "size" => 2, "wind" => 3, "wind2" => 4, "kind" => 5, "atlas" => 6, "tip" => 7, "dry" => 8, "ground" => 9, _ => -1
+				"density" => 0, "range" => 1, "size" => 2, "wind" => 3, "wind2" => 4, "kind" => 5, "atlas" => 6, "tip" => 7, "dry" => 8, "ground" => 9,
+				"layers" => 10, "straw" => 11, _ => -1
 			};
 			if (slot < 0) return;
 			int k = slot * 4;
