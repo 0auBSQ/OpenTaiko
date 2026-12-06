@@ -5,19 +5,20 @@ namespace OpenTaiko {
 		private string _expr;
 		private int _pos;
 		public int _player { get; private set; }
-		public int _actual { get; private set; }
 		public SaveFile? _sfref { get; private set; }
 
 		public static double Evaluate(string strExpr, int player) {
 			//Console.WriteLine($"Resolved: {strExpr}");
 			var expr = new CTExpression(strExpr, player);
+			expr.ResolveAllVariables();
 			double value = expr.ParseExpression();
 			expr.CheckNoRemain();
 			return value;
 		}
 
-		private string ResolveAllVariables(string expr) {
+		private void ResolveAllVariables() {
 			string pattern = @"<([^<>]*)>";
+			string expr = this._expr;
 			while (Regex.IsMatch(expr, pattern)) {
 				expr = Regex.Replace(expr, pattern, match => {
 					string[] parts = match.Groups[1].Value.Split(':');
@@ -25,24 +26,17 @@ namespace OpenTaiko {
 					List<string> args = new List<string>();
 					for (int i = 1; i < parts.Length; i++)
 						args.Add(parts[i].Trim());
-					return $" {this.ResolveVariable(name, args).ToString()} "; // prevent concatenating
+					return $" {CTExprVariables.ResolveVariable(this, name, args).ToString()} "; // prevent concatenating
 				});
 			}
-			return expr;
-		}
-
-		private double ResolveVariable(string name, List<string> args) {
-			if (_sfref == null) return 0;
-			return CTExprVariables.ResolveVariable(this, name, args);
+			this._expr = string.Join(" ", expr.Split(default(string[]), StringSplitOptions.RemoveEmptyEntries));
 		}
 
 		private CTExpression(string expr, int player) {
-			string _resexp = this.ResolveAllVariables(expr);
-			this._expr = string.Join(" ", _resexp.Split(default(string[]), StringSplitOptions.RemoveEmptyEntries));
-			this._player = player;
-			this._actual = player;
+			this._expr = expr;
 			this._pos = 0;
-			this._sfref = (player >= 0) ? OpenTaiko.SaveFileInstances[this._actual] : null;
+			this._player = player;
+			this._sfref = OpenTaiko.SaveFileInstances.ElementAtOrDefault(this._player);
 		}
 
 		private char Current => _pos < _expr.Length ? _expr[_pos] : '\0';
