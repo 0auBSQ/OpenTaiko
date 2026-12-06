@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace OpenTaiko {
 	internal class CTExpression {
@@ -6,6 +7,17 @@ namespace OpenTaiko {
 		private int _pos;
 		public int _player { get; private set; }
 		public SaveFile? _sfref { get; private set; }
+
+		public static bool TryEvaluate(string strExpr, int player, out double value) {
+			try {
+				value = Evaluate(strExpr, player);
+				return true;
+			} catch (Exception ex) {
+				value = 0;
+				Trace.TraceWarning($"<{nameof(CTExpression)}> Returned {value} due to failing to evaluate [{strExpr}] for player {player}: {ex}");
+				return false;
+			}
+		}
 
 		public static double Evaluate(string strExpr, int player) {
 			//Console.WriteLine($"Resolved: {strExpr}");
