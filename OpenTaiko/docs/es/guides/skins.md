@@ -14,7 +14,7 @@ Un skin también contiene los módulos Lua que ejecutan cada pantalla. El juego 
 
 ## Paso 1: Entender qué convierte una carpeta en un skin
 
-Al arrancar, el juego lista las subcarpetas de `System/`. Una carpeta cuenta como skin solo si dentro de ella existen `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` y `Modules/Stages/_title/Script.lua`; el juego omite cualquier otra carpeta. Si la carpeta del skin seleccionado no existe o no supera esta comprobación, el juego recurre a `System/Default/`, luego al primer skin válido en orden alfabético, y luego al propio `System/`.
+Al arrancar, el juego lista las subcarpetas de `System/`. Una carpeta cuenta como skin solo si dentro de ella existen `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` y `Modules/Stages/_title/Script.lua`; el juego omite cualquier otra carpeta. Si la carpeta del skin seleccionado no existe o no supera esta comprobación, el juego recurre a `System/Default/`, luego al primer skin válido en orden alfabético, y luego al propio `System/`.
 
 Esta comprobación solo mira esos tres archivos. El Paso 8 nombra los demás módulos que deben existir para que el skin funcione.
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## Resolución de problemas y notas
 
-- El selector no lista el skin: falta `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` o `Modules/Stages/_title/Script.lua`, o la carpeta no está directamente dentro de `System/`.
+- El selector no lista el skin: falta `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` o `Modules/Stages/_title/Script.lua`, o la carpeta no está directamente dentro de `System/`.
 - El juego da error justo después de que selecciones el skin: falta otro módulo obligatorio (Paso 8) o un módulo lanzó un error de Lua. Prueba un skin cambiando a él.
 - Una clave de `SkinConfig.ini` no tiene efecto: la clave está mal escrita, la línea contiene más de un `=`, o el valor no se pudo analizar. El analizador ignora las claves desconocidas sin informar de ellas.
 - `Resolutions=` solo muestra `1`: la lista usaba puntos y coma (un marcador de comentario) o todos los valores estaban fuera de 0 < valor <= 1.

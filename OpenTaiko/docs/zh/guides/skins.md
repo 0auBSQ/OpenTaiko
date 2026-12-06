@@ -14,7 +14,7 @@
 
 ## 第 1 步：了解什么使一个文件夹成为皮肤
 
-启动时游戏列出 `System/` 的子文件夹。只有内部同时存在 `Graphics/1_Title/Background.png`、`Modules/Stages/_boot/Script.lua` 和 `Modules/Stages/_title/Script.lua` 的文件夹才算皮肤；游戏会跳过其他文件夹。如果选定的皮肤文件夹缺失或未通过此检查，游戏依次回退到 `System/Default/`、按字母顺序的第一个有效皮肤，最后是 `System/` 本身。
+启动时游戏列出 `System/` 的子文件夹。只有内部同时存在 `SkinConfig.ini`、`Modules/Stages/_boot/Script.lua` 和 `Modules/Stages/_title/Script.lua` 的文件夹才算皮肤；游戏会跳过其他文件夹。如果选定的皮肤文件夹缺失或未通过此检查，游戏依次回退到 `System/Default/`、按字母顺序的第一个有效皮肤，最后是 `System/` 本身。
 
 此检查只查看这三个文件。第 8 步指明皮肤要能运行还必须存在的其他模块。
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## 故障排除与注意事项
 
-- 选择器没有列出皮肤：缺少 `Graphics/1_Title/Background.png`、`Modules/Stages/_boot/Script.lua` 或 `Modules/Stages/_title/Script.lua`，或文件夹不直接位于 `System/` 下。
+- 选择器没有列出皮肤：缺少 `SkinConfig.ini`、`Modules/Stages/_boot/Script.lua` 或 `Modules/Stages/_title/Script.lua`，或文件夹不直接位于 `System/` 下。
 - 选择皮肤后游戏立刻报错：缺少其他必需的模块（第 8 步），或某个模块抛出了 Lua 错误。请通过切换到皮肤来测试它。
 - 某个 `SkinConfig.ini` 键不起作用：键拼写错误、该行包含多于一个 `=`，或值解析失败。解析器会忽略未知的键且不报告。
 - `Resolutions=` 只显示 `1`：列表使用了分号（注释标记），或所有值都在 0 < 值 <= 1 之外。

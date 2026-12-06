@@ -14,7 +14,7 @@ Een skin bevat ook de Lua-modules die elk scherm draaien. Het spel laadt specifi
 
 ## Stap 1: Begrijp wat een map tot een skin maakt
 
-Bij het opstarten somt het spel de submappen van `System/` op. Een map telt alleen als skin als `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` en `Modules/Stages/_title/Script.lua` erin bestaan; het spel slaat elke andere map over. Als de geselecteerde skinmap ontbreekt of deze controle niet doorstaat, valt het spel terug op `System/Default/`, dan op de eerste geldige skin in alfabetische volgorde, dan op `System/` zelf.
+Bij het opstarten somt het spel de submappen van `System/` op. Een map telt alleen als skin als `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` en `Modules/Stages/_title/Script.lua` erin bestaan; het spel slaat elke andere map over. Als de geselecteerde skinmap ontbreekt of deze controle niet doorstaat, valt het spel terug op `System/Default/`, dan op de eerste geldige skin in alfabetische volgorde, dan op `System/` zelf.
 
 Deze controle kijkt alleen naar die drie bestanden. Stap 8 noemt de overige modules die ook moeten bestaan voordat de skin draait.
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## Probleemoplossing en opmerkingen
 
-- De kiezer vermeldt de skin niet: `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` of `Modules/Stages/_title/Script.lua` ontbreekt, of de map staat niet rechtstreeks onder `System/`.
+- De kiezer vermeldt de skin niet: `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` of `Modules/Stages/_title/Script.lua` ontbreekt, of de map staat niet rechtstreeks onder `System/`.
 - Het spel geeft meteen nadat je de skin selecteert een fout: een andere vereiste module ontbreekt (Stap 8) of een module heeft een Lua-fout opgeworpen. Test een skin door ernaar te wisselen.
 - Een sleutel in `SkinConfig.ini` heeft geen effect: de sleutel is verkeerd gespeld, de regel bevat meer dan één `=`, of de waarde kon niet worden geparseerd. De parser negeert onbekende sleutels zonder ze te melden.
 - `Resolutions=` toont alleen `1`: de lijst gebruikte puntkomma's (een commentaarteken) of elke waarde lag buiten 0 < waarde <= 1.

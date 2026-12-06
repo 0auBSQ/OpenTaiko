@@ -14,7 +14,7 @@ A skin also carries the Lua modules that run each screen. The game loads specifi
 
 ## Step 1: Understand what makes a folder a skin
 
-At start-up the game lists the subfolders of `System/`. A folder counts as a skin only if `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` and `Modules/Stages/_title/Script.lua` all exist inside it; the game skips any other folder. If the selected skin folder is missing or fails this check, the game falls back to `System/Default/`, then to the first valid skin in alphabetical order, then to `System/` itself.
+At start-up the game lists the subfolders of `System/`. A folder counts as a skin only if `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` and `Modules/Stages/_title/Script.lua` all exist inside it; the game skips any other folder. If the selected skin folder is missing or fails this check, the game falls back to `System/Default/`, then to the first valid skin in alphabetical order, then to `System/` itself.
 
 This check looks only at those three files. Step 8 names the other modules that must also exist before the skin runs.
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## Troubleshooting and notes
 
-- The chooser does not list the skin: `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` or `Modules/Stages/_title/Script.lua` is missing, or the folder is not directly under `System/`.
+- The chooser does not list the skin: `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` or `Modules/Stages/_title/Script.lua` is missing, or the folder is not directly under `System/`.
 - The game errors right after you select the skin: another required module is missing (Step 8) or a module raised a Lua error. Test a skin by switching to it.
 - A `SkinConfig.ini` key has no effect: the key is misspelled, the line contains more than one `=`, or the value failed to parse. The parser ignores unknown keys without reporting them.
 - `Resolutions=` shows only `1`: the list used semicolons (a comment marker) or every value was outside 0 < value <= 1.

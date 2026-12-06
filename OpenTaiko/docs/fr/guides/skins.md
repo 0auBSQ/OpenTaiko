@@ -14,7 +14,7 @@ Un skin porte aussi les modules Lua qui font tourner chaque écran. Le jeu charg
 
 ## Étape 1 : Comprendre ce qui fait d'un dossier un skin
 
-Au démarrage, le jeu liste les sous-dossiers de `System/`. Un dossier ne compte comme skin que si `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` et `Modules/Stages/_title/Script.lua` existent à l'intérieur ; le jeu ignore tout autre dossier. Si le dossier du skin sélectionné est absent ou ne passe pas cette vérification, le jeu retombe sur `System/Default/`, puis sur le premier skin valide par ordre alphabétique, puis sur `System/` lui-même.
+Au démarrage, le jeu liste les sous-dossiers de `System/`. Un dossier ne compte comme skin que si `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` et `Modules/Stages/_title/Script.lua` existent à l'intérieur ; le jeu ignore tout autre dossier. Si le dossier du skin sélectionné est absent ou ne passe pas cette vérification, le jeu retombe sur `System/Default/`, puis sur le premier skin valide par ordre alphabétique, puis sur `System/` lui-même.
 
 Cette vérification ne regarde que ces trois fichiers. L'étape 8 nomme les autres modules qui doivent aussi exister pour que le skin fonctionne.
 
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## Dépannage et remarques
 
-- Le sélecteur ne liste pas le skin : `Graphics/1_Title/Background.png`, `Modules/Stages/_boot/Script.lua` ou `Modules/Stages/_title/Script.lua` est absent, ou le dossier n'est pas directement sous `System/`.
+- Le sélecteur ne liste pas le skin : `SkinConfig.ini`, `Modules/Stages/_boot/Script.lua` ou `Modules/Stages/_title/Script.lua` est absent, ou le dossier n'est pas directement sous `System/`.
 - Le jeu affiche une erreur juste après que vous sélectionnez le skin : un autre module requis manque (étape 8) ou un module a levé une erreur Lua. Testez un skin en basculant dessus.
 - Une clé de `SkinConfig.ini` n'a aucun effet : la clé est mal orthographiée, la ligne contient plus d'un `=`, ou la valeur n'a pas pu être analysée. L'analyseur ignore les clés inconnues sans les signaler.
 - `Resolutions=` n'affiche que `1` : la liste utilisait des points-virgules (marqueur de commentaire) ou toutes les valeurs étaient hors de 0 < valeur <= 1.
