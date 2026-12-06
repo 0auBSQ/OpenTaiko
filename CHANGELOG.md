@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0.21] - 2026-12-06 (Beta)
+
+- [Enhance] Refine skin validation: Warn and allow missing preview image; log all missing required stages
+
 ## [0.7.0.20] - 2026-11-23 (Beta)
 
 - [Feat] Add INPUT extra methods in the Lua API to get input events in the input thread
