@@ -8,19 +8,37 @@ namespace OpenTaiko {
 		public int _player { get; private set; }
 		public SaveFile? _sfref { get; private set; }
 
+		[Serializable]
+		public class ExprError(string? message = null, Exception? innerException = null) : Exception(message, innerException) {
+		}
+
+		public class ExprUnexpectedError : ExprError {
+			public ExprUnexpectedError(string expected, CTExpression expr, Exception? innerException = null)
+				: this(expected, expr.Current, expr.Remain, innerException)
+				{
+			}
+			public ExprUnexpectedError(string expected, char current, string remain, Exception? innerException = null)
+				: base($"Expected {expected}, got {((current == '\0') ? "end of input" : $"{current} of {remain}")}", innerException)
+				{
+			}
+		}
+
 		public static bool TryEvaluate(string strExpr, int player, out double value) {
 			try {
 				value = Evaluate(strExpr, player);
 				return true;
+			} catch (ExprError ex) {
+				value = 0;
+				Trace.TraceWarning($"<{nameof(CTExpression)}> Returned {value} due to unrecognized syntax in [{strExpr}] for player {player}: {ex.Message}");
+				return false;
 			} catch (Exception ex) {
 				value = 0;
-				Trace.TraceWarning($"<{nameof(CTExpression)}> Returned {value} due to failing to evaluate [{strExpr}] for player {player}: {ex}");
+				Trace.TraceWarning($"<{nameof(CTExpression)}> Returned {value} due to an error when evaluating [{strExpr}] for player {player}: {ex}");
 				return false;
 			}
 		}
 
 		public static double Evaluate(string strExpr, int player) {
-			//Console.WriteLine($"Resolved: {strExpr}");
 			var expr = new CTExpression(strExpr, player);
 			expr.ResolveAllVariables();
 			double value = expr.ParseExpression();
@@ -59,7 +77,7 @@ namespace OpenTaiko {
 			if (Current == ' ')
 				Next();
 			if (_pos < _expr.Length)
-				throw new Exception($"Unexpected character {Current} of {Remain}");
+				throw new ExprUnexpectedError("end of input", this);
 		}
 
 		private bool Match(char expected) {
@@ -79,9 +97,7 @@ namespace OpenTaiko {
 			while (Match('|')) {
 				bool bLeft = ToBool(left);
 				bool bRight = ToBool(ParseXor());
-				//Console.Write($"Or({bLeft}, {bRight})");
 				left = (bLeft || bRight) ? 1 : 0;
-				//Console.WriteLine($" == {left}");
 			}
 			return left;
 		}
@@ -91,9 +107,7 @@ namespace OpenTaiko {
 			while (Match('^')) {
 				bool bLeft = ToBool(left);
 				bool bRight = ToBool(ParseAnd());
-				//Console.Write($"Xor({bLeft}, {bRight})");
 				left = (bLeft ^ bRight) ? 1 : 0;
-				//Console.WriteLine($" == {left}");
 			}
 			return left;
 		}
@@ -103,9 +117,7 @@ namespace OpenTaiko {
 			while (Match('&')) {
 				bool bLeft = ToBool(left);
 				bool bRight = ToBool(ParseEquality());
-				//Console.Write($"And({bLeft}, {bRight})");
 				left = (bLeft && bRight) ? 1 : 0;
-				//Console.WriteLine($" == {left}");
 			}
 			return left;
 		}
@@ -115,18 +127,14 @@ namespace OpenTaiko {
 			while (true) {
 				if (Match('=')) {
 					if (!Match('='))
-						throw new Exception("Expected '=='");
+						throw new ExprUnexpectedError("'=='", this);
 					double right = ParseComparison();
-					//Console.Write($"Equal({left}, {right})");
 					left = right == left ? 1 : 0;
-					//Console.WriteLine($" == {left}");
 				} else if (Match('!')) {
 					if (!Match('='))
-						throw new Exception("Expected '!='");
+						throw new ExprUnexpectedError("'!='", this);
 					double right = ParseComparison();
-					//Console.Write($"NotEqual({left}, {right})");
 					left = right != left ? 1 : 0;
-					//Console.WriteLine($" == {left}");
 				} else return left;
 			}
 		}
@@ -137,25 +145,19 @@ namespace OpenTaiko {
 				if (Match('>')) {
 					if (Match('=')) {
 						double right = ParseAddSub();
-						//Console.Write($"AboveEqual({left}, {right})");
 						left = left >= right ? 1 : 0;
 					} else {
 						double right = ParseAddSub();
-						//Console.Write($"Above({left}, {right})");
 						left = left > right ? 1 : 0;
 					}
-					//Console.WriteLine($" == {left}");
 				} else if (Match('<')) {
 					if (Match('=')) {
 						double right = ParseAddSub();
-						//Console.Write($"BelowEqual({left}, {right})");
 						left = left <= right ? 1 : 0;
 					} else {
 						double right = ParseAddSub();
-						//Console.Write($"Below({left}, {right})");
 						left = left < right ? 1 : 0;
 					}
-					//Console.WriteLine($" == {left}");
 				} else return left;
 			}
 		}
@@ -165,14 +167,10 @@ namespace OpenTaiko {
 			while (true) {
 				if (Match('+')) {
 					double right = ParseMulDiv();
-					//Console.Write($"Add({left}, {right})");
 					left += right;
-					//Console.WriteLine($" == {left}");
 				} else if (Match('-')) {
 					double right = ParseMulDiv();
-					//Console.Write($"Sub({left}, {right})");
 					left -= right;
-					//Console.WriteLine($" == {left}");
 				} else return left;
 			}
 		}
@@ -182,14 +180,10 @@ namespace OpenTaiko {
 			while (true) {
 				if (Match('*')) {
 					double right = ParseUnary();
-					//Console.Write($"Mul({left}, {right})");
 					left *= right;
-					//Console.WriteLine($" == {left}");
 				} else if (Match('/')) {
 					double right = ParseUnary();
-					//Console.Write($"Div({left}, {right})");
 					left /= right;
-					//Console.WriteLine($" == {left}");
 				} else return left;
 			}
 		}
@@ -197,16 +191,12 @@ namespace OpenTaiko {
 		private double ParseUnary() {
 			if (Match('-')) {
 				double left = ParseUnary();
-				//Console.WriteLine($"Neg({left})");
 				left = -left;
-				//Console.WriteLine($" == {left}");
 				return left;
 			}
 			if (Match('!')) {
 				bool bLeft = ToBool(ParseUnary());
-				//Console.Write($"Not({bLeft})");
 				double left = !bLeft ? 1 : 0;
-				//Console.WriteLine($" == {left}");
 				return left;
 			}
 			return ParseFunctionCall();
@@ -221,7 +211,7 @@ namespace OpenTaiko {
 					args.Add(ParseExpression());
 					if (Match(':')) continue;
 					if (Match(')')) break;
-					throw new Exception($"Unexpected character: {Current} of {Remain}");
+					throw new ExprUnexpectedError("':' or ')'", this);
 				}
 				left = DoFunc(left, args);
 			}
@@ -231,30 +221,24 @@ namespace OpenTaiko {
 		private double ParsePrimary() {
 			if (Match('(')) {
 				double val = ParseExpression();
-				if (!Match(')')) throw new Exception($"Expected ')', got {Current} of {Remain}");
+				if (!Match(')')) throw new ExprUnexpectedError("')'", this);
 				return val;
 			}
 
 			int start = _pos;
 			while (char.IsDigit(Current) || Current == '.') Next();
-			if (start == _pos) {
-				if (Current == '\0')
-					throw new Exception($"Unexpected end of input");
-				throw new Exception($"Unexpected character: {Current} of {Remain}");
-			}
+			if (start == _pos)
+				throw new ExprUnexpectedError("number (digits and '.')", this);
 			string strLeft = _expr.Substring(start, _pos - start);
-			//Console.Write($"Number(\"{strLeft}\")");
-			double left = double.Parse(strLeft);
-			//Console.WriteLine($" == {left}");
+			if (!double.TryParse(strLeft, out double left))
+				throw new ExprUnexpectedError("number (digits and '.')", this);
 			return left;
 		}
 
 		private bool ToBool(double value) {
 			if (value != 0 && value != 1)
-				Console.WriteLine($"Warning: treating non-zero logical value {value} as 1");
-			//Console.Write($"Bool({value})");
+				Trace.TraceInformation($"<{this.GetType().Name}> {nameof(ToBool)}: Logical value {value} treated as 1 when evaluating [{this._expr}] for player {this._player}");
 			bool bLeft = value != 0;
-			//Console.WriteLine($" == {bLeft}");
 			return bLeft;
 		}
 
