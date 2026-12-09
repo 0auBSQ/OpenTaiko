@@ -353,6 +353,7 @@ function Json.parse(d, dir)
             ripple = num(w, "ripple", 0.5),
             tex = str(w, "tex", "water"),
             color = col, deepColor = deep,      -- optional shallow/deep tint
+            body = str(w, "body", nil),         -- optional water body name (stage looks)
         }
     end)
 
