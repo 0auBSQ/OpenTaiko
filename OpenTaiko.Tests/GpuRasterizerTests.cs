@@ -451,5 +451,134 @@ namespace OpenTaikoTests {
 					}
 			}
 		}
+
+		// BuildLightVP's light frame for a sun at this azimuth and elevation: r and u across, l toward the sun
+		private static (double[] r, double[] u, double[] l) LightFrame(double yawDeg, double elDeg) {
+			double y = yawDeg * Math.PI / 180, e = elDeg * Math.PI / 180;
+			double lx = -Math.Sin(y) * Math.Cos(e), ly = Math.Sin(e), lz = -Math.Cos(y) * Math.Cos(e);
+			double fX = -lx, fY = -ly, fZ = -lz;
+			double rX = -fZ, rZ = fX, rl = Math.Sqrt(rX * rX + rZ * rZ); rX /= rl; rZ /= rl;
+			return (new[] { rX, 0, rZ }, new[] { -rZ * fY, rZ * fX - rX * fZ, rX * fY }, new[] { lx, ly, lz });
+		}
+		// texel phase of a world point against the grid at (er, eu), wrapped change from the last one
+		private static double PhaseStep(double[] p, (double[] r, double[] u, double[] l) b, double er, double eu, double texel, ref double lastX, ref double lastY) {
+			double x = (p[0] * b.r[0] + p[1] * b.r[1] + p[2] * b.r[2] - er) / texel, y = (p[0] * b.u[0] + p[1] * b.u[1] + p[2] * b.u[2] - eu) / texel;
+			double dx = x - lastX, dy = y - lastY; lastX = x; lastY = y;
+			return Math.Max(Math.Abs(dx - Math.Round(dx)), Math.Abs(dy - Math.Round(dy)));
+		}
+		private static double[][] PointsAround(Random rng, double x, double y, double z, double reach, int n) {
+			var pts = new double[n][];
+			for (int i = 0; i < n; i++) pts[i] = new[] { x + rng.NextDouble() * 2 * reach - reach, y + rng.NextDouble() * 8, z + rng.NextDouble() * 2 * reach - reach };
+			return pts;
+		}
+
+		[Fact]
+		public void ShadowSnapKeepsTheTexelGridWhileTheFocusMoves() {
+			var rng = new Random(11);
+			var b = LightFrame(70, 40);
+			double texel = 2.0 * 50 / 1920;
+			double fx = 900, fy = 30, fz = 900;
+			var a = new[] { fx, fy, fz };
+			var pts = PointsAround(rng, fx, fy, fz, 50, 64);
+			var lx = new double[pts.Length]; var ly = new double[pts.Length];
+			for (int t = 0; t < 600; t++) {
+				fx += rng.NextDouble() * 2 - 1; fy += rng.NextDouble() * 0.4 - 0.2; fz += rng.NextDouble() * 2 - 1;
+				var (er, eu) = GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				Assert.InRange((fx * b.r[0] + fy * b.r[1] + fz * b.r[2] - er) / texel, -1e-6, 1 + 1e-6);   // the focus stays on the map's centre texel
+				for (int i = 0; i < pts.Length; i++) {
+					double step = PhaseStep(pts[i], b, er, eu, texel, ref lx[i], ref ly[i]);
+					if (t > 0) Assert.True(step < 1e-6, "static point slid " + step + " texel");
+				}
+			}
+			// a still focus under a still sun: the same bits every frame (the cached map stays valid)
+			var first = GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+			for (int t = 0; t < 100; t++)
+				Assert.Equal(first, GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel));
+		}
+
+		[Fact]
+		public void ShadowSnapGridTurnsAboutTheFocusNotTheWorldOrigin() {
+			var rng = new Random(12);
+			double texel = 2.0 * 50 / 1920;
+			const double fx = 900, fy = 30, fz = 900;
+			var a = new[] { fx, fy, fz };
+			var pts = PointsAround(rng, fx, fy, fz, 40, 64);
+			var lx = new double[pts.Length]; var ly = new double[pts.Length]; var ox = new double[pts.Length]; var oy = new double[pts.Length];
+			double sum = 0, sumOrigin = 0; int n = 0;
+			for (int t = 0; t < 600; t++) {
+				var b = LightFrame(80 + t * 0.00235, 45 + t * 0.002);   // the iso clock: a game day in 24 minutes, 60 fps
+				var (er, eu) = GpuRasterizer.SnapLight(a, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				double oer = Math.Floor((fx * b.r[0] + fy * b.r[1] + fz * b.r[2]) / texel) * texel, oeu = Math.Floor((fx * b.u[0] + fy * b.u[1] + fz * b.u[2]) / texel) * texel;   // a grid tied to the world origin
+				for (int i = 0; i < pts.Length; i++) {
+					double s = PhaseStep(pts[i], b, er, eu, texel, ref lx[i], ref ly[i]), so = PhaseStep(pts[i], b, oer, oeu, texel, ref ox[i], ref oy[i]);
+					if (t > 0) { sum += s; sumOrigin += so; n++; }
+				}
+			}
+			Assert.True(sum / n < 0.03, "grid near the focus slides " + sum / n + " texel a frame");
+			Assert.True(sumOrigin / n > 0.1, "grid at the world origin slides " + sumOrigin / n + " texel a frame");
+		}
+
+		[Fact]
+		public void ShadowSnapGridTurnsAboutThePivotWhileTheMapFollowsTheFocus() {
+			var rng = new Random(14);
+			double texel = 2.0 * 48 / 1920;
+			const double ahead = 28.8;   // field/camera.lua: the focus 0.6 half extents ahead of the walker
+			double px = 900, py = 30, pz = 900;
+			var a = new[] { px, py, pz }; var af = new[] { px + ahead, py, pz };
+			var pts = PointsAround(rng, px, py, pz, 6, 64);
+			var lx = new double[pts.Length]; var ly = new double[pts.Length]; var ox = new double[pts.Length]; var oy = new double[pts.Length];
+			double sum = 0, sumFocus = 0; int n = 0;
+			for (int t = 0; t < 600; t++) {
+				var b = LightFrame(80 + t * 0.00235, 45 + t * 0.002);
+				double fx = px + ahead, fy = py, fz = pz;
+				var (er, eu) = GpuRasterizer.SnapLight(a, px, py, pz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				Assert.InRange((fx * b.r[0] + fy * b.r[1] + fz * b.r[2] - er) / texel, -1e-6, 1 + 1e-6);   // the map stays on the focus
+				Assert.InRange((fx * b.u[0] + fy * b.u[1] + fz * b.u[2] - eu) / texel, -1e-6, 1 + 1e-6);
+				var (fr, fu) = GpuRasterizer.SnapLight(af, fx, fy, fz, fx, fy, fz, b.r[0], b.r[1], b.r[2], b.u[0], b.u[1], b.u[2], b.l[0], b.l[1], b.l[2], texel);
+				for (int i = 0; i < pts.Length; i++) {
+					double s = PhaseStep(pts[i], b, er, eu, texel, ref lx[i], ref ly[i]), so = PhaseStep(pts[i], b, fr, fu, texel, ref ox[i], ref oy[i]);
+					if (t > 0) { sum += s; sumFocus += so; n++; }
+				}
+			}
+			Assert.True(sum / n < 0.015, "grid near the walker slides " + sum / n + " texel a frame");
+			Assert.True(sumFocus / n > 2 * sum / n, "grid tied to the focus slides " + sumFocus / n + " texel a frame near the walker");
+			// a walk under a still sun: the grid stays while the pivot and the focus move
+			var w = LightFrame(70, 40);
+			for (int t = 0; t < 600; t++) {
+				px += rng.NextDouble() * 2 - 1; py += rng.NextDouble() * 0.4 - 0.2; pz += rng.NextDouble() * 2 - 1;
+				var (er, eu) = GpuRasterizer.SnapLight(a, px, py, pz, px + ahead, py, pz, w.r[0], w.r[1], w.r[2], w.u[0], w.u[1], w.u[2], w.l[0], w.l[1], w.l[2], texel);
+				for (int i = 0; i < pts.Length; i++) {
+					double step = PhaseStep(pts[i], w, er, eu, texel, ref lx[i], ref ly[i]);
+					if (t > 0) Assert.True(step < 1e-6, "static point slid " + step + " texel");
+				}
+			}
+		}
+
+		[Fact]
+		public void SpriteTakesTheSunShadowOnItsOwnCasterStandingOnItsBase() {
+			var rng = new Random(13);
+			for (int t = 0; t < 200; t++) {
+				double sy = rng.NextDouble() * 360 * Math.PI / 180, sx = Math.Sin(sy), sz = Math.Cos(sy);
+				double spx = sz, spz = -sx;   // SunPerp
+				var (r, u, _) = Basis(rng.NextDouble() * 360, rng.NextDouble() * 80 - 40);
+				bool upright = t % 2 == 0;   // billboard 1: level width axis, height straight up; 2: the camera's axes
+				double rx = r[0], ry = r[1], rz = r[2], ux = u[0], uy = u[1], uz = u[2];
+				if (upright) { double l = Math.Sqrt(rx * rx + rz * rz); rx /= l; rz /= l; ry = 0; ux = 0; uy = 1; uz = 0; }
+				double x = rng.NextDouble() * 1000, y = rng.NextDouble() * 40, z = rng.NextDouble() * 1000, w = 1 + rng.NextDouble() * 11, h = 1 + rng.NextDouble() * 14;
+				var card = new List<float>(); var cast = new List<float>();
+				GpuRasterizer.SpriteVerts(card, x, y, z, rx, ry, rz, ux, uy, uz, w, h, true, spx, spz);
+				GpuRasterizer.SpriteVerts(cast, x, y, z, spx, 0, spz, 0, 1, 0, w, h, false, spx, spz);
+				for (int i = 0; i < 6; i++) {
+					int k = i * 9;
+					for (int a = 0; a < 3; a++) Near(cast[k + a], card[k + a] + card[k + 6 + a]);   // the card corner plus its offset is the caster corner
+					Assert.Equal(cast[k + 3], card[k + 3]); Assert.Equal(cast[k + 4], card[k + 4]);
+					Assert.Equal(0f, cast[k + 6]); Assert.Equal(0f, cast[k + 7]); Assert.Equal(0f, cast[k + 8]);
+				}
+				// the caster's foot: the sprite's base point, across the sun
+				Near(y, cast[1]); Near(y, cast[9 + 1]);
+				Near(x, (cast[0] + cast[9]) * 0.5); Near(z, (cast[2] + cast[9 + 2]) * 0.5);
+			}
+		}
+		private static void Near(double want, double got) => Assert.True(Math.Abs(want - got) < 2e-3, "want " + want + ", got " + got);
 	}
 }

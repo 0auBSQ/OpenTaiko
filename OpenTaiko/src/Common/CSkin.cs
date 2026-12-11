@@ -110,16 +110,16 @@ internal class CSkin : IDisposable {
 		public bool bIsFinishedPlaying {
 			get => !_held && (this.nowSound?.IsFinishedPlaying ?? false);
 		}
-		public int nPosition_CurrentlyPlayingSound {
+		public float nPosition_CurrentlyPlayingSound {
 			get => this.nowSound?.SoundPosition ?? 0;
 			set => this.nowSound?.SetPanning(value);
 		}
-		public int nPosition_NextPlayingSound {
+		public float nPosition_NextPlayingSound {
 			get => nextSound?.SoundPosition ?? 0;
 			set => nextSound?.SetPanning(value);
 		}
 		public double VolumePercent => this.nowSound?.GetGainPercent() ?? 100;
-		public int nAutomationLevel_CurrentSound {
+		public float nAutomationLevel_CurrentSound {
 			get => this.nowSound?.AutomationLevel ?? 0;
 			set {
 				CSound? sound = this.nowSound;
@@ -254,12 +254,12 @@ internal class CSkin : IDisposable {
 		public void tStop(double? msFrameworkTime = null) => tStop(pause: false, msFrameworkTime: msFrameworkTime);
 		public void tPause(double? msFrameworkTime = null) => tStop(pause: true, msFrameworkTime: msFrameworkTime);
 
-		public void SetPanning(int pan) {
+		public void SetPanning(float pan) {
 			nPosition_CurrentlyPlayingSound = pan;
 			nPosition_NextPlayingSound = pan;
 		}
 
-		public void SetVolume(int vol) {
+		public void SetVolume(double vol) {
 			this.rSound[0]?.SetGain(vol);
 			this.rSound[1]?.SetGain(vol);
 		}
@@ -996,27 +996,31 @@ internal class CSkin : IDisposable {
 	}
 
 	/// <summary>
-	/// スキンパス名が妥当かどうか
-	/// (タイトル画像にアクセスできるかどうかで判定する)
+	/// Returns whether the skin path contains valid skin.
+	/// (Requires compatible skin version and core stages)
 	/// </summary>
-	/// <param name="skinPathFullName">妥当性を確認するスキンパス(フルパス)</param>
-	/// <returns>妥当ならtrue</returns>
+	/// <param name="skinPathFullName">Full path to the skin to validate</param>
+	/// <returns>true if valid</returns>
 	public bool bIsValid(string skinPathFullName) {
-		string filePathTitle;
-		filePathTitle = System.IO.Path.Combine(skinPathFullName, @$"Graphics{System.IO.Path.DirectorySeparatorChar}1_Title{System.IO.Path.DirectorySeparatorChar}Background.png");
-		if (!File.Exists(filePathTitle))
-			return false;
-		// the game enters these two stages at boot, so a skin without them cannot run
-		foreach (string stage in LuaStageWrapper.CoreStages) {
-			if (!File.Exists(System.IO.Path.Combine(skinPathFullName, "Modules", "Stages", stage, "Script.lua")))
-				return false;
-		}
 		Version? version = ReadSkinVersion(skinPathFullName);
 		if (version == null || version < MinimumSkinVersion) {
 			Trace.TraceInformation("Skin ignored, made for an older version ({0}): {1}", version?.ToString() ?? "no version", skinPathFullName);
 			return false;
 		}
-		return true;
+		string filePathTitle;
+		filePathTitle = System.IO.Path.Combine(skinPathFullName, @$"Graphics{System.IO.Path.DirectorySeparatorChar}1_Title{System.IO.Path.DirectorySeparatorChar}Background.png");
+		if (!File.Exists(filePathTitle))
+			Trace.TraceInformation("Warning: Skin lacks preview image: {0}", filePathTitle);
+		// the game enters these two stages at boot, so a skin without them cannot run
+		bool hasCoreStages = true;
+		foreach (string stage in LuaStageWrapper.CoreStages) {
+			string filePathStage = System.IO.Path.Combine(skinPathFullName, "Modules", "Stages", stage, "Script.lua");
+			if (!File.Exists(filePathStage)) {
+				Trace.TraceInformation("Skin ignored, lacks core stage: {0}", filePathStage);
+				hasCoreStages = false;
+			}
+		}
+		return hasCoreStages;
 	}
 
 	// skins made for an older game version are neither offered nor loaded

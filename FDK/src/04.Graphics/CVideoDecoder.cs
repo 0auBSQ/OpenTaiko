@@ -118,8 +118,13 @@ public unsafe class CVideoDecoder : IDisposable {
 
 	public CVideoDecoder(string filename) : this(filename, null) { }
 
+	// set at startup when the ffmpeg libraries fail to load
+	public static bool LibraryDisabled;
+
 	public CVideoDecoder(string filename, AudioFactory? audioOut) {
 		Interlocked.Increment(ref LiveCount); // a decoder that fails to open is still finalized, which counts it down
+		if (LibraryDisabled)
+			throw new NotSupportedException("Video playback is disabled: the FFmpeg libraries failed to load.");
 		if (!File.Exists(filename))
 			throw new FileNotFoundException(filename + " not found...");
 
@@ -746,7 +751,7 @@ public unsafe class CVideoDecoder : IDisposable {
 					}
 				}
 				this._dbPlaySpeed = value;
-				this.audio?.SetSpeedLive(value);   // on the stream already in the mixer; the clock is in media time either way
+				this.audio?.SetSpeedWhilePlaying(value);   // on the stream already in the mixer; the clock is in media time either way
 			} else {
 				throw new ArgumentOutOfRangeException();
 			}

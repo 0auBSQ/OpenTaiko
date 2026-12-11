@@ -4,7 +4,7 @@
     "key_3": "Tresorschlüssel (OpTk)",
     "chest_1": "Holztruhe",
     "chest_2": "Goldtruhe",
-    "chest_3": "Platintruhe",
+    "chest_3": "OpenTaikium-Truhe",
     "new_furniture": "Neues Möbelstück!",
     "furniture_wooden_chest": "Holztruhe",
     "furniture_barrel": "Fass",
@@ -19,5 +19,9 @@
     "furniture_caspian_mug": "Mr.Caspians Krug",
     "furniture_chalice": "Kelch",
     "furniture_crystal": "Kristall",
-    "furniture_fishtank": "Aquarium"
+    "furniture_fishtank": "Aquarium",
+    "furniture_gris_teddy": "Gehäkelter Teddybär",
+    "furniture_gris_crane": "Monochromer Papierkranich",
+    "furniture_gris_cat": "Alberne Katzenfigur",
+    "furniture_gris_flowers": "Vase mit Blumen"
 }

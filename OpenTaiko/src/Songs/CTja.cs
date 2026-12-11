@@ -663,13 +663,17 @@ internal class CTja : CActivity {
 
 		this.CutSceneOutros = new();
 	}
-	public CTja(string strFileName, ETjaCompat? compatMode = null, Difficulty difficulty = Difficulty.Easy, int nPlayerSide = 0, bool loadChart = false, int nBGMAdjust = 0)
+	// sessionSheet: the (player count, side) whose sheet is loaded, instead of this session's (a watched replay's)
+	public CTja(string strFileName, ETjaCompat? compatMode = null, Difficulty difficulty = Difficulty.Easy, int nPlayerSide = 0, bool loadChart = false, int nBGMAdjust = 0,
+		(int Count, int Side)? sessionSheet = null)
 		: this() {
 		this.Activate(loadChart);
 		if (compatMode != null)
 			this.COMPAT = compatMode.Value; // default compat mode set by song folder
+		this.sessionSheet = sessionSheet;
 		this.tInput(strFileName, difficulty, nPlayerSide, loadChart, nBGMAdjust);
 	}
+	private (int Count, int Side)? sessionSheet;
 
 
 	// メソッド
@@ -1412,6 +1416,9 @@ internal class CTja : CActivity {
 							}
 					}
 				}
+				// NOTE: Fairly Ad-hoc solution for the 2-5P missing in autoplay issue, to keep an eye on
+				// re-sort: OFFSET moves music and note chips apart
+				this.listChip.Sort();
 				#endregion
 
 				#region[listlyricを時間順に並び替え。]
@@ -1655,8 +1662,8 @@ internal class CTja : CActivity {
 			var (strUpperHeaders, strCourse) = CDTXStyleExtractor.tSessionChart(
 				globalCourse, strSplitChart[(int)nLoadCourse],
 				nLoadCourse,
-				OpenTaiko.ConfigIni.bAIBattleMode ? 1 : OpenTaiko.ConfigIni.nPlayerCount,
-				this.nPlayerSide,
+				this.sessionSheet?.Count ?? (OpenTaiko.ConfigIni.bAIBattleMode ? 1 : OpenTaiko.ConfigIni.nPlayerCount),
+				this.sessionSheet?.Side ?? this.nPlayerSide,
 				this.strFullPath);
 
 			//ここで1行の文字数をカウント。配列にして返す。
@@ -3943,7 +3950,7 @@ internal class CTja : CActivity {
 				// (tAVILoad is itself gated on bLoadChart) and would leak native memory, since the parsed
 				// CTja is discarded without Dispose. Enumeration still records strBGVIDEO_PATH above.
 				// Only the first player's chart shows videos, so the other players' charts open none.
-				if (this.bLoadChart && this.nPlayerSide == 0) {
+				if (this.bLoadChart && this.nPlayerSide == 0 && !CVideoDecoder.LibraryDisabled) {
 					CVideoDecoder vd = new CVideoDecoder(strVideoFilename);
 
 					if (this.listVD!.ContainsKey(1))
@@ -3974,7 +3981,7 @@ internal class CTja : CActivity {
 
 			try {
 				// As with BGMOVIE: only open the native decoder for actual play, not metadata enumeration.
-				if (this.bLoadChart && this.nPlayerSide == 0) {
+				if (this.bLoadChart && this.nPlayerSide == 0 && !CVideoDecoder.LibraryDisabled) {
 					CVideoDecoder vd = new CVideoDecoder(strVideoFilename);
 
 					var indexText = strCommandName.Remove(0, 3);

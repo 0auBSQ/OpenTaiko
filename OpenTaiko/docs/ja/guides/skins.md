@@ -14,7 +14,7 @@
 
 ## ステップ 1: フォルダをスキンたらしめるものを理解する
 
-起動時にゲームは `System/` のサブフォルダを列挙します。フォルダは、その中に `Graphics/1_Title/Background.png`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` がすべて存在する場合にのみスキンとみなされ、それ以外のフォルダはゲームがスキップします。選択されたスキンフォルダが存在しないかこのチェックを通らない場合、ゲームは `System/Default/`、次にアルファベット順で最初の有効なスキン、次に `System/` 自体にフォールバックします。
+起動時にゲームは `System/` のサブフォルダを列挙します。フォルダは、その中に `SkinConfig.ini`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` がすべて存在する場合にのみスキンとみなされ、それ以外のフォルダはゲームがスキップします。選択されたスキンフォルダが存在しないかこのチェックを通らない場合、ゲームは `System/Default/`、次にアルファベット順で最初の有効なスキン、次に `System/` 自体にフォールバックします。
 
 このチェックが見るのはこの 3 つのファイルだけです。ステップ 8 で、スキンが動作する前に存在していなければならないその他のモジュールを挙げます。
 
@@ -123,7 +123,7 @@ AIBattleNameplate=66
 
 同梱スキンを基準にすると、スキンのルートには次のものがあります。
 
-- `Graphics/`: 番号付きの画面ごとのフォルダ (`0_Startup`、`1_Title`、`2_Config`、`3_DaniSelect`、`5_Game`、`6_Result`、`7_DanResult`、`8_TowerResult`、`12_OnlineLounge`) にまとめられた画像と、最上位にあるいくつかの共有画像。アニメーションする背景は、それが属するフォルダの画像の隣に置かれた `Script.lua` ファイルです (例えば `Graphics/0_Startup/Script.lua` や `Graphics/5_Game/5_Background/` の下のフォルダ)。 塔のルックは `Graphics/5_Game/5_Background/Tower/Down/` 配下の 1 つのフォルダで、空、階 (`Base/`)、屋根 (`Top.png`)、任意の装飾 (`Deco/`)、そして `Config.json` のレイアウトを持ちます。譜面は `TOWERTYPE:` でルックを選び、塔選択、ロード画面、リザルトは `Modules/Lib/TowerArt/` 配下の同名フォルダにある専用のコピー（部品を半分のサイズにしたものと、独自の `Config.json`：`floor_height` と、階の下端中央からの装飾のずれ `deco_dx`/`deco_dy`。いずれもその部品のピクセル単位）から同じ塔を描きます。そのため、新しいルックには両方のフォルダが必要です。音符、連打、風船、ヒットエフェクト、判定文字は `Graphics/5_Game/` の下のパックに収められていて、プレイヤーがその中から選びます ([音符と判定のパックの追加](notes-skins.md)を参照)。
+- `Graphics/`: 番号付きの画面ごとのフォルダ (`0_Startup`、`1_Title`、`2_Config`、`3_DaniSelect`、`5_Game`、`6_Result`、`8_TowerResult`、`12_OnlineLounge`) にまとめられた画像と、最上位にあるいくつかの共有画像。アニメーションする背景は、それが属するフォルダの画像の隣に置かれた `Script.lua` ファイルです (例えば `Graphics/0_Startup/Script.lua` や `Graphics/5_Game/5_Background/` の下のフォルダ)。 塔のルックは `Graphics/5_Game/5_Background/Tower/Down/` 配下の 1 つのフォルダで、空、階 (`Base/`)、屋根 (`Top.png`)、任意の装飾 (`Deco/`)、そして `Config.json` のレイアウトを持ちます。譜面は `TOWERTYPE:` でルックを選び、塔選択、ロード画面、リザルトは `Modules/Lib/TowerArt/` 配下の同名フォルダにある専用のコピー（部品を半分のサイズにしたものと、独自の `Config.json`：`floor_height` と、階の下端中央からの装飾のずれ `deco_dx`/`deco_dy`。いずれもその部品のピクセル単位）から同じ塔を描きます。そのため、新しいルックには両方のフォルダが必要です。音符、連打、風船、ヒットエフェクト、判定文字は `Graphics/5_Game/` の下のパックに収められていて、プレイヤーがその中から選びます ([音符と判定のパックの追加](notes-skins.md)を参照)。
 - `Sounds/`: ゲームが決まったファイル名で読み込むシステムサウンドと BGM。例: `Sounds/Move.ogg`、`Sounds/Decide.ogg`、`Sounds/Cancel.ogg`、`Sounds/BGM/Title.ogg`、`Sounds/BGM/SongSelect.ogg`。ファイルがなければそのサウンドは再生されません。
 - `Fonts/`: `FontName` キーで参照される `.ttf` ファイル。
 - `Locales/`: 言語ごとに 1 つのフォルダ (`en/`、`ja/`、...) で、画面や機能ごとの JSON ファイル (`coin_shop.json`、`items.json`、...) をいくつでも置け、形式はどれも `{ "Entries": { "KEY": "text" } }`。ゲームはフォルダ内のすべてのファイルを読みます (単一の `Locales/<lang>.json` ファイルも読みます)。これらの文字列はスキン自身の画面と設定のラベルとなり、Lua は `THEME:GetSkinString(key)` を通じてこれらを読み取ります。アクティブな言語にキーがない場合、ゲームは `DefaultLocale` の言語からそれを探します。
@@ -249,7 +249,7 @@ SkinPath=My New Skin\
 
 ## トラブルシューティングと注意点
 
-- 選択画面にスキンが載らない: `Graphics/1_Title/Background.png`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` のいずれかがないか、フォルダが `System/` の直下にありません。
+- 選択画面にスキンが載らない: `SkinConfig.ini`、`Modules/Stages/_boot/Script.lua`、`Modules/Stages/_title/Script.lua` のいずれかがないか、フォルダが `System/` の直下にありません。
 - スキンを選択した直後にゲームがエラーになる: ほかの必要なモジュールがない (ステップ 8) か、いずれかのモジュールが Lua エラーを発生させています。スキンは切り替えてテストしてください。
 - `SkinConfig.ini` のキーが効かない: キーのスペルが違う、行に複数の `=` がある、または値の解析に失敗しています。パーサーは不明なキーを報告せずに無視します。
 - `Resolutions=` に `1` しか表示されない: リストがセミコロン (コメント記号) を使っているか、すべての値が 0 < 値 <= 1 の範囲外です。

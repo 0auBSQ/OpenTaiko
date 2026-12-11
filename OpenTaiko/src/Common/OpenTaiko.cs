@@ -406,6 +406,8 @@ internal class OpenTaiko : Game {
 		OpenTaiko.app = this;
 	}
 
+	public string StartStage = "";
+
 	public static string sEncType = "Shift_JIS";
 
 	public static string LargeImageKey {
@@ -695,6 +697,7 @@ internal class OpenTaiko : Game {
 			if (SoundManager.IsDeviceChangeDue && !VideoExporter.Active) {
 				lock (HitSoundOnArrival.Gate)
 					SoundManager.tCheckDeviceChange();
+				ShowWindowTitle();   // the title names the device, which may have changed or fallen back
 			}
 			Timer?.Update();
 			SoundManager.PlayTimer?.Update();
@@ -704,7 +707,7 @@ internal class OpenTaiko : Game {
 
 			if (rCurrentStage != null) {
 				// set up camera before drawing main UI
-				if (!ConfigIni.bTokkunMode && rCurrentStage?.eStageID != CStage.EStage.CRASH) {
+				if (!ConfigIni.bTokkunMode && rCurrentStage?.eStageID is not (CStage.EStage.CRASH or CStage.EStage.LibraryCheck)) {
 					float screen_ratiox = OpenTaiko.Skin != null ? OpenTaiko.Skin.Resolution[0] / 1280.0f : 1.0f;
 					float screen_ratioy = OpenTaiko.Skin != null ? OpenTaiko.Skin.Resolution[1] / 720.0f : 1.0f;
 
@@ -830,9 +833,23 @@ internal class OpenTaiko : Game {
 					case CStage.EStage.CRASH:
 						break;
 
+					case CStage.EStage.LibraryCheck:
+						if (this.nDrawLoopReturnValue == CStageLibraryCheck.Quit) {
+							base.Exit();
+							return;
+						}
+						if (this.nDrawLoopReturnValue == CStageLibraryCheck.Start) {
+							UnmountActivity(rCurrentStage);
+							tEnterStartupStage();
+						}
+						break;
+
 					case CStage.EStage.StartUp:
 						if (this.nDrawLoopReturnValue != 0) {
-							UnmountAndChangeLuaStageOrError("_boot", "Boot", CSystemError.Errno.ENO_BOOTNOTFOUND);
+							if (StartStage.Length > 0 && LuaStageWrapper.GetLuaStage(StartStage, preferGlobal: true) != null)
+								UnmountAndChangeLuaStageOrError(StartStage, fromGlobal: true);
+							else
+								UnmountAndChangeLuaStageOrError("_boot", "Boot", CSystemError.Errno.ENO_BOOTNOTFOUND);
 							this.tExecuteGarbageCollection();
 						}
 						break;
@@ -1147,6 +1164,7 @@ internal class OpenTaiko : Game {
 				if (rCurrentStage != null
 					&& rCurrentStage.eStageID != CStage.EStage.StartUp
 					&& rCurrentStage.eStageID != CStage.EStage.CRASH
+					&& rCurrentStage.eStageID != CStage.EStage.LibraryCheck
 					&& OpenTaiko.Tx.Overlay != null
 					&& !(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())) {
 					OpenTaiko.Tx.Overlay.t2DDraw(0, 0);
@@ -1631,7 +1649,7 @@ internal class OpenTaiko : Game {
 			// iOS: the desktop branch below also creates these; without SongGainController the first note NREs (CTja.tチップの再生).
 			SongGainController = new SongGainController();
 			ConfigIniToSongGainControllerBinder.Bind(ConfigIni, SongGainController);
-			SoundGroupLevelController = new SoundGroupLevelController(CSound.SoundInstances);
+			SoundGroupLevelController = new SoundGroupLevelController(CSound.SoundInstances, CSound.GetAllSoundsSnapshot);
 			ConfigIniToSoundGroupLevelControllerBinder.Bind(ConfigIni, SoundGroupLevelController);
 		} else {
 			Trace.TraceInformation("Initializing sound device...");
@@ -1680,7 +1698,7 @@ internal class OpenTaiko : Game {
 					SongGainController = new SongGainController();
 					ConfigIniToSongGainControllerBinder.Bind(ConfigIni, SongGainController);
 
-					SoundGroupLevelController = new SoundGroupLevelController(CSound.SoundInstances);
+					SoundGroupLevelController = new SoundGroupLevelController(CSound.SoundInstances, CSound.GetAllSoundsSnapshot);
 					ConfigIniToSoundGroupLevelControllerBinder.Bind(ConfigIni, SoundGroupLevelController);
 				} finally {
 					Trace.Unindent();
@@ -1794,6 +1812,23 @@ internal class OpenTaiko : Game {
 
 		#region [ Move to Startup Stage ]
 		//---------------------
+		// before any Lua runs: a stage may read lmdb or open a video right away
+		var libraryFailures = NativeLibraryCheck.Run();
+		bool canAsk = !(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid()) && !StartHidden && !VideoExporter.Active;
+		if (libraryFailures.Count > 0 && canAsk) {
+			stageLibraryCheck = new CStageLibraryCheck(libraryFailures);
+			this.listTopLevelActivities.Add(stageLibraryCheck);
+			ChangeStage(stageLibraryCheck, "Library check");
+			return;
+		}
+		tEnterStartupStage();
+		//---------------------
+		#endregion
+	}
+
+	private CStageLibraryCheck? stageLibraryCheck;
+
+	private void tEnterStartupStage() {
 		// The skin's Lua modules are NOT loaded here anymore. The boot stage loads them incrementally in its
 		// own Draw loop (so the loading bar animates via the normal render loop, no manual presenting), and
 		// once done it runs NamePlate/Modal RefreshSkin + starts the song-list enum. This keeps OnLoad fast
@@ -1802,8 +1837,6 @@ internal class OpenTaiko : Game {
 		ChangeStage(stageStartup, "Startup");
 		Trace.TraceInformation("----------------------");
 		Trace.TraceInformation("■ Startup");
-		//---------------------
-		#endregion
 	}
 
 	public void ShowWindowTitle() {
@@ -2039,9 +2072,13 @@ internal class OpenTaiko : Game {
 				CStagePlayScreenCommon.RestoreSharedDynamicBeat(ConfigIni);
 				AIBattleModMirror.Restore(ConfigIni);
 				CSongReplay.tRestoreVirtualMods();
-				// the exporter mutates the config (hidden window, auto, player count) — never persist that
-				if (!VideoExporter.Active) ConfigIni.tExport(str);
-				Trace.TraceInformation("Saved succesfully. ({0})", str);
+				// exporter config changes and --stage runs are never saved
+				if (VideoExporter.Active || StartStage.Length > 0) {
+					Trace.TraceInformation("Not saved in this mode. ({0})", str);
+				} else {
+					ConfigIni.tExport(str);
+					Trace.TraceInformation("Saved succesfully. ({0})", str);
+				}
 			} catch (Exception e) {
 				Trace.TraceError(e.ToString());
 				Trace.TraceError("Config.ini failed to create. ({0})", str);

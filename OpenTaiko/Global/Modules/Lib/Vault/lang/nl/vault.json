@@ -4,7 +4,7 @@
     "key_3": "Kluissleutel (OpTk)",
     "chest_1": "Houten kist",
     "chest_2": "Gouden kist",
-    "chest_3": "Platina kist",
+    "chest_3": "OpenTaikium-kist",
     "new_furniture": "Nieuw meubelstuk!",
     "furniture_wooden_chest": "Houten kist",
     "furniture_barrel": "Ton",
@@ -19,5 +19,9 @@
     "furniture_caspian_mug": "De mok van Mr.Caspian",
     "furniture_chalice": "Kelk",
     "furniture_crystal": "Kristal",
-    "furniture_fishtank": "Aquarium"
+    "furniture_fishtank": "Aquarium",
+    "furniture_gris_teddy": "Gehaakte teddybeer",
+    "furniture_gris_crane": "Monochrome papieren kraanvogel",
+    "furniture_gris_cat": "Mal kattenbeeldje",
+    "furniture_gris_flowers": "Vaas met bloemen"
 }
