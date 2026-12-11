@@ -368,6 +368,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "Drums key assign: Assign any key for jumping to the first measure.",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "Jump to Last Measure",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "Drums key assign: Assign any key for jumping to the last measure.",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "Return to Practice Point",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "Drums key assign: Assign any key for returning to the practice point (loop start, or where play last started).",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "Set Loop Start (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "Drums key assign: Assign any key for setting the loop start at the current measure. Press again on the same measure to clear it.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "Set Loop End (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "Drums key assign: Assign any key for setting the loop end at the current measure. Press again on the same measure to clear it.",
 
 		// Song Select
 		// {0}: Folder path

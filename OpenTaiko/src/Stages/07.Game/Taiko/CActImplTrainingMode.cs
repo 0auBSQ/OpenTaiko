@@ -12,6 +12,11 @@ class CActImplTrainingMode : CActivity {
 		this.nCurrentMeasure = 0;
 		this.bTrainingPAUSE = false;
 		this.nLastPlayPositionms = 0;
+		this.nPracticePointMeasure = 1;
+		this.nLoopStartMeasure = 0;
+		this.nLoopEndMeasure = 0;
+		this.bLoopRangeReached = false;
+		this.msRepeatMoveForward = this.msRepeatMoveBack = this.msRepeatSkipForward = this.msRepeatSkipBack = 0;
 
 		base.Activate();
 
@@ -92,6 +97,7 @@ class CActImplTrainingMode : CActivity {
 			}
 
 			OpenTaiko.actTextConsole.Print(0, 0, CTextConsole.EFontType.White, "TRAINING MODE (BETA)");
+			OpenTaiko.actTextConsole.Print(0, 16, CTextConsole.EFontType.White, this.tGetPracticeStatusText());
 
 			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingPause.IsPressedExcludePlayer(this.bTrainingPAUSE ? null : 0)) {
 				if (this.bTrainingPAUSE) {
@@ -102,7 +108,7 @@ class CActImplTrainingMode : CActivity {
 					OpenTaiko.Skin.soundTrainingStopSound.tPlay();
 				}
 			}
-			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingSkipForwardMeasure.IsPressed()) {
+			if (this.tIsPressedOrRepeating(OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingSkipForwardMeasure, ref this.msRepeatSkipForward)) {
 				if (this.bTrainingPAUSE) {
 					this.nCurrentMeasure += OpenTaiko.ConfigIni.TokkunSkipMeasures;
 					if (this.nCurrentMeasure > this.nMeasureCount)
@@ -112,7 +118,7 @@ class CActImplTrainingMode : CActivity {
 					OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
 				}
 			}
-			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingSkipBackMeasure.IsPressed()) {
+			if (this.tIsPressedOrRepeating(OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingSkipBackMeasure, ref this.msRepeatSkipBack)) {
 				if (this.bTrainingPAUSE) {
 					this.nCurrentMeasure -= OpenTaiko.ConfigIni.TokkunSkipMeasures;
 					if (this.nCurrentMeasure <= 0)
@@ -122,7 +128,9 @@ class CActImplTrainingMode : CActivity {
 					OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
 				}
 			}
-			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingMoveForwardMeasure.IsPressed()) {
+			// only real presses count towards mashing to a bookmark, not auto-repeats of a held key
+			bool bMoveForwardPressed = OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingMoveForwardMeasure.IsPressed();
+			if (this.tIsPressedOrRepeating(OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingMoveForwardMeasure, ref this.msRepeatMoveForward)) {
 				if (this.bTrainingPAUSE) {
 					if (this.nCurrentMeasure < this.nMeasureCount) {
 						this.nCurrentMeasure++;
@@ -130,7 +138,7 @@ class CActImplTrainingMode : CActivity {
 						this.tMatchWithTheChartDisplayPosition(true);
 						OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
 					}
-					if (tIsArrayValueBelowInterval(ref this.RBlue, SoundManager.PlayTimer.SystemTimeMs, OpenTaiko.ConfigIni.TokkunMashInterval)) {
+					if (bMoveForwardPressed && tIsArrayValueBelowInterval(ref this.RBlue, SoundManager.PlayTimer.SystemTimeMs, OpenTaiko.ConfigIni.TokkunMashInterval)) {
 						for (int index = 0; index < this.JumpPointList!.Count; index++) {
 							if (this.JumpPointList[index].Time >= tja.GameTimeToTjaTime(SoundManager.PlayTimer.NowTimeMs)) {
 								this.nCurrentMeasure = this.JumpPointList[index].Measure;
@@ -143,7 +151,8 @@ class CActImplTrainingMode : CActivity {
 
 				}
 			}
-			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingMoveBackMeasure.IsPressed()) {
+			bool bMoveBackPressed = OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingMoveBackMeasure.IsPressed();
+			if (this.tIsPressedOrRepeating(OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingMoveBackMeasure, ref this.msRepeatMoveBack)) {
 				if (this.bTrainingPAUSE) {
 					if (this.nCurrentMeasure > 1) {
 						this.nCurrentMeasure--;
@@ -152,7 +161,7 @@ class CActImplTrainingMode : CActivity {
 						this.tMatchWithTheChartDisplayPosition(true);
 						OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
 					}
-					if (tIsArrayValueBelowInterval(ref this.LBlue, SoundManager.PlayTimer.SystemTimeMs, OpenTaiko.ConfigIni.TokkunMashInterval)) {
+					if (bMoveBackPressed && tIsArrayValueBelowInterval(ref this.LBlue, SoundManager.PlayTimer.SystemTimeMs, OpenTaiko.ConfigIni.TokkunMashInterval)) {
 						for (int index = this.JumpPointList!.Count - 1; index >= 0; index--) {
 							if (this.JumpPointList[index].Time <= tja.GameTimeToTjaTime(SoundManager.PlayTimer.NowTimeMs)) {
 								this.nCurrentMeasure = this.JumpPointList[index].Measure;
@@ -202,6 +211,12 @@ class CActImplTrainingMode : CActivity {
 			}
 			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingBookmark.IsPressedExcludePlayer(this.bTrainingPAUSE ? null : 0))
 				this.tToggleBookmarkAtTheCurrentPosition();
+			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingReturnToPracticePoint.IsPressedExcludePlayer(this.bTrainingPAUSE ? null : 0))
+				this.tReturnToPracticePoint();
+			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingSetLoopStart.IsPressedExcludePlayer(this.bTrainingPAUSE ? null : 0))
+				this.tSetLoopMarker(isStart: true);
+			if (OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingSetLoopEnd.IsPressedExcludePlayer(this.bTrainingPAUSE ? null : 0))
+				this.tSetLoopMarker(isStart: false);
 
 			if (this.bCurrentlyScrolling) {
 				int msTargetTime = (int)Easing.EaseOut(this.ctScrollCounter!, (int)this.nScrollPrevms, (int)this.nScrollAfterms, Easing.CalcType.Circular);
@@ -223,6 +238,17 @@ class CActImplTrainingMode : CActivity {
 				if (tja.GameTimeToTjaTime(SoundManager.PlayTimer.NowTimeMs) > this.nLastPlayPositionms) {
 					this.nLastPlayPositionms = (long)(tja.GameTimeToTjaTime(SoundManager.PlayTimer.NowTimeMs));
 				}
+
+				// A-B loop: A and B are positions (measure starts, as drawn on the progress bar). Once play has
+				// entered [A, B), reaching B jumps back to A. Play started at or after B is left alone, so other
+				// parts can still be practiced.
+				if (this.bLoopActive) {
+					if (this.nCurrentMeasure >= this.nLoopStartMeasure && this.nCurrentMeasure < this.nLoopEndMeasure) {
+						this.bLoopRangeReached = true;
+					} else if (this.nCurrentMeasure >= this.nLoopEndMeasure && this.bLoopRangeReached) {
+						this.tRestartPlayAt(this.nLoopStartMeasure);
+					}
+				}
 			}
 
 		}
@@ -241,6 +267,10 @@ class CActImplTrainingMode : CActivity {
 				int x = (int)((double)width * ((double)xpos.Time / (double)length));
 				OpenTaiko.Tx.Tokkun_JumpPoint.t2DDraw(x + OpenTaiko.Skin.Game_Training_ProgressBar_XY[0] - (OpenTaiko.Tx.Tokkun_JumpPoint.szTextureSize.Width / 2), OpenTaiko.Skin.Game_Training_JumpPoint_Y);
 			}
+
+			// loop markers: A in green, B in red
+			this.tDrawLoopMarker(this.nLoopStartMeasure, new Color4(0.4f, 1f, 0.4f, 1f));
+			this.tDrawLoopMarker(this.nLoopEndMeasure, new Color4(1f, 0.4f, 0.4f, 1f));
 		}
 
 		return base.Draw();
@@ -344,7 +374,9 @@ class CActImplTrainingMode : CActivity {
 		this.tMatchWithTheChartDisplayPosition(false);
 	}
 
-	public void tResumePlay() {
+	/// <param name="hideNotesBeforeStartMeasure">Also clear the notes of the lead-in before the start measure,
+	/// so that only notes from that measure on can be played (used when looping).</param>
+	public void tResumePlay(bool hideNotesBeforeStartMeasure = false) {
 		CTja dTX = OpenTaiko.TJA!;
 
 		this.bCurrentlyScrolling = false;
@@ -354,12 +386,17 @@ class CActImplTrainingMode : CActivity {
 
 		finalStartBar = this.nCurrentMeasure;
 		if (finalStartBar < 0) finalStartBar = 0;
+		this.nPracticePointMeasure = Math.Max(1, finalStartBar);
+		this.bLoopRangeReached = false;
 
 		var (nPlayStartChip, msStartGameTime) = OpenTaiko.stageGameScreen.tPlayPositionChange(finalStartBar);
 
 		OpenTaiko.stageGameScreen.tValueInitialize(true, true);
 
-		for (int i = 0; i < nPlayStartChip; i++) {
+		int nHideUpToChip = nPlayStartChip;
+		if (hideNotesBeforeStartMeasure && finalStartBar > 0)
+			nHideUpToChip = Math.Max(nHideUpToChip, dTX.GetListChipIndexOfMeasure(finalStartBar));
+		for (int i = 0; i < nHideUpToChip; i++) {
 			//2020.07.08 ノーツだけ消す。
 			CChip chip = dTX.listChip[i];
 			if (!NotesManager.IsHittableNote(chip)) {
@@ -415,6 +452,91 @@ class CActImplTrainingMode : CActivity {
 		}
 	}
 
+	/// <summary>Return to the practice point: loop start A if set, otherwise where play was last started.
+	/// While playing, play restarts there at once; while paused, the position moves there.</summary>
+	public void tReturnToPracticePoint() {
+		int target = Math.Clamp(this.nLoopStartMeasure > 0 ? this.nLoopStartMeasure : this.nPracticePointMeasure, 1, Math.Max(1, this.nMeasureCount));
+		if (this.bTrainingPAUSE) {
+			if (this.nCurrentMeasure != target) {
+				this.nCurrentMeasure = target;
+				this.tMatchWithTheChartDisplayPosition(true);
+				OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
+			}
+		} else {
+			this.tRestartPlayAt(target);
+			OpenTaiko.Skin.soundTrainingSkipSound.tPlay();
+		}
+	}
+
+	/// <summary>Set loop start (A) or end (B); on the position it is already at, clear it.
+	/// Paused: at the cursor (start of the current measure). Playing: A at the start of the measure being played,
+	/// B at its end, so B can be pressed during the last measure to include.</summary>
+	public void tSetLoopMarker(bool isStart) {
+		if (this.bCurrentlyScrolling) return;
+		int measureCount = Math.Max(1, this.nMeasureCount);
+		int measure = Math.Clamp(this.nCurrentMeasure, 1, measureCount);
+		if (!isStart && !this.bTrainingPAUSE)
+			measure = Math.Min(measure + 1, measureCount + 1); // measureCount + 1: the chart end
+		ref int marker = ref (isStart ? ref this.nLoopStartMeasure : ref this.nLoopEndMeasure);
+		marker = (marker == measure) ? 0 : measure;
+		if (this.nLoopStartMeasure > 0 && this.nLoopEndMeasure > 0 && this.nLoopStartMeasure > this.nLoopEndMeasure)
+			(this.nLoopStartMeasure, this.nLoopEndMeasure) = (this.nLoopEndMeasure, this.nLoopStartMeasure);
+		// play already inside the new range counts as having reached it
+		this.bLoopRangeReached = !this.bTrainingPAUSE && this.bLoopActive
+			&& this.nCurrentMeasure >= this.nLoopStartMeasure && this.nCurrentMeasure < this.nLoopEndMeasure;
+		OpenTaiko.Skin.soundTrainingToggleBookmarkSFX.tPlay();
+	}
+
+	/// <summary>At chart end: loop back to A instead of pausing when play reached the loop range.</summary>
+	public bool tLoopOnChartEnd() {
+		if (!this.bLoopActive || this.bTrainingPAUSE || !this.bLoopRangeReached) return false;
+		this.tRestartPlayAt(this.nLoopStartMeasure);
+		return true;
+	}
+
+	private void tRestartPlayAt(int measure) {
+		this.nCurrentMeasure = measure;
+		this.tPausePlay(); // resets chips and moves the display to nCurrentMeasure
+		this.tResumePlay(hideNotesBeforeStartMeasure: true);
+	}
+
+	private string tGetPracticeStatusText() {
+		int point = this.nLoopStartMeasure > 0 ? this.nLoopStartMeasure : this.nPracticePointMeasure;
+		string a = this.nLoopStartMeasure > 0 ? this.nLoopStartMeasure.ToString() : "-";
+		string b = this.nLoopEndMeasure > 0 ? this.nLoopEndMeasure.ToString() : "-";
+		return $"PRACTICE POINT {point}  LOOP {a}-{b}";
+	}
+
+	private void tDrawLoopMarker(int measure, Color4 color) {
+		CTexture? tex = OpenTaiko.Tx.Tokkun_JumpPoint;
+		if (measure <= 0 || tex == null) return;
+		CTja tja = OpenTaiko.TJA!;
+		var width = OpenTaiko.Tx.Tokkun_ProgressBar?.szTextureSize.Width ?? 0;
+		double time = (measure > this.nMeasureCount) ? length // chart end
+			: tja.listChip[tja.GetListChipIndexOfMeasure(measure)].nSoundTimems;
+		int x = (int)(width * (time / length));
+		tex.color4 = color;
+		tex.t2DDraw(x + OpenTaiko.Skin.Game_Training_ProgressBar_XY[0] - (tex.szTextureSize.Width / 2), OpenTaiko.Skin.Game_Training_JumpPoint_Y);
+		tex.color4 = new Color4(1f, 1f, 1f, 1f);
+	}
+
+	/// <summary>True on a press, then repeatedly while the key stays held (after an initial delay).</summary>
+	private bool tIsPressedOrRepeating(CConfigIni.CKeyAssign.STKEYASSIGN[] keys, ref long msNextRepeat) {
+		long now = SoundManager.PlayTimer.SystemTimeMs;
+		if (keys.IsPressed()) {
+			msNextRepeat = now + KeyRepeatDelayMs;
+			return true;
+		}
+		if (msNextRepeat == 0) return false;
+		if (!keys.IsPressing()) {
+			msNextRepeat = 0;
+			return false;
+		}
+		if (now < msNextRepeat) return false;
+		msNextRepeat = now + KeyRepeatIntervalMs;
+		return true;
+	}
+
 	private bool tIsArrayValueBelowInterval(ref long[] array, long num, int interval) {
 		long[] arraytmp = array;
 		for (int index = 0; index < (array.Length - 1); index++) {
@@ -431,6 +553,16 @@ class CActImplTrainingMode : CActivity {
 	private long nScrollPrevms;
 	private long nScrollAfterms;
 	private long nLastPlayPositionms;
+
+	private const int KeyRepeatDelayMs = 400;
+	private const int KeyRepeatIntervalMs = 70;
+	private long msRepeatMoveForward, msRepeatMoveBack, msRepeatSkipForward, msRepeatSkipBack;
+
+	private int nPracticePointMeasure = 1; // measure play was last started from
+	private int nLoopStartMeasure; // 0: not set
+	private int nLoopEndMeasure; // 0: not set
+	private bool bLoopRangeReached; // play has been inside the loop range since it was last started
+	private bool bLoopActive => this.nLoopStartMeasure > 0 && this.nLoopEndMeasure > this.nLoopStartMeasure;
 
 	public bool bTrainingPAUSE { get; private set; }
 	private bool bCurrentlyScrolling;

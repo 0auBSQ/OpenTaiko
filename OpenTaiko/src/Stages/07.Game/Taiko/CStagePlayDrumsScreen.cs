@@ -698,10 +698,12 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 				if (bIsFinishedPlaying || this.IsTrainingAudioDone()) {
 					if (OpenTaiko.ConfigIni.bTokkunMode) {
 						isChartEnded[0] = isFinishedPlaying[0] = false;
-						actTokkun.tPausePlay();
-						OpenTaiko.Skin.soundTrainingStopSound.tPlay();
+						if (!actTokkun.tLoopOnChartEnd()) {
+							actTokkun.tPausePlay();
+							OpenTaiko.Skin.soundTrainingStopSound.tPlay();
 
-						actTokkun.tMatchWithTheChartDisplayPosition(true);
+							actTokkun.tMatchWithTheChartDisplayPosition(true);
+						}
 						base.ePhaseID = CStage.EPhase.Common_NORMAL;
 					} else if (LuaNetworking.Active?.PlaySyncActive == true) {
 						// Online VS: wait for every still-active player to finish, THEN play all clear anims with the

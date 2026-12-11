@@ -181,6 +181,9 @@ public enum EKeyConfigPad       // #24609 キーコンフィグで使うenum。c
 	TrainingSkipBackMeasure,
 	TrainingJumpToFirstMeasure,
 	TrainingJumpToLastMeasure,
+	TrainingReturnToPracticePoint,
+	TrainingSetLoopStart,
+	TrainingSetLoopEnd,
 	#endregion
 	Max,
 	Unknown = EPad.Unknown
