@@ -578,6 +578,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 	public bool ASyncTextureLoad; // 事前画像描画モード
 	public bool PreAssetsLoading; // 事前画像描画モード
 	public bool SimpleMode; // 事前画像描画モード
+	public bool LaneEffects; // GOGO TIME lane background and lane flashes on drum hits
 	public int MusicPreTimeMs; // 音源再生前の待機時間ms
 	public const int MusicPreTimeMsOffset = 1500; // Added to the MusicPreTimeMs config for the final interpreted value
 
@@ -1052,6 +1053,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 		ASyncTextureLoad = true;
 		PreAssetsLoading = true;
 		SimpleMode = false;
+		LaneEffects = true;
 		MusicPreTimeMs = 2500; // 2.5 seconds
 		SendDiscordPlayingInformation = true;
 		bEnableGameEventBroadcasting = false;
@@ -1173,6 +1175,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; シンプルモードを使うかどうか。(0: OFF, 1: ON)");
 		sw.WriteLine("; Use simplemode");
 		sw.WriteLine("{0}={1}", nameof(SimpleMode), SimpleMode ? 1 : 0);
+		sw.WriteLine();
+		sw.WriteLine("; Lane effects: GOGO TIME lane background and lane flashes on drum hits. (0: OFF = steady lane, 1: ON)");
+		sw.WriteLine("{0}={1}", nameof(LaneEffects), LaneEffects ? 1 : 0);
 		sw.WriteLine();
 
 		#endregion
@@ -2124,6 +2129,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case nameof(this.SimpleMode):
 				this.SimpleMode = CConversion.bONorOFF(value[0]);
+				break;
+			case nameof(this.LaneEffects):
+				this.LaneEffects = CConversion.bONorOFF(value[0]);
 				break;
 			case "GraphicsDeviceType":
 				this.nGraphicsDeviceType = CConversion.ParseIntInRange(value, 0, 4, this.nGraphicsDeviceType);

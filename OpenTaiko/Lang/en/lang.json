@@ -117,6 +117,8 @@
 		"SETTINGS_SYSTEM_DISPLAYPUCHI_DESC": "Show PuchiChara Images.",
 		"SETTINGS_SYSTEM_SIMPLEMODE": "SimpleMode",
 		"SETTINGS_SYSTEM_SIMPLEMODE_DESC": "Simplifies drawing by hiding most visual flare and effects during gameplay.",
+		"SETTINGS_SYSTEM_LANEEFFECTS": "Lane Effects",
+		"SETTINGS_SYSTEM_LANEEFFECTS_DESC": "Color the note lane during GOGO TIME and flash it on drum hits. Turn off for a steady lane; other effects stay.",
 
 		"SETTINGS_SYSTEM_SKIN": "Theme",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Choose the visual theme (skin) used by the game.",
