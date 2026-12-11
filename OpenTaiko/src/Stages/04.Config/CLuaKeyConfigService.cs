@@ -43,9 +43,10 @@ public sealed class CLuaKeyConfigService {
 		string grpSystem = CConfigOptionBuilder.L("SETTINGS_KEYGROUP_SYSTEM", "System");
 		string grpMenu = CConfigOptionBuilder.L("SETTINGS_KEYGROUP_MENU", "Menu");
 		string grpTraining = CConfigOptionBuilder.L("SETTINGS_KEYGROUP_TRAINING", "Training");
-		void Add(string part, EKeyConfigPad pad, string key, string grp)
+		void Add(string part, EKeyConfigPad pad, string key, string grp, string? name = null, string? desc = null)
 			=> list.Add(new CLuaKeyAction { Part = part, Pad = (int)pad, Group = grp,
-				Name = L.GetString(key), Desc = L.GetString(key + "_DESC") });
+				Name = (name != null) ? CConfigOptionBuilder.L(key, name) : L.GetString(key),
+				Desc = (desc != null) ? CConfigOptionBuilder.L(key + "_DESC", desc) : L.GetString(key + "_DESC") });
 
 		switch ((group ?? "").ToLowerInvariant()) {
 			case "system":
@@ -94,6 +95,12 @@ public sealed class CLuaKeyConfigService {
 				Add("Taiko", EKeyConfigPad.TrainingSkipBackMeasure, "SETTINGS_KEYASSIGN_TRAINING_SKIPBACKWARD", grpTraining);
 				Add("Taiko", EKeyConfigPad.TrainingJumpToFirstMeasure, "SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST", grpTraining);
 				Add("Taiko", EKeyConfigPad.TrainingJumpToLastMeasure, "SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST", grpTraining);
+				Add("Taiko", EKeyConfigPad.TrainingReturnToPracticePoint, "SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT", grpTraining,
+					"Return to Practice Point", "Drums key assign: Assign any key for returning to the practice point (loop start, or where play last started).");
+				Add("Taiko", EKeyConfigPad.TrainingSetLoopStart, "SETTINGS_KEYASSIGN_TRAINING_LOOPSTART", grpTraining,
+					"Set Loop Start (A)", "Drums key assign: Assign any key for setting the loop start at the current measure. Press again on the same measure to clear it.");
+				Add("Taiko", EKeyConfigPad.TrainingSetLoopEnd, "SETTINGS_KEYASSIGN_TRAINING_LOOPEND", grpTraining,
+					"Set Loop End (B)", "Drums key assign: Assign any key for setting the loop end at the current measure. Press again on the same measure to clear it.");
 				break;
 		}
 		return list;

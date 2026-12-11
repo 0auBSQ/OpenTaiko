@@ -368,6 +368,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "Trommel-Tastenzuweisung: Weise eine beliebige Taste zum Springen zum ersten Takt zu.",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "Zum letzten Takt springen",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "Trommel-Tastenzuweisung: Weise eine beliebige Taste zum Springen zum letzten Takt zu.",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "Zum Übungspunkt zurück",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "Trommel-Tastenzuweisung: Weise eine beliebige Taste zum Zurückspringen zum Übungspunkt zu (Schleifenstart oder Stelle, an der zuletzt gestartet wurde).",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "Schleifenstart setzen (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "Trommel-Tastenzuweisung: Weise eine beliebige Taste zum Setzen des Schleifenstarts am aktuellen Takt zu. Erneut auf demselben Takt drücken, um ihn zu entfernen.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "Schleifenende setzen (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "Trommel-Tastenzuweisung: Weise eine beliebige Taste zum Setzen des Schleifenendes am aktuellen Takt zu. Erneut auf demselben Takt drücken, um es zu entfernen.",
 
 		// Song Select
 		// {0}: Folder path
