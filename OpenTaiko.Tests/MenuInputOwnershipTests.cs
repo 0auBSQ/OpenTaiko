@@ -4,10 +4,10 @@ using System.Text.Json;
 using NLua;
 using Xunit;
 
-namespace OpenTaiko.Tests;
+namespace OpenTaikoTests;
 
 public class MenuInputOwnershipTests {
-	private static object ToLua(Lua lua, JsonElement element) {
+	internal static object ToLua(Lua lua, JsonElement element) {
 		if (element.ValueKind is JsonValueKind.Object or JsonValueKind.Array) {
 			var table = (LuaTable)lua.DoString("return {}")[0];
 			if (element.ValueKind == JsonValueKind.Object) {
