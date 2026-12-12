@@ -14,6 +14,13 @@
 
         // The standard dan list: the exam range labels
         "DANSELECT_EXAM_MORE": "o más",
-        "DANSELECT_EXAM_LESS": "menos de"
+        "DANSELECT_EXAM_LESS": "menos de",
+
+        // Locked dans: the unlock plate
+        "DANSELECT_UNLOCK_TITLE": "Cómo desbloquear",
+        "DANSELECT_UNLOCK_NOT_MET": "Aún no cumplido",
+        "DANSELECT_UNLOCK_READY": "¡Pulsa [Confirmar] para desbloquear!",
+        "DANSELECT_UNLOCK_BUY": "[Confirmar] para comprar",
+        "DANSELECT_UNLOCK_BACK": "[Confirmar] Volver a las pruebas"
     }
 }

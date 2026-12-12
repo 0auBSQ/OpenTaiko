@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "Highscore",
         "TOWERSELECT_BEST_FLOOR": "Beste Etage",
         "TOWERSELECT_TO_MODES": "Modusauswahl",
-        "TOWERSELECT_NOT_RECORDED": "Wird nicht gespeichert"
+        "TOWERSELECT_NOT_RECORDED": "Wird nicht gespeichert",
+        "TOWERSELECT_FOLDERS": "Ordner",
+        "TOWERSELECT_TOWER_COUNT": "{0} Türme",
+        "TOWERSELECT_TOWER_COUNT_ONE": "{0} Turm",
+        "TOWERSELECT_COUNT_TOWERS": "Türme",
+        "TOWERSELECT_COUNT_CLEARED": "Geschafft",
+        "TOWERSELECT_COUNT_LOCKED": "Gesperrt",
+        "TOWERSELECT_RANDOM_ALL": "Alle Ordner",
+        "TOWERSELECT_RANDOM_HERE": "Dieser Ordner",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "So schaltest du es frei",
+        "TOWERSELECT_UNLOCK_NOT_MET": "Noch nicht erfüllt",
+        "TOWERSELECT_UNLOCK_READY": "Drücke [Bestätigen] zum Freischalten!",
+        "TOWERSELECT_UNLOCK_BUY": "[Bestätigen] zum Kaufen"
     }
 }

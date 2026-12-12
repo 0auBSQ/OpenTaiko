@@ -503,6 +503,18 @@
 		"UNLOCK_CONDITION_REQUIRE_FC_MORE": "Get at least a Full Combo on",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT": "Get a Perfect on",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT_MORE": "Get a Perfect on",
+		"UNLOCK_CONDITION_DAN_PLAY": "Play {0}.", // dc, dr, tb, tf, tl
+		"UNLOCK_CONDITION_DAN_PASS": "Pass {0}.",
+		"UNLOCK_CONDITION_DAN_PASS_FC": "Pass {0} with a Full Combo.",
+		"UNLOCK_CONDITION_DAN_PASS_PERFECT": "Pass {0} with a Perfect.",
+		"UNLOCK_CONDITION_DAN_GOLD": "Pass {0} with a gold pass.",
+		"UNLOCK_CONDITION_DAN_GOLD_FC": "Pass {0} with a gold pass and a Full Combo.",
+		"UNLOCK_CONDITION_DAN_GOLD_PERFECT": "Pass {0} with a gold pass and a Perfect.",
+		"UNLOCK_CONDITION_DAN_REACHED": "Reach song {1} of {0}.",
+		"UNLOCK_CONDITION_TOWER_PLAY": "Play {0}.",
+		"UNLOCK_CONDITION_TOWER_BADGE": "Get the {1} badge or better on {0}.",
+		"UNLOCK_CONDITION_TOWER_FLOOR": "Reach floor {1} of {0}.",
+		"UNLOCK_CONDITION_TOWER_LIVES": "Clear {0} with {1} lives left or more.",
 
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Pause",

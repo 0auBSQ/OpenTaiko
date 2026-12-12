@@ -28,10 +28,15 @@ El `Unlock.json` de una canción añade sus propios campos (`hidden_index`, `rar
 | `dp` | Charts de una dificultad que alcanzaron un estado de clear | `[difficulty, clear status, chart count]` | sin uso |
 | `lp` | Charts de un nivel de estrellas que alcanzaron un estado de clear | `[level, clear status, chart count]` | sin uso |
 | `sp` | Canciones concretas que alcanzaron un estado de clear | `[difficulty, clear status]` por canción (`-1` = cualquier dificultad) | un id de canción por par |
-| `sg` | Canciones dentro de géneros con nombre que alcanzaron un estado de clear | `[song count, clear status]` por género | un nombre de género por par |
+| `sg` | Canciones dentro de géneros con nombre que alcanzaron un estado de clear | `[song count, clear status]` por género | un nombre de género por par; el texto muestra el título de la carpeta cuyo box.def tiene ese GENRE, o el nombre del género si no hay ninguna |
 | `sc` | Charts de autores con nombre que alcanzaron un estado de clear | `[chart count, clear status]` por autor | un nombre de autor por par |
 | `gt` | Trigger global (una bandera con nombre de sí/no en el archivo de guardado que establecen los scripts) | `[1]` para ON, `[0]` para OFF | `[trigger name]` |
 | `gc` | Contador global (un número con nombre en el archivo de guardado que establecen los scripts) | `[value]`, comparado con `type` | `[counter name]` |
+| `dc` | Dans concretos superados (estado: 0 jugado, 1 superado, 2 superado con Full Combo, 3 superado con Perfecto; un pase asistido solo cuenta como jugado) | `[status, gold]` por dan (`gold` 1 = hace falta un pase de oro) | un id de dan por par |
+| `dr` | Canciones alcanzadas en dans concretos (superarlo las alcanza todas) | `[songs reached]` por dan | un id de dan por valor |
+| `tb` | Insignia conseguida en torres concretas, o una mejor (0 jugada, 1 Assisted Clear, 2 a 5 las insignias del 10 % al 75 %, 6 Clear!, 7 Full Combo!, 8 PERFECT!) | `[badge]` por torre | un id de torre por valor |
+| `tf` | Piso alcanzado en torres concretas | `[floor]` por torre | un id de torre por valor |
+| `tl` | Vidas restantes al completar torres concretas (sin asistencia) | `[lives]` por torre | un id de torre por valor |
 | `ig` | Imposible de obtener: nunca se desbloquea | ninguno | ninguno |
 | `andcomb` | El jugador debe cumplir todas las condiciones hijas (consulta los ejemplos combinados de la guía [Desbloqueables de charts](unlockables.md)) | `[]` | una condición hija por entrada, como cadena JSON |
 | `orcomb` | El jugador debe cumplir al menos una condición hija (consulta los ejemplos combinados de la guía [Desbloqueables de charts](unlockables.md)) | `[]` | una condición hija por entrada, como cadena JSON |

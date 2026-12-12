@@ -505,6 +505,18 @@
 		"UNLOCK_CONDITION_REQUIRE_FC_MORE": "최소 풀콤보 하기",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT": "동더풀 콤보 하기",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT_MORE": "동더풀 콤보 하기",
+		"UNLOCK_CONDITION_DAN_PLAY": "{0} 플레이하기", // dc, dr, tb, tf, tl
+		"UNLOCK_CONDITION_DAN_PASS": "{0} 합격하기",
+		"UNLOCK_CONDITION_DAN_PASS_FC": "{0} 풀콤보로 합격하기",
+		"UNLOCK_CONDITION_DAN_PASS_PERFECT": "{0} 동더풀 콤보로 합격하기",
+		"UNLOCK_CONDITION_DAN_GOLD": "{0} 금합격하기",
+		"UNLOCK_CONDITION_DAN_GOLD_FC": "{0} 풀콤보로 금합격하기",
+		"UNLOCK_CONDITION_DAN_GOLD_PERFECT": "{0} 동더풀 콤보로 금합격하기",
+		"UNLOCK_CONDITION_DAN_REACHED": "{0}의 {1}번째 곡까지 도달하기",
+		"UNLOCK_CONDITION_TOWER_PLAY": "{0} 플레이하기",
+		"UNLOCK_CONDITION_TOWER_BADGE": "{0}에서 {1} 이상의 배지 얻기",
+		"UNLOCK_CONDITION_TOWER_FLOOR": "{0}의 {1}층까지 도달하기",
+		"UNLOCK_CONDITION_TOWER_LIVES": "{0}을(를) 라이프 {1}개 이상 남기고 클리어하기",
 
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "일시정지",

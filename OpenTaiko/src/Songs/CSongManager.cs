@@ -1014,6 +1014,7 @@ Debug.WriteLine( dBPM + ":" + c曲リストノード.strタイトル );
 					CSongDict.tAddSongNode(tcmCached.uniqueId, tcmCached);
 					tcmCached.rParentNode = parent;
 					ApplyParentSettings(tcmCached, parent);
+					ApplyTowerChartGenre(tcmCached, parent, filePath);
 					this.nSearchSongNodeCount++;
 				} else {
 					string ext = Path.GetExtension(filePath).ToLowerInvariant();
@@ -1025,6 +1026,7 @@ Debug.WriteLine( dBPM + ":" + c曲リストノード.strタイトル );
 						tcmNode.strBreadcrumbs = (tcmNode.rParentNode == null)
 							? filePath : tcmNode.rParentNode.strBreadcrumbs + " > " + filePath;
 						ApplyParentSettings(tcmNode, parent);
+						ApplyTowerChartGenre(tcmNode, parent, filePath);
 						CSongDict.tAddSongNode(tcmNode.uniqueId, tcmNode);
 						if (!listSongsDB.ContainsKey(filePath + tcmHashStr))
 							listSongsDB.Add(filePath + tcmHashStr, tcmNode);
@@ -1037,6 +1039,15 @@ Debug.WriteLine( dBPM + ":" + c曲リストノード.strタイトル );
 				Trace.TraceError($"[CSongManager] Failed to process TCM/TCT file '{filePath}': {ex}");
 			}
 		}
+	}
+
+	// a tower chart (.optktct / .tct) takes its folder's genre, as a .tja there would
+	private static void ApplyTowerChartGenre(CSongListNode node, CSongListNode? parent, string filePath) {
+		if (Path.GetExtension(filePath).ToLowerInvariant() is not (".optktct" or ".tct")) return;
+		node.songGenre = parent?.songGenre ?? "";
+		node.songGenrePanel = node.songGenre;
+		foreach (var score in node.score)
+			if (score != null) score.ChartInfo.Genre = node.songGenre;
 	}
 
 	private static void ApplyParentSettings(CSongListNode node, CSongListNode? parent) {

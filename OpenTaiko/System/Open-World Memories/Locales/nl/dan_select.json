@@ -14,6 +14,13 @@
 
         // The standard dan list: the exam range labels
         "DANSELECT_EXAM_MORE": "of meer",
-        "DANSELECT_EXAM_LESS": "minder dan"
+        "DANSELECT_EXAM_LESS": "minder dan",
+
+        // Locked dans: the unlock plate
+        "DANSELECT_UNLOCK_TITLE": "Zo ontgrendel je het",
+        "DANSELECT_UNLOCK_NOT_MET": "Nog niet behaald",
+        "DANSELECT_UNLOCK_READY": "Druk op [Bevestigen] om te ontgrendelen!",
+        "DANSELECT_UNLOCK_BUY": "[Bevestigen] om te kopen",
+        "DANSELECT_UNLOCK_BACK": "[Bevestigen] Terug naar de proeven"
     }
 }

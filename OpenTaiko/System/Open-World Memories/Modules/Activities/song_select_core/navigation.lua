@@ -3,6 +3,7 @@
 
 local Config    = require("Core.Config")
 local SongTitle = require("Songs.Title")
+local FolderFocus = require("Songs.FolderFocus")
 local Layout    = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 local List      = Layout.song_list
@@ -320,12 +321,8 @@ function M.refreshPage(skipMedia)
     end
 
     -- focused child per folder, restored on reopen
-    -- keyed by node (stable cached wrappers; boxes have no UniqueId); any node type, back box included
-    local sel = G.currentPage[0]
-    if sel ~= nil and sel.Parent ~= nil then
-        G.folderReopenMemory = G.folderReopenMemory or {}
-        G.folderReopenMemory[sel.Parent] = sel
-    end
+    G.folderFocus = G.folderFocus or FolderFocus.new()
+    G.folderFocus:remember(G.songList)
 
     if G.ctx["extreme_fade"] then G.ctx["extreme_fade"]:Start() end
 end
@@ -368,18 +365,9 @@ local function startPhase(dur, easing, onFinish)
     c:SetEasing(easing[1], easing[2])   -- listener receives the eased value
 end
 
--- after OpenFolder: back to the child focused at the last close (reference match)
--- no match (removed / re-enumerated): stays on the first child
+-- after OpenFolder: back to the child focused at the last close
 local function restoreFolderFocus(folder)
-    if G.folderReopenMemory == nil then return end
-    local target = G.folderReopenMemory[folder]
-    if target == nil then return end
-    local limit = (folder.ChildrenCount or 0) + 2   -- children + the Return/Random bars in the page
-    for k = 1, limit do
-        local n = G.songList:GetSongNodeAtOffset(k)
-        if n == nil then break end
-        if n == target then G.songList:Move(k); return end
-    end
+    if G.folderFocus ~= nil then G.folderFocus:restore(G.songList, folder) end
 end
 
 -- folder open: parent list out (folder bar kept), then contents in

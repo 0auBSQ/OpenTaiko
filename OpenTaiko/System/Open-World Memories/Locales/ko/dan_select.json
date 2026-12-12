@@ -14,6 +14,13 @@
 
         // The standard dan list: the exam range labels
         "DANSELECT_EXAM_MORE": "이상",
-        "DANSELECT_EXAM_LESS": "미만"
+        "DANSELECT_EXAM_LESS": "미만",
+
+        // Locked dans: the unlock plate
+        "DANSELECT_UNLOCK_TITLE": "해금 방법",
+        "DANSELECT_UNLOCK_NOT_MET": "아직 달성하지 않았습니다",
+        "DANSELECT_UNLOCK_READY": "[결정]을 눌러 해금!",
+        "DANSELECT_UNLOCK_BUY": "[결정]으로 구매",
+        "DANSELECT_UNLOCK_BACK": "[결정]으로 조건으로 돌아가기"
     }
 }

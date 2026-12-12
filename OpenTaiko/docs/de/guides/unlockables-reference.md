@@ -28,10 +28,15 @@ Die `Unlock.json` eines Songs ergänzt eigene Felder (`hidden_index`, `rarity`, 
 | `dp` | Charts eines Schwierigkeitsgrads, die einen Clear-Status erreicht haben | `[difficulty, clear status, chart count]` | unbenutzt |
 | `lp` | Charts eines Sternelevels, die einen Clear-Status erreicht haben | `[level, clear status, chart count]` | unbenutzt |
 | `sp` | Bestimmte Songs, die einen Clear-Status erreicht haben | `[difficulty, clear status]` pro Song (`-1` = beliebiger Schwierigkeitsgrad) | eine Song-ID pro Paar |
-| `sg` | Songs in benannten Genres, die einen Clear-Status erreicht haben | `[song count, clear status]` pro Genre | ein Genrename pro Paar |
+| `sg` | Songs in benannten Genres, die einen Clear-Status erreicht haben | `[song count, clear status]` pro Genre | ein Genrename pro Paar; der Text zeigt den Titel des Ordners, dessen box.def dieses GENRE hat, sonst den Genrenamen |
 | `sc` | Charts benannter Chart-Autoren, die einen Clear-Status erreicht haben | `[chart count, clear status]` pro Chart-Autor | ein Chart-Autorenname pro Paar |
 | `gt` | Globaler Trigger (ein benanntes Ein/Aus-Flag im Spielstand, das Skripte setzen) | `[1]` für EIN, `[0]` für AUS | `[trigger name]` |
 | `gc` | Globaler Zähler (eine benannte Zahl im Spielstand, die Skripte setzen) | `[value]`, verglichen mit `type` | `[counter name]` |
+| `dc` | Bestimmte bestandene Dans (Status: 0 gespielt, 1 bestanden, 2 mit voller Combo bestanden, 3 mit Perfekt bestanden; ein unterstütztes Bestehen zählt nur als gespielt) | `[status, gold]` pro Dan (`gold` 1 = Bestehen in Gold nötig) | eine Dan-ID pro Paar |
+| `dr` | Erreichte Songs in bestimmten Dans (Bestehen erreicht alle) | `[songs reached]` pro Dan | eine Dan-ID pro Wert |
+| `tb` | Erreichtes Abzeichen auf bestimmten Türmen oder ein besseres (0 gespielt, 1 Assisted Clear, 2 bis 5 die Abzeichen 10 % bis 75 %, 6 Clear!, 7 Full Combo!, 8 PERFECT!) | `[badge]` pro Turm | eine Turm-ID pro Wert |
+| `tf` | Erreichte Etage auf bestimmten Türmen | `[floor]` pro Turm | eine Turm-ID pro Wert |
+| `tl` | Verbleibende Leben beim Abschluss bestimmter Türme (nicht unterstützt) | `[lives]` pro Turm | eine Turm-ID pro Wert |
 | `ig` | Unerreichbar: schaltet nie frei | keine | keine |
 | `andcomb` | Der Spieler muss alle Kindbedingungen erfüllen (siehe die kombinierten Beispiele der Anleitung [Chart-Freischaltungen](unlockables.md)) | `[]` | eine Kindbedingung pro Eintrag, als JSON-String |
 | `orcomb` | Der Spieler muss mindestens eine Kindbedingung erfüllen (siehe die kombinierten Beispiele der Anleitung [Chart-Freischaltungen](unlockables.md)) | `[]` | eine Kindbedingung pro Eintrag, als JSON-String |

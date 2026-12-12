@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "Puntuación máxima",
         "TOWERSELECT_BEST_FLOOR": "Mejor piso",
         "TOWERSELECT_TO_MODES": "Selección de modo",
-        "TOWERSELECT_NOT_RECORDED": "No se guarda"
+        "TOWERSELECT_NOT_RECORDED": "No se guarda",
+        "TOWERSELECT_FOLDERS": "Carpetas",
+        "TOWERSELECT_TOWER_COUNT": "{0} torres",
+        "TOWERSELECT_TOWER_COUNT_ONE": "{0} torre",
+        "TOWERSELECT_COUNT_TOWERS": "Torres",
+        "TOWERSELECT_COUNT_CLEARED": "Superadas",
+        "TOWERSELECT_COUNT_LOCKED": "Bloqueadas",
+        "TOWERSELECT_RANDOM_ALL": "Todas las carpetas",
+        "TOWERSELECT_RANDOM_HERE": "Esta carpeta",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "Cómo desbloquear",
+        "TOWERSELECT_UNLOCK_NOT_MET": "Aún no cumplido",
+        "TOWERSELECT_UNLOCK_READY": "¡Pulsa [Confirmar] para desbloquear!",
+        "TOWERSELECT_UNLOCK_BUY": "[Confirmar] para comprar"
     }
 }

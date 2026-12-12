@@ -436,9 +436,14 @@
 			if (node != null && node.nodeType == CSongListNode.ENodeType.SCORE) {
 				// Register a local Unlock.json (if present) before querying the DB,
 				// so that the per-song file integrates transparently with the unlock system.
+				// the chart file's own folder: a .optktct tower's FolderAbsolutePath is its linked song's
 				string? folderPath = null;
 				for (int i = 0; i < node.score.Length; i++) {
-					if (node.score[i] != null) { folderPath = node.score[i]!.FileInfo.FolderAbsolutePath; break; }
+					if (node.score[i] != null) {
+						string? file = node.score[i]!.FileInfo.FileAbsolutePath;
+						folderPath = !string.IsNullOrEmpty(file) ? Path.GetDirectoryName(file) : node.score[i]!.FileInfo.FolderAbsolutePath;
+						break;
+					}
 				}
 				if (folderPath != null)
 					OpenTaiko.Databases.DBSongUnlockables.tTryRegisterLocalUnlock(node.tGetUniqueId(), folderPath);

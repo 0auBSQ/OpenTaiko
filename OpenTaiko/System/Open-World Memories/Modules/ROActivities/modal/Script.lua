@@ -53,6 +53,8 @@ function onStart()
     end
     for _, n in ipairs(ANIM_SOUNDS) do A.sfx[n] = SOUND:CreateSFX(SND .. "Anim/" .. n .. ".ogg") end
     A.tex.preimage = TEXTURE:CreateTexture(TEX .. "preimage.png")
+    A.tex.preimageDan = TEXTURE:CreateTexture(TEX .. "preimage_dan.png")
+    A.tex.preimageTower = TEXTURE:CreateTexture(TEX .. "preimage_tower.png")
     A.fillCv = Fx.makeFill()
 
     -- glyph fonts, all without a style token: CoinBox creates its own the same way and one script

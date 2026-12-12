@@ -116,6 +116,14 @@ local font_exam_range = nil
 
 local scroll_y    = 0.0  -- px offset (4+ songs)
 
+-- locked dans: slate plates, static, the unlock plate
+local Unlock = Layout.unlock
+local Plate = Unlock.plate
+local tx_song_inside = nil  -- Unlock/song_inside.png: DanSong.png's inside, drawn with the noise effect
+local tx_padlock     = {}   -- [0] gold, [1] gray
+local font_unlock_title, font_unlock_status, font_unlock_hint = nil, nil, nil
+local font_unlock_line = {}  -- by size, made on first use
+
 local tx_exam_value     = nil  -- ExamValue.png (individual exam block)
 local font_num_big      = nil  -- exam values
 local font_num_sml      = nil  -- best scores
@@ -218,6 +226,15 @@ function M.load()
     tx_exam       = TEXTURE:CreateTexture(TX .. "DanExam.png")
     tx_exam_long  = TEXTURE:CreateTexture(TX .. "DanExamLong.png")
     tx_exam_value = TEXTURE:CreateTexture(TX .. "ExamValue.png")
+    tx_song_inside = TEXTURE:CreateTexture("Textures/Unlock/song_inside.png")
+    tx_padlock[0]  = TEXTURE:CreateTexture("Textures/Unlock/padlock_0.png")
+    tx_padlock[1]  = TEXTURE:CreateTexture("Textures/Unlock/padlock_1.png")
+    if font_unlock_title == nil then
+        local F = Plate.fonts
+        font_unlock_title  = TEXT:Create(F.title, "regular")
+        font_unlock_status = TEXT:Create(F.status, "regular")
+        font_unlock_hint   = TEXT:Create(F.hint, "regular")
+    end
     if font_title == nil then
         local Fonts = Contents.fonts
         font_title      = TEXT:Create(Fonts.title, "regular")
@@ -254,6 +271,8 @@ function M.unload()
     sd(tx_exam)       ; tx_exam       = nil
     sd(tx_exam_long)  ; tx_exam_long  = nil
     sd(tx_exam_value) ; tx_exam_value = nil
+    sd(tx_song_inside) ; tx_song_inside = nil
+    sd(tx_padlock[0]) ; sd(tx_padlock[1]) ; tx_padlock = {}
     -- fonts and number glyphs kept until M.destroy
 end
 
@@ -269,6 +288,11 @@ function M.destroy()
     sd(font_num_big)    ; font_num_big    = nil
     sd(font_num_sml)    ; font_num_sml    = nil
     num_big = {}        ; num_sml         = {}
+    sd(font_unlock_title)  ; font_unlock_title  = nil
+    sd(font_unlock_status) ; font_unlock_status = nil
+    sd(font_unlock_hint)   ; font_unlock_hint   = nil
+    for _, f in pairs(font_unlock_line) do sd(f) end
+    font_unlock_line = {}
 end
 
 -- ==== Update ====
@@ -294,9 +318,38 @@ end
 
 -- ==== Draw ====
 
+-- a grayed or blurred dan's song bar: slate; grayed keeps the song number, blurred gets static
+local function drawLockedBar(song_idx, bar_rel_x, bar_rel_y, abs_x, abs_y, lock_state)
+    local s, white = Unlock.slate, Config.color({ 255, 255, 255 })
+    tx_dan_song:SetColor(Config.color(s))
+    drawTexClipped(tx_dan_song, bar_rel_x, bar_rel_y, abs_x, abs_y)
+    tx_dan_song:SetColor(white)
+    if lock_state == 2 then
+        if tx_song_inside ~= nil then
+            tx_song_inside:SetUseNoiseEffect(true)
+            tx_song_inside:SetOpacity(Unlock.static_opacity)
+            drawTexClipped(tx_song_inside, bar_rel_x, bar_rel_y, abs_x, abs_y)
+            tx_song_inside:SetOpacity(1)
+            tx_song_inside:SetUseNoiseEffect(false)
+        end
+        return
+    end
+    if tx_nb ~= nil then
+        tx_nb:SetColor(Config.color(Unlock.stamp))
+        drawTexClipped(tx_nb, bar_rel_x + NB_REL_X, bar_rel_y + NB_REL_Y, abs_x, abs_y)
+        tx_nb:SetColor(white)
+    end
+    drawTextCenter(font_nb, ordinal(song_idx), SongBar.nb_text.max_width, Config.color(Unlock.dim_text),
+        Config.color(Contents.clear_color), bar_rel_x + NB_TXT_REL_X, bar_rel_y + NB_TXT_REL_Y, abs_x, abs_y)
+end
+
 -- one DanSong bar at (bar_rel_x, bar_rel_y) from Contents.png
--- hidden: draw "???" for the title and genre
-local function drawBar(song_idx, ds, bar_rel_x, bar_rel_y, abs_x, abs_y, hidden)
+-- hidden: draw "???" for the title and genre; lock_state: a locked dan's hidden_index (nil when unlocked)
+local function drawBar(song_idx, ds, bar_rel_x, bar_rel_y, abs_x, abs_y, hidden, lock_state)
+    if lock_state == 1 or lock_state == 2 then
+        drawLockedBar(song_idx, bar_rel_x, bar_rel_y, abs_x, abs_y, lock_state)
+        return
+    end
     local white     = Config.color(Contents.text_color)
     local black     = Config.color(Contents.number_color)
     local no_outline = Config.color(Contents.clear_color)
@@ -629,12 +682,115 @@ local function drawExams(dan_exams, dan_songs, dan_song_exams, dan_best_play, ab
     end
 end
 
+-- ==== Unlock plate ====
+
+local function lineFont(size)
+    local f = font_unlock_line[size]
+    if f == nil then
+        f = TEXT:Create(size, "regular")
+        font_unlock_line[size] = f
+    end
+    return f
+end
+
+-- n condition lines in a plate h tall: the first line's centre, the pitch, the font size and the status line's centre.
+-- The lines stay centred on line_y and grow up to lines_top, the status follows the last line down to status_bottom;
+-- past that the font shrinks
+local function lineLayout(n, h)
+    local status_max = h - Plate.status_bottom
+    local size = Plate.fonts.line
+    while true do
+        local pitch = math.floor(size * Plate.line_pitch + 0.5)
+        local first = math.max(Plate.lines_top + pitch / 2, Plate.line_y - (n - 1) * pitch / 2)
+        local status_y = first + (n - 1) * pitch + Plate.status_gap
+        if status_y <= status_max or size <= Plate.fonts.line_min then
+            return first, pitch, size, math.min(status_y, status_max)
+        end
+        size = size - 2
+    end
+end
+
+-- left edge x, middle y
+local function drawLeft(font, txt, x, y, max_w, col)
+    if font == nil or txt == nil or txt == "" then return end
+    local t = font:GetText(txt, false, max_w, col, Config.color(Contents.clear_color))
+    if t ~= nil then t:Draw(x, y - math.floor(t.Height / 2)) end
+end
+
+-- the long exam bar stretched to h, its rounded rows kept
+local function drawStretched(tex, x, y, h, corner)
+    local w, th = tex.Width, tex.Height
+    if w == 0 or th == 0 then return end
+    local mid = th - 2 * corner
+    tex:DrawRectAtAnchor(x, y, 0, 0, w, corner, "topleft")
+    tex:SetScale(1, (h - 2 * corner) / mid)
+    tex:DrawRectAtAnchor(x, y + corner, 0, corner, w, mid, "topleft")
+    tex:SetScale(1, 1)
+    tex:DrawRectAtAnchor(x, y + h - corner, 0, th - corner, w, corner, "topleft")
+end
+
+-- lock: { state = hidden_index, info = UnlockInfo, hint = bool }; in place of the exams
+local function drawUnlockPlate(abs_x, abs_y, lock)
+    if tx_exam_long == nil or tx_exam_long.Width == 0 then return end
+    local P, C = Plate, Plate.colors
+    local x, y = abs_x + P.x, abs_y + P.y
+    local h = P.plate_bottom - P.y
+    drawStretched(tx_exam_long, x, y, h, P.corner)
+
+    local pad = tx_padlock[lock.state == 0 and 0 or 1]
+    if pad ~= nil and pad.Height > 0 then
+        local s = P.padlock_h / pad.Height
+        pad:SetScale(s, s)
+        pad:DrawAtAnchor(x + P.padlock_x + pad.Width * s / 2, y + h / 2, "center")
+        pad:SetScale(1, 1)
+    end
+
+    local tx, w = x + P.text_x, P.text_right - P.text_x
+    drawLeft(font_unlock_title, tr("DANSELECT_UNLOCK_TITLE", "How to unlock"), tx, y + P.title_y, w, Config.color(C.title))
+    -- the rule: one white pixel of the bar's inside, stretched and tinted
+    tx_exam_long:SetColor(Config.color(C.rule))
+    tx_exam_long:SetScale(w, 2)
+    tx_exam_long:DrawRectAtAnchor(tx, y + P.rule_y, math.floor(tx_exam_long.Width / 2), math.floor(tx_exam_long.Height / 2), 1, 1, "topleft")
+    tx_exam_long:SetScale(1, 1)
+    tx_exam_long:SetColor(Config.color({ 255, 255, 255 }))
+
+    local info = lock.info
+    local lines = info.lines
+    local first, pitch, size, status_y = lineLayout(math.max(1, #lines), h)
+    local f = lineFont(size)
+    for i, line in ipairs(lines) do
+        drawLeft(f, line, tx, y + first + (i - 1) * pitch, w, Config.color(C.line))
+    end
+
+    local status, col
+    if info.coin ~= nil then
+        if info.met then
+            status, col = tr("DANSELECT_UNLOCK_BUY", "[Decide] to buy") .. " (" .. info.coin .. ")", C.ready
+        else
+            status, col = info.blocked or tr("DANSELECT_UNLOCK_NOT_MET", "Not met yet"), C.not_met
+        end
+    elseif info.met then
+        status, col = tr("DANSELECT_UNLOCK_READY", "Press [Decide] to unlock!"), C.ready
+    else
+        status, col = tr("DANSELECT_UNLOCK_NOT_MET", "Not met yet"), C.not_met
+    end
+    drawLeft(font_unlock_status, status, tx, y + status_y, w, Config.color(col))
+
+    if lock.hint and not info.met then
+        local hint = tr("DANSELECT_UNLOCK_BACK", "[Decide] Back to the exams")
+        local t = font_unlock_hint ~= nil and font_unlock_hint:GetText(hint, false, w, Config.color(C.hint), Config.color(Contents.clear_color)) or nil
+        if t ~= nil then t:Draw(x + P.text_right - t.Width, y + h - P.hint_bottom - math.floor(t.Height / 2)) end
+    end
+end
+
 -- abs_x, abs_y: Contents.png top-left on screen (CONTENT_X, CONTENT_Y + slide)
 -- dan_songs: [1..N] LuaSongDanSong; other args as in drawExams
-function M.draw(abs_x, abs_y, dan_songs, dan_exams, dan_song_exams, dan_best_play)
+-- lock: nil for an unlocked dan, else { state = hidden_index (0-2), info = UnlockInfo, plate = shown, hint = bool }
+function M.draw(abs_x, abs_y, dan_songs, dan_exams, dan_song_exams, dan_best_play, lock)
     if dan_songs == nil then return end
     local song_count = #dan_songs
     if song_count == 0 then return end
+    local lock_state = lock ~= nil and lock.state or nil
 
     local hidden = {}
     for i = 1, song_count do
@@ -645,7 +801,7 @@ function M.draw(abs_x, abs_y, dan_songs, dan_exams, dan_song_exams, dan_best_pla
         -- static layout
         for i = 1, song_count do
             local rel_y = BAR_Y_FIRST + (i - 1) * BAR_GAP_Y
-            drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y, hidden[i])
+            drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y, hidden[i], lock_state)
         end
     else
         -- scrolling: rel_y = (virtual_y - scroll_y) % total_h, bars move up
@@ -659,18 +815,22 @@ function M.draw(abs_x, abs_y, dan_songs, dan_exams, dan_song_exams, dan_best_pla
             local rel_y = (virtual_y - scroll_y) % total_h
 
             if rel_y < CLIP_Y2 and rel_y + bar_h > CLIP_Y1 then
-                drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y, hidden[i])
+                drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y, hidden[i], lock_state)
             end
 
             -- wrap-around copy: rel_y near total_h means just above CLIP_Y1
             local rel_y_w = rel_y - total_h
             if rel_y_w < CLIP_Y2 and rel_y_w + bar_h > CLIP_Y1 then
-                drawBar(i, dan_songs[i], BAR_X, rel_y_w, abs_x, abs_y, hidden[i])
+                drawBar(i, dan_songs[i], BAR_X, rel_y_w, abs_x, abs_y, hidden[i], lock_state)
             end
         end
     end
 
-    drawExams(dan_exams, dan_songs, dan_song_exams, dan_best_play, abs_x, abs_y)
+    if lock ~= nil and lock.plate then
+        drawUnlockPlate(abs_x, abs_y, lock)
+    else
+        drawExams(dan_exams, dan_songs, dan_song_exams, dan_best_play, abs_x, abs_y)
+    end
 end
 
 return M

@@ -727,9 +727,16 @@ internal class CStageResult : CStage {
 						this.ScoreRanksSaved[i] = scoreRanks[i];
 					}
 
-					if (i == 0 && OpenTaiko.SongMount.nChoosenSongDifficulty[0] == (int)Difficulty.Dan)
-						_sf.tRegisterDanReached(OpenTaiko.SongMount.rChoosenSong?.uniqueId?.data.id,
-							OpenTaiko.stageGameScreen.actDan.NowShowingNumber + 1);
+					// progress the dan and tower unlock conditions read
+					string? chartUid = OpenTaiko.SongMount.rChoosenSong?.uniqueId?.data.id;
+					if (i == 0 && OpenTaiko.SongMount.nChoosenSongDifficulty[0] == (int)Difficulty.Dan) {
+						_sf.tRegisterDanReached(chartUid, OpenTaiko.stageGameScreen.actDan.NowShowingNumber + 1);
+						var (tier, gold) = SaveFile.tDanClearOf(clearStatuses[0]);
+						if (gold) _sf.tRegisterDanGoldTier(chartUid, tier);
+					} else if (i == 0 && OpenTaiko.SongMount.nChoosenSongDifficulty[0] == (int)Difficulty.Tower
+						&& clearStatuses[0] + 1 >= (int)BestPlayRecords.ETowerClearStatus.CLEAR) {
+						_sf.tRegisterTowerLives(chartUid, OpenTaiko.stageGameScreen.FloorManagement.CurrentNumberOfLives);
+					}
 
 					// Track per-character play count for palette unlock gating.
 					string charFolder = OpenTaiko.Tx.Characters[_sf.data.Character]?.dirName ?? "";

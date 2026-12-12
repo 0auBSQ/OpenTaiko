@@ -28,10 +28,15 @@ Le `Unlock.json` d'une chanson ajoute ses propres champs (`hidden_index`, `rarit
 | `dp` | Partitions d'une difficulté ayant atteint un statut de réussite | `[difficulty, clear status, chart count]` | inutilisé |
 | `lp` | Partitions d'un niveau d'étoiles ayant atteint un statut de réussite | `[level, clear status, chart count]` | inutilisé |
 | `sp` | Chansons précises ayant atteint un statut de réussite | `[difficulty, clear status]` par chanson (`-1` = n'importe quelle difficulté) | un identifiant de chanson par paire |
-| `sg` | Chansons de genres nommés ayant atteint un statut de réussite | `[song count, clear status]` par genre | un nom de genre par paire |
+| `sg` | Chansons de genres nommés ayant atteint un statut de réussite | `[song count, clear status]` par genre | un nom de genre par paire; le texte affiche le titre du dossier dont le box.def a ce GENRE, sinon le nom du genre |
 | `sc` | Partitions de créateurs nommés ayant atteint un statut de réussite | `[chart count, clear status]` par créateur | un nom de créateur par paire |
 | `gt` | Déclencheur global (un drapeau on/off nommé dans le fichier de sauvegarde que les scripts définissent) | `[1]` pour ON, `[0]` pour OFF | `[trigger name]` |
 | `gc` | Compteur global (un nombre nommé dans le fichier de sauvegarde que les scripts définissent) | `[value]`, comparé avec `type` | `[counter name]` |
+| `dc` | Dans précis réussis (statut : 0 joué, 1 réussi, 2 réussi avec un Full Combo, 3 réussi avec un Perfect ; une réussite assistée compte seulement comme jouée) | `[status, gold]` par dan (`gold` 1 = un passage or est requis) | un identifiant de dan par paire |
+| `dr` | Chansons atteintes dans des dans précis (une réussite les atteint toutes) | `[songs reached]` par dan | un identifiant de dan par valeur |
+| `tb` | Badge obtenu sur des tours précises, ou mieux (0 jouée, 1 Assisted Clear, 2 à 5 les badges 10 % à 75 %, 6 Clear!, 7 Full Combo!, 8 PERFECT!) | `[badge]` par tour | un identifiant de tour par valeur |
+| `tf` | Étage atteint sur des tours précises | `[floor]` par tour | un identifiant de tour par valeur |
+| `tl` | Vies restantes à la fin d'une tour réussie (non assistée) | `[lives]` par tour | un identifiant de tour par valeur |
 | `ig` | Impossible à obtenir : ne se débloque jamais | aucune | aucune |
 | `andcomb` | Le joueur doit remplir toutes les conditions enfants (voir les exemples combinés du guide [Déblocage de partitions](unlockables.md)) | `[]` | une condition enfant par entrée, sous forme de chaîne JSON |
 | `orcomb` | Le joueur doit remplir au moins une condition enfant (voir les exemples combinés du guide [Déblocage de partitions](unlockables.md)) | `[]` | une condition enfant par entrée, sous forme de chaîne JSON |

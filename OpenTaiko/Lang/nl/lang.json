@@ -503,6 +503,18 @@
 		"UNLOCK_CONDITION_REQUIRE_FC_MORE": "Behaal tenminste een Volledige Combo op",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT": "Behaal een Perfect op",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT_MORE": "Behaal tenminste een Perfect op",
+		"UNLOCK_CONDITION_DAN_PLAY": "Speel {0}.", // dc, dr, tb, tf, tl
+		"UNLOCK_CONDITION_DAN_PASS": "Haal {0}.",
+		"UNLOCK_CONDITION_DAN_PASS_FC": "Haal {0} met een Volledige Combo.",
+		"UNLOCK_CONDITION_DAN_PASS_PERFECT": "Haal {0} met een Perfect.",
+		"UNLOCK_CONDITION_DAN_GOLD": "Haal {0} met een gouden pass.",
+		"UNLOCK_CONDITION_DAN_GOLD_FC": "Haal {0} met een gouden pass en een Volledige Combo.",
+		"UNLOCK_CONDITION_DAN_GOLD_PERFECT": "Haal {0} met een gouden pass en een Perfect.",
+		"UNLOCK_CONDITION_DAN_REACHED": "Bereik nummer {1} van {0}.",
+		"UNLOCK_CONDITION_TOWER_PLAY": "Speel {0}.",
+		"UNLOCK_CONDITION_TOWER_BADGE": "Behaal de badge {1} of beter op {0}.",
+		"UNLOCK_CONDITION_TOWER_FLOOR": "Bereik verdieping {1} van {0}.",
+		"UNLOCK_CONDITION_TOWER_LIVES": "Voltooi {0} met minstens {1} levens over.",
 
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Pauze",

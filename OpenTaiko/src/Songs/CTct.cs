@@ -77,7 +77,7 @@ internal class CTct {
 		node.ldTitle    = TITLE ?? srcNode.ldTitle;
 		node.ldSubtitle = SUBTITLE ?? srcNode.ldSubtitle;
 		node.strMaker   = srcNode.strMaker;
-		node.songGenre  = srcNode.songGenre;
+		// genre: its folder's, set on enumeration; never the linked song's
 		node.bExplicit  = srcNode.bExplicit;
 		node.Compat     = srcNode.Compat;
 		node.nSide      = Side;
@@ -102,7 +102,7 @@ internal class CTct {
 		var src = srcScore.ChartInfo;
 		var score = new CScore();
 		score.FileInfo.FileAbsolutePath   = FilePath;
-		// the song's folder: its preimage, preview audio and background are relative to it
+		// the song's folder: its preview audio and background are relative to it
 		score.FileInfo.FolderAbsolutePath = srcScore.FileInfo.FolderAbsolutePath;
 		score.FileInfo.FileSize           = FileInfo.Length;
 		score.FileInfo.LastUpdateDateTime = FileInfo.LastWriteTime;
@@ -110,8 +110,6 @@ internal class CTct {
 		score.ChartInfo.strSubtitle  = node.ldSubtitle.GetString("");
 		score.ChartInfo.ArtistName   = src.ArtistName;
 		score.ChartInfo.Comment      = src.Comment;
-		score.ChartInfo.Genre        = src.Genre;
-		score.ChartInfo.Preimage     = src.Preimage;
 		score.ChartInfo.Presound     = src.Presound;
 		score.ChartInfo.Backgound    = src.Backgound;
 		score.ChartInfo.Level        = level;

@@ -104,7 +104,7 @@ function M:start(kind, modalInt, key, info, picture, header)
     self.itemShown = false
     self.panel = self.A.tex.panel
     self.name, self.detail = "", nil
-    self.plateTex, self.preimage, self.picture = nil, nil, nil
+    self.plateTex, self.preimage, self.picture, self.fallback = nil, nil, nil, nil
     self.genreTitle, self.genreColor = nil, nil
     self.frame = 0
 
@@ -128,6 +128,9 @@ function M:start(kind, modalInt, key, info, picture, header)
             local sub = SongTitle.subtitleOf(info)
             if sub ~= nil and sub ~= "" then self.detail = sub end
             self.preimage = info:GetPreimage()
+            -- no jacket: dan (difficulty 6) or tower (5) default
+            if info:GetChart(6) ~= nil then self.fallback = self.A.tex.preimageDan
+            elseif info:GetChart(5) ~= nil then self.fallback = self.A.tex.preimageTower end
             self.genreTitle, self.genreColor = genreOf(info)
         elseif kind == 5 then
             self.header = tostring(header or "")
@@ -217,7 +220,7 @@ end
 -- CD jewel case in fake 3D
 function M:drawCase(alpha, s)
     local A = self.A
-    local pre = self.preimage or A.tex.preimage
+    local pre = self.preimage or self.fallback or A.tex.preimage
     local settle = Fx.outCubic(Fx.span(self.t, T_ITEM, CASE_T.settle_s))
     local yaw = CASE_T.yaw_start * (1 - settle) + CASE_T.yaw_rest + CASE_T.yaw_sway * sin(self.t * CASE_T.yaw_sway_freq)          -- turned to the left
     local pitch = CASE_T.pitch_start * (1 - settle) + CASE_T.pitch_rest + CASE_T.pitch_sway * sin(self.t * CASE_T.pitch_sway_freq + CASE_T.pitch_sway_phase)   -- tilted down

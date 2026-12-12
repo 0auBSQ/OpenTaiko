@@ -55,7 +55,7 @@ namespace OpenTaiko {
 
 
 				var statusString = GetRequiredClearStatus(_aimedStatus);
-				_rows.Add(CLangManager.LangInstance.GetString("UNLOCK_CONDITION_CHALLENGE_PLAYGENRE", statusString, _songCount, _genreName, _satifsiedCount));
+				_rows.Add(CLangManager.LangInstance.GetString("UNLOCK_CONDITION_CHALLENGE_PLAYGENRE", statusString, _songCount, CSongDict.tGetGenreTitle(_genreName), _satifsiedCount));
 			}
 
 			_rows.Insert(0, CLangManager.LangInstance.GetString("UNLOCK_CONDITION_CHALLENGE", _count, _challengeCount));

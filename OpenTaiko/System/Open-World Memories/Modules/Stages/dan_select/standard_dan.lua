@@ -3,6 +3,7 @@
 local NavInput       = require("NavInput")
 local EM             = require("EventMode")
 local Shortcuts      = require("Shortcuts")
+local UnlockInfo     = require("UnlockInfo")
 
 local M = {}
 local ContentsDrawer = require("standard_dan_contents_draw")
@@ -89,6 +90,15 @@ local font_bar_title   = nil
 local font_hdr_title   = nil
 local font_hdr_sub     = nil
 
+-- locked dans (Layout.unlock)
+local Unlock           = Layout.unlock
+local tx_padlock       = {}        -- [0] gold, [1] gray
+local tx_bar_inside    = nil       -- Unlock/bar_inside.png: a side bar's inside, drawn with the noise effect
+local page_lock        = {}        -- [page index] = hidden_index of a locked dan, nil otherwise
+local sel_lock         = nil       -- the chosen dan when locked: { state, info, plate, hint } for the contents drawer
+local prev_lock        = nil       -- the same for the dan sliding out
+local plate_open       = false     -- a displayed locked dan: Decide shows the unlock plate in place of the exams
+
 -- ==== Per-enter animation state ====
 
 local _state                = "song_select"
@@ -152,12 +162,44 @@ local function _build_dan_song_exams(chart, song_count)
     return t
 end
 
+-- a locked dan's draw state for the contents drawer, nil when unlocked
+local function _lock_of(node)
+    local state = UnlockInfo.state(node)
+    if state == nil then return nil end
+    return { state = state, info = UnlockInfo.of(node, 0), plate = state > 0, hint = state == 0 }
+end
+
 local function _refresh_page()
     page_nodes = {}
+    page_lock = {}
+    sel_lock = nil
+    plate_open = false
     if _song_list == nil then return end
     for offset = -PAGE_BEFORE, PAGE_AFTER do
         local n = _song_list:GetSongNodeAtOffset(offset)
         page_nodes[PAGE_BEFORE + 1 + offset] = n
+        page_lock[PAGE_BEFORE + 1 + offset] = UnlockInfo.state(n)
+    end
+    sel_lock = _lock_of(_song_list:GetSelectedSongNode())
+end
+
+-- Decide on a locked dan: the plate first (displayed), then unlock a met condition through confirm_dialog
+local function _decide_locked(node)
+    local L = sel_lock
+    if L.state == 0 and not plate_open then
+        plate_open, L.plate = true, true
+        SHARED:GetSharedSound("Decide"):Play()
+        return
+    end
+    if L.info.met then
+        if UnlockInfo.unlock(act["confirm_dialog"], node, L.info, 0) then SHARED:GetSharedSound("Decide"):Play() end
+        return
+    end
+    if L.state == 0 then
+        plate_open, L.plate = false, false
+        SHARED:GetSharedSound("Cancel"):Play()
+    else
+        SHARED:GetSharedSound("Error"):Play()
     end
 end
 
@@ -176,6 +218,8 @@ end
 local function _do_scroll(dir)
     if _song_list == nil then return end
     prev_sel_node = _song_list:GetSelectedSongNode()
+    prev_lock = sel_lock
+    if prev_lock ~= nil then prev_lock.plate = prev_lock.state > 0 end
     _song_list:Move(dir)
     _refresh_page()
     if snd_move ~= nil then snd_move:Play() end
@@ -267,6 +311,9 @@ function M.init()
     tx_scroll_paper   = TEXTURE:CreateTexture(TX .. "Confirm/scroll_paper.png")
     tx_scroll_roller  = TEXTURE:CreateTexture(TX .. "Confirm/scroll_roller.png")
     gfont_confirm     = TEXT:CreateGlyphCached(Layout.fonts.confirm)
+    tx_padlock[0]     = TEXTURE:CreateTexture(TX .. "Unlock/padlock_0.png")
+    tx_padlock[1]     = TEXTURE:CreateTexture(TX .. "Unlock/padlock_1.png")
+    tx_bar_inside     = TEXTURE:CreateTexture(TX .. "Unlock/bar_inside.png")
     col_confirm         = Config.color(Layout.colors.confirm_color)
     col_confirm_outline = Config.color(Layout.colors.confirm_outline_color)
 
@@ -302,6 +349,7 @@ local function _setup_entry()
 
     act["customize_dialog"]  = ACTIVITY:GetActivity("customize_dialog")
     act["mod_select_dialog"] = ACTIVITY:GetActivity("mod_select_dialog")
+    act["confirm_dialog"]    = ACTIVITY:GetActivity("confirm_dialog")
     snd_move = SHARED:GetSharedSound("Move")
     sc = Shortcuts.new{ ids = { "help", "auto_p1", "speed_down", "speed_up" }, nav = NavInput.p[1],
         disabled = function(id) return id == "auto_p1" and EM.on() end }
@@ -427,6 +475,8 @@ function M.destroy()
     sd(tx_scroll_paper)  ; tx_scroll_paper  = nil
     sd(tx_scroll_roller) ; tx_scroll_roller = nil
     sd(gfont_confirm)    ; gfont_confirm    = nil
+    sd(tx_padlock[0]) ; sd(tx_padlock[1]) ; tx_padlock = {}
+    sd(tx_bar_inside)    ; tx_bar_inside    = nil
     if snd_tick ~= nil then pcall(function() snd_tick:Dispose() end) ; snd_tick = nil end
     if font_bar_title ~= nil then font_bar_title:Dispose() ; font_bar_title = nil end
     if font_hdr_title ~= nil then font_hdr_title:Dispose() ; font_hdr_title = nil end
@@ -457,6 +507,8 @@ function M.update(dt)
                     chara:LoadAnimation(CHARACTER.ANIM_MENU_NORMAL)
                 end
             end
+            -- an unlock or a purchase: the dan may be open now
+            if act_was_active[k] and not is_now and k == "confirm_dialog" then _refresh_page() end
             act_was_active[k] = is_now
         end
     end
@@ -555,7 +607,9 @@ function M.update(dt)
         if navPn.decide() then
             local ssn = _song_list ~= nil and _song_list:GetSelectedSongNode() or nil
             if ssn ~= nil then
-                if ssn.IsSong then
+                if ssn.IsSong and sel_lock ~= nil then
+                    _decide_locked(ssn)
+                elseif ssn.IsSong then
                     _open_confirm()
                     SHARED:GetSharedSound("Decide"):Play()
                 elseif ssn.IsFolder then
@@ -569,6 +623,11 @@ function M.update(dt)
         end
 
         if navPn.cancel() then
+            if plate_open and sel_lock ~= nil then
+                plate_open, sel_lock.plate = false, false
+                SHARED:GetSharedSound("Cancel"):Play()
+                return nil
+            end
             local r = _handle_cancel()
             if r == "back" then return "back" end
         end
@@ -614,8 +673,7 @@ function M.update(dt)
                 SHARED:GetSharedSound("Decide"):Play()
             elseif confirm_sel == 3 then
                 local ssn = _song_list ~= nil and _song_list:GetSelectedSongNode() or nil
-                if ssn ~= nil and ssn.IsSong then
-                    ssn:Mount(DIFF_DAN)
+                if ssn ~= nil and ssn.IsSong and ssn:MountIfNotLocked(DIFF_DAN) then
                     _in_play = true
                     if _CB ~= nil then _CB.stopBGM() end
                     SHARED:GetSharedSound("SongDecide"):Play()
@@ -652,7 +710,7 @@ function M.draw()
         ContentsDrawer.draw(CONTENT_X, CONTENT_Y + prev_off,
             prev_songs, _build_dan_exams(prev_chart),
             _build_dan_song_exams(prev_chart, #prev_songs),
-            GetSaveFile(0):GetDanBestPlay(prev_sel_node))
+            GetSaveFile(0):GetDanBestPlay(prev_sel_node), prev_lock)
     end
     if sel_node ~= nil and sel_node.IsSong then
         _draw_content(sel_node, content_slide_y)
@@ -661,11 +719,12 @@ function M.draw()
         ContentsDrawer.draw(CONTENT_X, CONTENT_Y + content_slide_y,
             dan_songs, _build_dan_exams(chart),
             _build_dan_song_exams(chart, #dan_songs),
-            GetSaveFile(0):GetDanBestPlay(sel_node))
+            GetSaveFile(0):GetDanBestPlay(sel_node), sel_lock)
     end
 
-    -- Dan plate
-    if sel_node ~= nil and sel_node.IsSong and danplate_ro ~= nil then
+    -- Dan plate: not for a grayed or blurred dan
+    local sel_state = sel_lock ~= nil and sel_lock.state or nil
+    if sel_node ~= nil and sel_node.IsSong and danplate_ro ~= nil and (sel_state == nil or sel_state == 0) then
         local chart = sel_node:GetChart(DIFF_DAN)
         if chart ~= nil then
             local tick = chart.DanTick or 0
@@ -683,11 +742,11 @@ function M.draw()
         tx_header:DrawAtAnchor(HEADER_X, HEADER_Y, "topleft")
     end
 
-    -- Header title / subtitle
+    -- Header title / subtitle: a grayed dan shows its title only, a blurred one "???"
     if sel_node ~= nil and font_hdr_title ~= nil then
-        local hdr_text = sel_node.IsReturn and "Back" or (sel_node.Title or "")
+        local hdr_text = sel_node.IsReturn and "Back" or (sel_state == 2 and "???" or (sel_node.Title or ""))
         font_hdr_title:GetText(hdr_text, true, HDR_TITLE_MAX_W):DrawAtAnchor(HDR_TITLE_X, HDR_TITLE_Y, "center")
-        if sel_node.IsSong and font_hdr_sub ~= nil then
+        if sel_node.IsSong and font_hdr_sub ~= nil and (sel_state == nil or sel_state == 0) then
             local sub = sel_node.Subtitle or ""
             if sub ~= "" then
                 font_hdr_sub:GetText(sub, true, HDR_TITLE_MAX_W):DrawAtAnchor(HDR_TITLE_X, HDR_SUB_Y, "center")
@@ -704,12 +763,25 @@ function M.draw()
             local bar_x  = is_sel and bar_sel_x_anim or BAR_OTH_X
             local bar_y  = BAR_SEL_Y + offset * BAR_GAP_Y + bar_y_offset
 
+            -- a locked dan: slate when grayed or blurred, static when blurred, a padlock on the left edge
+            local lock = page_lock[i]
             local tx = _get_bar_tex(node)
             if tx ~= nil and tx.Loaded then
                 local cr, cg, cb = _get_bar_color(node)
+                if lock ~= nil and lock > 0 then
+                    local s = Unlock.slate
+                    cr, cg, cb = s[1] / 255, s[2] / 255, s[3] / 255
+                end
                 tx:SetColor(cr, cg, cb)
                 tx:DrawAtAnchor(bar_x, bar_y, "topleft")
                 tx:SetColor(1.0, 1.0, 1.0)
+                if lock == 2 and tx_bar_inside ~= nil and tx_bar_inside.Loaded then
+                    tx_bar_inside:SetUseNoiseEffect(true)
+                    tx_bar_inside:SetOpacity(Unlock.static_opacity)
+                    tx_bar_inside:DrawAtAnchor(bar_x, bar_y, "topleft")
+                    tx_bar_inside:SetOpacity(1.0)
+                    tx_bar_inside:SetUseNoiseEffect(false)
+                end
             end
 
             if is_sel and tx_bars["Select"] ~= nil and tx_bars["Select"].Loaded then
@@ -721,11 +793,26 @@ function M.draw()
 
             if node ~= nil and node.IsSong and font_bar_title ~= nil then
                 local title_x_off = is_sel and (TITLE_SEL_X - BAR_SEL_X) or (TITLE_OTH_X - BAR_OTH_X)
-                local t = font_bar_title:GetText(node.Title or "", false, TITLE_MAX_W)
+                if lock ~= nil then title_x_off = title_x_off + Unlock.bar.title_dx end
+                local t = font_bar_title:GetText(lock == 2 and "???" or (node.Title or ""), false, TITLE_MAX_W)
                 if t ~= nil and t.Loaded then
-                    t:SetColor(1.0, 1.0, 1.0)
+                    if lock == 1 then
+                        local d = Unlock.dim_text
+                        t:SetColor(d[1] / 255, d[2] / 255, d[3] / 255)
+                    else
+                        t:SetColor(1.0, 1.0, 1.0)
+                    end
                     t:DrawAtAnchor(bar_x + title_x_off, bar_y + (TITLE_SEL_Y - BAR_SEL_Y), "center")
+                    t:SetColor(1.0, 1.0, 1.0)
                 end
+            end
+
+            local pad = lock ~= nil and tx_padlock[lock == 0 and 0 or 1] or nil
+            if pad ~= nil and pad.Loaded and pad.Height > 0 and tx ~= nil then
+                local s = Unlock.bar.padlock_h / pad.Height
+                pad:SetScale(s, s)
+                pad:DrawAtAnchor(bar_x + Unlock.bar.padlock_dx, bar_y + tx.Height / 2, "center")
+                pad:SetScale(1, 1)
             end
         end
     end

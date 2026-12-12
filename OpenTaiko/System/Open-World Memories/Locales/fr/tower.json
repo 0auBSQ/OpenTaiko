@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "Meilleur score",
         "TOWERSELECT_BEST_FLOOR": "Meilleur étage",
         "TOWERSELECT_TO_MODES": "Choix du mode",
-        "TOWERSELECT_NOT_RECORDED": "Non enregistré"
+        "TOWERSELECT_NOT_RECORDED": "Non enregistré",
+        "TOWERSELECT_FOLDERS": "Dossiers",
+        "TOWERSELECT_TOWER_COUNT": "{0} tours",
+        "TOWERSELECT_TOWER_COUNT_ONE": "{0} tour",
+        "TOWERSELECT_COUNT_TOWERS": "Tours",
+        "TOWERSELECT_COUNT_CLEARED": "Réussies",
+        "TOWERSELECT_COUNT_LOCKED": "Verrouillées",
+        "TOWERSELECT_RANDOM_ALL": "Tous les dossiers",
+        "TOWERSELECT_RANDOM_HERE": "Ce dossier",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "Comment débloquer",
+        "TOWERSELECT_UNLOCK_NOT_MET": "Pas encore rempli",
+        "TOWERSELECT_UNLOCK_READY": "Appuyez sur [Valider] pour débloquer !",
+        "TOWERSELECT_UNLOCK_BUY": "[Valider] pour acheter"
     }
 }

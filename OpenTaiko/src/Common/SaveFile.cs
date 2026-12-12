@@ -81,10 +81,70 @@ internal class SaveFile {
 	// songCount: songs reached in the play, the current one included
 	public void tRegisterDanReached(string? uid, int songCount) {
 		if (string.IsNullOrEmpty(uid)) return;
-		string key = DanReachedKey(uid);
-		if (songCount > tGetGlobalCounter(key))
-			tSetGlobalCounter(key, songCount);
+		tRaiseGlobalCounter(DanReachedKey(uid), songCount);
 	}
+
+	// a counter that only goes up
+	private void tRaiseGlobalCounter(string key, double value) {
+		if (value > tGetGlobalCounter(key))
+			tSetGlobalCounter(key, value);
+	}
+
+	#region [Dan and tower progress (unlock conditions)]
+
+	private static string DanGoldTierKey(string uid) => ".dan_gold_tier_" + uid;
+	private static string TowerLivesKey(string uid) => ".tower_lives_" + uid;
+
+	// a dan best record's stored clear status as (tier, gold): tier 1 pass, 2 full combo, 3 perfect, 0 none;
+	// assisted passes (stored 0 and 1) count as none
+	public static (int tier, bool gold) tDanClearOf(long storedStatus) {
+		if (storedStatus < 2) return (0, false);
+		long clearValue = storedStatus - 1;   // 1 red pass … 6 gold perfect
+		return ((int)(clearValue + 1) / 2, clearValue % 2 == 0);
+	}
+
+	private BestPlayRecords.CBestPlayRecord? tBestOf(string uid, Difficulty difficulty)
+		=> data.bestPlaysDistinctCharts.TryGetValue(uid + (int)difficulty, out var best) ? best : null;
+
+	public bool tHasPlayed(string uid, Difficulty difficulty) => tBestOf(uid, difficulty) != null;
+
+	// the best dan tier, red or gold
+	public int tDanBestTier(string uid) => tDanClearOf(tBestOf(uid, Difficulty.Dan)?.ClearStatus ?? -1).tier;
+
+	// the best dan tier reached with a gold pass: the best record keeps one colour only, so the counter keeps the rest
+	public int tDanGoldTier(string uid) {
+		var (tier, gold) = tDanClearOf(tBestOf(uid, Difficulty.Dan)?.ClearStatus ?? -1);
+		return Math.Max(gold ? tier : 0, (int)tGetGlobalCounter(DanGoldTierKey(uid)));
+	}
+
+	// songs reached in a dan; a pass reaches them all
+	public int tDanSongsReached(string uid) {
+		if (tDanBestTier(uid) > 0) return int.MaxValue;
+		int reached = (int)tGetGlobalCounter(DanReachedKey(uid));
+		return Math.Max(reached, tHasPlayed(uid, Difficulty.Dan) ? 1 : 0);
+	}
+
+	// the best tower badge on the ETowerClearStatus scale (1 assisted … 8 perfect), 0 when none
+	public int tTowerBadge(string uid) {
+		var best = tBestOf(uid, Difficulty.Tower);
+		return best == null ? 0 : (int)Math.Max(0, best.ClearStatus + 1);
+	}
+
+	public int tTowerBestFloor(string uid) => (int)(tBestOf(uid, Difficulty.Tower)?.TowerBestFloor ?? 0);
+
+	// the most lives left on a tower clear (not assisted)
+	public int tTowerBestLives(string uid) => (int)tGetGlobalCounter(TowerLivesKey(uid));
+
+	// the results screen's progress for a saved play
+	public void tRegisterDanGoldTier(string? uid, int tier) {
+		if (!string.IsNullOrEmpty(uid)) tRaiseGlobalCounter(DanGoldTierKey(uid), tier);
+	}
+
+	public void tRegisterTowerLives(string? uid, int lives) {
+		if (!string.IsNullOrEmpty(uid)) tRaiseGlobalCounter(TowerLivesKey(uid), lives);
+	}
+
+	#endregion
 
 	public void tSetGlobalString(string stringName, string stringValue) {
 		data.GlobalStrings[stringName] = stringValue;
@@ -355,6 +415,7 @@ internal class SaveFile {
 					}
 					bestPlaysDistinctCharts[key].ScoreRank = Math.Max(bestPlaysDistinctCharts[key].ScoreRank, bestPlay.ScoreRank);
 					bestPlaysDistinctCharts[key].ClearStatus = Math.Max(bestPlaysDistinctCharts[key].ClearStatus, bestPlay.ClearStatus);
+					bestPlaysDistinctCharts[key].TowerBestFloor = Math.Max(bestPlaysDistinctCharts[key].TowerBestFloor, bestPlay.TowerBestFloor);
 				}
 			}
 
