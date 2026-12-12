@@ -69,11 +69,18 @@ internal class CStageConfig : CStage {
 				Calibration = (onDone) => actCalibrationMode.Start(onDone),
 				ReloadSongs = () => tReloadSongs(false),
 				HardReloadSongs = () => tReloadSongs(true),
-				ReloadSkin = () => _reloadSkinRequested = true,
+				ReloadSkin = tRequestSkinReload,
 				ImportScore = () => { try { new System.Threading.Thread(CScoreIni_Importer.ImportScoreInisToSavesDb3).Start(); } catch (Exception e) { Trace.TraceError(e.ToString()); } },
 			};
 		}
 		_model = CConfigOptionBuilder.Build(_hooks);
+	}
+
+	// the reload itself waits for the exit (in DeActivate), so a card confirms the button did something
+	private void tRequestSkinReload() {
+		if (_reloadSkinRequested) return;
+		_reloadSkinRequested = true;
+		LogNotification.PopInfo(CConfigOptionBuilder.L("SETTINGS_SYSTEM_RELOADSKIN_DESC"));
 	}
 
 	private void tReloadSongs(bool hard) {

@@ -92,8 +92,7 @@ public static class CConfigOptionBuilder {
 		// Appearance: the skin/theme selector goes first (live-set, heavy reload deferred to exit).
 		BuildSkinChooser(O, cfg);
 		O.Add(CLuaConfigOption.Action_(SYS, L("SETTINGS_SECTION_APPEARANCE", "Appearance"),
-			L("SETTINGS_SYSTEM_RELOADSKIN", "Reload current skin"),
-			L("SETTINGS_SYSTEM_RELOADSKIN_DESC", "Reloads the current skin when you leave settings."), hooks.ReloadSkin));
+			L("SETTINGS_SYSTEM_RELOADSKIN"), L("SETTINGS_SYSTEM_RELOADSKIN_DESC"), hooks.ReloadSkin));
 
 		// Songs & Maintenance
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONG"), L("SETTINGS_SYSTEM_RELOADSONG_DESC"), hooks.ReloadSongs));

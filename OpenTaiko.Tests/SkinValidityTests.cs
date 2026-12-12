@@ -9,7 +9,7 @@ using Xunit;
 namespace OpenTaikoTests {
 	// a skin folder counts as a skin only with its _boot and _title stages and a SkinConfig.ini version of at least
 	// CSkin.MinimumSkinVersion
-	[Collection("tja")]   // sequential: ReloadSkinPaths changes the selected skin, a static
+	[Collection("lua modules")]   // sequential: ReloadSkinPaths changes the selected skin, a static
 	public class SkinValidityTests : IDisposable {
 		private readonly string dir = Path.Combine(Path.GetTempPath(), "skin_valid_" + Guid.NewGuid().ToString("N"));
 

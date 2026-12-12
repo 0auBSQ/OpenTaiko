@@ -38,12 +38,17 @@ class CVisualLogManager {
 			const int maxCardWidth = 960;
 			int cardMaxWidth = Math.Min(maxCardWidth, GameWindowSize.Width - margin * 2);
 			int wrapWidth = Math.Max(1, cardMaxWidth - accentWidth - paddingX * 2 - trailingInset);
-			string[] lines = text.WrapToLines(msg, wrapWidth);
+			if (layoutText != text || layoutWrapWidth != wrapWidth) {
+				// the message never changes: lay it out again only for another font or screen width
+				string[] lines = text.WrapToLines(msg, wrapWidth);
+				lineCount = lines.Length;
+				textWidth = Math.Min(wrapWidth, (int)Math.Ceiling(lines.Select(line => text.Measure(line)).DefaultIfEmpty(0).Max()));
+				(layoutText, layoutWrapWidth) = (text, wrapWidth);
+			}
 			double lineHeight = text.LineHeight * 1.15;
-			int textWidth = Math.Min(wrapWidth, (int)Math.Ceiling(lines.Select(line => text.Measure(line)).DefaultIfEmpty(0).Max()));
 			int cardWidth = accentWidth + paddingX * 2 + textWidth + trailingInset;
 			int x = Math.Max(margin, (GameWindowSize.Width - cardWidth) / 2);
-			int cardHeight = Math.Max(28, (int)Math.Ceiling(lines.Length * lineHeight) + paddingY * 2);
+			int cardHeight = Math.Max(28, (int)Math.Ceiling(lineCount * lineHeight) + paddingY * 2);
 			CTexture.FillBox(x, y + 4, cardWidth, cardHeight, 18, 22, 28, 220);
 			CTexture.FillBox(x, y + 4, accentWidth, cardHeight, accent.Item1, accent.Item2, accent.Item3, 255);
 			text.DrawWrapped(msg, x + accentWidth + paddingX, y + 4 + paddingY, wrapWidth,
@@ -58,6 +63,10 @@ class CVisualLogManager {
 		private CCounter timeSinceCreation = null!;
 		private TraceEventType lct;
 		private string msg;
+
+		// the wrapped size of msg, for the font and width it was measured with
+		private LuaGlyphText? layoutText;
+		private int layoutWrapWidth, lineCount, textWidth;
 	}
 
 	public void PushCard(TraceEventType lct, string msg) {
@@ -65,6 +74,7 @@ class CVisualLogManager {
 	}
 
 	public void Display() {
+		if (OpenTaiko.Skin == null) return; // no font yet, or the skin failed to load: the cards wait
 		LogCard? firstCard;
 		lock (this.cards) { // concurrent with only Display()
 			firstCard = this.firstCard;
@@ -94,6 +104,7 @@ class CVisualLogManager {
 
 	private LuaGlyphText TextRenderer => textRenderer ??= new LuaGlyphText(19);
 
+	// also on a skin change: the next card drawn takes the font of the new skin
 	public void Dispose() {
 		textRenderer?.Dispose();
 		textRenderer = null;

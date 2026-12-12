@@ -59,8 +59,32 @@
       "type": "bool",
       "scope": "global",
       "section": "transitions",
-      "label": { "strings": { "default": "Skip startup intro" } },
-      "description": { "strings": { "default": "Go directly to the title after startup." } },
+      "label": {
+        "strings": {
+          "default": "Skip startup intro",
+          "ja": "起動時のイントロをスキップする",
+          "fr": "Passer l'intro de démarrage",
+          "de": "Intro beim Start überspringen",
+          "es": "Omitir la introducción al iniciar",
+          "ko": "시작 인트로 건너뛰기",
+          "zh": "跳过启动片头",
+          "nl": "Intro bij het opstarten overslaan",
+          "ru": "Пропускать заставку при запуске"
+        }
+      },
+      "description": {
+        "strings": {
+          "default": "Goes straight to the title screen after startup, without playing the intro video.",
+          "ja": "起動後、イントロ動画を再生せずにタイトル画面へ進みます。",
+          "fr": "Passe directement à l'écran titre après le démarrage, sans lire la vidéo d'intro.",
+          "de": "Wechselt nach dem Start direkt zum Titelbildschirm, ohne das Intro-Video abzuspielen.",
+          "es": "Pasa directamente a la pantalla de título tras iniciar, sin reproducir el vídeo de introducción.",
+          "ko": "시작 후 인트로 영상을 재생하지 않고 바로 타이틀 화면으로 이동합니다.",
+          "zh": "启动后不播放片头视频，直接进入标题画面。",
+          "nl": "Gaat na het opstarten meteen naar het titelscherm, zonder de introvideo af te spelen.",
+          "ru": "После запуска сразу открывает титульный экран, не показывая вступительное видео."
+        }
+      },
       "default": "0"
     },
     {

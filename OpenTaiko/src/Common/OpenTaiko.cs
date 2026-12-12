@@ -2201,6 +2201,8 @@ internal class OpenTaiko : Game {
 		OpenTaiko.Skin = new CSkin(OpenTaiko.ConfigIni.strSystemSkinSubfolderFullName, false);
 		OpenTaiko.ConfigIni.strSystemSkinSubfolderFullName = OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true);   // as at boot: the skin may have been replaced
 
+		VisualLogManager?.Dispose();
+
 		ChangeResolution(OpenTaiko.Skin.Resolution[0], OpenTaiko.Skin.Resolution[1]);
 
 		OpenTaiko.actTextConsole.Activate();

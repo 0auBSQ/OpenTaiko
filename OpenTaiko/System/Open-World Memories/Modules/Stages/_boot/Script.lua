@@ -241,8 +241,8 @@ function activate()
 	text = TEXT:Create(Layout.font_size)
 	text_enter = text:GetText(pressEnterText())
 	-- the intro plays its own audio track, clocked together with the picture
-	local introSetting = THEME:GetThemeSetting("skip_startup_intro")
-	skipIntro = introSetting == "1" or introSetting == "true"
+	local ok, introSetting = pcall(function() return THEME:GetThemeSetting("skip_startup_intro") end)
+	skipIntro = ok and (introSetting == "1" or introSetting == "true")
 	if not skipIntro then
 		local intro = "Videos/intro.mp4"
 		if LANG:GetLanguageId() == "en" then intro = "Videos/intro_en.mp4" end

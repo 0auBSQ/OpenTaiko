@@ -3,7 +3,7 @@ using System.IO;
 using NLua;
 using Xunit;
 
-namespace OpenTaiko.Tests;
+namespace OpenTaikoTests;
 
 public class StartupIntroTests {
 	[Theory]
@@ -11,7 +11,8 @@ public class StartupIntroTests {
 	[InlineData("1", false, 0, 0, true)]
 	[InlineData("true", false, 0, 0, true)]
 	[InlineData("1", true, 0, 0, false)]
-	public void IntroSettingPreservesFirstRunSetup(string setting, bool firstRun, int expectedCreated, int expectedStarted, bool expectedExit) {
+	[InlineData(null, false, 1, 1, false)]   // the setting cannot be read: the intro plays
+	public void IntroSettingPreservesFirstRunSetup(string? setting, bool firstRun, int expectedCreated, int expectedStarted, bool expectedExit) {
 		string script = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "OpenTaiko", "System", "Open-World Memories", "Modules", "Stages", "_boot", "Script.lua"));
 		using var lua = new Lua();
 		lua["bootPath"] = script;
@@ -29,7 +30,7 @@ public class StartupIntroTests {
 			local texture = { SetColor = function() end, SetOpacity = function() end }
 			TEXTURE = { CreateTexture = function() return texture end }
 			TEXT = { Create = function() return { GetText = function() return texture end } end }
-			THEME = { GetSkinString = function() return "Press Enter" end, GetThemeSetting = function() return skipSetting end }
+			THEME = { GetSkinString = function() return "Press Enter" end, GetThemeSetting = function() return skipSetting or error("no setting") end }
 			LANG = {
 			    GetLanguageId = function() return "en" end,
 			    ChangeLanguage = function() end,

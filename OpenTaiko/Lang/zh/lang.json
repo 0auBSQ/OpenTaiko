@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "主题",
 		"SETTINGS_SYSTEM_SKIN_DESC": "从 System 文件夹中选择皮肤。（安装皮肤时请将皮肤文件夹放入 System 文件夹中，重启游戏并在此选择）",
+		"SETTINGS_SYSTEM_RELOADSKIN": "重新加载当前皮肤",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "离开设置时将重新加载当前皮肤。",
 		"SETTINGS_SYSTEM_RESOLUTION": "渲染分辨率",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "以皮肤分辨率的倍数渲染，再放大到窗口。较低的值在低配机上更流畅（不够清晰）。更改后会重新加载皮肤。",
 
