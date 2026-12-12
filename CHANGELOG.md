@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0.25] - 2026-12-12 (Beta)
+
+- [Feat] Add dan and tower unlock conditions: dan clear status and gold (dc), dan songs reached (dr), tower badge (tb), highest tower floor reached (currently with any mods but might be rebalanced in the future) (tf) and tower lives left on a clear (tl)
+- [Enhance] Genre unlock conditions (sg) now show the genre's folder title (box.def TITLE localized) instead of the raw genre name, falling back to the genre name
+- [Fix] .optktct towers no longer copy their linked song's genre and jacket
+- [Fix] Read a .optktct tower's Unlock.json from its own folder instead of its linked song's folder
+
 ## [0.7.0.24] - 2026-12-12 (Beta)
 
 - [Fix] Student palette in my room carrying over when changing characters
