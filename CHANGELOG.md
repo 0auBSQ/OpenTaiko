@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0.24] - 2026-12-12 (Beta)
+
+- [Fix] Student palette in my room carrying over when changing characters
+
 ## [0.7.0.23] - 2026-12-12 (Beta)
 
 - [Fix] Ignore input override on Windows to prevent mojibake paste due to weird .NET ANSI != UTF-8 schenanigans
