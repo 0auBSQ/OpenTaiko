@@ -22,7 +22,10 @@ public class CInputManager : IDisposable {
 	private static readonly IInputDevice _nullDevice = new CInputNull();
 	public float Deadzone = 0.5f;
 	public bool MouseActive { get; private set; }
-	private long mouseActivityVersion;
+	private long mouseActivityVersion, mouseWheelVersion;
+	// a nudged desk or a hand resting on the mouse must not take the focus back from the keys
+	private const int MouseTakeoverDistance = 8;
+	private (int x, int y)? mouseKeysTookOver;   // pointer position at the last press on another device
 
 
 	// Constructor
@@ -195,11 +198,17 @@ public class CInputManager : IDisposable {
 				}
 			}
 			bool mouseUsed = false, otherUsed = false;
+			(int x, int y)? pointer = null;
 			foreach (var device in this.InputDevices) {
 				if (device is CInputMouse mouse) {
-					long version = mouse.ActivityVersion;
-					mouseUsed |= version != this.mouseActivityVersion;
+					pointer = mouse.Position;
+					long version = mouse.ActivityVersion, wheel = mouse.WheelVersion;
+					if (wheel != this.mouseWheelVersion) mouseUsed = true;
+					else if (version != this.mouseActivityVersion)
+						mouseUsed |= this.MouseActive || this.mouseKeysTookOver is not { } from
+							|| Math.Abs(pointer.Value.x - from.x) >= MouseTakeoverDistance || Math.Abs(pointer.Value.y - from.y) >= MouseTakeoverDistance;
 					this.mouseActivityVersion = version;
+					this.mouseWheelVersion = wheel;
 				}
 				foreach (var inputEvent in device.InputEvents) {
 					if (!inputEvent.Pressed) continue;
@@ -207,7 +216,10 @@ public class CInputManager : IDisposable {
 					else otherUsed = true;
 				}
 			}
-			if (otherUsed) this.MouseActive = false;
+			if (otherUsed) {
+				this.MouseActive = false;
+				this.mouseKeysTookOver = pointer;
+			}
 			else if (mouseUsed) this.MouseActive = true;
 		}
 	}

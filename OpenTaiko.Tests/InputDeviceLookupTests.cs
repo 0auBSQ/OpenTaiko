@@ -48,6 +48,20 @@ public class InputDeviceLookupTests {
 		move.Invoke(mouse, new object[] { device, proxy.Position });
 		manager.Polling();
 		Assert.False(manager.MouseActive);
+		foreach (float x in new[] { 61, 63, 60, 57 }) {   // a nudge leaves the focus to the keys
+			proxy.Position = new Vector2(x, 50);
+			move.Invoke(mouse, new object[] { device, proxy.Position });
+			manager.Polling();
+			Assert.False(manager.MouseActive);
+		}
+		proxy.Position = new Vector2(68, 50);
+		move.Invoke(mouse, new object[] { device, proxy.Position });
+		manager.Polling();
+		Assert.True(manager.MouseActive);
+		keyboard.InputEvents.Add(new STInputEvent { Pressed = true });
+		manager.Polling();
+		keyboard.InputEvents.Clear();
+		Assert.False(manager.MouseActive);
 		scroll.Invoke(mouse, new object[] { device, new ScrollWheel(0, 1) });
 		manager.Polling();
 		Assert.True(manager.MouseActive);
