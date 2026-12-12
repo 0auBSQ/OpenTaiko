@@ -134,7 +134,8 @@ function draw()
 			video.Texture:Draw(0,0)
 		end
 
-		if text_enter ~= nil then
+		-- a skipped intro has nothing to confirm: no prompt while it fades to the title
+		if text_enter ~= nil and not skipIntro then
 			text_enter:DrawAtAnchor(Layout.press_enter.x, Layout.press_enter.y, "Center")
 		end
 	end

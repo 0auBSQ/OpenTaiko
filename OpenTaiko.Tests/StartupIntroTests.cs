@@ -27,7 +27,7 @@ public class StartupIntroTests {
 			    return { upOrPadLeft = function() return false end, downOrPadRight = function() return action == "down" end,
 			        decide = function() return action == "decide" end, cancel = function() return false end }
 			end
-			local texture = { SetColor = function() end, SetOpacity = function() end }
+			local texture = { SetColor = function() end, SetOpacity = function() end, DrawAtAnchor = function() prompts = prompts + 1 end }
 			TEXTURE = { CreateTexture = function() return texture end }
 			TEXT = { Create = function() return { GetText = function() return texture end } end }
 			THEME = { GetSkinString = function() return "Press Enter" end, GetThemeSetting = function() return skipSetting or error("no setting") end }
@@ -41,10 +41,11 @@ public class StartupIntroTests {
 			        return { GetEnumerator = function() return iterator end }
 			    end,
 			}
-			created, started = 0, 0
+			created, started, prompts = 0, 0, 0
 			VIDEO = { CreateVideo = function()
 			    created = created + 1
-			    return { Start = function() started = started + 1 end, IsFinished = function() return false end, Duration = 0 }
+			    return { Start = function() started = started + 1 end, IsFinished = function() return false end, Duration = 0,
+			        Texture = { Draw = function() end } }
 			end }
 			local sound = { Play = function() end, Stop = function() end, SetLoop = function() end }
 			SHARED = setmetatable({ GetSharedSound = function() return sound end }, { __index = function() return function() end end })
@@ -59,6 +60,7 @@ public class StartupIntroTests {
 			onStart()
 			activate()
 			exitStage = update()
+			if not firstRun then draw() end
 			if firstRun then
 			    action = "decide"; update()
 			    action = "down"; for index = 1, 4 do update() end
@@ -69,6 +71,7 @@ public class StartupIntroTests {
 		Assert.Equal(expectedCreated, Convert.ToInt32(lua["created"]));
 		Assert.Equal(expectedStarted, Convert.ToInt32(lua["started"]));
 		Assert.Equal(expectedExit ? "title" : null, lua["exitStage"]);
+		if (!firstRun) Assert.Equal(expectedExit ? 0 : 1, Convert.ToInt32(lua["prompts"]));   // "Press Enter" only over the intro
 		if (firstRun) Assert.Equal("title", lua["afterSetup"]);
 	}
 }
