@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0.23] - 2026-12-12 (Beta)
+
+- [Fix] Ignore input override on Windows to prevent mojibake paste due to weird .NET ANSI != UTF-8 schenanigans
+
 ## [0.7.0.22] - 2026-12-12 (Beta)
 
 - [Feat] Provide a Lua call for hidden dan songs until they are reached
