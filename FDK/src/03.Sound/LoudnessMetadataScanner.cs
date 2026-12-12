@@ -1,12 +1,17 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.XPath;
 
 namespace FDK;
 
 /// <summary>
 /// The LoudnessMetadataScanner plays two roles:
-/// 1. Scanning of song audio files using BS1770GAIN (http://bs1770gain.sourceforge.net/)
+/// 1. Scanning of song audio files with EBU R128. The preferred scanner runs in-process through
+///    the FFmpeg libraries bundled with the game; an installed ffmpeg CLI (Linux/Windows) or
+///    BS1770GAIN (Windows and other desktop platforms) is used as a fallback
 ///    to determine their perceived loudness. Running on a background thread while not
 ///    in song gameplay, songs without existing loudness metadata files (e.g. *.bs1770gain.xml)
 ///    have their perceived loudness determined and saved into an associated metadata file
@@ -22,60 +27,76 @@ namespace FDK;
 ///    gain value assigned to the sound object just before playback begins.
 /// </summary>
 public static class LoudnessMetadataScanner {
+	internal const string BuiltInScannerName = "bundled FFmpeg libraries";
 	private const string Bs1770GainExeFileName = "bs1770gain.exe";
+	private const string FfmpegExeFileName = "ffmpeg";
+	private static readonly Regex IntegratedLoudness = new(@"Integrated loudness:\s*I:\s*(-?\d+(?:\.\d+)?)\s*LUFS", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+	private static readonly Regex TruePeak = new(@"True peak:\s*Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
 	private static readonly Stack<string> Jobs = new Stack<string>();
+	private static readonly HashSet<string> QueuedFiles = new(StringComparer.Ordinal);
+	private static readonly HashSet<string> SupportedAudioExtensions = new(StringComparer.OrdinalIgnoreCase) {
+		".aac", ".aif", ".aiff", ".flac", ".m4a", ".mp2", ".mp3", ".ogg", ".opus", ".wav", ".wma"
+	};
 	private static readonly object LockObject = new object();
 	private static readonly Queue<double> RecentFileScanDurations = new Queue<double>();
+	private static readonly object ScanStatsLock = new();
 
-	private static Thread? ScanningThread;
+	private static Thread[]? ScanningThreads;
+	private static string? SelectedScanner;
+	private static int ActiveScans;
 	private static Semaphore? Semaphore;
+	public static event EventHandler? BackgroundScanCompleted;
+
+	// Limit scanning to about a quarter of available logical CPUs, with a small cap.
+	internal static int CalculateWorkerCount(int logicalProcessorCount)
+		=> Math.Clamp(logicalProcessorCount / 4, 1, 3);
 
 	public static void StartBackgroundScanning() {
 		var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(StartBackgroundScanning)}";
 
-		if (!IsBs1770GainAvailable()) {
-			Trace.TraceInformation($"{tracePrefix}: BS1770GAIN is not available. A background scanning thread will not be started.");
+		string? scanner = GetAvailableScanner();
+		if (scanner == null) {
+			Trace.TraceInformation($"{tracePrefix}: no loudness scanner is available (the bundled FFmpeg libraries could not be loaded, and no ffmpeg or bs1770gain.exe was found). A background scanning thread will not be started.");
 			return;
 		}
 
-		Trace.TraceInformation($"{tracePrefix}: BS1770GAIN is available. Starting background scanning thread...");
+		Trace.TraceInformation($"{tracePrefix}: {scanner} is available. Starting background scanning thread...");
 
 		lock (LockObject) {
-			Semaphore = new Semaphore(Jobs.Count, int.MaxValue);
-			ScanningThread = new Thread(Scan) {
+			if (ScanningThreads != null) return;
+			SelectedScanner = scanner;
+			var workerSemaphore = new Semaphore(Jobs.Count, int.MaxValue);
+			Semaphore = workerSemaphore;
+			int workerCount = CalculateWorkerCount(Environment.ProcessorCount);
+			ScanningThreads = Enumerable.Range(0, workerCount).Select(index => new Thread(() => Scan(workerSemaphore)) {
 				IsBackground = true,
-				Name = "LoudnessMetadataScanner background scanning thread.",
+				Name = $"LoudnessMetadataScanner worker {index + 1}/{workerCount}",
 				Priority = ThreadPriority.Lowest
-			};
-			ScanningThread.Start();
+			}).ToArray();
+			foreach (Thread worker in ScanningThreads) worker.Start();
+			Trace.TraceInformation($"{tracePrefix}: started {workerCount} low-priority worker(s).");
 		}
-
-		Trace.TraceInformation($"{tracePrefix}: Background scanning thread started.");
 	}
 
 	public static void StopBackgroundScanning(bool joinImmediately) {
-		var scanningThread = ScanningThread;
-
-		if (scanningThread == null) {
-			return;
-		}
-
 		var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(StopBackgroundScanning)}";
-
 		Trace.TraceInformation($"{tracePrefix}: Stopping background scanning thread...");
-
+		Thread[]? workers;
+		Semaphore? semaphore;
 		lock (LockObject) {
-			ScanningThread = null;
-			Semaphore!.Release();
+			workers = ScanningThreads;
+			if (workers == null) return;
+			ScanningThreads = null;
+			semaphore = Semaphore;
 			Semaphore = null;
+			for (int i = 0; i < workers.Length; i++) semaphore?.Release();
 		}
 
-		if (joinImmediately) {
-			scanningThread.Join();
-		}
+		if (joinImmediately)
+			foreach (Thread worker in workers) worker.Join();
 
-		Trace.TraceInformation($"{tracePrefix}: Background scanning thread stopped.");
+		Trace.TraceInformation($"{tracePrefix}: Background scanning workers stopped.");
 	}
 
 	public static LoudnessMetadata? LoadForAudioPath(string absoluteBgmPath) {
@@ -94,6 +115,86 @@ public static class LoudnessMetadataScanner {
 		}
 
 		return null;
+	}
+
+	public static int QueueDirectory(string rootPath) {
+		return QueueDirectories(new[] { rootPath });
+	}
+
+	public static int QueueDirectories(IEnumerable<string> rootPaths) {
+		var candidates = new HashSet<string>(StringComparer.Ordinal);
+		foreach (string rootPath in rootPaths) {
+			if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath)) continue;
+			foreach (string audioPath in EnumerateAudioFiles(rootPath))
+				if (!File.Exists(GetLoudnessMetadataPath(audioPath))) candidates.Add(audioPath);
+		}
+
+		lock (LockObject) {
+			var semaphore = Semaphore;
+			if (semaphore == null) return 0;
+			int queued = 0;
+			foreach (string audioPath in candidates) {
+				if (!QueuedFiles.Add(audioPath)) continue;
+				Jobs.Push(audioPath);
+				queued++;
+			}
+			for (int i = 0; i < queued; i++) semaphore.Release();
+			return queued;
+		}
+	}
+
+	public static double RecommendTargetLoudness(IEnumerable<string> rootPaths, double fallback = -14.0) {
+		var measurements = new List<double>();
+		var visitedMetadata = new HashSet<string>(StringComparer.Ordinal);
+		foreach (string rootPath in rootPaths) {
+			if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath)) continue;
+			foreach (string audioPath in EnumerateAudioFiles(rootPath)) {
+				string metadataPath = GetLoudnessMetadataPath(audioPath);
+				if (!visitedMetadata.Add(metadataPath) || !File.Exists(metadataPath)) continue;
+				try {
+					LoudnessMetadata? metadata = LoadFromMetadataPath(metadataPath);
+					if (metadata.HasValue && double.IsFinite(metadata.Value.Integrated.ToDouble()))
+						measurements.Add(metadata.Value.Integrated.ToDouble());
+				} catch (Exception e) {
+					Trace.TraceWarning($"{nameof(LoudnessMetadataScanner)}: could not use {metadataPath} for automatic target calculation: {e.Message}");
+				}
+			}
+		}
+		if (measurements.Count == 0) return Math.Min(fallback, -14.0);
+		measurements.Sort();
+		double median = measurements.Count % 2 == 0
+			? (measurements[measurements.Count / 2 - 1] + measurements[measurements.Count / 2]) / 2
+			: measurements[measurements.Count / 2];
+		return Math.Min(median, -14.0);
+	}
+
+	internal static IReadOnlyList<string> EnumerateAudioFiles(string rootPath) {
+		var found = new List<string>();
+		var pending = new Stack<string>();
+		pending.Push(Path.GetFullPath(rootPath));
+		while (pending.Count > 0) {
+			string directory = pending.Pop();
+			try {
+				foreach (string file in Directory.EnumerateFiles(directory)) {
+					if (SupportedAudioExtensions.Contains(Path.GetExtension(file)))
+						found.Add(Path.GetFullPath(file));
+				}
+				foreach (string child in Directory.EnumerateDirectories(directory)) {
+					try {
+						if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+							pending.Push(child);
+					} catch (IOException) { } catch (UnauthorizedAccessException) { }
+				}
+			} catch (IOException) { } catch (UnauthorizedAccessException) { }
+		}
+		return found;
+	}
+
+	public static IReadOnlyList<string> GetConfiguredSongRoots(string configuredPaths, string executableDirectory) {
+		return configuredPaths.Split(';', StringSplitOptions.RemoveEmptyEntries)
+			.Select(path => Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(executableDirectory, path)))
+			.Distinct(StringComparer.Ordinal)
+			.ToArray();
 	}
 
 	private static string GetLoudnessMetadataPath(string absoluteBgmPath) {
@@ -136,7 +237,7 @@ public static class LoudnessMetadataScanner {
 		return new LoudnessMetadata(new Lufs(integrated), new Lufs(truePeak));
 	}
 
-	private static void SubmitForBackgroundScanning(string absoluteBgmPath) {
+	private static bool SubmitForBackgroundScanning(string absoluteBgmPath) {
 		lock (LockObject) {
 			// Quite often, the loading process will cause the same job to be submitted many times.
 			// As such, we'll do a quick check as when this happens an equivalent job will often
@@ -150,32 +251,32 @@ public static class LoudnessMetadataScanner {
 			// scrolling through songs and previewing them. Their current interests should drive
 			// scanning priorities, and it is for this reason that a stack is used instead of a queue.
 			var semaphore = Semaphore;
-			if (semaphore != null && (Jobs.Count == 0 || Jobs.Peek() != absoluteBgmPath)) {
-				Jobs.Push(absoluteBgmPath);
-				semaphore.Release();
-			}
+			if (semaphore == null) return false;
+			string fullPath = Path.GetFullPath(absoluteBgmPath);
+			if (!QueuedFiles.Add(fullPath)) return false;
+			Jobs.Push(fullPath);
+			semaphore.Release();
+			return true;
 		}
 	}
 
-	private static void Scan() {
+	private static void Scan(Semaphore workerSemaphore) {
 		try {
 			while (true) {
-				RaiseScanningStateChanged(false);
-
-				Semaphore?.WaitOne();
-
-				if (ScanningThread == null) {
-					return;
-				}
-
-				RaiseScanningStateChanged(true);
+				workerSemaphore.WaitOne();
+				if (!ReferenceEquals(Semaphore, workerSemaphore)) return;
 
 				int jobCount;
 				string absoluteBgmPath;
+				bool firstActive;
 				lock (LockObject) {
+					if (!ReferenceEquals(Semaphore, workerSemaphore)) return;
+					if (Jobs.Count == 0) continue;
 					jobCount = Jobs.Count;
 					absoluteBgmPath = Jobs.Pop();
+					firstActive = ActiveScans++ == 0;
 				}
+				if (firstActive) RaiseScanningStateChanged(true);
 
 				var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(Scan)}";
 
@@ -195,20 +296,41 @@ public static class LoudnessMetadataScanner {
 					Trace.TraceInformation($"{tracePrefix}: Scanning jobs outstanding: {jobCount}. Scanning {absoluteBgmPath}...");
 					var stopwatch = Stopwatch.StartNew();
 
-					File.Delete(loudnessMetadataPath);
-					var arguments = $"-it --xml -f \"{Path.GetFileName(loudnessMetadataPath)}\" \"{Path.GetFileName(absoluteBgmPath)}\"";
-					Execute(Path.GetDirectoryName(absoluteBgmPath), Bs1770GainExeFileName, arguments, true);
+					if (SelectedScanner == BuiltInScannerName) {
+						var (integrated, truePeak) = FfmpegLoudnessAnalyzer.Measure(absoluteBgmPath);
+						WriteMeasuredMetadata(loudnessMetadataPath, integrated, truePeak);
+					} else if (SelectedScanner == FfmpegExeFileName)
+						ScanWithFfmpeg(absoluteBgmPath, loudnessMetadataPath);
+					else {
+						File.Delete(loudnessMetadataPath);
+						var arguments = $"-it --xml -f \"{Path.GetFileName(loudnessMetadataPath)}\" \"{Path.GetFileName(absoluteBgmPath)}\"";
+						Execute(Path.GetDirectoryName(absoluteBgmPath), Bs1770GainExeFileName, arguments, true);
+					}
 
 					var seconds = stopwatch.Elapsed.TotalSeconds;
-					RecentFileScanDurations.Enqueue(seconds);
-					while (RecentFileScanDurations.Count > 20) {
-						RecentFileScanDurations.Dequeue();
+					double averageSeconds;
+					lock (ScanStatsLock) {
+						RecentFileScanDurations.Enqueue(seconds);
+						while (RecentFileScanDurations.Count > 20) {
+							RecentFileScanDurations.Dequeue();
+						}
+						averageSeconds = RecentFileScanDurations.Average();
 					}
-					var averageSeconds = RecentFileScanDurations.Average();
 					Trace.TraceInformation($"{tracePrefix}: Scanned in {seconds}s. Estimated remaining: {(int)(averageSeconds * (jobCount - 1))}s.");
 				} catch (Exception e) {
 					Trace.TraceError($"{tracePrefix}: Encountered an exception while attempting to scan {absoluteBgmPath}");
 					Trace.TraceError(e.ToString());
+				} finally {
+					bool noActiveScans;
+					bool scanDrained;
+					lock (LockObject) {
+						QueuedFiles.Remove(absoluteBgmPath);
+						ActiveScans--;
+						noActiveScans = ActiveScans == 0;
+						scanDrained = noActiveScans && Jobs.Count == 0 && ScanningThreads != null;
+					}
+					if (noActiveScans) RaiseScanningStateChanged(false);
+					if (scanDrained) BackgroundScanCompleted?.Invoke(null, EventArgs.Empty);
 				}
 			}
 		} catch (Exception e) {
@@ -218,18 +340,106 @@ public static class LoudnessMetadataScanner {
 		}
 	}
 
-	private static bool IsBs1770GainAvailable() {
+	private static string? GetAvailableScanner()
+		=> SelectScanner(FfmpegLoudnessAnalyzer.IsAvailable(), OperatingSystem.IsLinux(), OperatingSystem.IsWindows(), IsExecutableAvailable);
+
+	// The in-process scan through the game's bundled FFmpeg libraries is preferred everywhere
+	// (same libavfilter ebur128 measurement as the CLI, no external tool needed). Failing that,
+	// Linux falls back to an installed ffmpeg; Windows to ffmpeg then bs1770gain.exe; other
+	// desktop platforms keep the historical bs1770gain.exe requirement.
+	internal static string? SelectScanner(bool builtInAvailable, bool isLinux, bool isWindows, Func<string, bool> isExecutableAvailable) {
+		if (builtInAvailable) return BuiltInScannerName;
+		if (isLinux || isWindows) {
+			if (isExecutableAvailable(FfmpegExeFileName)) return FfmpegExeFileName;
+			if (isLinux) return null;
+		}
+		return isExecutableAvailable(Bs1770GainExeFileName) ? Bs1770GainExeFileName : null;
+	}
+
+	private static bool IsExecutableAvailable(string executable) {
 		try {
-			Execute(null, Bs1770GainExeFileName, "-h");
+			Execute(null, executable, executable == FfmpegExeFileName ? "-version" : "-h");
 			return true;
 		} catch (Win32Exception) {
 			return false;
 		} catch (Exception e) {
-			var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(IsBs1770GainAvailable)}";
+			var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(IsExecutableAvailable)}";
 			Trace.TraceError($"{tracePrefix}: Encountered an exception. Returning false...");
 			Trace.TraceError(e.ToString());
 
 			return false;
+		}
+	}
+
+	internal static (double IntegratedLufs, double TruePeakDbfs) ParseFfmpegEbur128(string output) {
+		Match integratedMatch = IntegratedLoudness.Match(output);
+		Match truePeakMatch = TruePeak.Match(output);
+		if (!integratedMatch.Success || !truePeakMatch.Success ||
+			!double.TryParse(integratedMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double integrated) ||
+			!double.TryParse(truePeakMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double truePeak) ||
+			integrated <= -70 || truePeak >= 12.04)
+			throw new FormatException("FFmpeg did not report valid integrated loudness and true-peak values.");
+		return (integrated, truePeak);
+	}
+
+	internal static void ScanWithFfmpeg(string audioPath, string metadataPath) {
+		var startInfo = new ProcessStartInfo(FfmpegExeFileName) {
+			CreateNoWindow = true,
+			RedirectStandardError = true,
+			RedirectStandardOutput = true,
+			UseShellExecute = false
+		};
+		startInfo.ArgumentList.Add("-hide_banner");
+		startInfo.ArgumentList.Add("-nostats");
+		startInfo.ArgumentList.Add("-i");
+		startInfo.ArgumentList.Add(audioPath);
+		startInfo.ArgumentList.Add("-af");
+		startInfo.ArgumentList.Add("ebur128=peak=true");
+		startInfo.ArgumentList.Add("-f");
+		startInfo.ArgumentList.Add("null");
+		startInfo.ArgumentList.Add("-");
+
+		using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start ffmpeg.");
+		try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+		catch (Exception e) when (e is Win32Exception or InvalidOperationException or PlatformNotSupportedException) { }
+		string errorOutput = process.StandardError.ReadToEnd();
+		process.StandardOutput.ReadToEnd();
+		process.WaitForExit();
+		if (process.ExitCode != 0)
+			throw new InvalidOperationException($"ffmpeg loudness scan failed with exit code {process.ExitCode}: {errorOutput}");
+
+		WriteFfmpegMetadata(metadataPath, errorOutput);
+	}
+
+	internal static void WriteFfmpegMetadata(string metadataPath, string ffmpegOutput) {
+		var (integrated, truePeak) = ParseFfmpegEbur128(ffmpegOutput);
+		WriteMeasuredMetadata(metadataPath, integrated, truePeak);
+	}
+
+	internal static void WriteMeasuredMetadata(string metadataPath, double integrated, double truePeak) {
+		if (!double.IsFinite(integrated) || !double.IsFinite(truePeak) || integrated <= -70 || truePeak >= 12.04)
+			throw new FormatException("The loudness measurement did not produce valid integrated loudness and true-peak values.");
+		string temporaryPath = metadataPath + ".tmp";
+		try {
+			using (XmlWriter writer = XmlWriter.Create(temporaryPath, new XmlWriterSettings { Indent = true, Encoding = new System.Text.UTF8Encoding(false) })) {
+				writer.WriteStartDocument();
+				writer.WriteStartElement("bs1770gain");
+				writer.WriteStartElement("track");
+				writer.WriteAttributeString("ToTal", "1");
+				writer.WriteAttributeString("Number", "1");
+				writer.WriteStartElement("integrated");
+				writer.WriteAttributeString("lufs", integrated.ToString("F2", CultureInfo.InvariantCulture));
+				writer.WriteEndElement();
+				writer.WriteStartElement("true-peak");
+				writer.WriteAttributeString("tpfs", truePeak.ToString("F2", CultureInfo.InvariantCulture));
+				writer.WriteEndElement();
+				writer.WriteEndElement();
+				writer.WriteEndElement();
+				writer.WriteEndDocument();
+			}
+			File.Move(temporaryPath, metadataPath, overwrite: true);
+		} finally {
+			if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
 		}
 	}
 

@@ -94,6 +94,16 @@ public static class CConfigOptionBuilder {
 		// Songs & Maintenance
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONG"), L("SETTINGS_SYSTEM_RELOADSONG_DESC"), hooks.ReloadSongs));
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONGCACHE"), L("SETTINGS_SYSTEM_RELOADSONGCACHE_DESC"), hooks.HardReloadSongs));
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() || OpenTaiko.bUsesAutomaticAudioProfile))
+			O.Add(CLuaConfigOption.Action_(SYS, secSongs,
+				L("SETTINGS_SYSTEM_SCANLOUDNESS", "Scan song loudness now"),
+				L("SETTINGS_SYSTEM_SCANLOUDNESS_DESC", "Queue supported audio files without loudness metadata from every configured song folder. Scanning runs in the background."),
+				() => {
+					int queued = OpenTaiko.QueueConfiguredLoudnessScans();
+					LogNotification.PopInfo(queued > 0
+						? $"Queued {queued} audio files for background loudness scanning."
+						: "No audio files were queued. Files may already have metadata, or the platform loudness scanner is unavailable.");
+				}));
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_IMPORTSCOREINI"), L("SETTINGS_SYSTEM_IMPORTSCOREINI_DESC"), hooks.ImportScore));
 		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
 			O.Add(CLuaConfigOption.Action_(SYS, secSongs,
@@ -174,17 +184,49 @@ public static class CConfigOptionBuilder {
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
 		if (OperatingSystem.IsWindows()) {
-			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
-				cfg.nWASAPIBufferSizeMs, 0, 99999, 1, v => cfg.nWASAPIBufferSizeMs = v));
 			var asio = CEnumerateAllAsioDevices.GetAllASIODevices();
 			if (asio != null && asio.Length > 0)
 				O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
 					asio, Math.Clamp(cfg.nASIODevice, 0, asio.Length - 1), idx => cfg.nASIODevice = idx));
 		}
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() || OpenTaiko.bUsesAutomaticAudioProfile)) {
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_MASTERLIMITER", "Master output limiter"),
+				L("SETTINGS_SYSTEM_MASTERLIMITER_DESC", "Zero-lookahead stereo peak limiter; adds no audio delay. Attack is immediate, with an adjustable release."),
+				cfg.bMasterLimiterEnabled, v => {
+					cfg.bMasterLimiterEnabled = v;
+					MasterOutputLimiter.Configure(v, cfg.nMasterLimiterCeilingPercent, cfg.nMasterLimiterReleaseMs);
+				}));
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION", "Normalize song loudness"),
+				L("SETTINGS_SYSTEM_LOUDNESSNORMALIZATION_DESC", "Normalize songs toward a shared LUFS target. The master limiter separately caps peaks."),
+				cfg.ApplyLoudnessMetadata, v => cfg.ApplyLoudnessMetadata = v));
+			O.Add(CLuaConfigOption.Int_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_LOUDNESSTARGET", "Song loudness target (LUFS)"),
+				L("SETTINGS_SYSTEM_LOUDNESSTARGET_DESC", "Target integrated loudness in LUFS."),
+				(int)Math.Round(cfg.TargetLoudness * 10), -240, -50, 5, v => cfg.TargetLoudness = v / 10.0,
+				x => $"{x.Value / 10.0:F1}"));
+		}
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_OSTIMER"), L("SETTINGS_SYSTEM_OSTIMER_DESC"),
 			cfg.bUseOSTimer, v => cfg.bUseOSTimer = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_TIMESTRETCH"), L("SETTINGS_SYSTEM_TIMESTRETCH_DESC"),
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
+		if (OpenTaiko.bUsesAutomaticAudioProfile) {
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,
+				L("SETTINGS_SYSTEM_AUTOAUDIO", "Automatic song leveling & peak protection"),
+				L("SETTINGS_SYSTEM_AUTOAUDIO_DESC", "Scans your library, chooses a target from its median loudness (never above -14 LUFS), and protects peaks at 90%. New songs are scanned automatically."),
+				cfg.ApplyLoudnessMetadata, enabled => {
+					bool wasEnabled = cfg.ApplyLoudnessMetadata;
+					cfg.ApplyLoudnessMetadata = enabled;
+					double target = OpenTaiko.ApplyAutomaticAudioProfile();
+					if (enabled && !wasEnabled) {
+						int queued = OpenTaiko.QueueConfiguredLoudnessScans();
+						LogNotification.PopInfo(queued > 0
+							? $"Automatic audio enabled at {target:F1} LUFS; queued {queued} files for scanning."
+							: $"Automatic audio enabled at {target:F1} LUFS; no files needed scanning.");
+					}
+				}));
+		}
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),

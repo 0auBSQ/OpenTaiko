@@ -6,6 +6,7 @@ using ManagedBass.Wasapi;
 namespace FDK;
 
 internal class CSoundDeviceWASAPI : ISoundDevice {
+	private MasterOutputLimiter? _outputLimiter;
 	// Properties
 
 	public ESoundDeviceType SoundDeviceType {
@@ -231,6 +232,8 @@ internal class CSoundDeviceWASAPI : ISoundDevice {
 		bool bInitialized = BassWasapi.InitEx(nDevice, nFrequency, nChannelCount, flags, (bufferSize / 1000.0f), (interval / 1000.0f), BassWasapi.WasapiProc_Bass, new IntPtr(this.hMixer_DeviceOut));
 		if (bInitialized && BassWasapi.GetInfo(out var deviceFormat) && (deviceFormat.Frequency != nMixFrequency || deviceFormat.Channels != nMixChannels)) {
 			BassWasapi.Free();
+			_outputLimiter?.Dispose();
+			_outputLimiter = null;
 			Bass.StreamFree(this.hMixer_DeviceOut);
 			Bass.StreamFree(this.hMixer);
 			this.tCreateMixers(deviceFormat.Frequency, deviceFormat.Channels);
@@ -370,10 +373,13 @@ internal class CSoundDeviceWASAPI : ISoundDevice {
 				throw new Exception(string.Format("BASSミキサ(最終段とmixing)の接続に失敗しました。[{0}]", errcode));
 			};
 		}
+		_outputLimiter = new MasterOutputLimiter(this.hMixer_DeviceOut);
 	}
 
 	// the streams go with BASS, so their handles go too: Dispose must not free them again
 	private void tFreeBass() {
+		_outputLimiter?.Dispose();
+		_outputLimiter = null;
 		Bass.Free();
 		this.hMixer = this.hMixer_DeviceOut = -1;
 		this.bIsBASSFree = true;
@@ -393,6 +399,8 @@ internal class CSoundDeviceWASAPI : ISoundDevice {
 	protected void Dispose(bool bManagedDispose) {
 		SoundDeviceType = ESoundDeviceType.Unknown;     // まず出力停止する(Dispose中にクラス内にアクセスされることを防ぐ)
 		lock (this.clockLock) this.bStarted = false;    // the clock reads no more of the device or of the system timer
+		_outputLimiter?.Dispose();
+		_outputLimiter = null;
 		if (hMixer != -1) {
 			Bass.StreamFree(hMixer);
 		}

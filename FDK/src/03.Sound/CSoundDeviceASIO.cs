@@ -27,6 +27,7 @@ public static class CEnumerateAllAsioDevices {
 }
 
 internal class CSoundDeviceASIO : ISoundDevice {
+	private MasterOutputLimiter? _outputLimiter;
 	// Properties
 
 	public ESoundDeviceType SoundDeviceType {
@@ -296,6 +297,7 @@ internal class CSoundDeviceASIO : ISoundDevice {
 				throw new Exception(string.Format("BASSミキサ(最終段とmixing)の接続に失敗しました。[{0}]", errcode));
 			};
 		}
+		_outputLimiter = new MasterOutputLimiter(this.hMixer_DeviceOut);
 
 
 		// 出力を開始。
@@ -390,6 +392,8 @@ internal class CSoundDeviceASIO : ISoundDevice {
 			}
 		}
 		if (hMixer_DeviceOut != -1) {
+			_outputLimiter?.Dispose();
+			_outputLimiter = null;
 			Bass.StreamFree(hMixer_DeviceOut);
 		}
 		if (hMixer != -1) {
