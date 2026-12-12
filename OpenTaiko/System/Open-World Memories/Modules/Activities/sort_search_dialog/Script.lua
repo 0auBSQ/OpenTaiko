@@ -3,6 +3,7 @@
 
 local PopUI = require("PopUI")
 local SongSearch = require("SongSearch")
+local SongTitle = require("Songs.Title")
 
 -- positions, sizes and colours: Config/layout.json
 local Config = require("Core.Config")
@@ -101,6 +102,10 @@ end
 -- OK hands the parameters over through Lib/SongSearch (ss_search_ready); song_select_core opens the results
 local LEVEL_MAX = SongSearch.LEVEL_MAX
 local search = { diffIdx = 1, from = 0, to = LEVEL_MAX, title = "", subtitle = "", charter = "" }
+local songIndex, liveSearch = nil, nil
+local snapshotPosition, snapshotDone, submitPending, submitted = 1, false, false, false
+local previewLabels = {}
+local PREVIEW_LIMIT = 8
 
 local function optionLabel(opt)
     if opt.key ~= nil then return tr(opt.key, opt.label or opt.key) end
@@ -117,11 +122,61 @@ local function searchParams()
     }
 end
 
--- the live count runs on every change, not every frame (it walks the whole folder)
+local function submitSearch()
+    submitPending = true
+    liveSearch = true
+    return true
+end
+
 local function recount()
-    local n = SongSearch.count(activeBaseFolder, searchParams())
-    counter.text = string.format(tr("SONGSELECT_SEARCH_COUNT", "%d songs found"), n)
+    local params = searchParams()
+    SONGSEARCH:Request(params.diff, params.levelFrom, params.levelToOpenEnd and -1 or params.levelTo,
+        params.title, params.subtitle, params.charter)
+    liveSearch = true
+    submitPending = false
+    for _, label in ipairs(previewLabels) do label:setText("") end
+    counter.text = "Searching..."
     if counter.label then counter.label:setText(counter.text) end
+end
+
+local function updateCount()
+    if songIndex == nil or liveSearch == nil then return end
+    if not snapshotDone then
+        SONGSEARCH:BeginSlice()
+        local visited = 0
+        repeat
+            SongSearch.stepIndex(songIndex, 1)
+            visited = visited + 1
+            while snapshotPosition <= #songIndex.songs do
+                local node = songIndex.songs[snapshotPosition]
+                snapshotPosition = snapshotPosition + 1
+                local allowed = not node.IsLocked
+                if allowed and node.Genre == "Secret Vault" then
+                    local save = GetSaveFile(0)
+                    allowed = save:GetGlobalTrigger(".vault_opened") and save:GetGlobalTrigger(".vault_song_unlocked_" .. (node.UniqueId or ""))
+                end
+                if allowed then SONGSEARCH:AddSong(node, SongTitle.of(node) or "", SongTitle.subtitleOf(node) or "") end
+            end
+        until songIndex.complete or visited >= 64 or not SONGSEARCH:HasSliceTime()
+        if songIndex.complete then
+            SONGSEARCH:FinishSnapshot()
+            snapshotDone = true
+        end
+    end
+    local complete = SONGSEARCH:Poll()
+    for index, label in ipairs(previewLabels) do
+        local node = complete and SONGSEARCH:Result(index - 1) or nil
+        label:setText(node and (SongTitle.of(node) or "") or "")
+    end
+    if complete then
+        counter.text = string.format(tr("SONGSELECT_SEARCH_COUNT", "%d songs found"), SONGSEARCH.Count)
+        if counter.label then counter.label:setText(counter.text) end
+        if submitPending then
+            SongSearch.write(GetSaveFile(activePlayer), searchParams())
+            submitted, wantClose = true, true
+        end
+        liveSearch = nil
+    end
 end
 
 local function buildSearch()
@@ -154,21 +209,33 @@ local function buildSearch()
                onChange = function(v) search.to = math.floor(v + 0.5); recount() end }
     y = y + rowH
     local any = tr("SONGSELECT_SEARCH_ANY", "Any")
-    for _, f in ipairs({ { "SONGSELECT_SEARCH_SONG_TITLE", "Song title", "title" }, { "SONGSELECT_SEARCH_SUBTITLE", "Song subtitle", "subtitle" },
+    local primarySearch
+    for _, f in ipairs({ { "SONGSELECT_SEARCH_ALL_FIELDS", "Search all fields", "title" }, { "SONGSELECT_SEARCH_SUBTITLE", "Song subtitle", "subtitle" },
                          { "SONGSELECT_SEARCH_CHARTER", "Charter", "charter" } }) do
         row(f[1], f[2])
-        ui:textbox{ x = fieldX, y = y + textbox.y, w = fieldW, h = textbox.h, value = search[f[3]], placeholder = any, maxLen = 64,
-                    onChange = function(t) search[f[3]] = t; recount() end }
+        local field = ui:textbox{ x = fieldX, y = y + textbox.y, w = fieldW, h = textbox.h, value = search[f[3]], placeholder = any, maxLen = 64,
+                    onChange = function(t) search[f[3]] = t; recount() end,
+                    onSubmit = function(t) search[f[3]] = t; return submitSearch() end }
+        if f[3] == "title" then primarySearch = field end
         y = y + rowH
     end
     counter.label = ui:label{ text = "", x = labelX, y = y + SEARCH.counter_y, size = "small", color = COL_MUTED, maxWidth = panel.w - 2 * SEARCH.margin_x }
+    local previewX = panel.x + panel.w + 20
+    local previewWidth = math.min(420, SW - previewX - 20)
+    ui:panel{ x = previewX, y = panel.y, w = previewWidth, h = panel.h, title = tr("SONGSELECT_SEARCH_PREVIEW", "Matching songs") }
+    previewLabels = {}
+    for index = 1, PREVIEW_LIMIT do
+        previewLabels[index] = ui:label{ text = "", x = previewX + 24, y = panel.y + 90 + (index - 1) * 62,
+                                         size = "small", color = UI_THEME.colors.text, maxWidth = previewWidth - 48 }
+    end
     recount()
     local bt = SEARCH.buttons
     local by = panel.y + panel.h - bt.bottom
     ui:button{ text = tr("SONGSELECT_SEARCH_OK", "Search"), x = panel.x + panel.w / 2 - bt.gap / 2 - bt.w, y = by, w = bt.w, h = bt.h, accent = true,
-               onClick = function() SongSearch.write(GetSaveFile(activePlayer), searchParams()); sounds.Decide:Play(); wantClose = true end }
+               sfx = { click = "" }, onClick = submitSearch }
     ui:button{ text = tr("SONGSELECT_SEARCH_CANCEL", "Cancel"), x = panel.x + panel.w / 2 + bt.gap / 2, y = by, w = bt.w, h = bt.h,
                onClick = function() sounds.Cancel:Play(); wantClose = true end }
+    if ui:focus(primarySearch) then primarySearch:onActivate(true) end
 end
 
 -- ==== Lifecycle ====
@@ -182,6 +249,9 @@ end
 -- player: whose save file; mode = "sort" (default) | "search"; baseFolder: the folder the search counts in
 function activate(player, mode, baseFolder)
     activePlayer, activeMode, activeBaseFolder = player or 0, mode or "sort", baseFolder
+    SONGSEARCH:Begin(baseFolder)
+    snapshotPosition, snapshotDone, submitPending, submitted = 1, false, false, false
+    songIndex = activeMode == "search" and SongSearch.newIndex(activeBaseFolder) or nil
     wantClose, justOpened = false, true
     if ui ~= nil then ui:disposeWidgets() end
     ui = PopUI.new{
@@ -196,7 +266,9 @@ function activate(player, mode, baseFolder)
 end
 
 function deactivate()
+    if not submitted then SONGSEARCH:Reset() end
     if ui ~= nil then ui:disposeWidgets(); ui = nil end
+    songIndex, liveSearch, previewLabels = nil, nil, {}
     sortButtons, counter.label = {}, nil
 end
 
@@ -204,6 +276,7 @@ function update(ts)
     if ui == nil then return end
     if justOpened then justOpened = false; return end   -- the press that opened the dialog never reaches it
     local r = ui:update(ts)
+    updateCount()
     if r == "cancel" and not ui:isCapturing() then sounds.Cancel:Play(); wantClose = true end
     if wantClose then DEACTIVATE() end
 end
