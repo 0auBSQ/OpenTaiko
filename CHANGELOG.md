@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0.22] - 2026-12-12 (Beta)
+
+- [Feat] Provide a Lua call for hidden dan songs until they are reached
+
 ## [0.7.0.21] - 2026-12-06 (Beta)
 
 - [Enhance] Refine skin validation: Warn and allow missing preview image; log all missing required stages
