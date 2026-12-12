@@ -1,0 +1,154 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using FDK;
+using ManagedBass;
+using Xunit;
+
+namespace OpenTaikoTests;
+
+[CollectionDefinition("PipeWire device", DisableParallelization = true)]
+public class PipeWireDeviceCollection { }
+
+[Collection("PipeWire device")]
+public class PipeWireDeviceTests {
+	[Fact]
+	public void PipeWireIsOffAndAsksForAModestBufferByDefault() {
+		var config = new OpenTaiko.CConfigIni();
+		Assert.False(config.bUsePipeWire);
+		Assert.False(config.bPipeWireForceGraphRate);
+		Assert.Equal(256, config.nPipeWireQuantum);
+	}
+
+	[Fact]
+	public void PipeWireSettingsRoundTrip() {
+		const string target = "alsa_output.test";
+		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+		var config = new OpenTaiko.CConfigIni {
+			bUsePipeWire = true,
+			bPipeWireForceGraphRate = true,
+			nPipeWireSampleRate = 768000,
+			nPipeWireQuantum = 128,
+			sPipeWireTarget = target,
+		};
+		string filePath = Path.Combine(Path.GetTempPath(), $"opentaiko-pipewire-{Guid.NewGuid():N}.ini");
+		try {
+			config.tExport(filePath);
+			var loaded = new OpenTaiko.CConfigIni();
+			loaded.LoadFromFile(filePath);
+			Assert.True(loaded.bUsePipeWire);
+			Assert.True(loaded.bPipeWireForceGraphRate);
+			Assert.Equal(768000, loaded.nPipeWireSampleRate);
+			Assert.Equal(128, loaded.nPipeWireQuantum);
+			Assert.Equal(target, loaded.sPipeWireTarget);
+		} finally {
+			File.Delete(filePath);
+		}
+	}
+
+	[Theory]
+	[InlineData(48000, 256)]
+	[InlineData(192000, 128)]
+	[InlineData(768000, 256)]
+	public void PipeWireMixerRunsAndReportsLatency(int sampleRate, int quantum) {
+		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE") != "1") return;
+		using var device = new CSoundDevicePipeWire(sampleRate, quantum);
+		Assert.True(SpinWait.SpinUntil(() => device.UpdateSystemTimeMs != CTimer.UnusedNum && device.OutputDelay >= 0, TimeSpan.FromSeconds(5)));
+		Assert.Equal(ESoundDeviceType.PipeWire, device.SoundDeviceType);
+		Assert.Equal((long)sampleRate * 4, device.nBytesPerSec);
+		Assert.Equal(device.OutputDelay, device.BufferSize);
+		Assert.True(SpinWait.SpinUntil(() => !device.Status.Contains("graph pending") && !device.Status.Contains("callback 0 frames"), TimeSpan.FromSeconds(5)));
+		Assert.Contains($"{sampleRate} Hz / {quantum} frames requested", device.Status);
+		device.StopOutput();
+		device.StopOutput();
+	}
+
+	[Theory]
+	[InlineData(48000, 32, false)]
+	[InlineData(192000, 128, true)]
+	public void PipeWireCanRequestLowLatencyGraphRate(int sampleRate, int frames, bool forceGraphRate) {
+		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE_FORCE_RATE") != "1") return;
+		using var device = new CSoundDevicePipeWire(sampleRate, frames, forceGraphRate: forceGraphRate);
+		Assert.True(SpinWait.SpinUntil(() => device.Status.Contains($"graph {sampleRate} Hz") && !device.Status.Contains("callback 0 frames"), TimeSpan.FromSeconds(3)), device.Status);
+	}
+
+	[Fact]
+	public void FrozenPipeWireAtStartupDoesNotHangTheGame() {
+		string? serverPid = Environment.GetEnvironmentVariable("OPENTAIKO_TEST_STALLED_PIPEWIRE_PID");
+		if (!OperatingSystem.IsLinux() || !int.TryParse(serverPid, out int processId)) return;
+		SoundManager? manager = null;
+		try {
+			Signal("-STOP", processId);
+			var elapsed = Stopwatch.StartNew();
+			manager = new SoundManager(null!, ESoundDeviceType.PipeWire, 10, 0, 0, 0, false, 48000, 256, "isolated-sink");
+			Console.WriteLine($"frozen start: {elapsed.ElapsedMilliseconds} ms, BASS device {Bass.CurrentDevice}");
+			Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(8), $"Startup took {elapsed.Elapsed}.");
+			Assert.Equal("Bass", manager.GetCurrentSoundDeviceType());
+			Assert.True(SoundManager.PipeWireFrozen);
+			Assert.Equal(0, Bass.CurrentDevice);   // the silent one
+			long before = SoundManager.PlayTimer.Device.ElapsedTimeMs;
+			Assert.True(SpinWait.SpinUntil(() => SoundManager.PlayTimer.Device.ElapsedTimeMs > before, TimeSpan.FromSeconds(3)), "The playback clock stands still.");
+		} finally {
+			Signal("-CONT", processId);
+			manager?.Dispose();
+		}
+	}
+
+	private static void Signal(string signal, int processId) {
+		using var kill = Process.Start("/bin/kill", $"{signal} {processId}")!;
+		kill.WaitForExit();
+		Assert.Equal(0, kill.ExitCode);
+	}
+
+	[Fact]
+	public void PipeWireDisconnectTriggersDeviceRecovery() {
+		string? serverPid = Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PRIVATE_PIPEWIRE_PID");
+		if (!OperatingSystem.IsLinux() || !int.TryParse(serverPid, out int processId)) return;
+		var manager = new SoundManager(null!, ESoundDeviceType.PipeWire, 10, 0, 0, 0, false, 48000, 256);
+		try {
+			Assert.Equal("PipeWire", manager.GetCurrentSoundDeviceType());
+			Assert.False(SoundManager.IsDeviceChangeDue);
+			using var server = Process.GetProcessById(processId);
+			server.Kill();
+			Assert.True(SpinWait.SpinUntil(() => SoundManager.IsDeviceChangeDue, TimeSpan.FromSeconds(5)), "PipeWire disconnect did not trigger recovery.");
+			SoundManager.tCheckDeviceChange();
+			Assert.Equal("Bass", manager.GetCurrentSoundDeviceType());
+			Assert.True(SoundManager.PipeWireFellBack);
+			Assert.NotNull(SoundManager.PlayTimer);
+			Assert.True(manager.GetSoundDelay() >= 0, "Recovery did not create an output or silent device.");
+		} finally {
+			manager.Dispose();
+		}
+	}
+
+	[Fact]
+	public void PipeWirePullsAudioFromBassMixer() {
+		if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("OPENTAIKO_TEST_PIPEWIRE") != "1") return;
+		using var device = new CSoundDevicePipeWire(48000, 256);
+		device.nMasterVolume = 0;
+		int callbacks = 0;
+		byte[] samples = new byte[65536];
+		byte[] sample = BitConverter.GetBytes(0.001f);
+		for (int index = 0; index < samples.Length; index += sample.Length)
+			Array.Copy(sample, 0, samples, index, sample.Length);
+		StreamProcedure source = (_, buffer, length, _) => {
+			int count = Math.Min(length, samples.Length);
+			Marshal.Copy(samples, 0, buffer, count);
+			Interlocked.Increment(ref callbacks);
+			return count;
+		};
+		var sound = new CSound(ESoundGroup.SongPlayback);
+		try {
+			device.tCreateUserSound(48000, 2, 0, source, sound);
+			sound.tPlay();
+			Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref callbacks) > 0, TimeSpan.FromSeconds(5)), "PipeWire did not pull the BASS source stream.");
+		} finally {
+			device.StopOutput();
+			sound.tDispose(true);
+			GC.KeepAlive(source);
+		}
+	}
+}

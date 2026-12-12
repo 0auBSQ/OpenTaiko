@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Interface sonore",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Fonctionne seulement avec les appareils compatibles.\n- Latence d'entrée les plus faibles Wasapi:\n- Latence d'entrée généralement faible\n- Bloque les sons exterieurs à OpenTaiko Direct Sound:\n- Permet les sons exterieurs à OpenTaiko\n- Latence d'entrée élevée",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "Sortie audio (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS : fonctionne partout.\nPipeWire : expérimental, joue directement via PipeWire, ce qui peut réduire le délai.\n\nNote : quittez la configuration pour appliquer le réglage.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Interface Asio",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Choisir une inderface pour ASIO.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Taille du buffer Wasapi",

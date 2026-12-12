@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Sound Playback Mode",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Only works on sound devices that support asio playback\n- Has the least input delay Wasapi:\n- Only compatible with Windows\n- Has the second lowest input delay BASS:\n- Supported on all platforms\nNote: Exit CONFIGURATION to make the setting take effect.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "Audio Output (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: works everywhere.\nPipeWire: experimental, plays through PipeWire directly, which can lower the delay.\n\nNote: Exit CONFIGURATION to make the setting take effect.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Asio Playback Device",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Choose a valid device to enable asio playback mode with.\nNote: Exit CONFIGURATION to make the setting take effect.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi Buffer Size",

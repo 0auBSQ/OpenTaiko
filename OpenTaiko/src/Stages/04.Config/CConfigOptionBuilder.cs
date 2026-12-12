@@ -171,6 +171,9 @@ public static class CConfigOptionBuilder {
 		if (OperatingSystem.IsWindows())
 			O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_AUDIOPLAYBACK"), L("SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC"),
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
+		if (SoundManager.IsPipeWireAvailable)
+			O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_LINUXAUDIO"), L("SETTINGS_SYSTEM_LINUXAUDIO_DESC"),
+				new[] { "BASS", "PipeWire" }, cfg.bUsePipeWire ? 1 : 0, idx => cfg.bUsePipeWire = idx == 1));
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
 		if (OperatingSystem.IsWindows()) {

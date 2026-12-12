@@ -41,6 +41,7 @@ internal class CStageConfig : CStage {
 			_wasapiBufOrg = OpenTaiko.ConfigIni.nWASAPIBufferSizeMs;
 			_asioOrg = OpenTaiko.ConfigIni.nASIODevice;
 			_osTimerOrg = OpenTaiko.ConfigIni.bUseOSTimer;
+			_pipeWireOrg = OpenTaiko.ConfigIni.bUsePipeWire;
 
 			RebuildModel();
 			UI?.Activate(_model!);   // hand the schema to the Lua config_ui ROActivity (it draws its own calm gradient bg)
@@ -57,7 +58,7 @@ internal class CStageConfig : CStage {
 	private string _skinOrg = null!;
 	private float _renderOrg;
 	private int _soundTypeOrg, _bassBufOrg, _wasapiBufOrg, _asioOrg;
-	private bool _osTimerOrg;
+	private bool _osTimerOrg, _pipeWireOrg;
 
 	private void RebuildModel() {
 		if (_hooks == null) {
@@ -89,7 +90,7 @@ internal class CStageConfig : CStage {
 		if (OperatingSystem.IsWindows())
 			return _soundTypeOrg != cfg.nSoundDeviceType || _bassBufOrg != cfg.nBassBufferSizeMs ||
 				_wasapiBufOrg != cfg.nWASAPIBufferSizeMs || _asioOrg != cfg.nASIODevice || _osTimerOrg != cfg.bUseOSTimer;
-		return _bassBufOrg != cfg.nBassBufferSizeMs || _osTimerOrg != cfg.bUseOSTimer;
+		return _bassBufOrg != cfg.nBassBufferSizeMs || _osTimerOrg != cfg.bUseOSTimer || _pipeWireOrg != cfg.bUsePipeWire;
 	}
 
 	// the skin, render scale or sound device changed: leaving reloads them (in DeActivate)
@@ -110,8 +111,10 @@ internal class CStageConfig : CStage {
 			OpenTaiko.Skin.ReloadSystemSounds();
 			OpenTaiko.Skin.PreloadSystemSounds();
 		} else {
-			OpenTaiko.SoundManager.tInitialize(ESoundDeviceType.Bass, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer);
+			OpenTaiko.SoundManager.tInitialize(OpenTaiko.UsesPipeWire ? ESoundDeviceType.PipeWire : ESoundDeviceType.Bass, cfg.nBassBufferSizeMs, 0, 0, 0, cfg.bUseOSTimer,
+				cfg.nPipeWireSampleRate, cfg.nPipeWireQuantum, cfg.sPipeWireTarget, cfg.bPipeWireForceGraphRate);
 			OpenTaiko.app.ShowWindowTitle();
+			OpenTaiko.NotifyIfPipeWireFellBack();
 		}
 	}
 	public override void DeActivate() {
