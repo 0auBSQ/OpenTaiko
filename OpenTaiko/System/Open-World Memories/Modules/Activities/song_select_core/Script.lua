@@ -236,6 +236,10 @@ G.themeFlag = function(id)
     if v == nil then return true end
     return v
 end
+G.skipMenuTransitions = function()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+    return ok and (v == "1" or v == "true")
+end
 -- one human player (AI battle counts as one) and songselect_mouse on
 -- the best-plays list handles the mouse on its own
 G.mouseAllowed = function()

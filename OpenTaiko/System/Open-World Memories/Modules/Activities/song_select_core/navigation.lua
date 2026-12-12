@@ -693,9 +693,14 @@ function M.handleSongSelectInput(Sort, Diff)
         if G.event.on() then
             for i = 1, 5 do G.diffIndex[i] = 3 end
         end
-        G.startCounter("screen_transition", 0, 1920, TRANSITION_S / 1920, "none", Diff.updateTransitionVisuals, function()
+        if G.skipMenuTransitions() then
+            Diff.updateTransitionVisuals(1920)
             G.activeScreen = "difficultyselect"
-        end)
+        else
+            G.startCounter("screen_transition", 0, 1920, TRANSITION_S / 1920, "none", Diff.updateTransitionVisuals, function()
+                G.activeScreen = "difficultyselect"
+            end)
+        end
     end
 
     return nil

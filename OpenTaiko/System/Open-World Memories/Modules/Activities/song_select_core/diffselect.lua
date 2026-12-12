@@ -769,9 +769,13 @@ function M.handleUpdate(ts)
     if canceled or (G.NavInput.cancel() and optionShown(0)) then
         G.sounds.Cancel:Play()
         G.activeScreen = "transition"
-        G.startCounter("screen_transition", 1920, 0, -Transition.duration_s / 1920, "none", M.updateTransitionVisuals, function()
+        if G.skipMenuTransitions() then
             M.resetToSongSelect()
-        end)
+        else
+            G.startCounter("screen_transition", 1920, 0, -Transition.duration_s / 1920, "none", M.updateTransitionVisuals, function()
+                M.resetToSongSelect()
+            end)
+        end
     elseif allDiffsSelected then
         local success = G.selectedSongNode:Mount(
             (G.diffIndex[1] >= 3) and G.diffBars[G.diffIndex[1] - 2].difficulty or 0,

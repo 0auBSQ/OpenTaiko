@@ -1,5 +1,7 @@
 ﻿namespace OpenTaiko {
 	internal class LuaStageWrapper : CStage {
+		internal static bool SkipStageTransition(string? setting) => setting == "1";
+
 		// Used to toggle stages in the OpenTaiko.cs file
 		// The skin's stages and the global ones (Global/Modules/Stages) are kept apart, as a name can be in both
 		public static Dictionary<string, LuaStageWrapper> _skinLuaStages = new Dictionary<string, LuaStageWrapper>();
@@ -176,7 +178,10 @@
 			this.eFadeOutReturnValue = _StringToReturnValue(target, moduleName);
 
 			var tr = LuaTransitionWrapper.Get(transitionName, IsGlobal);
-			if (tr != null) {
+			var skipSetting = OpenTaiko.Databases?.DBThemeSettings?.GetSetting("skip_menu_transitions");
+			if (SkipStageTransition(skipSetting)) {
+				_exitImmediate = true;
+			} else if (tr != null) {
 				// Hand off this frame so CStageTransition plays the fade-out/loading/fade-in (skip the legacy fade).
 				CStageTransition.SetPendingScript(this, tr);
 				_exitImmediate = true;

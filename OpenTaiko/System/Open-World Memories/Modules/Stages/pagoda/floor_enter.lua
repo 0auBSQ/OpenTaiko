@@ -179,8 +179,13 @@ function M.update(dt, nav)
 
     local pressed = false
     if _phase == "fadein" then
-        _fade = 1 - Easing.outQuad(_phaseT / FADE_SEC)
-        if _phaseT >= FADE_SEC then _fade = 0 ; setPhase("entrance") end
+        local ok, skipSetting = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+        if ok and (skipSetting == "1" or skipSetting == "true") then
+            _fade = 0 ; setPhase("entrance")
+        else
+            _fade = 1 - Easing.outQuad(_phaseT / FADE_SEC)
+            if _phaseT >= FADE_SEC then _fade = 0 ; setPhase("entrance") end
+        end
 
     elseif _phase == "entrance" then
         if arrived() then
@@ -220,9 +225,23 @@ function M.update(dt, nav)
         end
 
     elseif _phase == "walkout" then
+        local ok, skipSetting = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+        if ok and (skipSetting == "1" or skipSetting == "true") then
+            _result = "leave"
+            teardown()
+            _phase, _fade = "held", 1
+            return _result
+        end
         if cast.exited() then _result = "leave" ; setPhase("fadeout") end
 
     elseif _phase == "fadeout" then
+        local ok, skipSetting = pcall(function() return THEME:GetThemeSetting("skip_menu_transitions") end)
+        if ok and (skipSetting == "1" or skipSetting == "true") then
+            local r = _result
+            teardown()
+            _phase, _fade = "held", 1
+            return r
+        end
         _fade = math.min(1, _phaseT / FADE_SEC)
         if _phaseT >= FADE_SEC then
             local r = _result

@@ -55,6 +55,15 @@
   },
   "settings": [
     {
+      "id": "skip_menu_transitions",
+      "type": "bool",
+      "scope": "global",
+      "section": "transitions",
+      "label": { "strings": { "default": "Skip menu transitions" } },
+      "description": { "strings": { "default": "Skip menu transition animations. Loading screens can still appear when needed; gameplay loading is unchanged." } },
+      "default": "0"
+    },
+    {
       "id": "songselect_mouse",
       "type": "bool",
       "scope": "global",
