@@ -509,6 +509,8 @@
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "ポーズ",
 		"PAUSE_RESUME": "もどる",
+		"PAUSE_AUDIO": "オーディオ",
+		"PAUSE_SCROLLSPEED": "スクロール速度",
 		"PAUSE_RESTART": "やりなおす",
 		"PAUSE_SKIP": "スキップする",
 		"PAUSE_EXIT": "演奏中止",

@@ -507,6 +507,8 @@
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Pause",
 		"PAUSE_RESUME": "Fortsetzen",
+		"PAUSE_AUDIO": "Audio",
+		"PAUSE_SCROLLSPEED": "Scrollgeschwindigkeit",
 		"PAUSE_RESTART": "Neustart",
 		"PAUSE_SKIP": "Überspringen",
 		"PAUSE_EXIT": "Beenden",
