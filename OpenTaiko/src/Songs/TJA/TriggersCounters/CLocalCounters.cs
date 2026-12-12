@@ -14,7 +14,8 @@
 		}
 
 		public void Store(string counterName, string expr) {
-			this._localCounters[counterName] = CTExpression.Evaluate(expr, _player);
+			CTExpression.TryEvaluate(expr, _player, out var value);
+			this._localCounters[counterName] = value;
 		}
 
 		public void Elevate(string counterName) {
