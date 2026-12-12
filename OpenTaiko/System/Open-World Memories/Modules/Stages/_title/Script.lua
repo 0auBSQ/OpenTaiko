@@ -220,6 +220,25 @@ local function drawBgTile(opacity)
     bgtile:SetOpacity(1.0)
 end
 
+-- size of an item by its distance from the scroll position: 1.10 selected, 0.96 next to it, 0.92 further away
+local function itemScaleAt(distance)
+    if distance <= 1 then return 1.10 - distance * 0.14 end
+    return 0.96 - math.min(distance - 1, 1) * 0.04
+end
+
+-- the texture's own scale holds the squish to text_max_width: multiplied, then put back
+local function drawItemText(tex, y, scale, alpha, isStatic)
+    local own = tex:GetScale()
+    local sx, sy = own.X, own.Y
+    if isStatic then tex:SetUseNoiseEffect(true) end
+    tex:SetOpacity(alpha)
+    tex:SetScale(sx * scale, sy * scale)
+    tex:DrawAtAnchor(MENU.center_x, y, "top")
+    tex:SetScale(sx, sy)
+    tex:SetOpacity(1)
+    if isStatic then tex:SetUseNoiseEffect(false) end
+end
+
 -- alpha: menu fade behind the player prompt
 local function drawBoxes(alpha)
     if boxTex == nil or #menus == 0 or alpha <= 0 then return end
@@ -235,11 +254,16 @@ local function drawBoxes(alpha)
         local m = menus[i]
 
         local isStatic = m.static and currentTs < staticUntilMs
+        local itemScale = itemScaleAt(math.abs(offset))
+        local boxTop = boxY - bh / 2 * itemScale   -- the texts keep their place on the scaled box
+        local textAlpha = (i == curIdx) and math.min(1, alpha + 0.08) or alpha
 
         if isStatic then boxTex:SetUseNoiseEffect(true) end
         boxTex:SetColor(mkCol(m.c))
         boxTex:SetOpacity(alpha)
+        boxTex:SetScale(itemScale, itemScale)
         boxTex:DrawAtAnchor(MENU.center_x, boxY, "center")
+        boxTex:SetScale(1, 1)
         boxTex:SetOpacity(1)
         boxTex:SetColor(mkCol(white))
         if isStatic then boxTex:SetUseNoiseEffect(false) end
@@ -247,7 +271,9 @@ local function drawBoxes(alpha)
         if i == curIdx and hoverTex ~= nil then
             if isStatic then hoverTex:SetUseNoiseEffect(true) end
             hoverTex:SetOpacity(alpha)
+            hoverTex:SetScale(itemScale, itemScale)
             hoverTex:DrawAtAnchor(MENU.center_x, boxY, "center")
+            hoverTex:SetScale(1, 1)
             hoverTex:SetOpacity(1)
             if isStatic then hoverTex:SetUseNoiseEffect(false) end
         end
@@ -255,21 +281,13 @@ local function drawBoxes(alpha)
         -- top = boxTop + title_top
         local titleTex = getTitleTex(i)
         if titleTex ~= nil then
-            if isStatic then titleTex:SetUseNoiseEffect(true) end
-            titleTex:SetOpacity(alpha)
-            titleTex:DrawAtAnchor(MENU.center_x, boxY - bh / 2 + MENU.title_top, "top")
-            titleTex:SetOpacity(1)
-            if isStatic then titleTex:SetUseNoiseEffect(false) end
+            drawItemText(titleTex, boxTop + MENU.title_top * itemScale, itemScale, textAlpha, isStatic)
         end
 
         -- top = boxTop + desc_top
         local descTex = getDescTex(i)
         if descTex ~= nil then
-            if isStatic then descTex:SetUseNoiseEffect(true) end
-            descTex:SetOpacity(alpha)
-            descTex:DrawAtAnchor(MENU.center_x, boxY - bh / 2 + MENU.desc_top, "top")
-            descTex:SetOpacity(1)
-            if isStatic then descTex:SetUseNoiseEffect(false) end
+            drawItemText(descTex, boxTop + MENU.desc_top * itemScale, itemScale, textAlpha, isStatic)
         end
 
         ::skip::
