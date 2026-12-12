@@ -22,6 +22,7 @@ internal class CPopupMenuManager {
 	private int _selected;
 	private bool _escEnabled;
 	private bool _playDecideSound = true;
+	private bool _adjusting;         // a value row was decided on: the rims change its value instead of moving the cursor
 	private bool _locked;            // a selection that defers (the retry) locks further input, like the old bSelected
 	private Action<int>? _onDecide;
 	private Action? _onCancel;
@@ -38,7 +39,10 @@ internal class CPopupMenuManager {
 
 	/// <summary>Open the popup with a title + item labels. <paramref name="onDecide"/> receives the chosen index;
 	/// it should call <see cref="Close"/> (immediate) or <see cref="LockSelection"/> (defer, e.g. the retry delay).
-	/// <paramref name="onUpdateSub"/> runs every frame while open (used for the deferred retry).</summary>
+	/// <paramref name="onUpdateSub"/> runs every frame while open (used for the deferred retry).
+	/// <paramref name="onCancel"/> runs after the popup has closed, so it may open another one.
+	/// An item "name\tvalue" is a value row when <paramref name="onAdjust"/> is given: Left/Right change it at once, and
+	/// Decide lets the rims and the menu Left/Right keys change it until the next Decide.</summary>
 	public void Open(string title, string[] items, int defaultIndex,
 					 Action<int> onDecide, Action? onCancel, bool escEnabled, Action? onUpdateSub = null,
 					 Action<int, int>? onAdjust = null, bool playDecideSound = true) {
@@ -51,6 +55,7 @@ internal class CPopupMenuManager {
 		_playDecideSound = playDecideSound;
 		_onUpdateSub = onUpdateSub;
 		_escEnabled = escEnabled;
+		_adjusting = false;
 		_locked = false;
 		_active = true;
 
@@ -68,14 +73,25 @@ internal class CPopupMenuManager {
 		// cursor sprites are owned by the popup_menu module itself (Modules/ROActivities/popup_menu/Textures/).
 		Script?.Activate(
 			_title,
-			string.Join("\n", _items),
+			string.Join("\n", _items.Select((item, i) => _adjusting && i == _selected ? HighlightValue(item) : item)),
 			_fontSize = OpenTaiko.Skin.PopupMenu_Font_Size,
 			OpenTaiko.Skin.PopupMenu_Menu_Title[0], OpenTaiko.Skin.PopupMenu_Menu_Title[1],
 			OpenTaiko.Skin.PopupMenu_Title[0], OpenTaiko.Skin.PopupMenu_Title[1],
 			OpenTaiko.Skin.PopupMenu_Menu_Highlight[0], OpenTaiko.Skin.PopupMenu_Menu_Highlight[1],
 			OpenTaiko.Skin.PopupMenu_MenuItem_Name[0], OpenTaiko.Skin.PopupMenu_MenuItem_Name[1],
-			OpenTaiko.Skin.PopupMenu_MenuItem_Value[0], OpenTaiko.Skin.PopupMenu_MenuItem_Value[1],
-			OpenTaiko.Skin.PopupMenu_Move[0], OpenTaiko.Skin.PopupMenu_Move[1]);
+			OpenTaiko.Skin.PopupMenu_Move[0], OpenTaiko.Skin.PopupMenu_Move[1],
+			// added after 0.7.0: last, so that an older popup_menu script still reads the ones before
+			OpenTaiko.Skin.PopupMenu_MenuItem_Value[0], OpenTaiko.Skin.PopupMenu_MenuItem_Value[1]);
+	}
+
+	private bool IsValueRow(int index) => _onAdjust != null && index >= 0 && index < _items.Length && _items[index].Contains('\t');
+
+	private static string HighlightValue(string item) => item.Replace("\t", "\t<c.#ffd84a>") + "</c>";
+
+	private void SetAdjusting(bool adjusting) {
+		if (_adjusting == adjusting) return;
+		_adjusting = adjusting;
+		ActivateScript();
 	}
 
 	public void Close() {
@@ -87,11 +103,13 @@ internal class CPopupMenuManager {
 	public void LockSelection() => _locked = true;
 
 	private void Prev() {
+		SetAdjusting(false);
 		OpenTaiko.Skin.soundCursorMoveSound.tPlay();
 		if (--_selected < 0) _selected = _items.Length - 1;
 	}
 
 	private void Next() {
+		SetAdjusting(false);
 		OpenTaiko.Skin.soundCursorMoveSound.tPlay();
 		if (++_selected >= _items.Length) _selected = 0;
 	}
@@ -119,23 +137,28 @@ internal class CPopupMenuManager {
 				|| OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.RRed)
 				|| (OpenTaiko.ConfigIni.bEnterIsNotUsedInKeyAssignments && OpenTaiko.InputManager.Keyboard.KeyPressed((int)SlimDXKeys.Key.Return))) {
 				if (_playDecideSound) OpenTaiko.Skin.soundDecideSFX.tPlay();
+				if (IsValueRow(_selected)) SetAdjusting(!_adjusting);
 				_onDecide?.Invoke(_selected);
 			}
 
+			// the menu Left/Right keys are the rims by default, which move the cursor outside of adjusting
+			bool adjusting = _adjusting;
+			bool left = OpenTaiko.InputManager.Keyboard.KeyPressed((int)SlimDXKeys.Key.LeftArrow)
+				|| (adjusting && (OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.LBlue) || OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.LeftChange)));
+			bool right = OpenTaiko.InputManager.Keyboard.KeyPressed((int)SlimDXKeys.Key.RightArrow)
+				|| (adjusting && (OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.RBlue) || OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.RightChange)));
+
 			// Up (arrow with key-repeat, plus pads)
 			this._ctRepeatUp.KeyIntervalFunc(OpenTaiko.InputManager.Keyboard.KeyPressing((int)SlimDXKeys.Key.UpArrow), new CCounter.KeyProcess(this.Prev));
-			if (OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.SD) || OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.LBlue))
+			if (OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.SD) || (!adjusting && OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.LBlue)))
 				this.Prev();
 
 			// Down (arrow with key-repeat, plus pads)
 			this._ctRepeatDown.KeyIntervalFunc(OpenTaiko.InputManager.Keyboard.KeyPressing((int)SlimDXKeys.Key.DownArrow), new CCounter.KeyProcess(this.Next));
-			if (OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.LT) || OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.RBlue))
+			if (OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.LT) || (!adjusting && OpenTaiko.Pad.bPressed(EKeyConfigPart.Taiko, EPad.RBlue)))
 				this.Next();
 
-			if (OpenTaiko.InputManager.Keyboard.KeyPressed((int)SlimDXKeys.Key.LeftArrow))
-				_onAdjust?.Invoke(_selected, -1);
-			else if (OpenTaiko.InputManager.Keyboard.KeyPressed((int)SlimDXKeys.Key.RightArrow))
-				_onAdjust?.Invoke(_selected, 1);
+			if (left != right) _onAdjust?.Invoke(_selected, left ? -1 : 1);
 		}
 
 		_onUpdateSub?.Invoke();

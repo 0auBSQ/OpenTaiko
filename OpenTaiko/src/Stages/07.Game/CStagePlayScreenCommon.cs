@@ -2478,7 +2478,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 				if (LuaNetworking.Active?.PlaySyncActive == true) {
 					// online play: pause (and the restart that lives in the pause menu) is disabled for fairness
 					LogNotification.PopInfo("Pause is disabled during online play.");
-				} else if (!this.actPauseMenu.bIsActivePopupMenu && this.bPAUSE == false) {
+				} else if (!this.actPauseMenu.bIsActivePopupMenu && !this.actPauseMenu.ClosedThisFrame && this.bPAUSE == false) {
 					long cooldownRemaining = 1000 - _pauseCooldown.ElapsedMilliseconds;
 					if (cooldownRemaining > 0) {
 						LogNotification.PopInfo($"Pause on cooldown. Please wait {cooldownRemaining / 1000.0:F1}s.");

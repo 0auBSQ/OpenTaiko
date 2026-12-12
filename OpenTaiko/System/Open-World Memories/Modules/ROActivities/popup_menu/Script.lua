@@ -1,6 +1,7 @@
 ---@diagnostic disable: undefined-global  -- TEXTURE/TEXT injected by CLuaScript at runtime
 -- popup_menu ROActivity: pause list popup rendering; input and actions in C# (CPopupMenuManager)
 -- activate(title, items ("\n"-joined), fontSize, <PopupMenu_* positions...>); draw(selectedIndex) per frame
+-- an item may be "name\tvalue"; without valueX/valueY (last arguments) the value follows the name
 -- the cursor's tile count: Config/layout.json
 
 local Config = require("Core.Config")
@@ -41,7 +42,7 @@ function onStart()
 end
 
 function activate(title, itemsJoined, size,
-                  titleBgX, titleBgY, titleX, titleY, hlX, hlY, nameX, nameY, valueX, valueY, mvX, mvY)
+                  titleBgX, titleBgY, titleX, titleY, hlX, hlY, nameX, nameY, mvX, mvY, valueX, valueY)
     _active = true
 
     pTitleBgX, pTitleBgY = titleBgX, titleBgY
@@ -62,6 +63,7 @@ function activate(title, itemsJoined, size,
     for _, item in ipairs(split(itemsJoined)) do
         local name, value = item:match("^(.-)\t(.*)$")
         if name == nil then name = item end
+        if value and not valueX then name, value = name .. "  " .. value, nil end
         local itemIndex = #itemTexs + 1
         local maxNameWidth = value and valueX > nameX and math.max(1, valueX - nameX - 16) or 99999
         itemTexs[itemIndex] = font:GetText(name, false, maxNameWidth)

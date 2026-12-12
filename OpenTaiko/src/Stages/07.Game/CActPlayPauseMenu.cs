@@ -36,6 +36,7 @@ internal class CActPlayPauseMenu : CActivity {
 	private CCharacter? voicePreviewCharacter;
 	private string? voicePreviewName;
 	private CSound? numberedVoicePreviewSound;
+	private bool songPreviewPlayed;
 
 	private bool bRetrySelected;
 	private Stopwatch sw = new();
@@ -45,6 +46,9 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	public bool bIsActivePopupMenu => OpenTaiko.PopupMenuManager.IsActive;
+
+	// the key that closed the menu is still pressed in this frame: it must not count as the pause key
+	public bool ClosedThisFrame { get; private set; }
 
 	public void tActivatePopupMenu(EKeyConfigPart einst) {
 		this.bRetrySelected = false;
@@ -61,7 +65,7 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	private void ResumeFromPauseMenu() {
-		ReleaseCharacterVoicePreview();
+		StopPreviews();
 		OpenTaiko.stageGameScreen.Resume();
 		OpenTaiko.PopupMenuManager.Close();
 	}
@@ -72,11 +76,11 @@ internal class CActPlayPauseMenu : CActivity {
 
 		items.Add(CLangManager.LangInstance.GetString("PAUSE_RESUME"));
 		menuActions.Add(EOrder.Continue);
-		items.Add(CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL"));
+		items.Add(CLangManager.LangInstance.GetString("PAUSE_AUDIO"));
 		menuActions.Add(EOrder.AudioSettings);
 		if (OpenTaiko.ConfigIni.bTokkunMode) {
 			var scrollSpeed = (OpenTaiko.ConfigIni.nScrollSpeed[0] + 1.0) / 10.0;
-			items.Add($"{CLangManager.LangInstance.GetString("SETTINGS_KEYASSIGN_TRAINING_INCREASESCROLL")}\t< {scrollSpeed:F1}x >");
+			items.Add($"{CLangManager.LangInstance.GetString("PAUSE_SCROLLSPEED")}\t< {scrollSpeed:F1}x >");
 			menuActions.Add(EOrder.ScrollSpeed);
 		}
 		// Restart is unavailable in Dan mode and after a song-jump (matches the original).
@@ -91,9 +95,14 @@ internal class CActPlayPauseMenu : CActivity {
 
 	private void OpenAudioSettings() {
 		OpenTaiko.PopupMenuManager.Open(
-			CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_MASTERVOL"),
-			BuildAudioItems(), 0, OnAudioDecide, OpenPauseMenu, escEnabled: true,
+			CLangManager.LangInstance.GetString("PAUSE_AUDIO"),
+			BuildAudioItems(), 0, OnAudioDecide, CloseAudioSettings, escEnabled: true,
 			onAdjust: AdjustAudioLevel, playDecideSound: false);
+	}
+
+	private void CloseAudioSettings() {
+		StopPreviews();
+		OpenPauseMenu();
 	}
 
 	private static string[] BuildAudioItems() => new[] {
@@ -116,6 +125,7 @@ internal class CActPlayPauseMenu : CActivity {
 				break;
 			case EAudioGroup.SongPlayback:
 				OpenTaiko.Skin.bgmTitleIn.tPlay();
+				this.songPreviewPlayed = true;
 				break;
 			case EAudioGroup.Voice:
 				if (TryPlayCharacterVoicePreview()) break;
@@ -134,7 +144,7 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	private bool TryPlayCharacterVoicePreview() {
-		ReleaseCharacterVoicePreview();
+		StopPreviews();
 		var character = CCharacter.GetCharacter(0);
 		foreach (var (name, relativePath) in VoicePreviewSlots) {
 			var voicePath = OpenTaiko.ResolveAssetPath(Path.Combine(character.info._path, relativePath));
@@ -166,7 +176,9 @@ internal class CActPlayPauseMenu : CActivity {
 		return false;
 	}
 
-	private void ReleaseCharacterVoicePreview() {
+	private void StopPreviews() {
+		if (this.songPreviewPlayed) OpenTaiko.Skin.bgmTitleIn.tStop();
+		this.songPreviewPlayed = false;
 		if (this.numberedVoicePreviewSound != null)
 			OpenTaiko.SoundManager.tDisposeSound(this.numberedVoicePreviewSound);
 		this.numberedVoicePreviewSound = null;
@@ -219,16 +231,16 @@ internal class CActPlayPauseMenu : CActivity {
 			case EOrder.AudioSettings:
 				OpenAudioSettings();
 				break;
-			case EOrder.ScrollSpeed:
+			case EOrder.ScrollSpeed:   // the popup lets the rims change the value
 				break;
 			case EOrder.Redoing:
-				ReleaseCharacterVoicePreview();
+				StopPreviews();
 				// Defer the retry: lock input + run the 1.5 s delay in OnUpdateSub (matches the old UpdateSub).
 				this.bRetrySelected = true;
 				OpenTaiko.PopupMenuManager.LockSelection();
 				break;
 			case EOrder.Return:
-				ReleaseCharacterVoicePreview();
+				StopPreviews();
 				OpenTaiko.stageGameScreen.tPlayAbort();
 				OpenTaiko.PopupMenuManager.Close();
 				break;
@@ -249,9 +261,11 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	public int Update() {
+		bool wasActive = bIsActivePopupMenu;
 		OpenTaiko.PopupMenuManager.Update();
+		this.ClosedThisFrame = wasActive && !bIsActivePopupMenu;
 		if (this.numberedVoicePreviewSound?.IsFinishedPlaying == true)
-			ReleaseCharacterVoicePreview();
+			StopPreviews();
 		return 0;
 	}
 
@@ -261,7 +275,7 @@ internal class CActPlayPauseMenu : CActivity {
 	}
 
 	public override void DeActivate() {
-		ReleaseCharacterVoicePreview();
+		StopPreviews();
 		if (OpenTaiko.PopupMenuManager.IsActive) OpenTaiko.PopupMenuManager.Close();
 		base.DeActivate();
 	}
