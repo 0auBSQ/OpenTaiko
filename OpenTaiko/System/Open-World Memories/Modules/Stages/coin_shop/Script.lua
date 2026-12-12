@@ -420,7 +420,7 @@ function update(ts)
 		-- mouse: hover focuses, click decides
 		local mx, my = INPUT:GetMouseXY()
 		local mdx, mdy = INPUT:GetMouseDelta()
-		if INPUT:IsMouseInside() then
+		if INPUT:IsMouseActive() and INPUT:IsMouseInside() then
 			local hit = Magazine.hit(mx, my)
 			if mdx ~= 0 or mdy ~= 0 then
 				acted = true

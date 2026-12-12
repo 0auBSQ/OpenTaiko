@@ -21,6 +21,11 @@ public class CInputManager : IDisposable {
 	// Define a null device for platforms without a physical keyboard/mouse (such as iOS).
 	private static readonly IInputDevice _nullDevice = new CInputNull();
 	public float Deadzone = 0.5f;
+	public bool MouseActive { get; private set; }
+	private long mouseActivityVersion, mouseWheelVersion;
+	// a nudged desk or a hand resting on the mouse must not take the focus back from the keys
+	private const int MouseTakeoverDistance = 8;
+	private (int x, int y)? mouseKeysTookOver;   // pointer position at the last press on another device
 
 
 	// Constructor
@@ -152,10 +157,16 @@ public class CInputManager : IDisposable {
 
 	// methods / method-like properties
 
-	public IInputDevice? FindDevice(InputDeviceType type, int ID)
-		=> InputDevices.FirstOrDefault(device => (device.CurrentType == type) && (device.ID == ID));
-	public IInputDevice? FindDevice(InputDeviceType type, string GUID)
-		=> InputDevices.FirstOrDefault(device => (device.CurrentType == type) && device.GUID.Equals(GUID));
+	public IInputDevice? FindDevice(InputDeviceType type, int ID) {
+		foreach (var device in InputDevices)
+			if (device.CurrentType == type && device.ID == ID) return device;
+		return null;
+	}
+	public IInputDevice? FindDevice(InputDeviceType type, string GUID) {
+		foreach (var device in InputDevices)
+			if (device.CurrentType == type && device.GUID.Equals(GUID)) return device;
+		return null;
+	}
 	public IInputDevice Keyboard => this._Keyboard ??= this.InputDevices.FirstOrDefault(device => device.CurrentType == InputDeviceType.Keyboard) ?? _nullDevice;
 	public IInputDevice Mouse => this._Mouse ??= this.InputDevices.FirstOrDefault(device => device.CurrentType == InputDeviceType.Mouse) ?? _nullDevice;
 	public IInputDevice? Joystick(int ID) => FindDevice(InputDeviceType.Joystick, ID);
@@ -186,6 +197,30 @@ public class CInputManager : IDisposable {
 					//Trace.TraceError("tポーリング時に対象deviceが抜かれており例外発生。同deviceをポーリング対象からRemoveしました。");
 				}
 			}
+			bool mouseUsed = false, otherUsed = false;
+			(int x, int y)? pointer = null;
+			foreach (var device in this.InputDevices) {
+				if (device is CInputMouse mouse) {
+					pointer = mouse.Position;
+					long version = mouse.ActivityVersion, wheel = mouse.WheelVersion;
+					if (wheel != this.mouseWheelVersion) mouseUsed = true;
+					else if (version != this.mouseActivityVersion)
+						mouseUsed |= this.MouseActive || this.mouseKeysTookOver is not { } from
+							|| Math.Abs(pointer.Value.x - from.x) >= MouseTakeoverDistance || Math.Abs(pointer.Value.y - from.y) >= MouseTakeoverDistance;
+					this.mouseActivityVersion = version;
+					this.mouseWheelVersion = wheel;
+				}
+				foreach (var inputEvent in device.InputEvents) {
+					if (!inputEvent.Pressed) continue;
+					if (device.CurrentType == InputDeviceType.Mouse) mouseUsed = true;
+					else otherUsed = true;
+				}
+			}
+			if (otherUsed) {
+				this.MouseActive = false;
+				this.mouseKeysTookOver = pointer;
+			}
+			else if (mouseUsed) this.MouseActive = true;
 		}
 	}
 
