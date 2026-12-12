@@ -1214,6 +1214,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 		//sw.WriteLine("; 使用する描画API(0=OpenGL, 1=DirectX9, 2=DirectX11, 3=Vulkan, 4=Metal)");
 		sw.WriteLine("; 使用する描画API(0=OpenGL, 1=DirectX11, 2=Vulkan, 3=Metal)");
 		sw.WriteLine("GraphicsDeviceType={0}", (int)this.nGraphicsDeviceType);
+		sw.WriteLine("; Linux with Mesa only: PCI address of the GPU to use, e.g. 0000:03:00.0. Empty: the driver's default.");
 		sw.WriteLine("LinuxGpuPciAddress={0}", this.LinuxGpuPciAddress);
 		sw.WriteLine();
 		sw.WriteLine("; 画面モード(0:ウィンドウ, 1:全画面, 2:ボーダーレス)");

@@ -1,4 +1,9 @@
-"""Run against a disposable Linux publish directory with Wayland and XWayland."""
+"""Live-display tests of the window backend and the GLES fallback on Linux.
+
+Needs a Wayland session with XWayland and a system SDL with a Wayland driver. Opens windows and updates
+data files, so run it against a disposable publish directory. D3D11 is requested on purpose: ANGLE has no
+such backend on Linux, which is what triggers the fallback.
+"""
 
 import argparse
 import os
@@ -18,11 +23,10 @@ publish = options.publish.resolve()
 class LinuxGraphicsFallbackTests(unittest.TestCase):
     def run_graphics(self, driver, *arguments):
         environment = os.environ.copy()
-        environment.pop("OPENTAIKO_SYSTEM_GLES", None)
         environment.pop("ANGLE_DEFAULT_PLATFORM", None)
-        environment["SDL_VIDEODRIVER"] = driver
+        environment["XDG_SESSION_TYPE"] = "wayland"
         result = subprocess.run(
-            [str(publish / "OpenTaiko"), "--mode=checkgl", "-w", "sdl", *arguments],
+            [str(publish / "OpenTaiko"), "--mode=checkgl", "-w", "wayland" if driver == "wayland" else "sdl", *arguments],
             cwd=publish,
             env=environment,
             stdout=subprocess.PIPE,
@@ -45,6 +49,10 @@ class LinuxGraphicsFallbackTests(unittest.TestCase):
     def test_unavailable_angle_backend_respects_x11(self):
         output = self.run_graphics("x11", "-p", "d3d11")
         self.assertIn("Graphics fallback: system OpenGL ES", output)
+
+    @unittest.skipUnless(os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"), "Requires XWayland")
+    def test_wayland_session_uses_x11_by_default(self):
+        self.run_graphics("x11")
 
     @unittest.skipUnless(os.environ.get("DISPLAY"), "Requires X11 or XWayland")
     def test_working_angle_opengl_is_not_replaced(self):

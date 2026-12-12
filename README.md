@@ -32,19 +32,11 @@ Songs, Skins and different assets are now on different repositories and only the
 - OpenTaiko Soundtrack: https://github.com/OpenTaiko/OpenTaiko-Soundtrack
 - OpenTaiko Skins (OWM, Simple Style): https://github.com/OpenTaiko/OpenTaiko-Skins
 
-### Linux Wayland
+### Linux graphics
 
-For native Wayland windows, install SDL2 2.30.1 or newer with its Wayland video driver, plus the `libwayland-egl.so.1` runtime (for example, `libwayland-egl1` on Debian-based systems). The SDL library bundled by Silk.NET does not include the Wayland driver. OpenTaiko selects a compatible system SDL when it provides Wayland support; otherwise, the bundled SDL may use XWayland.
-
-If native Wayland rendering cannot initialize, install the Wayland EGL runtime or use XWayland. To force X11, set `SDL_VIDEODRIVER=x11` or launch with `-w glfw`. Explicit `SDL_DYNAMIC_API`, `SDL_VIDEODRIVER`, and windowing-backend overrides take precedence over automatic selection. This does not address periodic compositor or driver stalls.
-
-### Linux graphics fallback
-
-This fallback was developed and tested to start the game under constrained graphics conditions in a virt-manager VM with a virtio display, KDE Plasma Wayland, no usable Vulkan device, and Mesa `llvmpipe` software rendering.
-
-If ANGLE cannot initialize its EGL display, context, or window surface, OpenTaiko automatically retries using the selected window backend's native OpenGL ES 3.1 context. No launch option is needed. Native Wayland stays on Wayland, and an explicit X11 selection stays on X11. A working ANGLE configuration remains unchanged. This can allow virtual machines without Vulkan support to start using Mesa; software rendering does not guarantee playable performance.
-
-To run the live-display regression tests, publish to a disposable directory and run `python3 special/test_linux_graphics_fallback.py /path/to/publish`. The tests open windows and may update data files in that directory. They require a Wayland session with XWayland and a working ANGLE OpenGL/X11 renderer; D3D11 is deliberately requested on Linux to test recovery from an unavailable ANGLE backend.
+- **Wayland**: the game runs through XWayland by default. Start it with `-w wayland` to try a native Wayland window. This needs SDL2 2.30.1 or newer with its Wayland driver, and `libwayland-egl.so.1` (`libwayland-egl1` on Debian-based systems); the SDL bundled with the game has no Wayland driver. Without them the game uses X11.
+- **No working Vulkan or ANGLE** (some virtual machines): the game starts with the system's own OpenGL ES 3.1 instead. No option is needed.
+- **Several GPUs** (Mesa drivers): choose one in the System settings, under Display & Window. A `DRI_PRIME` environment variable overrides the setting.
 
 ### Using this software on streams and videos
 

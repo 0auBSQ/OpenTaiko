@@ -115,17 +115,17 @@ public static class CConfigOptionBuilder {
 			graphics, Math.Max(0, Array.IndexOf(graphics, GraphicsName(cfg.nGraphicsDeviceType))),
 			idx => cfg.nGraphicsDeviceType = GraphicsInt(graphics[idx])));
 		if (OperatingSystem.IsLinux()) {
-			var devices = LinuxGpuSelection.Discover();
+			var devices = LinuxGpuSelection.NamedDevices;
+			string[] labels = LinuxGpuSelection.Labels(devices);
 			var choices = new string[devices.Count + 1];
-			choices[0] = L("SETTINGS_GPU_DEFAULT", "Driver default");
+			choices[0] = L("SETTINGS_SYSTEM_LINUXGPU_DEFAULT");
 			int current = 0;
 			for (int index = 0; index < devices.Count; index++) {
-				choices[index + 1] = devices[index].Name + " (" + devices[index].PciAddress + ")";
+				choices[index + 1] = labels[index];
 				if (string.Equals(devices[index].PciAddress, cfg.LinuxGpuPciAddress, StringComparison.OrdinalIgnoreCase)) current = index + 1;
 			}
 			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,
-				L("SETTINGS_LINUX_GPU", "GPU (Linux Mesa)"),
-				L("SETTINGS_LINUX_GPU_DESC", "Select a Mesa GPU. Restart required; DRI_PRIME environment overrides this setting."),
+				L("SETTINGS_SYSTEM_LINUXGPU"), L("SETTINGS_SYSTEM_LINUXGPU_DESC"),
 				choices, current, index => cfg.LinuxGpuPciAddress = index == 0 ? "" : devices[index - 1].PciAddress));
 		}
 		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_WINDOWMODE"), L("SETTINGS_SYSTEM_WINDOWMODE_DESC"),

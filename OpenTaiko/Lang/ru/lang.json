@@ -89,6 +89,9 @@
 		"SETTINGS_SYSTEM_FRAMERATE_DESC": "Максимальная частота кадров.\nUnlimited использует частоту обновления\nдисплея (например, 120 Гц на ProMotion).\nПрименяется после перезапуска.",
 		"SETTINGS_SYSTEM_GRAPHICSAPI": "Графический интерфейс",
 		"SETTINGS_SYSTEM_GRAPHICSAPI_DESC": "Метод рисования: Выбрать OpenGL, DirectX 11, Vulkan, или Metal. OpenGL работает медленно, но совместимо и стабильно. DirectX 11 быстр и стабилен, но работает только в Windows. Быстрее всего Vulkan работает в Linux. Metal работает только на macOS.\n\nЭто изменение вступит в силу после перезапуска игры.",
+		"SETTINGS_SYSTEM_LINUXGPU": "Видеокарта (Linux, Mesa)",
+		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Выберите видеокарту, которая рисует игру, в Linux с драйверами Mesa. Переменная окружения DRI_PRIME имеет приоритет над этой настройкой.\n\nЭто изменение вступит в силу после перезапуска игры.",
+		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "По умолчанию драйвера",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "Переключение воспроизведения видео",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "Выбрать, следует ли использовать фоновое видео. Если эта настройка включена (ON), а видео отсутствует в папке, фон будет отображаться затемненным.",

@@ -75,7 +75,7 @@ public class AngleContext : IGLContext {
 				// libwayland-egl missing: fall back to the raw surface (likely won't render, but no
 				// worse than before) and tell the user how to recover.
 				windowHandle = wlSurface;
-				Trace.TraceWarning("libwayland-egl.so.1 not found — Wayland rendering may fail. Install it (e.g. libwayland-egl1), or run under XWayland / force X11 (-w glfw or SDL_VIDEODRIVER=x11).");
+				Trace.TraceWarning("libwayland-egl.so.1 not found — Wayland rendering may fail. Install it (e.g. libwayland-egl1), or start without -w wayland to use XWayland.");
 			}
 			Console.WriteLine("Handle set to Wayland");
 		} else {
@@ -114,9 +114,7 @@ public class AngleContext : IGLContext {
 		Display = Egl.GetPlatformDisplayEXT(Egl.PLATFORM_ANGLE_ANGLE, display, platformAttributes);
 
 		if (Display == 0 || !Egl.Initialize(Display, out int major, out int minor)) {
-			var displayError = Egl.GetError();
-			Dispose();
-			throw new EglException($"ANGLE could not initialize the EGL display: {displayError}");
+			throw new EglException($"ANGLE could not initialize the EGL display: {Egl.GetError()}");
 		}
 		Egl.BindAPI(RenderApi.ES);
 
@@ -186,8 +184,9 @@ public class AngleContext : IGLContext {
 				$"\nDisplay: {Display}" +
 				$"\nContext: {Context}" +
 				$"\nSurface: {Surface}");
-			Dispose();
-			throw new EglException($"ANGLE could not create the EGL window surface: {error}");
+			// without one of them nothing can be drawn; with both, an error code alone may be a stale one
+			if (Surface == 0 || Context == 0)
+				throw new EglException($"ANGLE could not create the EGL context and window surface: {error}");
 		}
 	}
 

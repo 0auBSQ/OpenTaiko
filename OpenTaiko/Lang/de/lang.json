@@ -89,6 +89,9 @@
 		"SETTINGS_SYSTEM_FRAMERATE_DESC": "Maximale Bildrate.\nUnlimited nutzt die Bildwiederholrate des\nDisplays (z. B. 120 Hz bei ProMotion).\nWird nach einem Neustart wirksam.",
 		"SETTINGS_SYSTEM_GRAPHICSAPI": "Grafik-API",
 		"SETTINGS_SYSTEM_GRAPHICSAPI_DESC": "Zeichenmethode: Wähle zwischen OpenGL, DirectX11, Vulkan oder Metal. OpenGL ist langsam, aber kompatibel und stabil. DirectX11 ist schnell und stabil, funktioniert aber nur unter Windows. Vulkan ist am schnellsten unter Linux. Metal funktioniert nur auf MacOS.\n\nDiese Änderung wird nach einem Neustart des Spiels wirksam.",
+		"SETTINGS_SYSTEM_LINUXGPU": "GPU (Linux, Mesa)",
+		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Wähle die GPU, die das Spiel zeichnet, unter Linux mit Mesa-Treibern. Die Umgebungsvariable DRI_PRIME hat Vorrang vor dieser Einstellung.\n\nDiese Änderung wird nach einem Neustart des Spiels wirksam.",
+		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "Treiberstandard",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "Video-Wiedergabe umschalten",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "Bestimmt, ob Hintergrundvideos verwendet werden. Wenn dies aktiviert ist und ein Video im Ordner fehlt, erscheint der Hintergrund schwarz.",

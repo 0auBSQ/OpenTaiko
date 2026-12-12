@@ -89,6 +89,9 @@
 		"SETTINGS_SYSTEM_FRAMERATE_DESC": "最大フレームレート。\nUnlimited を選ぶとディスプレイのリフレッシュ\nレート（ProMotion では 120Hz など）になります。\n再起動後に反映されます。",
 		"SETTINGS_SYSTEM_GRAPHICSAPI": "グラフィックスAPI",
 		"SETTINGS_SYSTEM_GRAPHICSAPI_DESC": "描画の方式:OpenGL, DirectX11, Vulkan, Metalの中からグラフィックスAPIを選択します。OpenGLは遅いですが互換性が高く安定してます\nDirectX9は古いデバイスで高速です、DirectX11はWindowsでしか動作しませんが、早くて安定しています\nVulkanはWindowsとLinux環境で最速です\nMetalはMacのみですが最速です\n\nこの変更は再起動後に反映されます",
+		"SETTINGS_SYSTEM_LINUXGPU": "GPU（Linux、Mesa）",
+		"SETTINGS_SYSTEM_LINUXGPU_DESC": "LinuxのMesaドライバーで、ゲームの描画に使うGPUを選択します。環境変数DRI_PRIMEが設定されている場合は、そちらが優先されます。\n\nこの変更は再起動後に反映されます",
+		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "ドライバーの既定",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "動画再生",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "AVIの使用：動画(AVI)を再生可能にする場合に\nON にします。AVI の再生には、それなりのマシンパワーが必要とされます。",

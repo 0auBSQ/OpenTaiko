@@ -89,6 +89,9 @@
 		"SETTINGS_SYSTEM_FRAMERATE_DESC": "Frecuencia de fotogramas máxima.\nUnlimited usa la frecuencia de actualización\nde la pantalla (p. ej. 120 Hz en ProMotion).\nSe aplica tras reiniciar.",
 		"SETTINGS_SYSTEM_GRAPHICSAPI": "API Gráfica",
 		"SETTINGS_SYSTEM_GRAPHICSAPI_DESC": "Método de Renderizado: Elige entre OpenGL, DirectX 11, Vulkan, o Metal. OpenGL es lento, pero compatible y estable. DirectX11 es rápido y estable, pero solo funciona en Windows. Vulkan funciona más rápido en Linux. Metal solo funciona en MacOS.\n\nEsto tendrá efecto después de reiniciar el juego.",
+		"SETTINGS_SYSTEM_LINUXGPU": "GPU (Linux, Mesa)",
+		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Elige la GPU que dibuja el juego, en Linux con controladores Mesa. La variable de entorno DRI_PRIME tiene prioridad sobre este ajuste.\n\nEsto tendrá efecto después de reiniciar el juego.",
+		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "Predeterminada del controlador",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "Alternar Reproducción de Video",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "Alterna si se utilizan videos de fondo. Si está habilitado y falta el video en una carpeta, el fondo aparecerá oscurecido.",
