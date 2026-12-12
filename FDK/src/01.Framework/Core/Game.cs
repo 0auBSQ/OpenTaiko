@@ -25,8 +25,10 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using ImGuiNET;
 using Silk.NET.Core;
+using Silk.NET.Core.Contexts;
 using Silk.NET.GLFW;
 using Silk.NET.Input;
 using Silk.NET.Maths;
@@ -42,6 +44,88 @@ namespace FDK;
 /// Presents an easy to use wrapper for making games and samples.
 /// </summary>
 public abstract partial class Game : IDisposable {
+	[StructLayout(LayoutKind.Sequential)]
+	private struct DlInfo {
+		public nint FileName;
+		public nint BaseAddress;
+		public nint SymbolName;
+		public nint SymbolAddress;
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct SdlVersion {
+		public byte Major;
+		public byte Minor;
+		public byte Patch;
+	}
+
+	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+	private delegate void GetSdlVersion(out SdlVersion version);
+	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+	private delegate int GetSdlVideoDriverCount();
+	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+	private delegate nint GetSdlVideoDriver(int index);
+
+	[DllImport("libdl.so.2")]
+	private static extern int dladdr(nint address, out DlInfo info);
+	[DllImport("libc", SetLastError = true)]
+	private static extern int setenv(string name, string value, int overwrite);
+	[DllImport("libc")]
+	private static extern nint getenv(string name);
+
+	private static void PreferSystemSdlForWayland() {
+		if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDL_DYNAMIC_API")) ||
+			!NativeLibrary.TryLoad("libSDL2-2.0.so.0", out nint library)) return;
+		try {
+			if (!NativeLibrary.TryGetExport(library, "SDL_GetVersion", out nint versionAddress) ||
+				!NativeLibrary.TryGetExport(library, "SDL_GetNumVideoDrivers", out nint countAddress) ||
+				!NativeLibrary.TryGetExport(library, "SDL_GetVideoDriver", out nint driverAddress) ||
+				!NativeLibrary.TryGetExport(library, "SDL_DYNAPI_entry", out _) ||
+				dladdr(versionAddress, out DlInfo info) == 0) return;
+
+			Marshal.GetDelegateForFunctionPointer<GetSdlVersion>(versionAddress)(out SdlVersion version);
+			if (version.Major != 2 || version.Minor < 30 || (version.Minor == 30 && version.Patch < 1)) return;
+			string? path = Marshal.PtrToStringAnsi(info.FileName);
+			if (string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path)) return;
+			int count = Marshal.GetDelegateForFunctionPointer<GetSdlVideoDriverCount>(countAddress)();
+			var getDriver = Marshal.GetDelegateForFunctionPointer<GetSdlVideoDriver>(driverAddress);
+			for (int index = 0; index < count; index++) {
+				if (Marshal.PtrToStringAnsi(getDriver(index)) == "wayland") {
+					if (setenv("SDL_DYNAMIC_API", path, 0) != 0) return;
+					Environment.SetEnvironmentVariable("SDL_DYNAMIC_API", path);
+					Trace.TraceInformation("Using Wayland-capable system SDL: " + path);
+					return;
+				}
+			}
+		} catch (Exception e) {
+			// only a preference: whatever is wrong with the system SDL, the bundled one still works
+			Trace.TraceWarning("Could not inspect the system SDL; using the bundled SDL. " + e.Message);
+		} finally {
+			NativeLibrary.Free(library);
+		}
+	}
+
+	/// <summary>Open a native Wayland window in a Wayland session instead of going through XWayland. -w comes first.</summary>
+	protected bool PreferWayland;
+	public static bool IsWaylandSession => OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+
+	// the SDL bundled with Silk.NET has no Wayland driver; false when the system has none either
+	private static bool SelectSdlWaylandDriver() {
+		if (!IsWaylandSession) {
+			Trace.TraceWarning("-w wayland needs a Wayland session (WAYLAND_DISPLAY is not set). Using X11 instead.");
+			return false;
+		}
+		PreferSystemSdlForWayland();
+		var sdl = Silk.NET.SDL.SdlProvider.UninitializedSDL.Value;
+		for (int index = 0; index < sdl.GetNumVideoDrivers(); index++) {
+			if (sdl.GetVideoDriverS(index) != "wayland") continue;
+			sdl.SetHintWithPriority(Silk.NET.SDL.Sdl.HintVideodriver, "wayland", Silk.NET.SDL.HintPriority.Override);
+			return true;
+		}
+		Trace.TraceWarning("SDL has no Wayland driver: a native Wayland window needs a system SDL 2.30.1 or newer with one. Using X11 instead.");
+		return false;
+	}
+
 	public static GL Gl { get; private set; } = null!;
 	public static Silk.NET.Core.Contexts.IGLContext Context { get; private set; } = null!;
 
@@ -169,10 +253,34 @@ public abstract partial class Game : IDisposable {
 		set {
 			_Text = value;
 			if (Window_ != null) {
-				RunOnWindowThread(() => Window_.Title = value);
+				RunOnWindowThread(() => {
+					Window_.Title = value;
+					SetX11Title(value);
+				});
 			}
 		}
 	}
+
+	// SDL sets no title on X11 in the plain C locale, which is what the game runs in: the properties are set here as well
+	private void SetX11Title(string title) {
+		if (!OperatingSystem.IsLinux() || Window_?.Native is not { } native || !native.Kind.HasFlag(NativeWindowFlags.X11) || native.X11 is not { } x11) return;
+		try {
+			byte[] utf8 = Encoding.UTF8.GetBytes(title);
+			XStoreName(x11.Display, (nuint)x11.Window, title);
+			XChangeProperty(x11.Display, (nuint)x11.Window, XInternAtom(x11.Display, "_NET_WM_NAME", false),
+				XInternAtom(x11.Display, "UTF8_STRING", false), 8, 0, utf8, utf8.Length);
+			XFlush(x11.Display);
+		} catch (DllNotFoundException) { }   // the title stays as the window library set it
+	}
+
+	[DllImport("libX11.so.6")]
+	private static extern nuint XInternAtom(nint display, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, bool onlyIfExists);
+	[DllImport("libX11.so.6")]
+	private static extern int XStoreName(nint display, nuint window, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+	[DllImport("libX11.so.6")]
+	private static extern int XChangeProperty(nint display, nuint window, nuint property, nuint type, int format, int mode, byte[] data, int length);
+	[DllImport("libX11.so.6")]
+	private static extern int XFlush(nint display);
 
 	public static AnglePlatformType GraphicsDeviceType_ = AnglePlatformType.OpenGL;
 
@@ -533,11 +641,15 @@ public abstract partial class Game : IDisposable {
 		#endregion
 
 		// Use SDL on Linux with Wayland, otherwise use GLFW for everything else
+		bool nativeWayland = OperatingSystem.IsLinux() && (windowing_override == "wayland"
+			|| (windowing_override == "" && PreferWayland && IsWaylandSession));
 		if ((OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" && windowing_override != "glfw")
-		|| windowing_override == "sdl") {
-			// X11 (XWayland) whenever an X server is there: the SDL found on the system may otherwise open a
-			// native Wayland window, which the game does not render to reliably yet
-			if (OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+		|| windowing_override == "sdl" || nativeWayland) {
+			// asked for: a native Wayland window, when an SDL that can open one is there
+			if (nativeWayland) nativeWayland = SelectSdlWaylandDriver();
+			// X11 (XWayland) otherwise, whenever an X server is there: the SDL found on the system may open a
+			// native Wayland window by itself, which the game does not render to reliably on every desktop yet
+			if (!nativeWayland && OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
 				Silk.NET.SDL.SdlProvider.UninitializedSDL.Value.SetHintWithPriority(Silk.NET.SDL.Sdl.HintVideodriver, "x11", Silk.NET.SDL.HintPriority.Override);
 			Silk.NET.Windowing.Sdl.SdlWindowing.Use();
 			Trace.TraceInformation("SDL selected for Windowing");
@@ -552,6 +664,7 @@ public abstract partial class Game : IDisposable {
 			options.WindowState = WindowState.Normal;
 
 		try {
+			_windowOptions = options;
 			Window_ = Window.Create(options);
 		}
 		catch (Exception ex) {
@@ -560,8 +673,14 @@ public abstract partial class Game : IDisposable {
 			throw;
         }
 
+		AttachWindowHandlers();
+	}
+
+	private WindowOptions _windowOptions;
+
+	private void AttachWindowHandlers() {
 		// temporary values until the window has been loaded or the host sets the viewport
-		WindowBorderSize = Window_.Size;
+		WindowBorderSize = Window_!.Size;
 		ViewPortSize.X = Window_.Size.X;
 		ViewPortSize.Y = Window_.Size.Y;
 		ViewPortOffset.X = 0;
@@ -897,6 +1016,8 @@ public abstract partial class Game : IDisposable {
 
 	// window thread, inside Window_.Initialize
 	public void Window_Load() {
+		if (!_usingGlfw && OperatingSystem.IsLinux())
+			Trace.TraceInformation("SDL video driver: " + Silk.NET.SDL.SdlProvider.SDL.Value.GetCurrentVideoDriverS());
 		// a hidden run stays hidden whatever the windowing backend applied after creating the window
 		if (StartHidden && Window_!.IsVisible) Window_.IsVisible = false;
 		var icons = GetIconData(strIconFileName);
@@ -913,6 +1034,44 @@ public abstract partial class Game : IDisposable {
 		// Finalise the window mode now that the window + monitor exist (esp. Borderless, which needs the monitor
 		// bounds to size the undecorated window — WindowOptions can't query the monitor before creation).
 		ApplyWindowMode();
+	}
+
+	// game thread: ANGLE does not work here, so the window is opened again with a GLES context of its own
+	private void InitializeSystemGlesFallback() {
+		// a GPU chosen for Vulkan only ("!"): Mesa's OpenGL takes the default GPU instead unless the "!" is gone
+		string? prime = Marshal.PtrToStringUTF8(getenv("DRI_PRIME"));
+		if (prime != null && prime.EndsWith('!')) setenv("DRI_PRIME", prime.TrimEnd('!'), 1);
+		using var ready = new ManualResetEventSlim();
+		ExceptionDispatchInfo? failure = null;
+		RunOnWindowThread(() => {
+			try {
+				WindowInput?.Dispose();
+				Window_!.Load -= Window_Load;
+				Window_.Closing -= Window_Closing;
+				Window_.Resize -= Window_Resize;
+				Window_.Move -= Window_Move;
+				Window_.FramebufferResize -= Window_FramebufferResize;
+				Window_.Dispose();
+				var options = _windowOptions;
+				options.API = new GraphicsAPI(ContextAPI.OpenGLES, ContextProfile.Core, ContextFlags.Default, new APIVersion(3, 1));
+				options.ShouldSwapAutomatically = false;
+				options.IsContextControlDisabled = true;
+				Window_ = Window.Create(options);
+				AttachWindowHandlers();
+				Window_.Initialize();
+				Window_.GLContext!.Clear();
+				WindowInput = Window_.CreateInput();
+			} catch (Exception exception) {
+				failure = ExceptionDispatchInfo.Capture(exception);
+			} finally {
+				ready.Set();
+			}
+		});
+		ready.Wait();
+		failure?.Throw();
+		Context = Window_!.GLContext!;
+		Context.MakeCurrent();
+		Console.WriteLine("Graphics fallback: system OpenGL ES (ANGLE unavailable)");
 	}
 
 	// game thread: the GL context and the state that needs it
@@ -934,9 +1093,16 @@ public abstract partial class Game : IDisposable {
 			Console.WriteLine("Platform set to " + GraphicsDeviceType_);
 			#endregion
 
-			Context = new AngleContext(GraphicsDeviceType_, Window_!, GetParameterValue("-f", "--flag"));
-
-			Context.MakeCurrent();
+			AngleContext? angleContext = null;
+			try {
+				angleContext = new AngleContext(GraphicsDeviceType_, Window_!, GetParameterValue("-f", "--flag"));
+				angleContext.MakeCurrent();
+				Context = angleContext;
+			} catch (Exception exception) when (OperatingSystem.IsLinux() && exception is (OpenTK.Graphics.Egl.EglException or DllNotFoundException or EntryPointNotFoundException)) {
+				angleContext?.Dispose();
+				Trace.TraceWarning("ANGLE initialization failed; retrying with system OpenGL ES: " + exception.Message);
+				InitializeSystemGlesFallback();
+			}
 		}
 
 		Gl = GL.GetApi(Context);

@@ -25,6 +25,15 @@ public class AngleContext : IGLContext {
 	private const int EGL_PLATFORM_WAYLAND_EXT = 0x31D8;
 
 	public AngleContext(AnglePlatformType anglePlatformType, IWindow window, string flag_override = "") {
+		try {
+			Initialize(anglePlatformType, window, flag_override);
+		} catch {
+			Dispose();
+			throw;
+		}
+	}
+
+	private void Initialize(AnglePlatformType anglePlatformType, IWindow window, string flag_override) {
 		nint windowHandle;
 		nint display;
 		int nativePlatform = 0;
@@ -66,7 +75,7 @@ public class AngleContext : IGLContext {
 				// libwayland-egl missing: fall back to the raw surface (likely won't render, but no
 				// worse than before) and tell the user how to recover.
 				windowHandle = wlSurface;
-				Trace.TraceWarning("libwayland-egl.so.1 not found — Wayland rendering may fail. Install it (e.g. libwayland-egl1), or run under XWayland / force X11 (-w glfw or SDL_VIDEODRIVER=x11).");
+				Trace.TraceWarning("libwayland-egl.so.1 not found — Wayland rendering may fail. Install it (e.g. libwayland-egl1), or use XWayland (-w sdl, or the Window System setting).");
 			}
 			Console.WriteLine("Handle set to Wayland");
 		} else {
@@ -104,7 +113,9 @@ public class AngleContext : IGLContext {
 		//getEGLNativeDisplay
 		Display = Egl.GetPlatformDisplayEXT(Egl.PLATFORM_ANGLE_ANGLE, display, platformAttributes);
 
-		Egl.Initialize(Display, out int major, out int minor);
+		if (Display == 0 || !Egl.Initialize(Display, out int major, out int minor)) {
+			throw new EglException($"ANGLE could not initialize the EGL display: {Egl.GetError()}");
+		}
 		Egl.BindAPI(RenderApi.ES);
 
 		// 8-bit color channels MUST be requested explicitly: with no size constraints, eglChooseConfig sorts
@@ -165,7 +176,7 @@ public class AngleContext : IGLContext {
 		Surface = Egl.CreateWindowSurface(Display, configs[0], windowHandle, 0);
 
 		var error = Egl.GetError();
-		if (error != OpenTK.Graphics.Egl.ErrorCode.SUCCESS) {
+		if (Surface == 0 || Context == 0 || error != OpenTK.Graphics.Egl.ErrorCode.SUCCESS) {
 			Trace.TraceError("Ran into an error while setting up the window surface. OpenTaiko might be broken... :^(" +
 				$"\nEgl Error: {error}" +
 				$"\nWindow Flags: {window.Native.Kind} (Selected {selectedflag})" +
@@ -173,6 +184,9 @@ public class AngleContext : IGLContext {
 				$"\nDisplay: {Display}" +
 				$"\nContext: {Context}" +
 				$"\nSurface: {Surface}");
+			// without one of them nothing can be drawn; with both, an error code alone may be a stale one
+			if (Surface == 0 || Context == 0)
+				throw new EglException($"ANGLE could not create the EGL context and window surface: {error}");
 		}
 	}
 
@@ -205,16 +219,20 @@ public class AngleContext : IGLContext {
 	}
 
 	public void MakeCurrent() {
-		Egl.MakeCurrent(Display, Surface, Surface, Context);
+		if (!Egl.MakeCurrent(Display, Surface, Surface, Context))
+			throw new EglException($"ANGLE could not make the EGL context current: {Egl.GetError()}");
 	}
 
 	public void Clear() {
 	}
 
 	public void Dispose() {
-		Egl.DestroyContext(Display, Context);
-		Egl.DestroySurface(Display, Surface);
-		Egl.Terminate(Display);
+		if (Display != 0) {
+			if (Context != 0) Egl.DestroyContext(Display, Context);
+			if (Surface != 0) Egl.DestroySurface(Display, Surface);
+			Egl.Terminate(Display);
+		}
+		Display = Context = Surface = 0;
 		if (_wlEglWindow != 0) { try { wl_egl_window_destroy(_wlEglWindow); } catch { } _wlEglWindow = 0; }
 	}
 }

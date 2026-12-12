@@ -114,6 +114,23 @@ public static class CConfigOptionBuilder {
 		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_GRAPHICSAPI"), L("SETTINGS_SYSTEM_GRAPHICSAPI_DESC"),
 			graphics, Math.Max(0, Array.IndexOf(graphics, GraphicsName(cfg.nGraphicsDeviceType))),
 			idx => cfg.nGraphicsDeviceType = GraphicsInt(graphics[idx])));
+		if (OperatingSystem.IsLinux()) {
+			var devices = LinuxGpuSelection.NamedDevices;
+			string[] labels = LinuxGpuSelection.Labels(devices);
+			var choices = new string[devices.Count + 1];
+			choices[0] = L("SETTINGS_SYSTEM_LINUXGPU_DEFAULT");
+			int current = 0;
+			for (int index = 0; index < devices.Count; index++) {
+				choices[index + 1] = labels[index];
+				if (string.Equals(devices[index].PciAddress, cfg.LinuxGpuPciAddress, StringComparison.OrdinalIgnoreCase)) current = index + 1;
+			}
+			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,
+				L("SETTINGS_SYSTEM_LINUXGPU"), L("SETTINGS_SYSTEM_LINUXGPU_DESC"),
+				choices, current, index => cfg.LinuxGpuPciAddress = index == 0 ? "" : devices[index - 1].PciAddress));
+		}
+		if (OpenTaiko.IsWaylandSession)
+			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay, L("SETTINGS_SYSTEM_WINDOWSYSTEM"), L("SETTINGS_SYSTEM_WINDOWSYSTEM_DESC"),
+				new[] { "XWayland", "Wayland" }, cfg.bUseWayland ? 1 : 0, index => cfg.bUseWayland = index == 1));
 		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_WINDOWMODE"), L("SETTINGS_SYSTEM_WINDOWMODE_DESC"),
 			new[] { L("SETTINGS_SYSTEM_WINDOWMODE_WINDOWED"), L("SETTINGS_SYSTEM_WINDOWMODE_FULLSCREEN"), L("SETTINGS_SYSTEM_WINDOWMODE_BORDERLESS") },
 			cfg.nWindowMode, idx => { cfg.nWindowMode = idx; OpenTaiko.app.bSwitchFullScreenAtNextFrame = true; }));

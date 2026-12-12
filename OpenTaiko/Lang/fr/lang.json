@@ -89,6 +89,11 @@
 		"SETTINGS_SYSTEM_FRAMERATE_DESC": "Fréquence d'images maximale.\nUnlimited utilise la fréquence de\nrafraîchissement de l'écran\n(p. ex. 120 Hz sur ProMotion).\nPrend effet après un redémarrage.",
 		"SETTINGS_SYSTEM_GRAPHICSAPI": "API graphique",
 		"SETTINGS_SYSTEM_GRAPHICSAPI_DESC": "Méthode de rendu : choisissez entre OpenGL, DirectX11, Vulkan ou Metal. OpenGL est lent, mais compatible et stable. DirectX11 est rapide et stable, mais ne fonctionne que sous Windows. Vulkan est le plus rapide sous Linux. Metal ne fonctionne que sous macOS.\n\nPrend effet après le redémarrage du jeu.",
+		"SETTINGS_SYSTEM_LINUXGPU": "GPU (Linux, Mesa)",
+		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Choisissez le GPU qui affiche le jeu, sous Linux avec les pilotes Mesa. La variable d'environnement DRI_PRIME est prioritaire sur ce réglage.\n\nPrend effet après le redémarrage du jeu.",
+		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "Par défaut du pilote",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM": "Système de fenêtres (Linux)",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM_DESC": "XWayland : choix par défaut, fonctionne sur tous les bureaux.\nWayland : ouvre une fenêtre Wayland native. Nécessite SDL2 2.30.1 ou plus récent avec la prise en charge de Wayland.\n\nPrend effet après le redémarrage du jeu.",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "Activer les vidéos de fond",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "Activer ou non les vidéos en jeu. Si activé et qu'une musique ne contient pas de vidéo, le décor est un fond noir.",
