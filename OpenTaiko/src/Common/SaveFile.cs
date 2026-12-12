@@ -68,6 +68,24 @@ internal class SaveFile {
 		return counterValue;
 	}
 
+	// dan songs flagged "???": shown once reached or once the dan is passed
+	private static string DanReachedKey(string uid) => ".dan_reached_" + uid;
+
+	public bool tIsDanSongRevealed(string? uid, int songIdx) {
+		if (string.IsNullOrEmpty(uid)) return false;
+		if (data.bestPlaysDistinctCharts.TryGetValue(uid + (int)Difficulty.Dan, out var best) && best.ClearStatus >= 0)
+			return true;
+		return tGetGlobalCounter(DanReachedKey(uid)) > songIdx;
+	}
+
+	// songCount: songs reached in the play, the current one included
+	public void tRegisterDanReached(string? uid, int songCount) {
+		if (string.IsNullOrEmpty(uid)) return;
+		string key = DanReachedKey(uid);
+		if (songCount > tGetGlobalCounter(key))
+			tSetGlobalCounter(key, songCount);
+	}
+
 	public void tSetGlobalString(string stringName, string stringValue) {
 		data.GlobalStrings[stringName] = stringValue;
 		DBSaves.DBSetGlobalString(data.SaveId, stringName, stringValue);

@@ -240,6 +240,7 @@ Elementen van chart.DanSongs. Alle leden zijn alleen-lezen.
 | `dansong.Title  (string)` | De titel van het nummer. |
 | `dansong.SubTitle  (string)` | De ondertitel van het nummer. |
 | `dansong.Genre  (string)` | Het genre van het nummer. |
+| `dansong.TitleHidden  (bool)` | True zolang dit nummer als "???" verschijnt (9e veld van #NEXTSONG). False zodra speler 1 het nummer bereikt of de dan haalt. |
 | `dansong.Level  (int)` | Het sterrenniveau van het nummer. |
 | `dansong.LevelDecimal  (number)` | Het niveau met decimalen (bijv. 10.5); het hele niveau als de dan er geen geeft. |
 | `dansong.Difficulty  (enum)` | De moeilijkheid als enum-object. |

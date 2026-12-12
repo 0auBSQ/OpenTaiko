@@ -305,8 +305,8 @@ Het object dat info:GetDanSong teruggeeft, alleen-lezen.
 
 | Methode | Beschrijving |
 | --- | --- |
-| `song.Title  -> string` | De titel van het nummer; "???" voor een nummer dat de chart verborgen houdt. |
-| `song.Subtitle  -> string` | De ondertitel van het nummer; "" voor een nummer dat de chart verborgen houdt. |
+| `song.Title  -> string` | De titel van het nummer; "???" voor een nummer dat de chart verborgen houdt, tot het bereikt is of de dan gehaald is. |
+| `song.Subtitle  -> string` | De ondertitel van het nummer; "" voor een nummer dat de chart verborgen houdt, tot het bereikt is of de dan gehaald is. |
 | `song.Difficulty  -> number` | 0 Easy tot 4 Extra. |
 | `song.Level  -> number` | Het niveau van het nummer. |
 | `song.LevelDecimal  -> number` | Het niveau met decimalen (bijv. 10.5); het hele niveau als de dan er geen geeft. |

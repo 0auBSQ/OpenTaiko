@@ -305,8 +305,8 @@ The object info:GetDanSong returns, read-only.
 
 | Method | Description |
 | --- | --- |
-| `song.Title  -> string` | The song's title; "???" for a song the chart keeps hidden. |
-| `song.Subtitle  -> string` | The song's subtitle; "" for a song the chart keeps hidden. |
+| `song.Title  -> string` | The song's title; "???" for a song the chart keeps hidden, until reached or the dan is passed. |
+| `song.Subtitle  -> string` | The song's subtitle; "" for a song the chart keeps hidden, until reached or the dan is passed. |
 | `song.Difficulty  -> number` | 0 Easy to 4 Extra. |
 | `song.Level  -> number` | The song's level. |
 | `song.LevelDecimal  -> number` | The level with its decimals (e.g. 10.5); the whole level when the dan gives none. |

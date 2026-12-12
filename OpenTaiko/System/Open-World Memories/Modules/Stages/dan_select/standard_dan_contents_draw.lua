@@ -295,7 +295,8 @@ end
 -- ==== Draw ====
 
 -- one DanSong bar at (bar_rel_x, bar_rel_y) from Contents.png
-local function drawBar(song_idx, ds, bar_rel_x, bar_rel_y, abs_x, abs_y)
+-- hidden: draw "???" for the title and genre
+local function drawBar(song_idx, ds, bar_rel_x, bar_rel_y, abs_x, abs_y, hidden)
     local white     = Config.color(Contents.text_color)
     local black     = Config.color(Contents.number_color)
     local no_outline = Config.color(Contents.clear_color)
@@ -349,12 +350,12 @@ local function drawBar(song_idx, ds, bar_rel_x, bar_rel_y, abs_x, abs_y)
             abs_x, abs_y)
     end
 
-    drawTextLeft(font_title, ds.Title or "", TITLE_MAX_W, black, no_outline,
+    drawTextLeft(font_title, hidden and "???" or (ds.Title or ""), TITLE_MAX_W, black, no_outline,
         bar_rel_x + TITLE_REL_X,
         bar_rel_y + TITLE_REL_Y,
         abs_x, abs_y)
 
-    local genre = ds.Genre or ""
+    local genre = hidden and "???" or (ds.Genre or "")
     if genre ~= "" then
         drawTextLeft(font_sub, genre, SUB_MAX_W, black, no_outline,
             bar_rel_x + SUB_REL_X,
@@ -635,11 +636,16 @@ function M.draw(abs_x, abs_y, dan_songs, dan_exams, dan_song_exams, dan_best_pla
     local song_count = #dan_songs
     if song_count == 0 then return end
 
+    local hidden = {}
+    for i = 1, song_count do
+        hidden[i] = dan_songs[i].TitleHidden == true
+    end
+
     if song_count < Songs.scroll_from then
         -- static layout
         for i = 1, song_count do
             local rel_y = BAR_Y_FIRST + (i - 1) * BAR_GAP_Y
-            drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y)
+            drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y, hidden[i])
         end
     else
         -- scrolling: rel_y = (virtual_y - scroll_y) % total_h, bars move up
@@ -653,13 +659,13 @@ function M.draw(abs_x, abs_y, dan_songs, dan_exams, dan_song_exams, dan_best_pla
             local rel_y = (virtual_y - scroll_y) % total_h
 
             if rel_y < CLIP_Y2 and rel_y + bar_h > CLIP_Y1 then
-                drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y)
+                drawBar(i, dan_songs[i], BAR_X, rel_y, abs_x, abs_y, hidden[i])
             end
 
             -- wrap-around copy: rel_y near total_h means just above CLIP_Y1
             local rel_y_w = rel_y - total_h
             if rel_y_w < CLIP_Y2 and rel_y_w + bar_h > CLIP_Y1 then
-                drawBar(i, dan_songs[i], BAR_X, rel_y_w, abs_x, abs_y)
+                drawBar(i, dan_songs[i], BAR_X, rel_y_w, abs_x, abs_y, hidden[i])
             end
         end
     end

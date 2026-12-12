@@ -305,8 +305,8 @@ info:GetDanSong 返回的只读对象。
 
 | 方法 | 说明 |
 | --- | --- |
-| `song.Title  -> string` | 歌曲的标题；谱面隐藏的歌曲为 "???"。 |
-| `song.Subtitle  -> string` | 歌曲的副标题；谱面隐藏的歌曲为 ""。 |
+| `song.Title  -> string` | 歌曲的标题；谱面隐藏的歌曲在到达或通过段位前为 "???"。 |
+| `song.Subtitle  -> string` | 歌曲的副标题；谱面隐藏的歌曲在到达或通过段位前为 ""。 |
 | `song.Difficulty  -> number` | 0 简单 到 4 里魔王。 |
 | `song.Level  -> number` | 歌曲的等级。 |
 | `song.LevelDecimal  -> number` | 带小数的等级（例如 10.5）；段位未给出小数时为整数等级。 |

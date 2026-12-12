@@ -159,6 +159,10 @@ internal class CStageResult : CStage {
 		var chart = game.CChartScore[0];
 		var danSongs = song.DanSongs!;
 		var chartInfo = OpenTaiko.SongMount.rChosenScore?.ChartInfo;
+		// "???" songs: shown once reached (this play or saved) or once the dan is passed
+		string? danUid = song.uniqueId?.data.id;
+		bool isHidden(CTja.DanSongs s, int i) => s.bTitleShow && i > game.actDan.NowShowingNumber
+			&& !OpenTaiko.SaveFileInstances[0].tIsDanSongRevealed(danUid, i);
 		var info = new LuaResultInfo {
 			title = song.ldTitle.GetString(""),
 			subtitle = song.ldSubtitle.GetString(""),
@@ -173,8 +177,8 @@ internal class CStageResult : CStage {
 			danSongs = danSongs.Select((s, i) => {
 				var counts = i < game.DanSongScore.Length ? game.DanSongScore[i] : null;
 				return new LuaResultDanSong {
-					title = s.bTitleShow ? "???" : s.Title,
-					subtitle = s.bTitleShow ? "" : s.SubTitle ?? "",
+					title = isHidden(s, i) ? "???" : s.Title,
+					subtitle = isHidden(s, i) ? "" : s.SubTitle ?? "",
 					difficulty = s.Difficulty,
 					level = s.Level,
 					levelDecimal = s.LevelDecimal >= 0 ? s.LevelDecimal : s.Level,
@@ -722,6 +726,10 @@ internal class CStageResult : CStage {
 						this.ClearStatusesSaved[i] = clearStatuses[i];
 						this.ScoreRanksSaved[i] = scoreRanks[i];
 					}
+
+					if (i == 0 && OpenTaiko.SongMount.nChoosenSongDifficulty[0] == (int)Difficulty.Dan)
+						_sf.tRegisterDanReached(OpenTaiko.SongMount.rChoosenSong?.uniqueId?.data.id,
+							OpenTaiko.stageGameScreen.actDan.NowShowingNumber + 1);
 
 					// Track per-character play count for palette unlock gating.
 					string charFolder = OpenTaiko.Tx.Characters[_sf.data.Character]?.dirName ?? "";

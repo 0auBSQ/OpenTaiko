@@ -240,6 +240,7 @@ chart.DanSongs の要素です。すべてのメンバーは読み取り専用�
 | `dansong.Title  (string)` | 楽曲のタイトル。 |
 | `dansong.SubTitle  (string)` | 楽曲のサブタイトル。 |
 | `dansong.Genre  (string)` | 楽曲のジャンル。 |
+| `dansong.TitleHidden  (bool)` | この曲を "???" と表示する間は true（#NEXTSONG の 9 番目の値）。プレイヤー 1 がこの曲に到達するか段位に合格すると false。 |
 | `dansong.Level  (int)` | 楽曲の星の数によるレベル。 |
 | `dansong.LevelDecimal  (number)` | 小数を含むレベル（例: 10.5）。段位が小数を指定しないときは整数のレベル。 |
 | `dansong.Difficulty  (enum)` | 列挙オブジェクトとしての難易度。 |

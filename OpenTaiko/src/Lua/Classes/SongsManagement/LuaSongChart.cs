@@ -174,7 +174,7 @@
 			get {
 				List<LuaSongDanSong> _ds = new List<LuaSongDanSong>();
 				foreach (CTja.DanSongs _danSong in _parentListNode?.DanSongs ?? new List<CTja.DanSongs>()) {
-					_ds.Add(new LuaSongDanSong(_danSong));
+					_ds.Add(new LuaSongDanSong(_danSong, UniqueId, _ds.Count));
 				}
 				return _ds.ToArray();
 			}

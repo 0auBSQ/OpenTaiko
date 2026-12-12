@@ -240,6 +240,7 @@ chart.DanSongs의 원소입니다. 모든 멤버는 읽기 전용입니다.
 | `dansong.Title  (string)` | 곡 제목. |
 | `dansong.SubTitle  (string)` | 곡 부제. |
 | `dansong.Genre  (string)` | 곡 장르. |
+| `dansong.TitleHidden  (bool)` | 이 곡이 "???"로 표시되는 동안 true (#NEXTSONG의 9번째 값). 플레이어 1이 이 곡에 도달하거나 단위를 합격하면 false. |
 | `dansong.Level  (int)` | 곡의 별 레벨. |
 | `dansong.LevelDecimal  (number)` | 소수를 포함한 레벨(예: 10.5). 단위가 소수를 주지 않으면 정수 레벨. |
 | `dansong.Difficulty  (enum)` | 열거형 객체로서의 난이도. |

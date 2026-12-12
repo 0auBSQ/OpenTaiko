@@ -240,6 +240,7 @@ Une entrée de chanson dans un parcours Dan.
 | `dansong.Title  (string)` | Le titre de la chanson. |
 | `dansong.SubTitle  (string)` | Le sous-titre de la chanson. |
 | `dansong.Genre  (string)` | Le genre de la chanson. |
+| `dansong.TitleHidden  (bool)` | Vrai tant que cette chanson s'affiche en "???" (9e champ de #NEXTSONG). Faux une fois que le joueur 1 a atteint la chanson ou réussi le dan. |
 | `dansong.Level  (int)` | Le niveau en étoiles de la chanson. |
 | `dansong.LevelDecimal  (number)` | Le niveau avec ses décimales (par ex. 10.5) ; le niveau entier quand le dan n'en donne pas. |
 | `dansong.Difficulty  (enum)` | La difficulté sous forme d'objet enum. |
