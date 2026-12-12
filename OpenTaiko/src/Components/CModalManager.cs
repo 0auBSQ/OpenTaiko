@@ -91,6 +91,15 @@ internal class CModalManager {
 		AllModalsDone = true;
 	}
 
+	/// <summary>The player leaves the results early: drops the modal on screen and the queued ones, whose rewards are
+	/// already granted, so that they do not show over the next results.</summary>
+	public void DropModals() {
+		if (displayedModals != null && Script is { IsActive: true } script) script.Deactivate();
+		rModalQueue.tClear();
+		displayedModals = null;
+		AllModalsDone = false;
+	}
+
 	public CModalManager() {
 		rModalQueue = new ModalQueue();
 		displayedModals = null;

@@ -41,6 +41,9 @@ local pending = nil          -- the item waiting behind the chest reveal
 local nav = NavInput.p[""]
 local age = 0                -- seconds since activate: the press that opened the modal must not also skip it
 local INPUT_GRACE = Animation.input_grace_s
+local FAST = Animation.fast_forward
+local held = 0               -- seconds decide has been held: kept from one pop-up to the next
+local waited = 0             -- seconds a finished pop-up has been shown while fast-forwarding
 
 function onStart()
     for i = 1, 5 do A.icons[i] = TEXTURE:CreateTexture(TEX .. i .. "P.png") end
@@ -97,7 +100,7 @@ function activate(player1to, rarity, modal_type, info, secondary, picture, heade
     player = math.max(0, math.min(5, math.floor(tonumber(player1to) or 1)))
     nav = NavInput.p[player] or NavInput.p[""]
     rarity = math.floor(tonumber(rarity) or 0)
-    age = 0
+    age, waited = 0, 0
     if modal_type == 0 then
         coins:start(info, secondary)
         state = "coins"
@@ -130,11 +133,7 @@ function deactivate()
     state, pending = nil, nil
 end
 
-function update()
-    if state == nil then return end
-    local dt = math.min(fps.deltaTime, 0.1)
-    age = age + dt
-    local decide = age > INPUT_GRACE and nav.decide()
+local function step(dt, decide)
     if state == "coins" then
         if coins:update(dt, decide) then close() end
     elseif state == "chest" then
@@ -145,6 +144,28 @@ function update()
         end
     elseif state == "card" then
         if card:update(dt, decide) then close() end
+    end
+end
+
+function update()
+    if state == nil then return end
+    local dt = math.min(fps.deltaTime, 0.1)
+    age = age + dt
+    held = nav.decidePressing() and held + dt or 0
+    if held < FAST.hold_s then
+        waited = 0
+        step(dt, age > INPUT_GRACE and nav.decide())
+        return
+    end
+    -- fast forward: the chest is skipped, the coins and the card play faster and close by themselves
+    local decide = state == "chest"
+    if (state == "coins" and coins.done) or (state == "card" and card:ready()) then
+        waited = waited + dt
+        decide = waited >= FAST.card_s
+    end
+    for i = 1, FAST.speed do
+        if state == nil then return end
+        step(dt, decide and i == 1)
     end
 end
 

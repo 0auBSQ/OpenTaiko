@@ -1,6 +1,12 @@
 {
     "_note": "Unlock and reward modal animation. Times in seconds, speeds in px per second, gravity in px per second squared, spins in degrees per second, frequencies in radians per second (the argument of a sin), overshoots are the Easing outBack amount. Particles: count, speed, size (scale at birth, size1 at death), life, gravity, drag; a `min + random() * range` pair is written as <name>_min / <name>_range.",
     "input_grace_s": 0.25,
+    "fast_forward": {
+        "_note": "Holding decide for hold_s plays the pop-ups speed times faster and goes on by itself, across the whole queue; each card stays for card_s.",
+        "hold_s": 0.5,
+        "speed": 4,
+        "card_s": 0.5
+    },
     "fx": {
         "_note": "Shared by every flow: the mythical colour's hue cycles per second, the particle defaults and the screen shake's frequencies.",
         "mythical_hue_per_s": 0.22,

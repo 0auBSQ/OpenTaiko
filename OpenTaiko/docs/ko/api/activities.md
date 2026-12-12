@@ -222,7 +222,7 @@ end
 | 이름 | 엔진이 호출하는 것 |
 | --- | --- |
 | `nameplate` | 플레이어의 플레이트가 바뀔 때 `activate(player, name, title, dan, data)`; 프레임마다 한 번 `update()`; `draw(mode, ...)`에서 mode 0 = 전체 플레이트 `(x, y, opacity, player, side)`, 1 = 단위 플레이트 `(x, y, opacity, danGrade, textTexture)`, 2 = 칭호 플레이트 `(x, y, opacity, type, textTexture, rarity, nameplateId)`. |
-| `modal` | 큐에 있는 각 잠금 해제 모달에 대해 `activate(player, rarity, modalType, ...)`, 그다음 매 프레임 `update()`와 `draw()`. 스크립트는 DEACTIVATE()를 호출해 모달을 닫고, 엔진은 그다음 것을 활성화합니다. |
+| `modal` | 큐에 있는 각 잠금 해제 모달에 대해 `activate(player, rarity, modalType, ...)`, 그다음 매 프레임 `update()`와 `draw()`. 스크립트는 DEACTIVATE()를 호출해 모달을 닫고, 엔진은 그다음 것을 활성화합니다. Escape로 결과 화면을 떠나면 `deactivate()`가 호출되고 큐에 남은 것은 버려집니다. |
 | `modicons` | 한 번 `activate()`, 그다음 layout이 "menu" 또는 "game"인 `draw(x, y, player, layout, alpha)`. MODICONS 전역이 이를 감쌉니다. |
 | `danplate` | 결과 화면과 단위 코스에서 `draw(x, y, opacity, danTick, r, g, b, titleText)`. |
 | `results_tower` | 타워 결과 화면이 열릴 때 플레이를 LuaResultInfo(`ReachedFloor`, `TotalFloors`, `Lives`, `TowerRank`, `IsNewBestFloor`, `GetScore(player)` 같은 읽기 전용 getter)로 넘겨 `activate(info)`; 매 프레임 `update()`와 `draw()`; 결정 시 Call로 `skip()`, 아직 애니메이션 중이면 true를 반환(그 결정은 건너뛰기만 함); `deactivate()`. |
