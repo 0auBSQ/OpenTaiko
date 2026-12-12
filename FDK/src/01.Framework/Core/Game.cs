@@ -69,7 +69,8 @@ public abstract partial class Game : IDisposable {
 		ImGuiController = new ImGuiController(Gl, window, new ImGuiInputContext(context));
 		BridgeImGuiChars(context);
 		ImGuiIO = ImGui.GetIO();
-		if (context.Keyboards.Count > 0)
+		// windows keeps imgui's own clipboard (unicode); silk's glfw clipboard decodes with the ansi code page
+		if (!OperatingSystem.IsWindows() && context.Keyboards.Count > 0)
 			ImGuiClipboard.Attach(ImGuiIO, context.Keyboards[0]);
 		ImGui.StyleColorsDark();
 #if DEBUG
