@@ -128,6 +128,9 @@ public static class CConfigOptionBuilder {
 				L("SETTINGS_SYSTEM_LINUXGPU"), L("SETTINGS_SYSTEM_LINUXGPU_DESC"),
 				choices, current, index => cfg.LinuxGpuPciAddress = index == 0 ? "" : devices[index - 1].PciAddress));
 		}
+		if (OpenTaiko.IsWaylandSession)
+			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay, L("SETTINGS_SYSTEM_WINDOWSYSTEM"), L("SETTINGS_SYSTEM_WINDOWSYSTEM_DESC"),
+				new[] { "XWayland", "Wayland" }, cfg.bUseWayland ? 1 : 0, index => cfg.bUseWayland = index == 1));
 		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_WINDOWMODE"), L("SETTINGS_SYSTEM_WINDOWMODE_DESC"),
 			new[] { L("SETTINGS_SYSTEM_WINDOWMODE_WINDOWED"), L("SETTINGS_SYSTEM_WINDOWMODE_FULLSCREEN"), L("SETTINGS_SYSTEM_WINDOWMODE_BORDERLESS") },
 			cfg.nWindowMode, idx => { cfg.nWindowMode = idx; OpenTaiko.app.bSwitchFullScreenAtNextFrame = true; }));

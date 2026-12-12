@@ -75,7 +75,7 @@ public class AngleContext : IGLContext {
 				// libwayland-egl missing: fall back to the raw surface (likely won't render, but no
 				// worse than before) and tell the user how to recover.
 				windowHandle = wlSurface;
-				Trace.TraceWarning("libwayland-egl.so.1 not found — Wayland rendering may fail. Install it (e.g. libwayland-egl1), or start without -w wayland to use XWayland.");
+				Trace.TraceWarning("libwayland-egl.so.1 not found — Wayland rendering may fail. Install it (e.g. libwayland-egl1), or use XWayland (-w sdl, or the Window System setting).");
 			}
 			Console.WriteLine("Handle set to Wayland");
 		} else {

@@ -92,6 +92,8 @@
 		"SETTINGS_SYSTEM_LINUXGPU": "GPU (Linux, Mesa)",
 		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Elige la GPU que dibuja el juego, en Linux con controladores Mesa. La variable de entorno DRI_PRIME tiene prioridad sobre este ajuste.\n\nEsto tendrá efecto después de reiniciar el juego.",
 		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "Predeterminada del controlador",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM": "Sistema de ventanas (Linux)",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM_DESC": "XWayland: la opción predeterminada, funciona en todos los escritorios.\nWayland: abre una ventana nativa de Wayland. Requiere SDL2 2.30.1 o posterior con soporte de Wayland.\n\nEsto tendrá efecto después de reiniciar el juego.",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "Alternar Reproducción de Video",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "Alterna si se utilizan videos de fondo. Si está habilitado y falta el video en una carpeta, el fondo aparecerá oscurecido.",

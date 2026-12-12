@@ -105,9 +105,13 @@ public abstract partial class Game : IDisposable {
 		}
 	}
 
+	/// <summary>Open a native Wayland window in a Wayland session instead of going through XWayland. -w comes first.</summary>
+	protected bool PreferWayland;
+	public static bool IsWaylandSession => OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+
 	// the SDL bundled with Silk.NET has no Wayland driver; false when the system has none either
 	private static bool SelectSdlWaylandDriver() {
-		if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"))) {
+		if (!IsWaylandSession) {
 			Trace.TraceWarning("-w wayland needs a Wayland session (WAYLAND_DISPLAY is not set). Using X11 instead.");
 			return false;
 		}
@@ -118,7 +122,7 @@ public abstract partial class Game : IDisposable {
 			sdl.SetHintWithPriority(Silk.NET.SDL.Sdl.HintVideodriver, "wayland", Silk.NET.SDL.HintPriority.Override);
 			return true;
 		}
-		Trace.TraceWarning("SDL has no Wayland driver: -w wayland needs a system SDL 2.30.1 or newer with one. Using X11 instead.");
+		Trace.TraceWarning("SDL has no Wayland driver: a native Wayland window needs a system SDL 2.30.1 or newer with one. Using X11 instead.");
 		return false;
 	}
 
@@ -637,10 +641,11 @@ public abstract partial class Game : IDisposable {
 		#endregion
 
 		// Use SDL on Linux with Wayland, otherwise use GLFW for everything else
-		bool nativeWayland = OperatingSystem.IsLinux() && windowing_override == "wayland";
+		bool nativeWayland = OperatingSystem.IsLinux() && (windowing_override == "wayland"
+			|| (windowing_override == "" && PreferWayland && IsWaylandSession));
 		if ((OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" && windowing_override != "glfw")
 		|| windowing_override == "sdl" || nativeWayland) {
-			// -w wayland: a native Wayland window, when an SDL that can open one is there
+			// asked for: a native Wayland window, when an SDL that can open one is there
 			if (nativeWayland) nativeWayland = SelectSdlWaylandDriver();
 			// X11 (XWayland) otherwise, whenever an X server is there: the SDL found on the system may open a
 			// native Wayland window by itself, which the game does not render to reliably on every desktop yet

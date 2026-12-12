@@ -92,6 +92,8 @@
 		"SETTINGS_SYSTEM_LINUXGPU": "GPU (Linux, Mesa)",
 		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Wähle die GPU, die das Spiel zeichnet, unter Linux mit Mesa-Treibern. Die Umgebungsvariable DRI_PRIME hat Vorrang vor dieser Einstellung.\n\nDiese Änderung wird nach einem Neustart des Spiels wirksam.",
 		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "Treiberstandard",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM": "Fenstersystem (Linux)",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM_DESC": "XWayland: die Standardeinstellung, funktioniert auf jedem Desktop.\nWayland: öffnet ein natives Wayland-Fenster. Dafür muss SDL2 2.30.1 oder neuer mit Wayland-Unterstützung installiert sein.\n\nDiese Änderung wird nach einem Neustart des Spiels wirksam.",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "Video-Wiedergabe umschalten",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "Bestimmt, ob Hintergrundvideos verwendet werden. Wenn dies aktiviert ist und ein Video im Ordner fehlt, erscheint der Hintergrund schwarz.",

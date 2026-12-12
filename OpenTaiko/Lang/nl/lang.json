@@ -92,6 +92,8 @@
 		"SETTINGS_SYSTEM_LINUXGPU": "GPU (Linux, Mesa)",
 		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Kies de GPU die het spel tekent, op Linux met Mesa-stuurprogramma's. De omgevingsvariabele DRI_PRIME heeft voorrang op deze instelling.\n\nHerstart het spel om te activeren.",
 		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "Standaard van het stuurprogramma",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM": "Venstersysteem (Linux)",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM_DESC": "XWayland: de standaard, werkt op elke desktop.\nWayland: opent een eigen Wayland-venster. Hiervoor is SDL2 2.30.1 of nieuwer met Wayland-ondersteuning nodig.\n\nHerstart het spel om te activeren.",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "Video's Afspelen",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "Schakelt achtergrond video's aan/uit. Als dit is ingeschakeld en het lied geen video heeft, dan zal de achtergrond zwart worden.",

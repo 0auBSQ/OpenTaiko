@@ -92,6 +92,8 @@
 		"SETTINGS_SYSTEM_LINUXGPU": "GPU（Linux，Mesa）",
 		"SETTINGS_SYSTEM_LINUXGPU_DESC": "在使用 Mesa 驱动的 Linux 上，选择用于绘制游戏的 GPU。如果设置了环境变量 DRI_PRIME，则以该变量为准。\n\n该项设置将在重启 OpenTaiko 后生效。",
 		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "驱动默认",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM": "窗口系统（Linux）",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM_DESC": "XWayland：默认选项，适用于所有桌面环境。\nWayland：打开原生 Wayland 窗口，需要安装支持 Wayland 的 SDL2 2.30.1 或更高版本。\n\n该项设置将在重启 OpenTaiko 后生效。",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "播放背景视频",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "选择是否开启背景视频。若此选项开启但文件夹中没有视频，背景会变为全黑。",

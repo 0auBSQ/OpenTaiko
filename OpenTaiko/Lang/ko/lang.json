@@ -92,6 +92,8 @@
 		"SETTINGS_SYSTEM_LINUXGPU": "GPU (Linux, Mesa)",
 		"SETTINGS_SYSTEM_LINUXGPU_DESC": "Linux의 Mesa 드라이버에서 게임을 그릴 GPU를 선택합니다. 환경 변수 DRI_PRIME이 설정되어 있으면 그 값이 우선합니다.\n\n게임을 재시작하여야 변경 사항이 적용됩니다.",
 		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "드라이버 기본값",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM": "창 시스템 (Linux)",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM_DESC": "XWayland: 기본값이며 모든 데스크톱에서 작동합니다.\nWayland: 네이티브 Wayland 창을 엽니다. Wayland를 지원하는 SDL2 2.30.1 이상이 필요합니다.\n\n게임을 재시작하여야 변경 사항이 적용됩니다.",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "동영상 재생",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "BGMOVIE 표시 여부를 설정합니다. 파일에 동영상이 없다면, 배경이 검게 표시됩니다.",

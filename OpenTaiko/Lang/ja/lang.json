@@ -92,6 +92,8 @@
 		"SETTINGS_SYSTEM_LINUXGPU": "GPU（Linux、Mesa）",
 		"SETTINGS_SYSTEM_LINUXGPU_DESC": "LinuxのMesaドライバーで、ゲームの描画に使うGPUを選択します。環境変数DRI_PRIMEが設定されている場合は、そちらが優先されます。\n\nこの変更は再起動後に反映されます",
 		"SETTINGS_SYSTEM_LINUXGPU_DEFAULT": "ドライバーの既定",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM": "ウィンドウシステム（Linux）",
+		"SETTINGS_SYSTEM_WINDOWSYSTEM_DESC": "XWayland：既定の設定です。どのデスクトップでも動作します。\nWayland：Waylandのウィンドウを直接開きます。Wayland対応のSDL2 2.30.1以降が必要です。\n\nこの変更は再起動後に反映されます",
 
 		"SETTINGS_SYSTEM_BGMOVIE": "動画再生",
 		"SETTINGS_SYSTEM_BGMOVIE_DESC": "AVIの使用：動画(AVI)を再生可能にする場合に\nON にします。AVI の再生には、それなりのマシンパワーが必要とされます。",
