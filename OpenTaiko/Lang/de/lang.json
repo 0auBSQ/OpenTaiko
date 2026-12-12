@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Audio-Wiedergabemodus",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Funktioniert nur mit Audiogeräten, die ASIO-Wiedergabe unterstützen\n- Hat die geringste Eingabeverzögerung Wasapi:\n- Nur kompatibel mit Windows\n- Hat die zweitgeringste Eingabeverzögerung BASS:\n- Unterstützt auf allen Plattformen\nHinweis: Verlasse die KONFIGURATION, um die Einstellung zu übernehmen.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "Audioausgabe (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: funktioniert überall.\nPipeWire: experimentell, spielt direkt über PipeWire, was die Verzögerung verringern kann.\n\nHinweis: Die Einstellung wird beim Verlassen der Einstellungen wirksam.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO-Wiedergabegerät",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Wähle ein gültiges Gerät, um den ASIO-Wiedergabemodus zu aktivieren.\nHinweis: Verlasse die KONFIGURATION, um die Einstellung zu übernehmen.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi-Puffergröße",

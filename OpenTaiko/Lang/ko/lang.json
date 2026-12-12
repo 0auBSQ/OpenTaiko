@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "곡 재생 모드",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO: ASIO를 지원하는 사운드 디바이스에서만 지원합니다. 제일 낮은 레이턴시를 가지고 있습니다.\nWASAPI: 윈도우에서만 지원합니다. 두번째로 낮은 레이턴시를 가지고 있습니다.\nBASS: 모든 기기에서 지원합니다 메인 메뉴로 돌아가시면 적용됩니다.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "사운드 출력 (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: 모든 환경에서 작동합니다.\nPipeWire: 실험적 기능입니다. PipeWire로 직접 재생하여 지연을 줄일 수 있습니다.\n\n참고: 설정 화면을 나가면 적용됩니다.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO 재생 디바이스",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "올바른 ASIO 재생 디바이스를 고르세요. 메인 메뉴로 돌아가시면 적용됩니다.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPI 버퍼 사이즈",

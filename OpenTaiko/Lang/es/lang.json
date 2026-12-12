@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Modo de Reproducción de Canción",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Solo funciona en dispositivos de sonido compatibles con la reproducción ASIO.\n- Tiene el menor retraso de entrada. Wasapi:\n- Solo compatible con Windows.\n- Tiene el segundo menor retraso de entrada. BASS:\n- Compatible con todas las plataformas.\nNota: Sal de CONFIGURACIÓN para realizar los ajustes.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "Salida de audio (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: funciona en todas partes.\nPipeWire: experimental, reproduce directamente a través de PipeWire, lo que puede reducir el retraso.\n\nNota: sal de la configuración para aplicar el cambio.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Dispositivo de Reproducción de ASIO",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Elige un dispositivo válido para habilitar el modo de reproducción de ASIO.\n\nNota: Sal de CONFIGURACIÓN para realizar los ajustes.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Tamaño de Búfer de WASAPI",

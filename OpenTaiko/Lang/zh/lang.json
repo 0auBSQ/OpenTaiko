@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "声音播放模式",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO：\n— 只在支持 ASIO 的音频设备上生效\n— 输入延迟最低\nWASAPI：\n— 仅与 Windows 兼容\n— 输入延迟次低\nBASS：\n— 支持所有平台退出设置界面以使此选项生效。",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "声音输出（Linux）",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS：适用于所有环境。\nPipeWire：实验性功能，直接通过 PipeWire 播放，可能降低延迟。\n\n注意：退出设置后生效。",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO 播放设备",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "选择播放模式为 ASIO 时合适的设备。退出设置界面以使此选项生效。",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPI 缓冲区大小",
