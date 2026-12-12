@@ -25,8 +25,10 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using ImGuiNET;
 using Silk.NET.Core;
+using Silk.NET.Core.Contexts;
 using Silk.NET.GLFW;
 using Silk.NET.Input;
 using Silk.NET.Maths;
@@ -247,10 +249,34 @@ public abstract partial class Game : IDisposable {
 		set {
 			_Text = value;
 			if (Window_ != null) {
-				RunOnWindowThread(() => Window_.Title = value);
+				RunOnWindowThread(() => {
+					Window_.Title = value;
+					SetX11Title(value);
+				});
 			}
 		}
 	}
+
+	// SDL sets no title on X11 in the plain C locale, which is what the game runs in: the properties are set here as well
+	private void SetX11Title(string title) {
+		if (!OperatingSystem.IsLinux() || Window_?.Native is not { } native || !native.Kind.HasFlag(NativeWindowFlags.X11) || native.X11 is not { } x11) return;
+		try {
+			byte[] utf8 = Encoding.UTF8.GetBytes(title);
+			XStoreName(x11.Display, (nuint)x11.Window, title);
+			XChangeProperty(x11.Display, (nuint)x11.Window, XInternAtom(x11.Display, "_NET_WM_NAME", false),
+				XInternAtom(x11.Display, "UTF8_STRING", false), 8, 0, utf8, utf8.Length);
+			XFlush(x11.Display);
+		} catch (DllNotFoundException) { }   // the title stays as the window library set it
+	}
+
+	[DllImport("libX11.so.6")]
+	private static extern nuint XInternAtom(nint display, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, bool onlyIfExists);
+	[DllImport("libX11.so.6")]
+	private static extern int XStoreName(nint display, nuint window, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+	[DllImport("libX11.so.6")]
+	private static extern int XChangeProperty(nint display, nuint window, nuint property, nuint type, int format, int mode, byte[] data, int length);
+	[DllImport("libX11.so.6")]
+	private static extern int XFlush(nint display);
 
 	public static AnglePlatformType GraphicsDeviceType_ = AnglePlatformType.OpenGL;
 
