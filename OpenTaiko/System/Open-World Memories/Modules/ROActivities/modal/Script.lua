@@ -17,7 +17,7 @@ local COLORS = Layout.colors
 local TEX, SND = "Textures/", "Sounds/"
 local ANIM_SOUNDS = { "slide", "coin", "coin_alt", "jingle", "pay", "puff", "cushion", "chest", "latch", "sparkle", "flash", "reveal", "close",
                       "box_land", "box_rustle", "box_open" }
-local ANIM_TEXTURES = { "piggy", "cushion", "smoke", "dust", "wheel", "glow", "star", "spark", "web", "web2",
+local ANIM_TEXTURES = { "coin_purse", "cushion", "smoke", "dust", "wheel", "glow", "star", "spark", "web", "web2",
                         "case_front", "case_side", "case_top", "rainbow" }
 
 -- the asset bag every flow draws from

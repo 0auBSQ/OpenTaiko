@@ -1,5 +1,5 @@
 ---@diagnostic disable: undefined-global, undefined-field, need-check-nil
--- coin reward (amount > 0) and coin payment (amount < 0) around the piggy bank
+-- coin reward (amount > 0) and coin payment (amount < 0) around the coin purse
 -- the first decide during the coins skips to the end, the next one closes
 
 local Fx = require("modal_fx")
@@ -13,10 +13,10 @@ M.__index = M
 
 local L = Layout.coins
 local T = Animation.coins
-local PIG_CX, PIG_CY = L.piggy_cx, L.piggy_cy   -- piggy rest centre
-local PIG_W, PIG_H = L.piggy_w, L.piggy_h
-local SLOT_X, SLOT_Y = L.slot_x, L.slot_y       -- coin slot centre in piggy.png
-local PIG_FROM_X = -PIG_W                -- off screen left
+local BAG_CX, BAG_CY = L.bag_cx, L.bag_cy       -- coin purse rest centre
+local BAG_W, BAG_H = L.bag_w, L.bag_h
+local SLOT_X, SLOT_Y = L.slot_x, L.slot_y       -- coin slot centre in coin_purse.png
+local BAG_FROM_X = -BAG_W                -- off screen left
 local SLIDE_DUR = T.slide_s
 local POUR_START = T.pour_start_s
 local COIN_GAP, COIN_FALL = T.coin_gap_s, T.coin_fall_s
@@ -62,13 +62,13 @@ function M:start(amount, total)
     self.amount, self.total = amount, total
     self.header = LANG:GetString(self.spend and "MODAL_TITLE_SPEND" or "MODAL_TITLE_COIN")
     self.t, self.done, self.closing, self.closeT = 0, false, false, 0
-    self.pigX, self.squashT, self.hopT, self.shakeT = PIG_FROM_X, 10, 10, 10
+    self.bagX, self.squashT, self.hopT, self.shakeT = BAG_FROM_X, 10, 10, 10
     self.coins = {}
     self.landed, self.remaining = 0, amount
     self.sparks:clear()
     self.purse:show(self.spend and (total + amount) or (total - amount))
     self.purse:setBonus(self.spend and -amount or amount)
-    self.purse.x, self.purse.y = self.pigX - PURSE_W / 2, PIG_CY - PIG_H / 2 - L.purse_above
+    self.purse.x, self.purse.y = self.bagX - PURSE_W / 2, BAG_CY - BAG_H / 2 - L.purse_above
 
     local tl = self.tl
     tl.cues = {}
@@ -87,8 +87,8 @@ function M:start(amount, total)
     tl:at((self.spend and lastStep + T.spend_end_s or self.lastLand + T.gain_end_s), function() self:finish(true) end)
 end
 
-function M:slotX() return self.pigX - PIG_W / 2 + SLOT_X end
-function M:slotY() return PIG_CY - PIG_H / 2 + SLOT_Y end
+function M:slotX() return self.bagX - BAG_W / 2 + SLOT_X end
+function M:slotY() return BAG_CY - BAG_H / 2 + SLOT_Y end
 
 -- a gained coin reaches the slot
 function M:land(c)
@@ -130,14 +130,14 @@ function M:finish(withFanfare)
     else
         self.A:play("jingle")
         self.hopT = 0
-        self.sparks:burst(PIG_CX, PIG_CY - L.finish_sparks_above, T.finish_sparks.count, sparks(T.finish_sparks, L.finish_sparks_color))
+        self.sparks:burst(BAG_CX, BAG_CY - L.finish_sparks_above, T.finish_sparks.count, sparks(T.finish_sparks, L.finish_sparks_color))
     end
 end
 
 function M:skip()
     for _, c in ipairs(self.coins) do c.landed = true end
     self.tl:jump(self.lastLand + 1)
-    self.pigX = PIG_CX
+    self.bagX = BAG_CX
     self.purse.rolling = self.total
     self:finish(false)
 end
@@ -151,8 +151,8 @@ function M:update(dt, decide)
     end
     self.t = self.t + dt
     self.tl:advance(dt)
-    self.pigX = Fx.lerp(PIG_FROM_X, PIG_CX, Fx.outBack(Fx.span(self.t, 0, SLIDE_DUR), T.slide_overshoot))
-    self.purse.x = self.pigX - PURSE_W / 2
+    self.bagX = Fx.lerp(BAG_FROM_X, BAG_CX, Fx.outBack(Fx.span(self.t, 0, SLIDE_DUR), T.slide_overshoot))
+    self.purse.x = self.bagX - PURSE_W / 2
     self.squashT, self.hopT, self.shakeT = self.squashT + dt, self.hopT + dt, self.shakeT + dt
     if not self.spend then
         for _, c in ipairs(self.coins) do
@@ -182,8 +182,8 @@ function M:draw()
     local squash = Fx.hump(Fx.span(self.squashT, 0, T.squash_s))
     local hop = Fx.hump(Fx.span(self.hopT, 0, T.hop_s))
     local shakeX = Fx.shake(T.shake_px, self.shakeT, T.shake_s)
-    local py = PIG_CY - hop * T.hop_px
-    Fx.draw(A.tex.piggy, self.pigX + shakeX, py + PIG_H / 2 * T.squash_y * squash, { sx = 1 + T.squash_x * squash, sy = 1 - T.squash_y * squash, opacity = fade })
+    local py = BAG_CY - hop * T.hop_px
+    Fx.draw(A.tex.coin_purse, self.bagX + shakeX, py + BAG_H / 2 * T.squash_y * squash, { sx = 1 + T.squash_x * squash, sy = 1 - T.squash_y * squash, opacity = fade })
 
     self.purse:draw()
 
