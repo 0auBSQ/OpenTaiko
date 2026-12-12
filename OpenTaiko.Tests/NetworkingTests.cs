@@ -21,7 +21,8 @@ namespace OpenTaikoTests {
 				OpenTaiko.OpenTaiko.ConfigIni.bAllowLuaNetworkingConnections = true;
 		}
 
-		private static int _portSeq = 42400;
+		// below 32768: from there on, the system gives ports to outgoing connections, such as the test runner's own
+		private static int _portSeq = 22400;
 		private static int NextPort() => Interlocked.Increment(ref _portSeq);
 
 		private static LuaNetworking NewNet(int port, string info = "{}") {
