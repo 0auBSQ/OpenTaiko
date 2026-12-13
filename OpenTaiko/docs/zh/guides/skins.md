@@ -128,7 +128,7 @@ AIBattleNameplate=66
 - `Fonts/`：`FontName` 键引用的 `.ttf` 文件。
 - `Locales/`：每种语言一个文件夹（`en/`、`ja/`、...），其中可放任意数量的 JSON 文件，每个界面或功能一个（`coin_shop.json`、`items.json`、...），形如 `{ "Entries": { "KEY": "text" } }`；游戏会读取文件夹中的所有文件（也会读取单个 `Locales/<lang>.json` 文件）。这些字符串为皮肤自己的界面和设置提供标签，Lua 通过 `THEME:GetSkinString(key)` 读取它们。当前语言中缺失某个键时，游戏会在 `DefaultLocale` 语言中查找它。
 - `Modules/`：Lua 模块树（第 8 步）。
-- `ThemeSettings.json`：选项界面在“主题设置”下显示的设置数组。每个条目有 `id`、`type`（`bool`、`int`、`double`、`string`、`enum`，或 `key`：选项界面捕获的一个键盘按键，以其名称保存供 `INPUT:KeyboardPressed` 使用）、`scope`（`global`，默认，或 `save` 表示每个存档一个值）、本地化的 `label` 和 `description`、`default`，以及视类型而定的 `min`/`max` 或 `options`。 文件也可以是包含 `sections`（id 到本地化标题，只声明一次）和 `settings`（数组）的对象；条目的可选 `section` 引用其中一个 id，或直接写标题文本，并把它归到主题页面中该小标题下。 `session: true` 只把值留在内存中（每次启动恢复默认），`hidden: true` 让它不出现在设置菜单中、由皮肤自行读写，`step` 设定 int 的步长。
+- `ThemeSettings.json`：选项界面在“主题设置”下显示的设置数组。每个条目有 `id`、`type`（`bool`、`int`、`double`、`string`、`enum`，或 `key`：选项界面捕获的一个键盘按键，以其名称保存供 `INPUT:KeyboardPressed` 使用）、`scope`（`global`，默认，或 `save` 表示每个存档一个值）、本地化的 `label` 和 `description`、`default`，以及视类型而定的 `min`/`max` 或 `options`。 文件也可以是包含 `sections`（id 到本地化标题，只声明一次）和 `settings`（数组）的对象；条目的可选 `section` 引用其中一个 id，或直接写标题文本，并把它归到主题页面中该小标题下。 `session: true` 只把值留在内存中（每次启动恢复默认），`hidden: true` 让它不出现在设置菜单中、由皮肤自行读写，`step` 设定 int 的步长。`tab` 让设置显示在设置画面的其他标签页而不是主题页，位于其分区标题之下：`system`、`game`（或 `gameplay`）或 `input`（在按键设置下方）；其他值则留在主题页。无论哪种情况，值都按 `id` 存储。
 - `SkinConfig.ini` 及其包含的 `*Config.ini` 文件。
 - `README.txt`、`LICENSE.md`、`Licenses/`：署名文件。游戏不读取它们。
 

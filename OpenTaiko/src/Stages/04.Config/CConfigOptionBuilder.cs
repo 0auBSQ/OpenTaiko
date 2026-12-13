@@ -275,7 +275,7 @@ public static class CConfigOptionBuilder {
 		O.Add(CLuaConfigOption.KeyConfig_(GAME, secInput,L("SETTINGS_KEYASSIGN_TRAINING"), L("SETTINGS_KEYASSIGN_TRAINING_DESC"), "Taiko", "training"));
 
 		// ── THEME (dynamic, per-skin) ────────────────────────────────────────────────
-		BuildThemeOptions(O);
+		BuildThemeOptions(O, m.Categories);
 
 		return m;
 	}
@@ -304,7 +304,14 @@ public static class CConfigOptionBuilder {
 			}, thumbs));
 	}
 
-	private static void BuildThemeOptions(List<CLuaConfigOption> O) {
+	/// <summary>The category a skin setting is listed in: the tab it names, or the Theme tab.</summary>
+	internal static string TabOf(string tab, IReadOnlyList<string> categories) {
+		if (string.Equals(tab, "input", StringComparison.OrdinalIgnoreCase)) return "Input";
+		if (string.Equals(tab, "gameplay", StringComparison.OrdinalIgnoreCase)) tab = "Game";
+		return categories.FirstOrDefault(c => string.Equals(c, tab, StringComparison.OrdinalIgnoreCase)) ?? "Theme";
+	}
+
+	private static void BuildThemeOptions(List<CLuaConfigOption> O, IReadOnlyList<string> categories) {
 		var db = OpenTaiko.Databases?.DBThemeSettings;
 		if (db == null) return;
 		string secThemeSettings = L("SETTINGS_SECTION_THEME", "Theme Settings");
@@ -350,13 +357,14 @@ public static class CConfigOptionBuilder {
 		foreach (var section in sections)
 		foreach (var def in bySection[section]) {
 			string secThemeSettings_ = section;
+			string cat = TabOf(def.Tab, categories);
 			string label = def.Label.GetString(def.Id);
 			string desc = def.Description.GetString("");
 			string stored = def.IsSaveScoped ? db.GetSettingForSave(def.Id, repSaveId) : db.GetSetting(def.Id);
 			switch (def.Type.ToLowerInvariant()) {
 				case "key": {
 						// one keyboard key per setting; binding a key already held by another key setting frees it there
-						var opt = CLuaConfigOption.Key_("Theme", secThemeSettings_, label, desc, stored, v => {
+						var opt = CLuaConfigOption.Key_(cat, secThemeSettings_, label, desc, stored, v => {
 							Persist(def, v);
 							if (v == "") return;
 							foreach (var (odef, oopt) in keyRows)
@@ -369,19 +377,19 @@ public static class CConfigOptionBuilder {
 						break;
 					}
 				case "bool":
-					O.Add(CLuaConfigOption.Toggle_("Theme", secThemeSettings_, label, desc,
+					O.Add(CLuaConfigOption.Toggle_(cat, secThemeSettings_, label, desc,
 						stored == "1" || string.Equals(stored, "true", StringComparison.OrdinalIgnoreCase),
 						v => Persist(def, v ? "1" : "0")));
 					break;
 				case "int":
-					O.Add(CLuaConfigOption.Int_("Theme", secThemeSettings_, label, desc,
+					O.Add(CLuaConfigOption.Int_(cat, secThemeSettings_, label, desc,
 						int.TryParse(stored, out int iv) ? iv : def.DefaultInt, (int)def.Min, (int)def.Max, Math.Max(1, def.Step),
 						v => Persist(def, v.ToString())));
 					break;
 				case "double": {
 						int scale = 100;
 						double dv = double.TryParse(stored, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : def.DefaultDouble;
-						O.Add(CLuaConfigOption.Int_("Theme", secThemeSettings_, label, desc,
+						O.Add(CLuaConfigOption.Int_(cat, secThemeSettings_, label, desc,
 							(int)Math.Round(dv * scale), (int)Math.Round(def.Min * scale), (int)Math.Round(def.Max * scale), 1,
 							v => Persist(def, (v / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)),
 							o => (o.Value / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
@@ -389,7 +397,7 @@ public static class CConfigOptionBuilder {
 					}
 				case "enum":
 					if (def.Options != null && def.Options.Length > 0)
-						O.Add(CLuaConfigOption.Choice_("Theme", secThemeSettings_, label, desc, def.Options,
+						O.Add(CLuaConfigOption.Choice_(cat, secThemeSettings_, label, desc, def.Options,
 							Math.Max(0, Array.IndexOf(def.Options, stored)), idx => Persist(def, def.Options[idx])));
 					break;
 				// "string" theme settings omitted from the inline UI for now (rare; need a text editor).
