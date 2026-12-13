@@ -85,7 +85,7 @@ function deactivate() ui:disposeWidgets() end
 | `ui:button(o)` | `text` 또는 `icon`(`"play"`, `"pause"`, `"stop"`, `"back"`, `"close"`, `"lock"`, `"repeat"`, ...), `accent`, `onClick(b)`. `w`/`h`를 생략하면 크기가 레이블에 맞춰집니다. `setText`, `setIcon`. |
 | `ui:label(o)` | `text`, `size`(`"title"`, `"label"`, `"small"` 또는 숫자), `color`, `align`, `chip`(둥근 배경). 포커스를 받지 않습니다. `setText`. |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`, `value`, `onChange(v)`. `setValue(v, silent)`. |
-| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `onChange(v)`. 드래그하거나, 포커스된 상태에서 왼쪽/오른쪽 키로 조작합니다. `setValue(v, silent)`. |
+| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `valueRight` (`valueW`와 함께: 숫자가 `w`의 오른쪽 끝에서 끝나므로 슬라이더 열이 정렬됩니다), `onChange(v)`. 드래그하거나, 포커스된 상태에서 왼쪽/오른쪽 키로 조작합니다. `setValue(v, silent)`. |
 | `ui:textbox(o)` | `value`, `placeholder`, `maxLen`, `onChange`, `onSubmit`. 클릭하거나 Decide를 눌러 입력합니다. |
 | `ui:panel(o)` | `title`. 이후에 만든 위젯 뒤에 그려지는 컨테이너이며, `panel:content()`가 안쪽 사각형을 줍니다. 포커스를 받지 않습니다. |
 | `ui:bubble(o)` | `text`, `tail`(`"bottom"`, `"top"`, `"left"`, `"right"`), `tailPos`, `typewriter`, `onDone`. `setText`, `setTail`, `setSize`. |

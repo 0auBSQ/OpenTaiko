@@ -85,7 +85,7 @@ Every widget takes `x`, `y`, `w` and `h`, plus `enabled`, `visible`, `focusable`
 | `ui:button(o)` | `text` or `icon` (`"play"`, `"pause"`, `"stop"`, `"back"`, `"close"`, `"lock"`, `"repeat"`, ...), `accent`, `onClick(b)`. Its size fits the label when `w`/`h` are omitted. `setText`, `setIcon`. |
 | `ui:label(o)` | `text`, `size` (`"title"`, `"label"`, `"small"` or a number), `color`, `align`, `chip` (a rounded background). Not focusable. `setText`. |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`, `value`, `onChange(v)`. `setValue(v, silent)`. |
-| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `onChange(v)`. Drag, or Left/Right while focused. `setValue(v, silent)`. |
+| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `valueRight` (with `valueW`: the number ends at the right edge of `w`, so a column of sliders lines up), `onChange(v)`. Drag, or Left/Right while focused. `setValue(v, silent)`. |
 | `ui:textbox(o)` | `value`, `placeholder`, `maxLen`, `onChange`, `onSubmit`. Click or Decide to type. |
 | `ui:panel(o)` | `title`. A container drawn behind the widgets made after it; `panel:content()` gives its inner rectangle. Not focusable. |
 | `ui:bubble(o)` | `text`, `tail` (`"bottom"`, `"top"`, `"left"`, `"right"`), `tailPos`, `typewriter`, `onDone`. `setText`, `setTail`, `setSize`. |
