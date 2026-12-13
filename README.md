@@ -47,6 +47,14 @@ Also, under the used library's licenses, **PLEASE** include the "License" folder
 Please follow the creators' licenses and rules for other skins or song packages.
 OpenTaiko license does not apply in this case.
 
+### Building from source
+
+With the .NET SDK installed (on Ubuntu, Debian, Fedora and Arch Linux, `install-dotnet-sdk.sh` installs it), from the repository folder:
+
+- `build-win-x64-fast.bat`, `build-win-x86-fast.bat`, `build-linux-x64-fast.sh`, `build-osx-x64-fast.sh`: a quick incremental build for trying out changes, in `OpenTaiko/bin/Release/net10.0/<runtime>/`. It needs the .NET runtime to run.
+- `build-win-x64.bat`, `build-win-x86.bat`, `build-linux-x64.sh`, `build-osx-x64.sh`: the self-contained release package, in `OpenTaiko/bin/Release/net10.0/<runtime>/publish/`.
+- `build-win-x64-debug.bat`: the same package as a Debug build, for debugging, in `OpenTaiko/bin/Debug/net10.0/win-x64/publish/`.
+
 ### Goals/Non-goals
 
 **GOALS**
