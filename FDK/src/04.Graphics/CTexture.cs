@@ -1434,9 +1434,10 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 			//-----
 
 			//回転-----
-			mvp *= Matrix4X4.CreateScale(1.0f * gameAspect, 1.0f, 1.0f) * //ここでアスペクト比でスケーリングしないとおかしなことになる
-				   Matrix4X4.CreateRotationZ(fZAxisCenterRotate) *
-				   Matrix4X4.CreateScale(1.0f / gameAspect, 1.0f, 1.0f);//回転した後戻してあげる
+			if (!CanSkipSpriteRotation(fZAxisCenterRotate, gameAspect, mvp.M11, mvp.M22))
+				mvp *= Matrix4X4.CreateScale(1.0f * gameAspect, 1.0f, 1.0f) *
+					   Matrix4X4.CreateRotationZ(fZAxisCenterRotate) *
+					   Matrix4X4.CreateScale(1.0f / gameAspect, 1.0f, 1.0f);
 																		//-----
 
 			//移動----
@@ -1463,8 +1464,8 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 
 		Game.Gl.Uniform1(NoteModeID, rollMode ? 1 : 0);
 
-		float _time = (float)Game.dbTimeMs % 100;
-		Game.Gl.Uniform1(TimeID, _time);
+		if (bUseNoiseEffect)
+			Game.Gl.Uniform1(TimeID, (float)Game.dbTimeMs % 100);
 		Game.Gl.Uniform1(NoiseEffectID, bUseNoiseEffect ? 1 : 0);
 
 
@@ -1623,9 +1624,10 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 			//-----
 
 			//回転-----
-			mvp *= Matrix4X4.CreateScale(1.0f * gameAspect, 1.0f, 1.0f) * //ここでアスペクト比でスケーリングしないとおかしなことになる
-				   Matrix4X4.CreateRotationZ(fZAxisCenterRotate) *
-				   Matrix4X4.CreateScale(1.0f / gameAspect, 1.0f, 1.0f);//回転した後戻してあげる
+			if (!CanSkipSpriteRotation(fZAxisCenterRotate, gameAspect, mvp.M11, mvp.M22))
+				mvp *= Matrix4X4.CreateScale(1.0f * gameAspect, 1.0f, 1.0f) *
+					   Matrix4X4.CreateRotationZ(fZAxisCenterRotate) *
+					   Matrix4X4.CreateScale(1.0f / gameAspect, 1.0f, 1.0f);
 																		//-----
 
 			//移動----
@@ -1652,8 +1654,8 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 
 		Game.Gl.Uniform1(NoteModeID, 0);
 
-		float _time = (float)Game.dbTimeMs % 100;
-		Game.Gl.Uniform1(TimeID, _time);
+		if (bUseNoiseEffect)
+			Game.Gl.Uniform1(TimeID, (float)Game.dbTimeMs % 100);
 		Game.Gl.Uniform1(NoiseEffectID, bUseNoiseEffect ? 1 : 0);
 
 		//描画-----
@@ -1671,6 +1673,10 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 		BlendHelper.SetBlend(BlendType.Normal);
 	}
 
+
+	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+	internal static bool CanSkipSpriteRotation(float rotation, float aspect, float scaleX, float scaleY) =>
+		rotation == 0f && float.IsFinite(scaleX) && float.IsFinite(scaleY) && aspect * (1.0f / aspect) == 1.0f;
 
 	#region [ IDisposable 実装 ]
 	//-----------------

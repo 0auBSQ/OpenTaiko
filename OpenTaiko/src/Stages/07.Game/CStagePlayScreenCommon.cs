@@ -65,6 +65,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	// `yield return progress` after the pre-setup and the child actors and again before the note-state build, so
 	// the song load can advance it a slice per frame instead of one blocking call.
 	public virtual System.Collections.Generic.IEnumerator<float> ActivateSteps() {
+		PrepareRollMethods();
 		ScenePreset = HScenePreset.GetBGPreset();
 
 		OpenTaiko.HttpEventReporter!.ReportGameplayStart();
@@ -1320,6 +1321,16 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 			this.AutorollBalloon(chip, msTjaTime, iPlayer, gt);
 		else if (NotesManager.IsGenericRoll(chip) && !NotesManager.IsRollEnd(chip))
 			this.AutorollRoll(chip, msTjaTime, iPlayer, gt);
+	}
+
+	private static bool rollMethodsPrepared;
+	internal static void PrepareRollMethods() {
+		if (rollMethodsPrepared || !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported) return;
+		foreach (string name in new[] { "Autoroll", "AutorollRoll", "AutorollBalloon", "AutoplayDoHit", "AutoplayTryHit", "tRollProcess" }) {
+			var method = typeof(CStagePlayScreenCommon).GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+			System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method!.MethodHandle);
+		}
+		rollMethodsPrepared = true;
 	}
 
 	protected void AutorollRoll(CChip pChip, double msTjaTime, int iPlayer, EGameType gt) {
@@ -3724,6 +3735,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		}
 		#endregion
 
+		CFrameProfiler.Section("play:chips:bar-update");
 		#region [update phase (bar lines' position)]
 		List<CChip>? shownBarLines = null; // frame-independent by rebuilding every frame
 		if (tja.COMPAT is CTja.ETjaCompat.Jiro1 or CTja.ETjaCompat.Jiro2) {
@@ -3788,6 +3800,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		#region [update phase (notes' position & auto judgement)]
 		if (!drawOnly)
 			this.UpdateAIHits(nPlayer, nCurrentTimems); // before the auto-miss, which would take a late planned hit
+		CFrameProfiler.Section("play:chips:note-update");
 		foreach (var pChip in dTX.listNoteChip) {
 			if (drawOnly)
 				break;
@@ -3821,6 +3834,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 			this.AutoplayHitNonCriticalCanHit(nCurrentTimems, nPlayer);
 		#endregion
 
+		CFrameProfiler.Section("play:chips:bar-draw");
 		#region [draw phase (bar line), backward for correct stack order]
 		CChip? branchedBarLine = null;
 		if (tja.COMPAT is CTja.ETjaCompat.Jiro1 && shownBarLines != null) {
@@ -3839,6 +3853,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		}
 		#endregion
 
+		CFrameProfiler.Section("play:chips:note-draw");
 		#region [draw phase (note), backward for correct stack order]
 		for (int iChip = dTX.listNoteChip.Count; iChip-- > 0;) {
 			CChip pChip = dTX.listNoteChip[iChip];
@@ -3846,6 +3861,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		}
 		#endregion
 
+		CFrameProfiler.Section("play:chips:controls");
 		#region [ EXTENDED CONTROLS ]
 		List<string> keysToRemove = this.objHandlerKeysToRemove;
 		keysToRemove.Clear();

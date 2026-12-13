@@ -27,6 +27,8 @@ public abstract partial class Game {
 			string line = $"[checkgl] OK  version='{ver}' renderer='{rend}' vendor='{vend}' compute={ComputeShadersAvailable}";
 			Trace.TraceInformation(line);
 			Console.WriteLine(line);
+			if (Environment.GetEnvironmentVariable("OPENTAIKO_RENDER_BENCH") == "1")
+				RunRenderBenchmark();
 			Environment.ExitCode = 0;
 		} catch (Exception ex) {
 			Trace.TraceError("[checkgl] FAILED: " + ex);
