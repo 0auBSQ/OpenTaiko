@@ -295,6 +295,27 @@ internal class CConfigIni : INotifyPropertyChanged {
 		set => SetProperty(ref _applyLoudnessMetadata, value, nameof(ApplyLoudnessMetadata));
 	}
 
+	/// <summary>Measure the loudness of songs with the FFmpeg libraries that come with the game.</summary>
+	public bool ScanSongLoudness;
+
+	private bool _autoLoudnessTarget;
+
+	/// <summary>Use the target of <see cref="SongLibraryLoudness"/>; <see cref="TargetLoudness"/> stays as the player set it.</summary>
+	public bool AutoLoudnessTarget {
+		get => _autoLoudnessTarget;
+		set => SetProperty(ref _autoLoudnessTarget, value, nameof(AutoLoudnessTarget));
+	}
+
+	private double _autoLoudnessTargetValue = SongLibraryLoudness.HighestTarget;
+
+	public double AutoLoudnessTargetValue {
+		get => _autoLoudnessTargetValue;
+		set => SetProperty(ref _autoLoudnessTargetValue, value, nameof(AutoLoudnessTargetValue));
+	}
+
+	/// <summary>Play measured songs at a similar volume.</summary>
+	public bool CorrectsLoudness => ApplyLoudnessMetadata || AutoLoudnessTarget;
+
 	private double _targetLoudness;
 
 	public double TargetLoudness {
@@ -1408,11 +1429,19 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; BS1770GAIN によるラウドネスメータの測量を適用する (0:OFF, 1:ON)");
 		sw.WriteLine("; Apply BS1770GAIN loudness metadata (0:OFF, 1:ON)");
 		sw.WriteLine("{0}={1}", nameof(ApplyLoudnessMetadata), this.ApplyLoudnessMetadata ? 1 : 0);
+		sw.WriteLine("; Measure the loudness of songs in the background (0=off, 1=on).");
+		sw.WriteLine("; Saves a .bs1770gain.xml file next to the song's audio, which ApplyLoudnessMetadata uses.");
+		sw.WriteLine("{0}={1}", nameof(ScanSongLoudness), this.ScanSongLoudness ? 1 : 0);
 		sw.WriteLine();
 		sw.WriteLine($"; BS1770GAIN によるラウドネスメータの目標値 (0). ({CSound.MinimumLufs}-{CSound.MaximumLufs})");
 		sw.WriteLine(
 			$"; Loudness Target in dB (decibels) relative to full scale (0). ({CSound.MinimumLufs}-{CSound.MaximumLufs})");
 		sw.WriteLine("{0}={1}", nameof(TargetLoudness), TargetLoudness);
+		sw.WriteLine("; Measure all songs in the background and use their typical loudness as the target (0=off, 1=on).");
+		sw.WriteLine("; While this is on, it replaces the two settings ApplyLoudnessMetadata and TargetLoudness.");
+		sw.WriteLine("{0}={1}", nameof(AutoLoudnessTarget), this.AutoLoudnessTarget ? 1 : 0);
+		sw.WriteLine("; The target found so far. Updated by the game.");
+		sw.WriteLine("{0}={1}", nameof(AutoLoudnessTargetValue), AutoLoudnessTargetValue);
 		sw.WriteLine();
 		sw.WriteLine("; .tjaファイルのSONGVOLヘッダを音源の音量に適用する (0:OFF, 1:ON)");
 		sw.WriteLine("; Apply SONGVOL (0:OFF, 1:ON)");
@@ -2251,6 +2280,16 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case nameof(this.ApplyLoudnessMetadata):
 				this.ApplyLoudnessMetadata = CConversion.bONorOFF(value[0]);
+				break;
+			case nameof(this.ScanSongLoudness):
+				this.ScanSongLoudness = CConversion.bONorOFF(value[0]);
+				break;
+			case nameof(this.AutoLoudnessTarget):
+				this.AutoLoudnessTarget = CConversion.bONorOFF(value[0]);
+				break;
+			case nameof(this.AutoLoudnessTargetValue):
+				this.AutoLoudnessTargetValue = CConversion.ParseDoubleInRange(value, CSound.MinimumLufs.ToDouble(),
+					SongLibraryLoudness.HighestTarget, this.AutoLoudnessTargetValue);
 				break;
 			case nameof(this.TargetLoudness):
 				this.TargetLoudness = CConversion.ParseDoubleInRange(value, CSound.MinimumLufs.ToDouble(),
