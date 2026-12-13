@@ -28,15 +28,15 @@
     },
     "inputs": {
       "strings": {
-        "default": "Inputs",
-        "ja": "入力",
-        "fr": "Entrées",
-        "de": "Eingaben",
-        "es": "Entradas",
-        "ko": "입력",
-        "zh": "输入",
-        "nl": "Invoer",
-        "ru": "Ввод"
+        "default": "Song Select",
+        "ja": "選曲",
+        "fr": "Sélection de chanson",
+        "de": "Songauswahl",
+        "es": "Selección de canciones",
+        "ko": "곡 선택",
+        "zh": "选曲",
+        "nl": "Nummerkeuze",
+        "ru": "Выбор песни"
       }
     },
     "transitions": {
@@ -56,9 +56,10 @@
   "settings": [
     {
       "id": "songselect_mouse",
+      "tab": "input",
       "type": "bool",
       "scope": "global",
-      "section": "songselect",
+      "section": "inputs",
       "label": {
         "strings": {
           "default": "Enable mouse navigation",
@@ -312,6 +313,7 @@
     },
     {
       "id": "songselect_key_help",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -345,6 +347,7 @@
     },
     {
       "id": "songselect_key_sort",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -378,6 +381,7 @@
     },
     {
       "id": "songselect_key_search",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -411,6 +415,7 @@
     },
     {
       "id": "songselect_key_favorite",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -444,6 +449,7 @@
     },
     {
       "id": "songselect_key_favorites_folder",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -477,6 +483,7 @@
     },
     {
       "id": "songselect_key_auto_p1",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -510,6 +517,7 @@
     },
     {
       "id": "songselect_key_auto_p2",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -543,6 +551,7 @@
     },
     {
       "id": "songselect_key_player_count",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -576,6 +585,7 @@
     },
     {
       "id": "songselect_key_player",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -609,6 +619,7 @@
     },
     {
       "id": "songselect_key_course",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -642,6 +653,7 @@
     },
     {
       "id": "songselect_key_speed_down",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",
@@ -675,6 +687,7 @@
     },
     {
       "id": "songselect_key_speed_up",
+      "tab": "input",
       "type": "key",
       "scope": "global",
       "section": "inputs",

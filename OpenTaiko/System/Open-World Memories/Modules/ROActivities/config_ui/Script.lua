@@ -247,6 +247,15 @@ local function buildKeysTabPage()
         local opt = M.Options[i]
         if opt.Kind == "KeyConfig" then addOptionRow(page, opt) end
     end
+    -- then the skin's own controls (skin settings with "tab": "input"), under their sections
+    local lastSection = nil
+    for i = 0, M.Options.Count - 1 do
+        local opt = M.Options[i]
+        if opt.Category == "Input" then
+            if opt.Section ~= lastSection then addHeader(page, opt.Section); lastSection = opt.Section end
+            addOptionRow(page, opt)
+        end
+    end
     layoutPage(page)
     return page
 end
