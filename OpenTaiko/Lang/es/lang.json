@@ -126,6 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Alternar Reproducción de Canción",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Alterna si la música se reproduce.",
+		"SETTINGS_SYSTEM_SCANLOUDNESS": "Medir el volumen de las canciones",
+		"SETTINGS_SYSTEM_SCANLOUDNESS_DESC": "Elige esto para mantener la música fuerte, pero igualar las canciones que suenan mucho más fuertes o más suaves que el resto.\nCada canción se lleva a un volumen fijo: TargetLoudness en Config.ini (-7,4 LUFS si no se cambia). Las canciones se miden en segundo plano; se guarda un pequeño archivo .bs1770gain.xml junto al audio de cada canción, y el audio no se modifica.",
 		"SETTINGS_SYSTEM_USESONGVOL": "Aplicar Metadatos de SONGVOL",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Esto es una configuración parcialmente redundante que alterna si se utilizan metadatos de SONGVOL. Valores entre 0 y 100 reducirán el volumen de la canción, pero valores superiores a 100 no hacen nada.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volumen General",

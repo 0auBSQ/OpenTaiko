@@ -126,6 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Play Chart BGM",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Play the music (BGM) track defined by the chart itself. This is the chart's BGM tag, not the master/song volume.",
+		"SETTINGS_SYSTEM_SCANLOUDNESS": "Measure Song Loudness",
+		"SETTINGS_SYSTEM_SCANLOUDNESS_DESC": "Pick this to keep the music loud, but even out songs that are much louder or quieter than the rest.\nEvery song is brought to one fixed volume: TargetLoudness in Config.ini (-7.4 LUFS unless changed). Songs are measured in the background; a small .bs1770gain.xml file is saved next to each song's audio, and the audio itself is not changed.",
 		"SETTINGS_SYSTEM_USESONGVOL": "Apply SONGVOL Metadata",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "This is a partially redundant setting that toggles whether SONGVOL metadata is used. Values between 0 and 100 will lower song volume, but any values over 100 do nothing.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Master Volume",

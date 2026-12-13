@@ -1,13 +1,16 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.Xml;
 using System.Xml.XPath;
 
 namespace FDK;
 
 /// <summary>
 /// The LoudnessMetadataScanner plays two roles:
-/// 1. Scanning of song audio files using BS1770GAIN (http://bs1770gain.sourceforge.net/)
-///    to determine their perceived loudness. Running on a background thread while not
+/// 1. Scanning of song audio files using the FFmpeg libraries that come with the game
+///    (when <see cref="UseBundledFfmpeg"/> is on) or BS1770GAIN (http://bs1770gain.sourceforge.net/,
+///    when installed) to determine their perceived loudness. Running on a background thread while not
 ///    in song gameplay, songs without existing loudness metadata files (e.g. *.bs1770gain.xml)
 ///    have their perceived loudness determined and saved into an associated metadata file
 ///    without modifying the original audio file. This scanning process begins running
@@ -31,19 +34,24 @@ public static class LoudnessMetadataScanner {
 	private static Thread? ScanningThread;
 	private static Semaphore? Semaphore;
 
+	/// <summary>Scan with the FFmpeg libraries that come with the game. Takes effect at the next <see cref="StartBackgroundScanning"/>.</summary>
+	public static bool UseBundledFfmpeg { get; set; }
+
 	public static void StartBackgroundScanning() {
 		var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(StartBackgroundScanning)}";
 
-		if (!IsBs1770GainAvailable()) {
-			Trace.TraceInformation($"{tracePrefix}: BS1770GAIN is not available. A background scanning thread will not be started.");
+		bool bundled = UseBundledFfmpeg && FfmpegLoudnessAnalyzer.IsAvailable();
+		if (!bundled && !IsBs1770GainAvailable()) {
+			Trace.TraceInformation($"{tracePrefix}: No loudness scanner is in use. A background scanning thread will not be started.");
 			return;
 		}
 
-		Trace.TraceInformation($"{tracePrefix}: BS1770GAIN is available. Starting background scanning thread...");
+		Trace.TraceInformation($"{tracePrefix}: Scanning with {(bundled ? "the bundled FFmpeg libraries" : "BS1770GAIN")}. Starting background scanning thread...");
 
 		lock (LockObject) {
-			Semaphore = new Semaphore(Jobs.Count, int.MaxValue);
-			ScanningThread = new Thread(Scan) {
+			if (ScanningThread != null) return;
+			var semaphore = Semaphore = new Semaphore(Jobs.Count, int.MaxValue);
+			ScanningThread = new Thread(() => Scan(semaphore, bundled)) {
 				IsBackground = true,
 				Name = "LoudnessMetadataScanner background scanning thread.",
 				Priority = ThreadPriority.Lowest
@@ -157,25 +165,25 @@ public static class LoudnessMetadataScanner {
 		}
 	}
 
-	private static void Scan() {
+	// ownSemaphore tells this thread from one started after it, when scanning is stopped and started again
+	private static void Scan(Semaphore ownSemaphore, bool bundled) {
+		bool IsStopped() => !ReferenceEquals(Volatile.Read(ref Semaphore), ownSemaphore);
 		try {
 			while (true) {
 				RaiseScanningStateChanged(false);
 
-				Semaphore?.WaitOne();
-
-				if (ScanningThread == null) {
-					return;
-				}
-
-				RaiseScanningStateChanged(true);
+				ownSemaphore.WaitOne();
 
 				int jobCount;
 				string absoluteBgmPath;
 				lock (LockObject) {
+					if (IsStopped()) return;
+					if (Jobs.Count == 0) continue;
 					jobCount = Jobs.Count;
 					absoluteBgmPath = Jobs.Pop();
 				}
+
+				RaiseScanningStateChanged(true);
 
 				var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(Scan)}";
 
@@ -195,9 +203,14 @@ public static class LoudnessMetadataScanner {
 					Trace.TraceInformation($"{tracePrefix}: Scanning jobs outstanding: {jobCount}. Scanning {absoluteBgmPath}...");
 					var stopwatch = Stopwatch.StartNew();
 
-					File.Delete(loudnessMetadataPath);
-					var arguments = $"-it --xml -f \"{Path.GetFileName(loudnessMetadataPath)}\" \"{Path.GetFileName(absoluteBgmPath)}\"";
-					Execute(Path.GetDirectoryName(absoluteBgmPath), Bs1770GainExeFileName, arguments, true);
+					if (bundled) {
+						var (integrated, truePeak) = FfmpegLoudnessAnalyzer.Measure(absoluteBgmPath, IsStopped);
+						WriteMetadata(loudnessMetadataPath, integrated, truePeak);
+					} else {
+						File.Delete(loudnessMetadataPath);
+						var arguments = $"-it --xml -f \"{Path.GetFileName(loudnessMetadataPath)}\" \"{Path.GetFileName(absoluteBgmPath)}\"";
+						Execute(Path.GetDirectoryName(absoluteBgmPath), Bs1770GainExeFileName, arguments, true);
+					}
 
 					var seconds = stopwatch.Elapsed.TotalSeconds;
 					RecentFileScanDurations.Enqueue(seconds);
@@ -206,6 +219,14 @@ public static class LoudnessMetadataScanner {
 					}
 					var averageSeconds = RecentFileScanDurations.Average();
 					Trace.TraceInformation($"{tracePrefix}: Scanned in {seconds}s. Estimated remaining: {(int)(averageSeconds * (jobCount - 1))}s.");
+				} catch (OperationCanceledException) {
+					// stopped (a song starts, or the game closes): this file is scanned first when scanning goes on
+					lock (LockObject) {
+						Jobs.Push(absoluteBgmPath);
+						Semaphore?.Release();
+					}
+					RaiseScanningStateChanged(false);
+					return;
 				} catch (Exception e) {
 					Trace.TraceError($"{tracePrefix}: Encountered an exception while attempting to scan {absoluteBgmPath}");
 					Trace.TraceError(e.ToString());
@@ -215,6 +236,32 @@ public static class LoudnessMetadataScanner {
 			var tracePrefix = $"{nameof(LoudnessMetadataScanner)}.{nameof(Scan)}";
 			Trace.TraceError($"{tracePrefix}: caught an exception at the level of the thread method. The background scanning thread will now terminate.");
 			Trace.TraceError(e.ToString());
+		}
+	}
+
+	// the part of BS1770GAIN's format that is read above
+	internal static void WriteMetadata(string loudnessMetadataPath, double integrated, double truePeak) {
+		if (!double.IsFinite(integrated) || !double.IsFinite(truePeak) || integrated <= -70.0 || truePeak >= 12.04)
+			throw new FormatException($"No usable loudness was measured (integrated {integrated} LUFS, true peak {truePeak} dB).");
+		string temporaryPath = loudnessMetadataPath + ".tmp";
+		try {
+			using (var writer = XmlWriter.Create(temporaryPath, new XmlWriterSettings { Indent = true })) {
+				writer.WriteStartElement("bs1770gain");
+				writer.WriteStartElement("track");
+				writer.WriteAttributeString("ToTal", "1");
+				writer.WriteAttributeString("Number", "1");
+				writer.WriteStartElement("integrated");
+				writer.WriteAttributeString("lufs", integrated.ToString("F2", CultureInfo.InvariantCulture));
+				writer.WriteEndElement();
+				writer.WriteStartElement("true-peak");
+				writer.WriteAttributeString("tpfs", truePeak.ToString("F2", CultureInfo.InvariantCulture));
+				writer.WriteEndElement();
+				writer.WriteEndElement();
+				writer.WriteEndElement();
+			}
+			File.Move(temporaryPath, loudnessMetadataPath, overwrite: true);
+		} finally {
+			File.Delete(temporaryPath);
 		}
 	}
 

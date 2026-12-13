@@ -126,6 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Activer la musique en jeu",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Activer ou non la musique en jeu.",
+		"SETTINGS_SYSTEM_SCANLOUDNESS": "Mesurer le volume des chansons",
+		"SETTINGS_SYSTEM_SCANLOUDNESS_DESC": "Choisissez ceci pour garder une musique forte, tout en égalisant les chansons bien plus fortes ou plus douces que les autres.\nChaque chanson est amenée à un volume fixe : TargetLoudness dans Config.ini (-7,4 LUFS sauf modification). Les chansons sont mesurées en arrière-plan ; un petit fichier .bs1770gain.xml est enregistré à côté de l'audio de chaque chanson, et l'audio n'est pas modifié.",
 		"SETTINGS_SYSTEM_USESONGVOL": "Activer l'option SONGVOL",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Active l'option SONGVOL dans les fichiers .tja. Permet de faire varier le volume des notes.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volume maître",

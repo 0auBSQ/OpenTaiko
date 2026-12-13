@@ -126,6 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Muziek Afspelen",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Shakelt muziek aan/uit.",
+		"SETTINGS_SYSTEM_SCANLOUDNESS": "Volume van nummers meten",
+		"SETTINGS_SYSTEM_SCANLOUDNESS_DESC": "Kies dit om de muziek luid te houden, maar nummers die veel luider of zachter zijn dan de rest gelijk te trekken.\nElk nummer wordt naar één vast volume gebracht: TargetLoudness in Config.ini (-7,4 LUFS tenzij gewijzigd). Nummers worden op de achtergrond gemeten; naast de audio van elk nummer wordt een klein .bs1770gain.xml-bestand opgeslagen, de audio zelf wordt niet gewijzigd.",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL Metadata Toewijzen",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Dit is een deels overbodige optie die kiest of SONGVOL metadata wel/niet gebruikt wordt. Waardes tussen 0-100 verlagen liedvolume, maar waardes boven 100 doen niets.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Hoofdvolume",
