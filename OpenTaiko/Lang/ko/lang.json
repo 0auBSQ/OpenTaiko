@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "테마",
 		"SETTINGS_SYSTEM_SKIN_DESC": "System 폴더에 있는 스킨들을 고르세요..",
+		"SETTINGS_SYSTEM_RELOADSKIN": "현재 스킨 다시 불러오기",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "설정을 나갈 때 현재 스킨을 다시 불러옵니다.",
 		"SETTINGS_SYSTEM_RESOLUTION": "렌더 해상도",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "스킨 해상도의 배율로 렌더링하여 창에 확대합니다. 낮은 값은 저사양에서 더 빠릅니다(덜 선명). 변경하면 스킨을 다시 불러옵니다.",
 
