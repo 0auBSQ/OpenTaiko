@@ -112,14 +112,19 @@ function Slider:update(ctx)
     local capturing, silence = self.capturing, false
     -- losing focus ends the capture quietly (no cancel)
     if not self.focused then capturing = false; silence = true end
-    if ctx.mPressing then
-        capturing = self.pressed
-        if self.pressed then
-            local frac = (ctx.mx - (self.x + R)) / math.max(1, self:trackW() - 2 * R)
-            if self:setValue(self.min + U.clamp(frac, 0, 1) * (self.max - self.min)) then
-                silence = true
-            end
+    if self.pressed and ctx.mPressing then
+        capturing = true
+        self._dragging = true
+        local frac = (ctx.mx - (self.x + R)) / math.max(1, self:trackW() - 2 * R)
+        if self:setValue(self.min + U.clamp(frac, 0, 1) * (self.max - self.min)) then
+            silence = true
         end
+    elseif self._dragging then
+        -- the edit mode of a drag ends with it, so Cancel isn't needed to leave it
+        self._dragging = false
+        capturing = false; silence = true
+    elseif ctx.mPressing then
+        capturing = false
     end
     self:setCapturing(capturing, silence)
 end

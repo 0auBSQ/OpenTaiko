@@ -122,7 +122,6 @@ function List:update(ctx)
                         self:setCapturing(false, true)
                         if (ctx.mPressed or ctx.mReleased) then self:_setSelected(fi); silence = true end
                     end
-                    if ctx.mPressed then capturing = self.pressed end
                     break
                 end
             end

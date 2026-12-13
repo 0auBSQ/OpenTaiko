@@ -12,7 +12,7 @@ namespace OpenTaiko;
 /// as numbers, so mutators take ints and the Lua side floors before calling.</para>
 /// </summary>
 public sealed class CLuaConfigOption {
-	public string Category { get; init; } = "System";   // "System" | "Game" | "Theme"
+	public string Category { get; init; } = "System";   // "System" | "Video" | "Audio" | "Game" | "Theme"
 	public string Section { get; init; } = "";           // sub-section header (free text)
 	public string Kind { get; init; } = "Toggle";        // "Toggle" | "Int" | "Choice" | "Action" | "KeyConfig" | "Key"
 	public string Name { get; init; } = "";              // localized label

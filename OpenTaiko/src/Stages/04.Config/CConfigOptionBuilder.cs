@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FDK;
 
 namespace OpenTaiko;
@@ -60,9 +61,9 @@ public static class CConfigOptionBuilder {
 	public static CLuaConfigModel Build(Hooks hooks) {
 		var m = new CLuaConfigModel {
 			Keys = new CLuaKeyConfigService(),
-			Categories = new List<string> { "System", "Game", "Theme" },
-			CategoryLabels = new List<string> { L("SETTINGS_SYSTEM"), L("SETTINGS_GAME"), L("SETTINGS_THEME") },
-			CategoryDescs = new List<string> { L("SETTINGS_SYSTEM_DESC"), L("SETTINGS_GAME_DESC"), L("SETTINGS_THEME_DESC") },
+			Categories = new List<string> { "System", "Video", "Audio", "Game", "Theme" },
+			CategoryLabels = new List<string> { L("SETTINGS_SYSTEM"), L("SETTINGS_VIDEO"), L("SETTINGS_AUDIO"), L("SETTINGS_GAME"), L("SETTINGS_THEME") },
+			CategoryDescs = new List<string> { L("SETTINGS_SYSTEM_DESC"), L("SETTINGS_VIDEO_DESC"), L("SETTINGS_AUDIO_DESC"), L("SETTINGS_GAME_DESC"), L("SETTINGS_THEME_DESC") },
 		};
 		var cfg = OpenTaiko.ConfigIni;
 		var O = m.Options;
@@ -74,10 +75,15 @@ public static class CConfigOptionBuilder {
 		string secLang    = L("SETTINGS_SECTION_LANGUAGE", "Language");
 		string secDisplay = L("SETTINGS_SECTION_DISPLAY", "Display & Window");
 		string secBg      = L("SETTINGS_SECTION_BACKGROUND", "Background & Video");
-		string secAudio   = L("SETTINGS_SECTION_AUDIO", "Audio");
+		string secPerform = L("SETTINGS_SECTION_PERFORMANCE", "Performance");
+		string secLane    = L("SETTINGS_SECTION_LANE", "Note Lane");
+		string secTouch   = L("SETTINGS_SECTION_TOUCHDRUM", "Touch Drum");
+		string secOutput  = L("SETTINGS_SECTION_OUTPUT", "Sound Output");
+		string secSongAudio = L("SETTINGS_SECTION_SONGAUDIO", "Song Playback");
 		string secVolume  = L("SETTINGS_SECTION_VOLUME", "Volume");
 		string secChars   = L("SETTINGS_SECTION_CHARACTERS", "Characters & HUD");
-		string secIntegr  = L("SETTINGS_SECTION_INTEGRATIONS", "Integrations & Advanced");
+		string secIntegr  = L("SETTINGS_SECTION_INTEGRATIONS", "Online & Integrations");
+		string secAdvanced = L("SETTINGS_SECTION_ADVANCED", "Advanced");
 		string secInput   = L("SETTINGS_SECTION_INPUT", "Input");
 		string secGameplay = L("SETTINGS_SECTION_GAMEPLAY", "Gameplay");
 		string secFeedback = L("SETTINGS_SECTION_FEEDBACK", "Display & Feedback");
@@ -109,12 +115,28 @@ public static class CConfigOptionBuilder {
 				hooks.Refresh();
 			}));
 
+		// Online & Integrations
+		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_DISCORDRPC"), L("SETTINGS_SYSTEM_DISCORDRPC_DESC"), cfg.SendDiscordPlayingInformation, v => cfg.SendDiscordPlayingInformation = v));
+		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_LUANETWORKING"), L("SETTINGS_SYSTEM_LUANETWORKING_DESC"), cfg.bAllowLuaNetworkingConnections, v => cfg.bAllowLuaNetworkingConnections = v));
+		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_GAMEEVENTBROADCASTING"), L("SETTINGS_SYSTEM_GAMEEVENTBROADCASTING_DESC"), cfg.bEnableGameEventBroadcasting, v => { cfg.bEnableGameEventBroadcasting = v; RefreshBroadcasting(); }));
+		O.Add(CLuaConfigOption.IntInput_(SYS, secIntegr, L("SETTINGS_SYSTEM_BROADCASTINGPORT"), L("SETTINGS_SYSTEM_BROADCASTINGPORT_DESC"), cfg.nGameEventBroadcastingPort, 0, 65535, v => { cfg.nGameEventBroadcastingPort = v; RefreshBroadcasting(); }));
+
+		// Advanced
+		O.Add(CLuaConfigOption.Toggle_(SYS, secAdvanced,L("SETTINGS_SYSTEM_AUTOSCREENSHOT"), L("SETTINGS_SYSTEM_AUTOSCREENSHOT_DESC"), cfg.bIsAutoResultCapture, v => cfg.bIsAutoResultCapture = v));
+		O.Add(CLuaConfigOption.Toggle_(SYS, secAdvanced,L("SETTINGS_SYSTEM_DEBUGMODE"), L("SETTINGS_SYSTEM_DEBUGMODE_DESC"), cfg.bDisplayDebugInfo, v => cfg.bDisplayDebugInfo = v));
+		// iOS only: on-screen FPS/mem/stage debug overlay.
+		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAdvanced,L("SETTINGS_SYSTEM_DEBUGHUD", "Debug HUD"), L("SETTINGS_SYSTEM_DEBUGHUD_DESC", "Show an on-screen FPS / memory / stage overlay. Off by default."),
+				cfg.bShowDebugHud, v => cfg.bShowDebugHud = v));
+		O.Add(CLuaConfigOption.Toggle_(SYS, secAdvanced,L("SETTINGS_SYSTEM_LOG"), L("SETTINGS_SYSTEM_LOG_DESC"), cfg.bOutputLogs, v => cfg.bOutputLogs = v));
+
+		// Input
+		O.Add(CLuaConfigOption.KeyConfig_(SYS, secInput,L("SETTINGS_KEYASSIGN_SYSTEM"), L("SETTINGS_KEYASSIGN_SYSTEM_DESC"), "System", "system"));
+
+		// ── VIDEO ───────────────────────────────────────────────────────────────────
+		const string VIDEO = "Video";
 		// Display & Window
-		string[] graphics = AvailableGraphicsDevices();
-		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_GRAPHICSAPI"), L("SETTINGS_SYSTEM_GRAPHICSAPI_DESC"),
-			graphics, Math.Max(0, Array.IndexOf(graphics, GraphicsName(cfg.nGraphicsDeviceType))),
-			idx => cfg.nGraphicsDeviceType = GraphicsInt(graphics[idx])));
-		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_WINDOWMODE"), L("SETTINGS_SYSTEM_WINDOWMODE_DESC"),
+		O.Add(CLuaConfigOption.Choice_(VIDEO, secDisplay,L("SETTINGS_SYSTEM_WINDOWMODE"), L("SETTINGS_SYSTEM_WINDOWMODE_DESC"),
 			new[] { L("SETTINGS_SYSTEM_WINDOWMODE_WINDOWED"), L("SETTINGS_SYSTEM_WINDOWMODE_FULLSCREEN"), L("SETTINGS_SYSTEM_WINDOWMODE_BORDERLESS") },
 			cfg.nWindowMode, idx => { cfg.nWindowMode = idx; OpenTaiko.app.bSwitchFullScreenAtNextFrame = true; }));
 		// Render resolution (from the current skin's Resolutions)
@@ -128,106 +150,103 @@ public static class CConfigOptionBuilder {
 				labels[i] = res[i].label + " (" + rw + "x" + rh + ")";
 				if (Math.Abs(res[i].val - cfg.fRenderScale) < 1e-4) cur = i;
 			}
-			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_RESOLUTION"), L("SETTINGS_SYSTEM_RESOLUTION_DESC"),
+			O.Add(CLuaConfigOption.Choice_(VIDEO, secDisplay,L("SETTINGS_SYSTEM_RESOLUTION"), L("SETTINGS_SYSTEM_RESOLUTION_DESC"),
 				labels, cur, idx => { idx = Math.Clamp(idx, 0, res.Count - 1); cfg.fRenderScale = (float)res[idx].val; }));
 		}
 		// One framerate control per platform: iOS caps FPS (60 vs the display's max), desktop toggles VSync.
 		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
-			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_FRAMERATE"), L("SETTINGS_SYSTEM_FRAMERATE_DESC"),
+			O.Add(CLuaConfigOption.Choice_(VIDEO, secDisplay,L("SETTINGS_SYSTEM_FRAMERATE"), L("SETTINGS_SYSTEM_FRAMERATE_DESC"),
 				new[] { "60 FPS", "Unlimited" }, cfg.biOSUnlimitedFrameRate ? 1 : 0,
 				idx => cfg.biOSUnlimitedFrameRate = idx == 1));
 		else
-			O.Add(CLuaConfigOption.Toggle_(SYS, secDisplay,L("SETTINGS_SYSTEM_VSYNC"), L("SETTINGS_SYSTEM_VSYNC_DESC"),
+			O.Add(CLuaConfigOption.Toggle_(VIDEO, secDisplay,L("SETTINGS_SYSTEM_VSYNC"), L("SETTINGS_SYSTEM_VSYNC_DESC"),
 				cfg.bEnableVSync, v => { cfg.bEnableVSync = v; OpenTaiko.app.bSwitchVSyncAtTheNextFrame = true; }));
+
+		// Performance
+		string[] graphics = AvailableGraphicsDevices();
+		O.Add(CLuaConfigOption.Choice_(VIDEO, secPerform,L("SETTINGS_SYSTEM_GRAPHICSAPI"), L("SETTINGS_SYSTEM_GRAPHICSAPI_DESC"),
+			graphics, Math.Max(0, Array.IndexOf(graphics, GraphicsName(cfg.nGraphicsDeviceType))),
+			idx => cfg.nGraphicsDeviceType = GraphicsInt(graphics[idx])));
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secPerform,L("SETTINGS_SYSTEM_FASTRENDER"), L("SETTINGS_SYSTEM_FASTRENDER_DESC"),
+			cfg.FastRender, v => cfg.FastRender = v));
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secPerform,L("SETTINGS_SYSTEM_SIMPLEMODE"), L("SETTINGS_SYSTEM_SIMPLEMODE_DESC"),
+			cfg.SimpleMode, v => cfg.SimpleMode = v));
+
+		// Note Lane
+		O.Add(CLuaConfigOption.Int_(VIDEO, secLane,L("SETTINGS_SYSTEM_LANEOPACITY"), L("SETTINGS_SYSTEM_LANEOPACITY_DESC"),
+			cfg.nBackgroundTransparency, 0, 255, 5, v => cfg.nBackgroundTransparency = v));
+
+		// Touch Drum
 		// iOS only: resize the on-screen Don drum circle (radius as % of screen width).
 		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
-			O.Add(CLuaConfigOption.Int_(SYS, secDisplay,L("SETTINGS_SYSTEM_TOUCHDRUMSIZE", "Touch Drum Size"), L("SETTINGS_SYSTEM_TOUCHDRUMSIZE_DESC", "Radius of the Don drum circle as % of screen width."),
+			O.Add(CLuaConfigOption.Int_(VIDEO, secTouch,L("SETTINGS_SYSTEM_TOUCHDRUMSIZE", "Touch Drum Size"), L("SETTINGS_SYSTEM_TOUCHDRUMSIZE_DESC", "Radius of the Don drum circle as % of screen width."),
 				cfg.nTouchDrumVisual, 10, 50, 1, v => cfg.nTouchDrumVisual = v));
 		// iOS only: fade or hide the on-screen drum overlay.
 		if (OperatingSystem.IsIOS())
-			O.Add(CLuaConfigOption.Int_(SYS, secDisplay,L("SETTINGS_SYSTEM_TOUCHDRUMOPACITY", "Touch Drum Opacity"), L("SETTINGS_SYSTEM_TOUCHDRUMOPACITY_DESC", "Opacity of the on-screen drum overlay as a percentage. 100 is solid, 0 hides it."),
+			O.Add(CLuaConfigOption.Int_(VIDEO, secTouch,L("SETTINGS_SYSTEM_TOUCHDRUMOPACITY", "Touch Drum Opacity"), L("SETTINGS_SYSTEM_TOUCHDRUMOPACITY_DESC", "Opacity of the on-screen drum overlay as a percentage. 100 is solid, 0 hides it."),
 				cfg.nTouchDrumOpacity, 0, 100, 5, v => cfg.nTouchDrumOpacity = v));
 		// iOS only: draw custom touch drum areas instead of using the circle.
 		if (OperatingSystem.IsIOS())
-			O.Add(CLuaConfigOption.Action_(SYS, secDisplay,L("SETTINGS_SYSTEM_TOUCHDRUMSHAPE", "Touch Drum Shape"), L("SETTINGS_SYSTEM_TOUCHDRUMSHAPE_DESC", "Draw custom Don areas for the touch drum. Everything outside them is Ka."),
+			O.Add(CLuaConfigOption.Action_(VIDEO, secTouch,L("SETTINGS_SYSTEM_TOUCHDRUMSHAPE", "Touch Drum Shape"), L("SETTINGS_SYSTEM_TOUCHDRUMSHAPE_DESC", "Draw custom Don areas for the touch drum. Everything outside them is Ka."),
 				() => iOSTouchShapeEditor?.Invoke()));
-		O.Add(CLuaConfigOption.Int_(SYS, secDisplay,L("SETTINGS_SYSTEM_LANEOPACITY"), L("SETTINGS_SYSTEM_LANEOPACITY_DESC"),
-			cfg.nBackgroundTransparency, 0, 255, 5, v => cfg.nBackgroundTransparency = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secDisplay,L("SETTINGS_SYSTEM_FASTRENDER"), L("SETTINGS_SYSTEM_FASTRENDER_DESC"),
-			cfg.FastRender, v => cfg.FastRender = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secDisplay,L("SETTINGS_SYSTEM_SIMPLEMODE"), L("SETTINGS_SYSTEM_SIMPLEMODE_DESC"),
-			cfg.SimpleMode, v => cfg.SimpleMode = v));
 
 		// Background & Video
-		O.Add(CLuaConfigOption.Toggle_(SYS, secBg,L("SETTINGS_SYSTEM_BGMOVIE"), L("SETTINGS_SYSTEM_BGMOVIE_DESC"),
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secBg,L("SETTINGS_SYSTEM_BGMOVIE"), L("SETTINGS_SYSTEM_BGMOVIE_DESC"),
 			cfg.bEnableAVI, v => cfg.bEnableAVI = v));
-		O.Add(CLuaConfigOption.Choice_(SYS, secBg,L("SETTINGS_SYSTEM_BGMOVIEDISPLAY"), L("SETTINGS_SYSTEM_BGMOVIEDISPLAY_DESC"),
+		O.Add(CLuaConfigOption.Choice_(VIDEO, secBg,L("SETTINGS_SYSTEM_BGMOVIEDISPLAY"), L("SETTINGS_SYSTEM_BGMOVIEDISPLAY_DESC"),
 			new[] { L("SETTINGS_SYSTEM_BGMOVIEDISPLAY_NONE"), L("SETTINGS_SYSTEM_BGMOVIEDISPLAY_FULL"), L("SETTINGS_SYSTEM_BGMOVIEDISPLAY_MINI"), L("SETTINGS_SYSTEM_BGMOVIEDISPLAY_BOTH") },
 			(int)cfg.eClipDispType, idx => cfg.eClipDispType = (EClipDispType)idx));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secBg,L("SETTINGS_SYSTEM_BGA"), L("SETTINGS_SYSTEM_BGA_DESC"),
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secBg,L("SETTINGS_SYSTEM_BGA"), L("SETTINGS_SYSTEM_BGA_DESC"),
 			cfg.bEnableBGA, v => cfg.bEnableBGA = v));
 
-		// Audio
+		// Characters & HUD
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secChars,L("SETTINGS_SYSTEM_DISPLAYCHARA"), L("SETTINGS_SYSTEM_DISPLAYCHARA_DESC"), cfg.ShowChara, v => cfg.ShowChara = v));
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secChars,L("SETTINGS_SYSTEM_DISPLAYDANCER"), L("SETTINGS_SYSTEM_DISPLAYDANCER_DESC"), cfg.ShowDancer, v => cfg.ShowDancer = v));
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secChars,L("SETTINGS_SYSTEM_DISPLAYMOB"), L("SETTINGS_SYSTEM_DISPLAYMOB_DESC"), cfg.ShowMob, v => cfg.ShowMob = v));
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secChars,L("SETTINGS_SYSTEM_DISPLAYRUNNER"), L("SETTINGS_SYSTEM_DISPLAYRUNNER_DESC"), cfg.ShowRunner, v => cfg.ShowRunner = v));
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secChars,L("SETTINGS_SYSTEM_DISPLAYFOOTER"), L("SETTINGS_SYSTEM_DISPLAYFOOTER_DESC"), cfg.ShowFooter, v => cfg.ShowFooter = v));
+		O.Add(CLuaConfigOption.Toggle_(VIDEO, secChars,L("SETTINGS_SYSTEM_DISPLAYPUCHI"), L("SETTINGS_SYSTEM_DISPLAYPUCHI_DESC"), cfg.ShowPuchiChara, v => cfg.ShowPuchiChara = v));
+
+		// ── AUDIO ───────────────────────────────────────────────────────────────────
+		const string AUDIO = "Audio";
+		// Volume
+		O.Add(CLuaConfigOption.Int_(AUDIO, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),
+			cfg.MasterLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.MasterLevel = v));
+		O.Add(CLuaConfigOption.Int_(AUDIO, secVolume,L("SETTINGS_SYSTEM_SEVOL"), L("SETTINGS_SYSTEM_SEVOL_DESC"),
+			cfg.SoundEffectLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SoundEffectLevel = v));
+		O.Add(CLuaConfigOption.Int_(AUDIO, secVolume,L("SETTINGS_SYSTEM_VOICEVOL"), L("SETTINGS_SYSTEM_VOICEVOL_DESC"),
+			cfg.VoiceLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.VoiceLevel = v));
+		O.Add(CLuaConfigOption.Int_(AUDIO, secVolume,L("SETTINGS_SYSTEM_SONGPREVIEWVOL"), L("SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC"),
+			cfg.SongPreviewLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SongPreviewLevel = v));
+		O.Add(CLuaConfigOption.Int_(AUDIO, secVolume,L("SETTINGS_SYSTEM_SONGVOL"), L("SETTINGS_SYSTEM_SONGVOL_DESC"),
+			cfg.SongPlaybackLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SongPlaybackLevel = v));
+		O.Add(CLuaConfigOption.Int_(AUDIO, secVolume,L("SETTINGS_SYSTEM_VOLINCREMENT"), L("SETTINGS_SYSTEM_VOLINCREMENT_DESC"),
+			cfg.KeyboardSoundLevelIncrement, 1, 20, 1, v => cfg.KeyboardSoundLevelIncrement = v));
+
+		// Sound Output
 		if (OperatingSystem.IsWindows())
-			O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_AUDIOPLAYBACK"), L("SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC"),
+			O.Add(CLuaConfigOption.Choice_(AUDIO, secOutput,L("SETTINGS_SYSTEM_AUDIOPLAYBACK"), L("SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC"),
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
-		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
+		O.Add(CLuaConfigOption.Int_(AUDIO, secOutput,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
 		if (OperatingSystem.IsWindows()) {
-			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
+			O.Add(CLuaConfigOption.Int_(AUDIO, secOutput,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
 				cfg.nWASAPIBufferSizeMs, 0, 99999, 1, v => cfg.nWASAPIBufferSizeMs = v));
 			var asio = CEnumerateAllAsioDevices.GetAllASIODevices();
 			if (asio != null && asio.Length > 0)
-				O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
+				O.Add(CLuaConfigOption.Choice_(AUDIO, secOutput,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
 					asio, Math.Clamp(cfg.nASIODevice, 0, asio.Length - 1), idx => cfg.nASIODevice = idx));
 		}
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_OSTIMER"), L("SETTINGS_SYSTEM_OSTIMER_DESC"),
+		O.Add(CLuaConfigOption.Toggle_(AUDIO, secOutput,L("SETTINGS_SYSTEM_OSTIMER"), L("SETTINGS_SYSTEM_OSTIMER_DESC"),
 			cfg.bUseOSTimer, v => cfg.bUseOSTimer = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_TIMESTRETCH"), L("SETTINGS_SYSTEM_TIMESTRETCH_DESC"),
+
+		// Song Playback
+		O.Add(CLuaConfigOption.Toggle_(AUDIO, secSongAudio,L("SETTINGS_SYSTEM_TIMESTRETCH"), L("SETTINGS_SYSTEM_TIMESTRETCH_DESC"),
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
+		O.Add(CLuaConfigOption.Toggle_(AUDIO, secSongAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
+		O.Add(CLuaConfigOption.Toggle_(AUDIO, secSongAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
 			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
-
-		// Volume
-		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),
-			cfg.MasterLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.MasterLevel = v));
-		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_SEVOL"), L("SETTINGS_SYSTEM_SEVOL_DESC"),
-			cfg.SoundEffectLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SoundEffectLevel = v));
-		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_VOICEVOL"), L("SETTINGS_SYSTEM_VOICEVOL_DESC"),
-			cfg.VoiceLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.VoiceLevel = v));
-		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_SONGPREVIEWVOL"), L("SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC"),
-			cfg.SongPreviewLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SongPreviewLevel = v));
-		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_SONGVOL"), L("SETTINGS_SYSTEM_SONGVOL_DESC"),
-			cfg.SongPlaybackLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SongPlaybackLevel = v));
-		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_VOLINCREMENT"), L("SETTINGS_SYSTEM_VOLINCREMENT_DESC"),
-			cfg.KeyboardSoundLevelIncrement, 1, 20, 1, v => cfg.KeyboardSoundLevelIncrement = v));
-
-
-		// Characters & HUD
-		O.Add(CLuaConfigOption.Toggle_(SYS, secChars,L("SETTINGS_SYSTEM_DISPLAYCHARA"), L("SETTINGS_SYSTEM_DISPLAYCHARA_DESC"), cfg.ShowChara, v => cfg.ShowChara = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secChars,L("SETTINGS_SYSTEM_DISPLAYDANCER"), L("SETTINGS_SYSTEM_DISPLAYDANCER_DESC"), cfg.ShowDancer, v => cfg.ShowDancer = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secChars,L("SETTINGS_SYSTEM_DISPLAYMOB"), L("SETTINGS_SYSTEM_DISPLAYMOB_DESC"), cfg.ShowMob, v => cfg.ShowMob = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secChars,L("SETTINGS_SYSTEM_DISPLAYRUNNER"), L("SETTINGS_SYSTEM_DISPLAYRUNNER_DESC"), cfg.ShowRunner, v => cfg.ShowRunner = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secChars,L("SETTINGS_SYSTEM_DISPLAYFOOTER"), L("SETTINGS_SYSTEM_DISPLAYFOOTER_DESC"), cfg.ShowFooter, v => cfg.ShowFooter = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secChars,L("SETTINGS_SYSTEM_DISPLAYPUCHI"), L("SETTINGS_SYSTEM_DISPLAYPUCHI_DESC"), cfg.ShowPuchiChara, v => cfg.ShowPuchiChara = v));
-
-		// Integrations & Advanced
-		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_DISCORDRPC"), L("SETTINGS_SYSTEM_DISCORDRPC_DESC"), cfg.SendDiscordPlayingInformation, v => cfg.SendDiscordPlayingInformation = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_LUANETWORKING"), L("SETTINGS_SYSTEM_LUANETWORKING_DESC"), cfg.bAllowLuaNetworkingConnections, v => cfg.bAllowLuaNetworkingConnections = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_GAMEEVENTBROADCASTING"), L("SETTINGS_SYSTEM_GAMEEVENTBROADCASTING_DESC"), cfg.bEnableGameEventBroadcasting, v => { cfg.bEnableGameEventBroadcasting = v; RefreshBroadcasting(); }));
-		O.Add(CLuaConfigOption.IntInput_(SYS, secIntegr, L("SETTINGS_SYSTEM_BROADCASTINGPORT"), L("SETTINGS_SYSTEM_BROADCASTINGPORT_DESC"), cfg.nGameEventBroadcastingPort, 0, 65535, v => { cfg.nGameEventBroadcastingPort = v; RefreshBroadcasting(); }));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_AUTOSCREENSHOT"), L("SETTINGS_SYSTEM_AUTOSCREENSHOT_DESC"), cfg.bIsAutoResultCapture, v => cfg.bIsAutoResultCapture = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_DEBUGMODE"), L("SETTINGS_SYSTEM_DEBUGMODE_DESC"), cfg.bDisplayDebugInfo, v => cfg.bDisplayDebugInfo = v));
-		// iOS only: on-screen FPS/mem/stage debug overlay.
-		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
-			O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_DEBUGHUD", "Debug HUD"), L("SETTINGS_SYSTEM_DEBUGHUD_DESC", "Show an on-screen FPS / memory / stage overlay. Off by default."),
-				cfg.bShowDebugHud, v => cfg.bShowDebugHud = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secIntegr,L("SETTINGS_SYSTEM_LOG"), L("SETTINGS_SYSTEM_LOG_DESC"), cfg.bOutputLogs, v => cfg.bOutputLogs = v));
-
-		// Input
-		O.Add(CLuaConfigOption.KeyConfig_(SYS, secInput,L("SETTINGS_KEYASSIGN_SYSTEM"), L("SETTINGS_KEYASSIGN_SYSTEM_DESC"), "System", "system"));
 
 		// ── GAME ────────────────────────────────────────────────────────────────────
 		const string GAME = "Game";

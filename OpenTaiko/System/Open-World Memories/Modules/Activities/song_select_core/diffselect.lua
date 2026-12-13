@@ -353,7 +353,7 @@ end
 
 -- diffIndex under the mouse (options 0..2, difficulties 3+) or nil; later-drawn bars win
 local function mouseTarget()
-    if nCosA == nil or not INPUT:IsMouseInside() then return nil end
+    if not INPUT:IsMouseActive() or nCosA == nil or not INPUT:IsMouseInside() then return nil end
     local mx, my = INPUT:GetMouseXY()
     local lx, ly = unmap(mx, my)
     for s = #G.diffBars - 1, 0, -1 do
@@ -727,12 +727,12 @@ function M.handleUpdate(ts)
                 CONFIG.AILevel = CONFIG.AILevel + 1; G.sounds.Skip:Play()
             end
         elseif G.diffSelected[i] == false then
-            -- P1 mouse: hover selects, click decides
+            -- P1 mouse: a click selects and decides, hovering does nothing
             local click = false
             if i == 1 and G.mouseAllowed() then
                 local target = mouseTarget()
-                if target ~= nil and target ~= G.diffIndex[1] then G.sounds.Skip:Play(); G.diffIndex[1] = target end
                 click = target ~= nil and INPUT:MousePressed("Left")
+                if click then G.diffIndex[1] = target end
             end
             if navPn.right(i == uniNavPlayer) then
                 G.sounds.Skip:Play()

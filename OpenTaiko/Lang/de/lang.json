@@ -33,6 +33,10 @@
 		// Settings
 		"SETTINGS_SYSTEM": "System",
 		"SETTINGS_SYSTEM_DESC": "Einstellungen für das gesamte System",
+		"SETTINGS_VIDEO": "Video",
+		"SETTINGS_VIDEO_DESC": "Anzeige, Leistung und was während eines Liedes zu sehen ist.",
+		"SETTINGS_AUDIO": "Audio",
+		"SETTINGS_AUDIO_DESC": "Lautstärken, Tonausgabe und Wiedergabe der Lieder.",
 		"SETTINGS_GAME": "Gameplay",
 		"SETTINGS_GAME_DESC": "Einstellungen für die Schlagzeuge.",
 		"SETTINGS_THEME": "Thema",
