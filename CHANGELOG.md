@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0.26] - 2026-12-13 (Beta)
+
+- [Feat] Optional #NEXTSONG field to play a video full screen before that dan song's reveal (e.g. `#NEXTSONG Title,Subtitle,Genre,song.ogg,350,80,10,3,true,video.webm`), skipped if the dan is already failed by then
+- [Enhance] Play WebM videos (VP8/VP9) with their transparency
+- [Fix] WebM videos having no length
+
 ## [0.7.0.25] - 2026-12-12 (Beta)
 
 - [Feat] Add dan and tower unlock conditions: dan clear status and gold (dc), dan songs reached (dr), tower badge (tb), highest tower floor reached (currently with any mods but might be rebalanced in the future) (tf) and tower lives left on a clear (tl)
