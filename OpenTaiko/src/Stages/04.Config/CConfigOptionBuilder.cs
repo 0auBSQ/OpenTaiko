@@ -157,6 +157,8 @@ public static class CConfigOptionBuilder {
 			cfg.FastRender, v => cfg.FastRender = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secDisplay,L("SETTINGS_SYSTEM_SIMPLEMODE"), L("SETTINGS_SYSTEM_SIMPLEMODE_DESC"),
 			cfg.SimpleMode, v => cfg.SimpleMode = v));
+		O.Add(CLuaConfigOption.Toggle_(SYS, secDisplay,L("SETTINGS_SYSTEM_LANEEFFECTS", "Lane Effects"), L("SETTINGS_SYSTEM_LANEEFFECTS_DESC", "Color the note lane during GOGO TIME and flash it on drum hits. Turn off for a steady lane; other effects stay."),
+			cfg.LaneEffects, v => cfg.LaneEffects = v));
 
 		// Background & Video
 		O.Add(CLuaConfigOption.Toggle_(SYS, secBg,L("SETTINGS_SYSTEM_BGMOVIE"), L("SETTINGS_SYSTEM_BGMOVIE_DESC"),

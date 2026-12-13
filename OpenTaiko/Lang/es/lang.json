@@ -117,6 +117,8 @@
 		"SETTINGS_SYSTEM_DISPLAYPUCHI_DESC": "Muestra imágenes del Puchichara.",
 		"SETTINGS_SYSTEM_SIMPLEMODE": "Modo Simple",
 		"SETTINGS_SYSTEM_SIMPLEMODE_DESC": "Simplifica el renderizado ocultando la mayoría de losdestellos y efectos visuales durante el juego.",
+		"SETTINGS_SYSTEM_LANEEFFECTS": "Efectos del carril",
+		"SETTINGS_SYSTEM_LANEEFFECTS_DESC": "Colorea el carril de notas durante el GOGO TIME y lo hace destellar al golpear el tambor. Desactívalo para un carril estable; los demás efectos se mantienen.",
 
 		"SETTINGS_SYSTEM_SKIN": "Tema",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Elige una skin desde la carpeta de sistema.",

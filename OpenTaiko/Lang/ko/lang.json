@@ -117,6 +117,8 @@
 		"SETTINGS_SYSTEM_DISPLAYPUCHI_DESC": "푸치 캐릭터 이미지를 표시합니다.",
 		"SETTINGS_SYSTEM_SIMPLEMODE": "간단모드",
 		"SETTINGS_SYSTEM_SIMPLEMODE_DESC": "간단하게 거의 모든 이미지, 이펙트를 없앱니다.",
+		"SETTINGS_SYSTEM_LANEEFFECTS": "레인 효과",
+		"SETTINGS_SYSTEM_LANEEFFECTS_DESC": "고고 타임 동안 노트 레인에 색을 입히고 북을 칠 때 레인을 번쩍이게 합니다. 끄면 레인이 바뀌지 않습니다. 다른 효과는 그대로입니다.",
 
 		"SETTINGS_SYSTEM_SKIN": "테마",
 		"SETTINGS_SYSTEM_SKIN_DESC": "System 폴더에 있는 스킨들을 고르세요..",
