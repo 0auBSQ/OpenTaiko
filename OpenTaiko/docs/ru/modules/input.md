@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.KeyRepeat
+
+Повторяет шаг по меню, пока удерживается направление NavInput: один шаг при нажатии, затем ещё один через 0,25 с и далее каждые 0,08 с, пока оно удерживается. Подключается через `require("Input.KeyRepeat")`; держите по одному на список.
+
+| Функция | Описание |
+| --- | --- |
+| `KeyRepeat.new()  -> repeater` | Повторитель, когда ничего не удерживается. |
+| `repeater:poll(navPn, nextKey, prevKey, useUniversal)  -> int` | Вызывайте раз в кадр. `navPn` — набор привязок NavInput (`NavInput.getPn(player)`), `nextKey` и `prevKey` — имена привязок, например `"right"` и `"left"`, а `useUniversal` передаётся им как есть. Возвращает 1 для шага вперёд, -1 для шага назад и 0, чтобы остаться. Decide или Cancel прекращают повтор, чтобы повторённый шаг их не поглотил. |

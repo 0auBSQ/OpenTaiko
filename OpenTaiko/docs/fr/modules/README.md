@@ -28,7 +28,7 @@ Chaque composant est un dossier de `Global/Modules/Lib/`, et ses modules se char
 | Composant | Modules | Page |
 | --- | --- | --- |
 | `Core` | `Easing`, `Color`, `Util`, `Json`, `Here` | [Core](core.md) |
-| `Input` | `NavInput` | [Input](input.md) |
+| `Input` | `NavInput`, `KeyRepeat` | [Input](input.md) |
 | `Audio` | `MusicDuck` | [Audio](audio.md) |
 | `Locale` | `i18n` | [Locale](locale.md) |
 | `Calendar` | `almanac` | [Calendar](calendar.md) |

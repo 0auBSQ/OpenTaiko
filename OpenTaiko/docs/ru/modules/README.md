@@ -28,7 +28,7 @@ OpenTaiko поставляется с библиотекой Lua-модулей,
 | Компонент | Модули | Страница |
 | --- | --- | --- |
 | `Core` | `Easing`, `Color`, `Util`, `Json`, `Here` | [Core](core.md) |
-| `Input` | `NavInput` | [Input](input.md) |
+| `Input` | `NavInput`, `KeyRepeat` | [Input](input.md) |
 | `Audio` | `MusicDuck` | [Audio](audio.md) |
 | `Locale` | `i18n` | [Locale](locale.md) |
 | `Calendar` | `almanac` | [Calendar](calendar.md) |
