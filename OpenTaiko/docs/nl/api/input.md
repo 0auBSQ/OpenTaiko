@@ -48,6 +48,7 @@ Knopnamen: left, right, middle, button4, button5, of een numerieke index (niet h
 | `INPUT:GetMouseY()  -> number` | Muis-y in coördinaten van het speloppervlak. |
 | `INPUT:GetMouseXY()  -> number, number` | Muis-x en -y als twee retourwaarden. |
 | `INPUT:IsMouseInside()  -> bool` | True wanneer de muis zich boven het gerenderde oppervlak bevindt en false wanneer ze boven een letterboxrand staat. |
+| `INPUT:IsMouseActive()  -> bool` | True na echte muisbeweging, scrollwielactiviteit of een druk op een muisknop. Een druk op toetsenbord, gamepad, joystick of MIDI neemt de focus terug, waarna de aanwijzer minstens 8 pixels van zijn plek moet bewegen (of klikken of scrollen) om weer actief te worden; komen muis- en andere invoer in één peiling voor, dan wint de andere invoer. De toestand wordt gedeeld tussen menu's en scripts en blijft tot nieuwere invoer; deze methode geeft false terug zolang invoer geblokkeerd is. |
 | `INPUT:GetSurfaceWidth()  -> int` | Breedte van het speloppervlak (de coördinaatruimte waarin scripts tekenen). |
 | `INPUT:GetSurfaceHeight()  -> int` | Hoogte van het speloppervlak. |
 | `INPUT:MousePressed(button)  -> bool` | True in het frame waarin de knop wordt ingedrukt. |

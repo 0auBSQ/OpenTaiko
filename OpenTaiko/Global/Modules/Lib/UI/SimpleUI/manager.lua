@@ -370,8 +370,6 @@ end
 function M:focused() return self.focusables[self.focusIdx] end
 
 function M:clearPrevFocus() if self._focusW then self._focusW:setFocus(false); self._focusW = nil end end
--- last device used, per script; the pointer hovers only while it is the mouse
-local lastInputMouse = false
 
 -- moves key focus by dir (0 = stay); keys skip mouseOnly widgets
 function M:_stepFocus(dir)
@@ -422,7 +420,7 @@ function M:_moveSpatial(dir)
 end
 
 --- true while the mouse is the last device used
-function M:mouseActive() return lastInputMouse end
+function M:mouseActive() return INPUT:IsMouseActive() end
 
 function M:captureKeys(w) self._captureWidget = w end
 function M:releaseKeys(w) if self._captureWidget == w then self._captureWidget = nil end end
@@ -505,8 +503,6 @@ function M:update(ts)
     c.mPressing = INPUT:MousePressing("Left")
     c.mReleased = INPUT:MouseReleased("Left")
     c.scrollDx, c.scrollDy = INPUT:GetScrollDelta()
-    local mouseUsed = c.moved or c.mPressed or c.mPressing or c.mReleased
-        or (c.scrollDx or 0) ~= 0 or (c.scrollDy or 0) ~= 0
     -- one-frame mouse suppression: set self._suppressMouse = true before ui:update; cleared here
     if self._suppressMouse then
         c.mx, c.my = -100000, -100000
@@ -531,11 +527,7 @@ function M:update(ts)
     c.navLeft  = (not captured) and self:_repeatKey("leftKeyboard", dt) or false
     c.navRight = (not captured) and self:_repeatKey("rightKeyboard", dt) or false
 
-    -- mouse takes over on move, scroll or press; key or pad input takes it back
-    -- while keys lead, the pointer position is ignored
-    if mouseUsed then lastInputMouse = true
-    elseif c.decide or c.cancel or c.navDown or c.navDownOrPadRight or c.navUp or c.navUpOrPadLeft
-        or c.navLeft or c.navRight then lastInputMouse = false end
+    local lastInputMouse = self:mouseActive()
     if not lastInputMouse then
         c.mx, c.my = -100000, -100000
         c.inside = false
