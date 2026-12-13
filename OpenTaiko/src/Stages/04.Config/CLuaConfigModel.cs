@@ -12,6 +12,14 @@ namespace OpenTaiko;
 public sealed class CLuaConfigModel {
 	public List<CLuaConfigOption> Options { get; } = new();
 	public CLuaKeyConfigService Keys { get; init; } = null!;
+	public SettingsDrumPreview? DrumPreview { get; init; }
+	public string DrumBasePath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Base.png"));
+	public string DrumBaseKongaPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Base_Konga.png"));
+	public string DrumDonPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Don.png"));
+	public string DrumDonKongaPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Don_Konga.png"));
+	public string DrumKaPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Ka.png"));
+	public string DrumKaKongaPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Ka_Konga.png"));
+	public string DrumClapPath => CSkin.Path(System.IO.Path.Combine("Graphics", "5_Game", "6_Taiko", "Clap.png"));
 
 	// Lists (not arrays) so Lua reads them uniformly with Options: 0-based [i] + .Count
 	public List<string> Categories { get; init; } = new();        // "System","Game","Theme"
