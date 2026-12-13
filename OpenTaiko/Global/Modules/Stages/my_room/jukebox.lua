@@ -217,7 +217,8 @@ end
 local function createSnd(src)
     local snd = nil
     pcall(function()
-        if src.kind == "bgm" then snd = SOUND:CreateBGM("Sounds/bgm.ogg")
+        -- by full path: the player picked it, so it plays with the menu music turned off too
+        if src.kind == "bgm" then snd = SOUND:CreateBGMFromAbsolutePath(STORAGE:GetFullPath("Sounds/bgm.ogg"))
         else snd = SOUND:CreateBGMFromAbsolutePath(src.audioPath) end
     end)
     return snd

@@ -337,6 +337,14 @@ internal class CConfigIni : INotifyPropertyChanged {
 		set => SetProperty(ref _songPreviewLevel, value, nameof(SongPreviewLevel));
 	}
 
+	private bool _menuMusic;
+
+	/// <summary>Background music outside songs: menus, shops, results.</summary>
+	public bool MenuMusic {
+		get => _menuMusic;
+		set => SetProperty(ref _menuMusic, value, nameof(MenuMusic));
+	}
+
 	private int _songPlaybackLevel;
 
 	public int SongPlaybackLevel {
@@ -887,6 +895,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 		this.VoiceLevel = CSound.DefaultVoiceLevel;
 		this.SongPreviewLevel = CSound.DefaultSongPreviewLevel;
 		this.SongPlaybackLevel = CSound.DefaultSongPlaybackLevel;
+		this.MenuMusic = true;
 		this.KeyboardSoundLevelIncrement = DefaultKeyboardSoundLevelIncrement;
 		this.bOutputLogs = true;
 		this.eRandom = new ERandomMode[5];
@@ -1436,6 +1445,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine($"; ゲーム中の音源の音量 ({CSound.MinimumGroupLevel}-{CSound.MaximumGroupLevel}%)");
 		sw.WriteLine($"; Song playback level ({CSound.MinimumGroupLevel}-{CSound.MaximumGroupLevel}%)");
 		sw.WriteLine("{0}={1}", nameof(SongPlaybackLevel), SongPlaybackLevel);
+		sw.WriteLine();
+		sw.WriteLine("; Background music outside songs: menus, shops, results (0:OFF, 1:ON)");
+		sw.WriteLine("{0}={1}", nameof(MenuMusic), MenuMusic ? 1 : 0);
 		sw.WriteLine();
 		sw.WriteLine(
 			$"; キーボードによる音量変更の増加量、減少量 ({MinimumKeyboardSoundLevelIncrement}-{MaximumKeyboardSoundLevelIncrement})");
@@ -2274,6 +2286,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			case nameof(this.SongPreviewLevel):
 				this.SongPreviewLevel = CConversion.ParseIntInRange(value, CSound.MinimumGroupLevel,
 					CSound.MaximumGroupLevel, this.SongPreviewLevel);
+				break;
+			case nameof(this.MenuMusic):
+				this.MenuMusic = CConversion.bONorOFF(value[0]);
 				break;
 			case nameof(this.SongPlaybackLevel):
 				this.SongPlaybackLevel = CConversion.ParseIntInRange(value, CSound.MinimumGroupLevel,

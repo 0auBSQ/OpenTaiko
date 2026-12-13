@@ -16,11 +16,11 @@
 | --- | --- |
 | `SOUND:CreateSFX(path)  -> sound` | 効果音を読み込みます。 |
 | `SOUND:CreateVoice(path)  -> sound` | ボイスクリップを読み込みます。 |
-| `SOUND:CreateBGM(path)  -> sound` | BGM を読み込みます (楽曲再生グループ)。トランジションがステージを表示する間 (ゲームプレイへの読み込みは除く)、そのステージが開始した音楽はフェードインの終わりまで待ちます。その間も IsPlaying は true を返します。 |
+| `SOUND:CreateBGM(path)  -> sound` | BGM を読み込みます (楽曲再生の音量。プレイヤーがメニューBGM をオフにしている間は無音)。トランジションがステージを表示する間 (ゲームプレイへの読み込みは除く)、そのステージが開始した音楽はフェードインの終わりまで待ちます。その間も IsPlaying は true を返します。 |
 | `SOUND:CreatePreview(path)  -> sound` | 楽曲プレビュークリップを読み込みます (楽曲プレビューグループ)。 |
 | `SOUND:CreateSFXFromAbsolutePath(path)  -> sound` | 完全なパスから効果音を読み込みます。 |
 | `SOUND:CreateVoiceFromAbsolutePath(path)  -> sound` | 完全なパスからボイスクリップを読み込みます。 |
-| `SOUND:CreateBGMFromAbsolutePath(path)  -> sound` | 完全なパスから BGM を読み込みます。 |
+| `SOUND:CreateBGMFromAbsolutePath(path)  -> sound` | 完全なパスから音楽を読み込みます (楽曲再生グループ。メニューBGM の設定の影響を受けません)。 |
 | `SOUND:CreatePreviewFromAbsolutePath(path)  -> sound` | 完全なパスから楽曲プレビュークリップを読み込みます。 |
 
 ```lua

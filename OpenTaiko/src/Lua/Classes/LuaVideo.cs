@@ -138,14 +138,15 @@ namespace OpenTaiko {
 
 		internal LuaVideo Create(string path, bool autoDispose) => Create(path, autoDispose, withAudio: false);
 
-		// withAudio: the file's own audio track plays with it (music volume group) and clocks the picture
+		// withAudio: the file's own audio track plays with it and clocks the picture. As with LuaSoundFunc's BGM, a
+		// file of the skin is menu music (the intro on the title screen), one opened by full path is not
 		internal LuaVideo Create(string path, bool autoDispose, bool withAudio)
-			=> Open($@"{DirPath}{Path.DirectorySeparatorChar}{path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)}", path, autoDispose, withAudio);
+			=> Open($@"{DirPath}{Path.DirectorySeparatorChar}{path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)}", path, autoDispose, withAudio, ESoundGroup.MenuMusic);
 
 		internal LuaVideo CreateFromAbsolutePath(string path, bool autoDispose, bool withAudio)
-			=> Open(path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar), path, autoDispose, withAudio);
+			=> Open(path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar), path, autoDispose, withAudio, ESoundGroup.SongPlayback);
 
-		private LuaVideo Open(string full_path, string path, bool autoDispose, bool withAudio) {
+		private LuaVideo Open(string full_path, string path, bool autoDispose, bool withAudio, ESoundGroup soundGroup) {
 			LuaVideo luavid = new();
 			if (CVideoDecoder.LibraryDisabled) return luavid;   // the player was told at startup
 			if (File.Exists(full_path)) {
@@ -162,7 +163,7 @@ namespace OpenTaiko {
 				Task.Run(() => {
 					try {
 						var vid = new CVideoDecoder(full_path, withAudio
-							? (rate, channels, seconds, proc) => OpenTaiko.SoundManager.tCreateUserSound(rate, channels, seconds, proc, ESoundGroup.SongPlayback)
+							? (rate, channels, seconds, proc) => OpenTaiko.SoundManager.tCreateUserSound(rate, channels, seconds, proc, soundGroup)
 							: null);
 						vid.InitRead();
 						Game.AsyncActions.Enqueue(() => {
