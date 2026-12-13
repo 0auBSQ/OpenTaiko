@@ -548,6 +548,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 	}
 
 	public int nGraphicsDeviceType;
+	public string LinuxGpuPciAddress = "";
+	public bool bUseWayland;
 	public bool biOSUnlimitedFrameRate; // iOS only: CADisplayLink device-max fps vs 60 (host reads at launch)
 	public bool bShowDebugHud; // iOS only: on-screen FPS/mem/stage debug overlay
 	public bool bIsAllowedDoubleClickFullscreen; // #26752 2011.11.27 yyagi ダブルクリックしてもフルスクリーンに移行しない
@@ -1213,6 +1215,10 @@ internal class CConfigIni : INotifyPropertyChanged {
 		//sw.WriteLine("; 使用する描画API(0=OpenGL, 1=DirectX9, 2=DirectX11, 3=Vulkan, 4=Metal)");
 		sw.WriteLine("; 使用する描画API(0=OpenGL, 1=DirectX11, 2=Vulkan, 3=Metal)");
 		sw.WriteLine("GraphicsDeviceType={0}", (int)this.nGraphicsDeviceType);
+		sw.WriteLine("; Linux with Mesa only: PCI address of the GPU to use, e.g. 0000:03:00.0. Empty: the driver's default.");
+		sw.WriteLine("LinuxGpuPciAddress={0}", this.LinuxGpuPciAddress);
+		sw.WriteLine("; Linux in a Wayland session only: window system (0=XWayland, 1=Wayland)");
+		sw.WriteLine("UseWayland={0}", this.bUseWayland ? 1 : 0);
 		sw.WriteLine();
 		sw.WriteLine("; 画面モード(0:ウィンドウ, 1:全画面, 2:ボーダーレス)");
 		sw.WriteLine("; Screen mode. (0:Window, 1:Fullscreen, 2:Borderless)");
@@ -2127,6 +2133,12 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "GraphicsDeviceType":
 				this.nGraphicsDeviceType = CConversion.ParseIntInRange(value, 0, 4, this.nGraphicsDeviceType);
+				break;
+			case "LinuxGpuPciAddress":
+				this.LinuxGpuPciAddress = value;
+				break;
+			case "UseWayland":
+				this.bUseWayland = CConversion.bONorOFF(value[0]);
 				break;
 			case "FullScreen":
 				this.bFullScreen = CConversion.bONorOFF(value[0]);   // legacy key (0/1) → Windowed/Fullscreen
