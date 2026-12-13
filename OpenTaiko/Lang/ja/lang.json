@@ -370,6 +370,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "ドラムのキー割り当て:最初の小節へ移動するキーを割り当てます。",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "最後の小節へ移動",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "ドラムのキー割り当て:最後の小節へ移動するキーを割り当てます。",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "練習ポイントに戻る",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "ドラムのキー割り当て:練習ポイント（ループの始点、または最後に演奏を始めた位置）に戻るキーを割り当てます。",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "ループの始点を設定 (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "ドラムのキー割り当て:現在の位置（演奏中は現在の小節の先頭）をループの始点に設定するキーを割り当てます。同じ位置でもう一度押すと解除します。",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "ループの終点を設定 (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "ドラムのキー割り当て:現在の位置（演奏中は現在の小節の終わり）をループの終点に設定するキーを割り当てます。同じ位置でもう一度押すと解除します。",
 
 		// Song Select
 		// {0}: Folder path

@@ -238,12 +238,7 @@ namespace OpenTaiko {
 
 		private (double x, double y) MouseSurfacePosition() {
 			var m = MouseDevice;
-			if (m == null || Blocked) return (-1, -1);
-			int vw = Game.ViewPortSize.X, vh = Game.ViewPortSize.Y;
-			if (vw <= 0 || vh <= 0) return (-1, -1);
-			double sx = (m.Position.x - Game.ViewPortOffset.X) / (double)vw * GameWindowSize.Width;
-			double sy = (m.Position.y - Game.ViewPortOffset.Y) / (double)vh * GameWindowSize.Height;
-			return (sx, sy);
+			return m == null || Blocked ? (-1, -1) : m.SurfacePosition;
 		}
 
 		/// <summary>Mouse X in game-surface coordinates (0..surface width). -1 if no mouse.</summary>

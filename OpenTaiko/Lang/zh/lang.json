@@ -368,6 +368,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "鼓按键分配：分配跳转至第一小节按键。",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "跳转至最后一小节",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "鼓按键分配：分配跳转至最后一小节按键。",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "返回练习点",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "鼓按键分配：分配返回练习点（循环起点或上次开始演奏的位置）按键。",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "设置循环起点 (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "鼓按键分配：分配将当前位置（演奏时为当前小节的开头）设为循环起点按键。在同一位置再次按下可清除。",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "设置循环终点 (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "鼓按键分配：分配将当前位置（演奏时为当前小节的结尾）设为循环终点按键。在同一位置再次按下可清除。",
 
 		// Song Select
 		// {0}: Folder path
