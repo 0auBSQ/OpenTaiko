@@ -466,7 +466,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 	public EStealthMode[] eSTEALTH;
 	public bool bNoInfo;
 
-	public int nRecentlyPlayedMax;
 	public int TokkunSkipMeasures;
 	public int TokkunMashInterval;
 	public bool bTokkunMode = false;
@@ -1042,7 +1041,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 		//this.bNoMP3Streaming = false;
 		this.nMasterVolume = 100; // #33700 2014.4.26 yyagi マスターボリュームの設定(WASAPI/ASIO用)
 		this.bHispeedRandom = false;
-		this.nRecentlyPlayedMax = 5;
 		this.TokkunMashInterval = 750;
 		this.bEndingAnime = false;
 		this.nPlayerCount = 1; //2017.08.18 kairera0467 マルチプレイ対応
@@ -1657,8 +1655,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine();
 		sw.WriteLine("; 譜面分岐のアニメーション(0:7～14, 1:15)");
 		sw.WriteLine("BranchAnime={0}", this.nBranchAnime);
-		sw.WriteLine();
-		sw.WriteLine("RecentlyPlayedMax={0}", this.nRecentlyPlayedMax);
 		sw.WriteLine();
 		sw.WriteLine(
 			"; RANDOMモード(0:OFF, 1:Random (Kimagure), 2:Mirror (Abekobe) 3:SuperRandom (Detarame), 4:HyperRandom (Abekobe + Kimagure))");
@@ -2681,10 +2677,6 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "NoInfo":
 				this.bNoInfo = CConversion.bONorOFF(value[0]);
-				break;
-			case "RecentlyPlayedMax":
-				this.nRecentlyPlayedMax =
-					CConversion.ParseIntInRange(value, 0, 9999, this.nRecentlyPlayedMax);
 				break;
 			case "TokkunSkipMeasures":
 				this.TokkunSkipMeasures =

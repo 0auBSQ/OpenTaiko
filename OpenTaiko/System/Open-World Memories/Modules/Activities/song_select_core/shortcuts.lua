@@ -13,14 +13,16 @@ local G
 local DEFS = {
     { id = "help",             default = "Tab",         text = "SONGSELECT_SC_HELP" },
     { id = "sort",             default = "Space",       text = "SONGSELECT_SC_SORT" },
-    { id = "search",           default = "F1",          text = "SONGSELECT_SC_SEARCH" },
     { id = "favorite",         default = "LeftControl", text = "SONGSELECT_SC_FAVORITE" },
+    { id = "search",           default = "F1",          text = "SONGSELECT_SC_SEARCH" },
     { id = "favorites_folder", default = "F2",          text = "SONGSELECT_SC_FAVORITES_FOLDER" },
     { id = "auto_p1",          default = "F3",          text = "SONGSELECT_SC_AUTO_P1" },
     { id = "auto_p2",          default = "F4",          text = "SONGSELECT_SC_AUTO_P2" },
     { id = "player_count",     default = "F5",          text = "SONGSELECT_SC_PLAYER_COUNT" },
     { id = "player",           default = "F6",          text = "SONGSELECT_SC_PLAYER" },
     { id = "course",           default = "F7",          text = "SONGSELECT_SC_COURSE" },
+    { id = "recent_folder",    default = "F8",          text = "SONGSELECT_SC_RECENT_FOLDER" },
+    { id = "recent_remove",    default = "Delete",      text = "SONGSELECT_SC_RECENT_REMOVE" },
     { id = "speed_down",       default = "PageDown",    text = "SONGSELECT_SC_SPEED_DOWN" },
     { id = "speed_up",         default = "PageUp",      text = "SONGSELECT_SC_SPEED_UP" },
 }
@@ -57,7 +59,7 @@ end
 M.keys = {}      -- id -> key name ("" = unbound)
 
 -- off in Event Mode
-local EVENT_DISABLED = { favorite = true, favorites_folder = true, auto_p1 = true, auto_p2 = true }
+local EVENT_DISABLED = { favorite = true, favorites_folder = true, recent_folder = true, recent_remove = true, auto_p1 = true, auto_p2 = true }
 -- off in the online lobby (one player picks the song)
 local ONLINE_DISABLED = { auto_p1 = true, auto_p2 = true, player_count = true, player = true }
 

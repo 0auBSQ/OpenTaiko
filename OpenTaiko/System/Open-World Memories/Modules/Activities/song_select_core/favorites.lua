@@ -100,6 +100,9 @@ function M.openFavoritesFolder(player)
         return
     end
 
+    -- F2 again, or from another virtual folder: no nesting
+    if G.leaveVirtualFolders ~= nil then G.leaveVirtualFolders() end
+
     local ssn        = G.songList:GetSelectedSongNode()
     local baseFolder = (ssn ~= nil and not ssn.IsRoot) and ssn.Parent or G.songList:GetRoot()
     G.songList:OpenVirtualFolder(baseFolder, nodes, "Favorites")

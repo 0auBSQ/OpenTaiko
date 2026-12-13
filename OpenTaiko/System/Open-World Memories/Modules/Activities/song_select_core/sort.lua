@@ -35,6 +35,7 @@ function M.applySort()
 
     local folderNode = ssn.Parent
     if folderNode == nil then return end
+    if G.recent ~= nil and G.recent.isRecentFolder(folderNode) then return end   -- stays newest first
 
     captureOriginalOrder(folderNode)
     local orig = G.originalOrders[folderNode]
