@@ -93,6 +93,7 @@ RequestSongList가 반환하는, 커서·폴더 탐색·검색이 있는 탐색 
 | `list:OpenFolder()  -> bool` | 커서 아래의 폴더를 열고 커서를 첫 자식으로 옮깁니다. 커서가 닫힌 비어 있지 않은 폴더 위에 없으면 false를 반환합니다. |
 | `list:CloseFolder()  -> bool` | 커서를 포함하는 폴더를 닫고 커서를 그 폴더로 옮깁니다. 닫을 것이 없으면 false를 반환합니다. 가상 폴더를 떠나면 OpenVirtualFolder가 저장한 커서를 복원합니다. |
 | `list:OpenVirtualFolder(baseFolder, songs, title)  -> bool` | Lua 테이블 `songs`(키 1..n)의 곡 노드를 담은 `title`이라는 임시 폴더를 생성된 뒤로 가기 박스와 끝의 랜덤 박스와 함께 열고, 커서를 그 안으로 옮깁니다. `baseFolder`가 가상 폴더의 부모가 됩니다. 테이블에 곡 노드가 없으면 false를 반환합니다. |
+| `list:OpenSearchResults(baseFolder, title)  -> bool` | 완료된 SONGSEARCH의 결과를 OpenVirtualFolder처럼 `title`이라는 가상 폴더로 열고 검색을 초기화합니다. `baseFolder`는 `SONGSEARCH:Begin`에 넘긴 폴더여야 하며, 그렇지 않거나 결과가 없으면 아무것도 열지 않고 false를 반환합니다. 읽기 전용 모듈에서는 false를 반환합니다. |
 | `list:InsertVirtualFolder(baseFolder, index, songs, title, genre)  -> songNode` | `baseFolder`의 자식 `index` 위치(0 = 첫 번째)에 `title`이라는 이름의 영구 가상 박스를 삽입합니다. Lua 테이블 `songs`(키 1..n)의 곡 노드를 생성된 뒤로 박스와 끝의 랜덤 박스와 함께 담으며, 목록이 다시 만들어질 때까지 다른 폴더처럼 열고 닫힙니다. `genre`(선택)는 장르별 아트를 위한 박스의 장르입니다. 커서는 움직이지 않습니다. 박스를 반환하며, 테이블에 곡 노드가 없으면 nil을 반환합니다. |
 | `list:GetSongByUniqueId(id)  -> song node` | 고유 id가 일치하는 첫 곡을 반환하며, 없으면 nil. |
 | `list:GetRandomNodeInFolder(node, recursive, predicate)  -> song node` | `node`의 형제(그것을 포함하는 페이지) 중에서 곡을 무작위로 고릅니다. `recursive`(기본값 true)이면 형제 폴더 안의 곡도 선택 대상에 포함합니다. IgnoreUnlockables가 설정되지 않은 한 잠긴 곡은 건너뜁니다. `predicate`는 선택 사항입니다. 조건에 맞는 것이 없으면 nil을 반환합니다. |
@@ -108,6 +109,23 @@ for i = 0, results.Count - 1 do
     local node = results[i]
 end
 ```
+
+### SONGSEARCH
+
+작업 스레드에서 실행되는 곡 검색으로, 입력이 검색을 기다리지 않습니다. 읽기 전용이 아닌 모듈에서 SONGSEARCH 전역으로 등록됩니다(ROActivities와 배경에서는 nil). 모듈은 폴더의 곡을 프레임마다 몇 곡씩 스냅샷에 복사하고, 검색을 요청하고, 끝날 때까지 확인한 뒤 `list:OpenSearchResults`로 결과를 엽니다.
+
+| 메서드 | 설명 |
+| --- | --- |
+| `SONGSEARCH:Begin(baseFolder)  -> void` | `baseFolder`에 있는 곡의 새 스냅샷을 시작하고, 이전 스냅샷과 검색과 결과를 버립니다. |
+| `SONGSEARCH:AddSong(node, title, subtitle)  -> void` | 비교할 제목과 부제(예: 현지화된 것)와 함께 곡 노드를 스냅샷에 추가합니다. 그 채보들의 레벨과 채보 제작자는 이때 읽힙니다. FinishSnapshot 뒤에는 무시됩니다. |
+| `SONGSEARCH:BeginSlice()  -> void` | 이 프레임의 AddSong 호출에 쓸 시간 예산을 시작합니다. |
+| `SONGSEARCH:HasSliceTime()  -> bool` | BeginSlice 뒤 처음 1밀리초 동안 true입니다. false를 반환하면 이 프레임에서는 곡 추가를 멈추세요. |
+| `SONGSEARCH:FinishSnapshot()  -> void` | 스냅샷을 끝냅니다. 그 전에 요청된 검색은 이때 시작합니다. |
+| `SONGSEARCH:Request(difficulty, levelFrom, levelTo, title, subtitle, charter)  -> void` | 검색을 시작하고 진행 중인 검색을 취소합니다. `difficulty`는 난이도 인덱스이며, -1은 전체, 34는 Extreme 또는 Extra Extreme입니다. `levelFrom`과 `levelTo`는 -1이면 제한이 없습니다. 텍스트 비교는 대소문자(A–Z), 문장 부호, 공백을 무시하며, `title`의 단어는 부제와 채보 제작자에서도 찾습니다. 빈 문자열은 모든 것과 일치합니다. |
+| `SONGSEARCH:Poll()  -> bool` | 요청한 검색이 끝나면 true를 반환합니다. 검색이 실패했으면 그 오류를 발생시킵니다. |
+| `SONGSEARCH.Count  -> int` | 끝난 검색의 결과 수. 그 전에는 0입니다. |
+| `SONGSEARCH:Result(index)  -> song node` | 0부터 시작하는 인덱스의 결과(스냅샷 순서). 범위를 벗어나면 nil입니다. |
+| `SONGSEARCH:Reset()  -> void` | 검색을 취소하고 스냅샷과 결과를 버립니다. |
 
 ## 노드, 채보, 스코어
 

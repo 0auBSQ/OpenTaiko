@@ -93,6 +93,7 @@ Search methods take a Lua function that receives a song node and returns a boole
 | `list:OpenFolder()  -> bool` | Opens the folder under the cursor and moves the cursor to its first child; returns false if the cursor is not on a closed, non-empty folder. |
 | `list:CloseFolder()  -> bool` | Closes the folder containing the cursor and moves the cursor to that folder; returns false if there is nothing to close. Leaving a virtual folder restores the cursor saved by OpenVirtualFolder. |
 | `list:OpenVirtualFolder(baseFolder, songs, title)  -> bool` | Opens a temporary folder named `title` containing the song nodes from the Lua table `songs` (keys 1..n), with generated back boxes and a trailing random box, and moves the cursor into it. `baseFolder` becomes the virtual folder's parent. Returns false if the table holds no song nodes. |
+| `list:OpenSearchResults(baseFolder, title)  -> bool` | Opens the results of the finished SONGSEARCH as a virtual folder named `title`, like OpenVirtualFolder, and resets the search. `baseFolder` must be the folder given to `SONGSEARCH:Begin`; otherwise, or without results, it opens nothing and returns false. Returns false in a read-only module. |
 | `list:InsertVirtualFolder(baseFolder, index, songs, title, genre)  -> songNode` | Inserts a lasting virtual box named `title` into `baseFolder`'s children at `index` (0 = first), holding the song nodes from the Lua table `songs` (keys 1..n) with generated back boxes and a trailing random box; it opens and closes like any folder until the list is rebuilt. `genre` (optional) is the box's genre for per-genre art. The cursor does not move. Returns the box, or nil if the table holds no song nodes. |
 | `list:GetSongByUniqueId(id)  -> song node` | Returns the first song whose unique id matches, or nil. |
 | `list:GetRandomNodeInFolder(node, recursive, predicate)  -> song node` | Picks a random song among the siblings of `node` (the page containing it). With `recursive` (default true), the pick also covers songs inside sibling folders. It skips locked songs unless IgnoreUnlockables is set. `predicate` is optional. Returns nil when nothing qualifies. |
@@ -108,6 +109,23 @@ for i = 0, results.Count - 1 do
     local node = results[i]
 end
 ```
+
+### SONGSEARCH
+
+A song search that runs on a worker thread, so typing never waits for it. Registered as the SONGSEARCH global in modules that are not read-only (nil in ROActivities and backgrounds). The module copies the songs of a folder into a snapshot, a few per frame, requests a search, polls until it has finished, and opens the results with `list:OpenSearchResults`.
+
+| Method | Description |
+| --- | --- |
+| `SONGSEARCH:Begin(baseFolder)  -> void` | Starts a new snapshot of the songs in `baseFolder`, dropping the previous snapshot, search and results. |
+| `SONGSEARCH:AddSong(node, title, subtitle)  -> void` | Adds a song node to the snapshot, with the title and subtitle to match (for example the localized ones). The levels and charters of its charts are read now. Ignored after FinishSnapshot. |
+| `SONGSEARCH:BeginSlice()  -> void` | Starts the time budget of this frame's AddSong calls. |
+| `SONGSEARCH:HasSliceTime()  -> bool` | True during the first millisecond after BeginSlice; stop adding songs for this frame once it returns false. |
+| `SONGSEARCH:FinishSnapshot()  -> void` | Ends the snapshot; a search requested before starts now. |
+| `SONGSEARCH:Request(difficulty, levelFrom, levelTo, title, subtitle, charter)  -> void` | Starts a search and cancels the one under way. `difficulty` is a difficulty index, -1 for any, or 34 for Extreme or Extra Extreme; `levelFrom` and `levelTo` are -1 for no limit. Text matches ignore case (A–Z), punctuation and spacing; the words of `title` are also looked for in the subtitle and the charters; an empty string matches everything. |
+| `SONGSEARCH:Poll()  -> bool` | True once the requested search has finished. Raises the search's error if it failed. |
+| `SONGSEARCH.Count  -> int` | The number of results of the finished search; 0 before. |
+| `SONGSEARCH:Result(index)  -> song node` | The result at a 0-based index, in snapshot order; nil out of range. |
+| `SONGSEARCH:Reset()  -> void` | Cancels the search and drops the snapshot and results. |
 
 ## Nodes, charts and scores
 

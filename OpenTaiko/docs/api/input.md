@@ -117,6 +117,9 @@ Call Update once per frame while the field is active and draw DisplayText yourse
 | `textInput:Update()  -> bool` | Processes this frame's typing. Returns true on the frame the player presses Enter. |
 | `textInput.Text  -> string` | The current text. Readable and assignable (nil becomes an empty string). |
 | `textInput.DisplayText  -> string` | The current text with a blinking caret inserted at the cursor position, for drawing. |
+| `textInput.HasSelection  -> bool` | True while part of the text is selected. |
+| `textInput.SelectedText  -> string` | The selected text; empty without a selection. |
+| `textInput.BeforeSelection  -> string` | The text in front of the selection, for example to measure where a selection highlight starts. |
 
 ```lua
 local field, font
