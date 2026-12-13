@@ -29,6 +29,12 @@ public unsafe class CFrameConverter : IDisposable {
 	public void Convert(AVFrame* framep, IntPtr dst) {
 		if (!this.IsConvert)
 			return;
+		// rebuilt when a frame's format differs (libvpx alpha: yuva420p)
+		convert_context = ffmpeg.sws_getCachedContext(convert_context,
+			FrameSize.Width, FrameSize.Height, (AVPixelFormat)framep->format,
+			FrameSize.Width, FrameSize.Height, CVPxfmt,
+			ffmpeg.SWS_FAST_BILINEAR, null, null, null);
+		if (convert_context == null) throw new ApplicationException("Could not initialize the conversion context.\n");
 
 		var dstData = new byte_ptrArray4();
 		var dstLinesize = new int_array4();

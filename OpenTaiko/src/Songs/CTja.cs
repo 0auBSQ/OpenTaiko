@@ -394,6 +394,7 @@ internal class CTja : CActivity {
 	public const int nMaxSoundCount = 4;
 	public const int nMeasureResolution = 384;
 	public const double msDanNextSongDelay = 6200.0;
+	public const int DanInterludeKeyBase = -1000; // listVD keys of interlude videos, minus the next song's index
 
 	/// <summary>
 	/// Sentinel file path placed in <c>SongMount.rChosenScore.ファイル情報.ファイルの絶対パス</c>
@@ -566,6 +567,13 @@ internal class CTja : CActivity {
 		public BestPlayRecords.EClearStatus ClearRequirement = BestPlayRecords.EClearStatus.NONE;
 		public string RequirementRange = "me";
 		public ECutSceneRepeatMode RepeatMode = ECutSceneRepeatMode.FirstMet;
+	}
+
+	// #NEXTSONG field 10: a video before that dan song, skipped when the dan has failed
+	public sealed class DanInterlude {
+		public required string FullPath;
+		public double MsLength;
+		public int VideoKey = -1; // its decoder in listVD; -1 when not loaded for play
 	}
 
 	public CutSceneDef? CutSceneIntro;
@@ -2512,6 +2520,9 @@ internal class CTja : CActivity {
 			// prevent branch section across songs
 			this.GotoBranchEnd(forced: true);
 
+			// 10th field: a video played before this song's door, skipped when the dan has failed
+			this.AddDanInterlude(SplitComma(argumentFull));
+
 			var chip = this.NewEventChipAtDefCursor(0x9B, List_DanSongs.Count);
 			this.listChip.Add(chip);
 
@@ -3302,6 +3313,36 @@ internal class CTja : CActivity {
 		chip.msShowOffset = (isNonDefaultShowOffset ? this.msSuddenShowOffset : double.PositiveInfinity);
 		chip.msMoveOffset = (isNonDefaultMoveOffset ? roundMove(this.msSuddenMoveOffset) : double.PositiveInfinity);
 		chip.IsSuddenHideRoll = (isNonDefaultShowOffset && !isNonDefaultMoveOffset);
+	}
+
+	// #NEXTSONG field 10: the interlude chip and a gap as long as the video, before the door
+	private void AddDanInterlude(string[] nextSongArgs) {
+		string fileName = nextSongArgs.Length > 9 ? nextSongArgs[9].Trim() : "";
+		if (fileName.Length == 0) return;
+		string fullPath = Path.Combine(this.strFolderPath, CDTXCompanionFileFinder.FindFileName(this.strFolderPath, strFileName, fileName));
+		double msLength = CVideoDecoder.ProbeDuration(fullPath) * 1000.0;
+		if (msLength <= 0) {
+			this.AddWarn($"#NEXTSONG: could not read the interlude video {fileName}; ignored");
+			return;
+		}
+		var interlude = new DanInterlude { FullPath = fullPath, MsLength = msLength };
+		// only the first player's chart shows videos
+		if (this.bLoadChart && this.nPlayerSide == 0) {
+			try {
+				var vd = new CVideoDecoder(fullPath, (rate, channels, seconds, proc) => OpenTaiko.SoundManager.tCreateUserSound(rate, channels, seconds, proc, ESoundGroup.SongPlayback));
+				interlude.VideoKey = DanInterludeKeyBase - this.List_DanSongs.Count;
+				this.listVD![interlude.VideoKey] = vd;
+			} catch (Exception e) {
+				this.AddWarn($"#NEXTSONG: could not open the interlude video {fileName}: {e.Message}; the gap stays", e);
+			}
+		}
+		// the next song's index: the play screen checks for a failed dan as at #NEXTSONG
+		var chip = this.NewEventChipAtDefCursor(0xE5, this.List_DanSongs.Count);
+		chip.danInterlude = interlude;
+		this.listChip.Add(chip);
+		this.dbNowTime += msLength;
+		this.AdvanceBMScrollTime(msLength);
+		this.isAfterLastBpmPoint = true;
 	}
 
 	private CChip NewEventChipAtDefCursor(int channelNo, int argIndex = default, int argInt = default, double argDb = default, ECourse? branch = null)

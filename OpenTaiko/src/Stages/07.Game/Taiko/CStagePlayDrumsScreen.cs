@@ -611,6 +611,7 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 				foreach (var (key, obj) in OpenTaiko.TJA!.listObj)
 					obj.tDraw();
 			}
+			this.DrawDanInterlude();
 
 			// Layer: Interactive elements
 

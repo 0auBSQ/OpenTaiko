@@ -519,6 +519,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 
 	public override void DeActivate() {
 		this.bgmlength = 1;
+		this.danInterlude = null; // its decoder is the chart's, disposed with it
 		this.ctChipPatternAnime = null;
 
 		OpenTaiko.ResetCameraStates();
@@ -921,6 +922,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	private bool gcLatencyModeSaved;                       // gclatencymode holds a mode to restore
 	public int ListDan_Number;
 	private bool IsDanFailed;
+	private (CVideoDecoder vd, double msChartEnd)? danInterlude; // the dan interlude video playing; ends with its gap in the chart
 
 	private float _AIBattleState;
 	private Queue<float>[] _AIBattleStateBatch = [new(), new()];
@@ -1881,6 +1883,25 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	}
 
 	protected virtual void UpdateClearAnimation(int iPlayer) { }
+
+	// dan interlude video, fitted to the screen; its own alpha does the fades
+	protected void DrawDanInterlude() {
+		if (this.danInterlude is not { } playing) return;
+		var (vd, msChartEnd) = playing;
+		// the chart's clock, not the video's: a video clocked by its audio stops moving when the audio runs out
+		if (!vd.bDrawing || vd.IsFinishedPlaying || this.GetChartTimeNow(0) >= msChartEnd) {
+			vd.Stop();
+			this.danInterlude = null;
+			return;
+		}
+		CTexture? tx = null;
+		vd.GetNowFrame(ref tx);
+		if (tx == null || vd.FrameSize.Width <= 0 || vd.FrameSize.Height <= 0) return;
+		float k = Math.Min(GameWindowSize.Width / (float)vd.FrameSize.Width, GameWindowSize.Height / (float)vd.FrameSize.Height);
+		tx.vcScaleRatio.X = k;
+		tx.vcScaleRatio.Y = k;
+		tx.t2DScaledDraw(CTexture.RefPnt.Center, GameWindowSize.Width / 2, GameWindowSize.Height / 2);
+	}
 
 	// a dan on the normal gauge is clear while no exam has failed; an exam can fail on a judgement, at a roll end or
 	// after the last note, so the play screen checks this every frame
@@ -3172,6 +3193,21 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 							}
 						} else {
 							actDan.FirstSectionAnime = true;
+						}
+					}
+					break;
+				case 0xE5:
+					// dan interlude (#NEXTSONG field 10): a failed dan ends here as at #NEXTSONG, else its video plays
+					if (!pChip.bHit) {
+						pChip.bHit = true;
+						if (pChip.nIntValue_InternalNumber != 0 && actDan.FirstSectionAnime
+							&& this.actDan.GetFailedAllChallenges(OpenTaiko.SongMount.rChoosenSong!.DanSongs!)) {
+							this.nCurrentTopChip[nPlayer] = tja.listChip.Count - 1;   // 終端にシーク
+							IsDanFailed = true;
+							finishedPlaying = true;
+						} else if (pChip.danInterlude is { } interlude && tja.listVD!.TryGetValue(interlude.VideoKey, out var vdInterlude)) {
+							vdInterlude.Start();
+							this.danInterlude = (vdInterlude, pChip.dbSoundTimems + interlude.MsLength);
 						}
 					}
 					break;
@@ -4582,6 +4618,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 
 	public virtual void tValueInitialize(bool bPlayRecord, bool bPlayState) {
 		this.isRewinding = true;
+		this.danInterlude = null;
 		this.ResetAIHits();
 
 		if (bPlayRecord) {
