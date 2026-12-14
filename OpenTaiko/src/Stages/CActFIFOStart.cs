@@ -3,6 +3,9 @@ using FDK;
 namespace OpenTaiko;
 
 internal class CActFIFOStart : CActFIFOBase {
+	// its counter times the start of play (dan plate, branch text), so Screen Transitions leaves it alone
+	protected override bool FollowsTransitionsSetting => false;
+
 	// メソッド
 
 	public override void tFadeOutStart(int? start = null, int? end = null, int? interval = null)

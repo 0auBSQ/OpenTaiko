@@ -389,7 +389,8 @@ public static class CConfigOptionBuilder {
 					}
 				case "enum":
 					if (def.Options != null && def.Options.Length > 0)
-						O.Add(CLuaConfigOption.Choice_("Theme", secThemeSettings_, label, desc, def.Options,
+						O.Add(CLuaConfigOption.Choice_("Theme", secThemeSettings_, label, desc,
+							def.Options.Select((_, i) => def.OptionLabel(i)).ToArray(),
 							Math.Max(0, Array.IndexOf(def.Options, stored)), idx => Persist(def, def.Options[idx])));
 					break;
 				// "string" theme settings omitted from the inline UI for now (rare; need a text editor).
