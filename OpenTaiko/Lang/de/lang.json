@@ -126,8 +126,6 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Musikwiedergabe umschalten",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Bestimmt, ob Musik abgespielt wird.",
-		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL-Metadaten anwenden",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Dies ist eine teilweise redundante Einstellung, die festlegt, ob SONGVOL-Metadaten verwendet werden. Werte zwischen 0 und 100 verringern die Lautstärke des Songs, aber Werte über 100 bewirken nichts.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Gesamtlautstärke",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Passt die Gesamtlautstärke des Programms an.",
 		"SETTINGS_SYSTEM_SEVOL": "Soundeffekt-Lautstärke",
@@ -146,11 +144,16 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO-Wiedergabegerät",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Wähle ein gültiges Gerät, um den ASIO-Wiedergabemodus zu aktivieren.\nHinweis: Verlasse die KONFIGURATION, um die Einstellung zu übernehmen.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi-Puffergröße",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Ändere den Soundpuffer für den Wasapi-Wiedergabemodus. Setze den Wert so niedrig wie möglich, ohne Tonprobleme wie Einfrieren oder falsches Timing zu verursachen. Setze ihn auf 0, um einen geschätzten korrekten Wert zu verwenden, oder finde den korrekten Wert durch Versuch und Irrtum.\nHinweis: Verlasse die KONFIGURATION, um die Einstellung zu übernehmen.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Wie viel Ton für WASAPI im Voraus vorbereitet wird, von 0 bis 500 ms. Bei 0 wird eine passende Größe gewählt. Nimm den kleinsten Wert, der ohne Knistern und Timing-Probleme spielt.\nWirkt, sobald du die Einstellungen verlässt.",
+		"SETTINGS_SYSTEM_ASIORATE": "ASIO-Abtastrate",
+		"SETTINGS_SYSTEM_ASIORATE_DESC": "Die Rate, mit der der ASIO-Treiber läuft. Nur die Raten, die der Treiber annimmt, stehen zur Wahl.",
+		"SETTINGS_SYSTEM_ASIOBUFFER": "ASIO-Puffer",
+		"SETTINGS_SYSTEM_ASIOBUFFER_DESC": "Wie viel Ton der ASIO-Treiber auf einmal anfordert (Frames in Klammern). Kleiner ist schneller, kann aber knistern. Nur die Größen, die der Treiber annimmt, stehen zur Wahl; manche Treiber legen sie in ihrer eigenen Systemsteuerung fest.",
+		"SETTINGS_SYSTEM_ASIODRIVERSETTING": "Treiber",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Bass-Puffergröße",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Puffergröße bei Verwendung von Bass: Die Größe kann zwischen 0 und 99999 ms liegen. Ein Wert von 0 überlässt die Entscheidung dem Betriebssystem. Je kleiner der Wert, desto weniger Audioverzögerung gibt es, dies kann jedoch auch zu abnormen oder knisternden Tönen führen.\n※ Hinweis: Verlasse die KONFIGURATION, um die Einstellung zu übernehmen.",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Wie viel Ton im Voraus vorbereitet wird, von 0 bis 500 ms. Bei 0 wählt das System. Kleinere Werte reagieren schneller, können aber knistern.\nWirkt, sobald du die Einstellungen verlässt.",
 		"SETTINGS_SYSTEM_OSTIMER": "Verwende OS-Timer",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "Das Einschalten sorgt für ein flüssigeres Noten-Scrolling, kann jedoch Tonverzögerungen verursachen. Das Ausschalten führt zu instabilem Noten-Scrolling, stellt jedoch sicher, dass keine Tonverzögerungen auftreten.\n\nWenn AUS, verwendet DTXMania seinen eigenen Timer, und der Effekt ist umgekehrt.",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "An (Standard): Die Noten bewegen sich nach der Uhr des Computers. Sie laufen flüssig, können aber leicht von der Musik abweichen.\nAus: Die Noten folgen dem gespielten Ton. Sie bleiben im Takt der Musik, können bei großem Puffer aber ruckeln.\nSchalte es nur aus, wenn Noten und Musik auseinanderlaufen.",
 
 		// Settings - System - Misc.
 		"SETTINGS_SYSTEM_LOG": "Protokolldatei erstellen",
@@ -205,7 +208,7 @@
 		"SETTINGS_GAME_AUTOCANSKIPHIT_DESC": "Erlaubt der Automatik, weitere Schläge zu überspringen, wenn das Spiel sonst ruckeln oder sogar einfrieren könnte. Beim Drücken der Pause-Taste ist das Überspringen außerdem vorübergehend erlaubt.",
 
 		"SETTINGS_GAME_COMBODISPLAY": "Minimale Combo-Anzeige",
-		"SETTINGS_GAME_COMBODISPLAY_DESC": "Wähle die Mindestanzahl, bei der die Combo angezeigt wird. Kann zwischen 1 und 99999 eingestellt werden.",
+		"SETTINGS_GAME_COMBODISPLAY_DESC": "Ab welcher Combo die Combo-Zahl angezeigt wird, von 1 bis 100.",
 		"SETTINGS_GAME_SCOREDISPLAY": "Punkteanzeige umschalten",
 		"SETTINGS_GAME_SCOREDISPLAY_DESC": "Zeigt die aktuellen Gut/Ok/Übel-Bewertungen unten links an. (Nur Einzelspieler)",
 		"SETTINGS_GAME_BRANCHANIME": "Zweiganimationssatz",
@@ -226,8 +229,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "Time-Stretch-Modus",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Unklar, was diese Option bewirkt. Sie benötigt mehr CPU-Leistung und könnte Tonprobleme verursachen bei Wiedergabegeschwindigkeit unter 0,9x.",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "Tonhöhe bei anderem Tempo halten",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Wenn ein Song schneller oder langsamer spielt, etwa im Training: An hält die Tonhöhe der Musik, Aus verändert sie wie ein schneller abgespieltes Band.\nAn braucht mehr CPU-Leistung und kann unter 0,9x rau klingen.",
 		"SETTINGS_SYSTEM_FASTRENDER": "Schnelles Rendern",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "Bestimmt, ob Bilder vor dem Laden von Liedern gerendert werden.",
 		"SETTINGS_GAME_BRANCHGUIDE": "Zweigführer",

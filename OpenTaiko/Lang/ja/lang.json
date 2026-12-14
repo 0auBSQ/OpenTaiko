@@ -126,8 +126,6 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "譜面のBGMを再生",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "譜面自身が指定するBGM（音源）を再生します。全体音量ではなく譜面のBGMタグです。",
-		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL使用",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tjaファイルのSONGVOLヘッダを音源の音量に適用します。設定による音量調整を使用する場合はこの設定をOFFにしてください。",
 		"SETTINGS_SYSTEM_MASTERVOL": "マスター音量",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "プログラム全体の音量を調節します。",
 		"SETTINGS_SYSTEM_SEVOL": "効果音音量",
@@ -146,11 +144,16 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIOデバイス",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "ASIOデバイス:ASIO使用時のサウンドデバイスを選択します。\n\n※ 設定はCONFIGURATION画面の終了時に有効になります。",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPIバッファサイズ",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "WASAPI使用時のバッファサイズ:0～99999ms を指定可能です。0を指定すると、OSがバッファのサイズを自動設定します。値を小さくするほど発音ラグが減少しますが、音割れや異常動作を引き起こす場合があります。\n※ 設定はCONFIGURATION画面の終了時に有効になります。",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "WASAPIで先に用意しておく音の量です（0～500 ms）。0にすると適切なサイズを選びます。音割れやタイミングのずれが起きない最小の値にしてください。\n設定画面を出ると反映されます。",
+		"SETTINGS_SYSTEM_ASIORATE": "ASIOサンプルレート",
+		"SETTINGS_SYSTEM_ASIORATE_DESC": "ASIOドライバーが動作するレートです。ドライバーが対応するレートだけが表示されます。",
+		"SETTINGS_SYSTEM_ASIOBUFFER": "ASIOバッファ",
+		"SETTINGS_SYSTEM_ASIOBUFFER_DESC": "ASIOドライバーが一度に要求する音の量です（括弧内はフレーム数）。小さいほど速くなりますが、音割れすることがあります。ドライバーが対応するサイズだけが表示されます。ドライバー自身のコントロールパネルで決めるものもあります。",
+		"SETTINGS_SYSTEM_ASIODRIVERSETTING": "ドライバー",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Bassバッファサイズ",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Bass使用時のバッファサイズ:0～99999ms を指定可能です。0を指定すると、OSがバッファのサイズを自動設定します。値を小さくするほど発音ラグが減少しますが、音割れや異常動作を引き起こす場合があります。\n※ 設定はCONFIGURATION画面の終了時に有効になります。",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "あらかじめ用意しておく音の量です（0～500 ms）。0にするとシステムが決めます。小さいほど反応が速くなりますが、音割れすることがあります。\n設定画面を出ると反映されます。",
 		"SETTINGS_SYSTEM_OSTIMER": "OSタイマー使用",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "OSタイマーを使用するかどうか:演奏タイマーとして、OpenTaiko独自のタイマーを使うか、OS標準のタイマーを使うかを選択します。OS標準タイマーを使うとスクロールが滑らかになりますが、演奏で音ズレが発生することがあります。(そのため\nAdjustWavesの効果が適用されます。)\n\nこの指定はWASAPI/ASIO使用時のみ有効です。",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "オン（初期設定）：ノーツはパソコンの時計で動きます。滑らかに流れますが、音楽とわずかにずれることがあります。\nオフ：ノーツは再生中の音に合わせて動きます。音楽とずれませんが、バッファが大きいとカクつくことがあります。\nノーツと音楽がずれるときだけオフにしてください。",
 		// Please revise the text above from English.
 
 		// Settings - System - Misc.
@@ -207,7 +210,7 @@
 		"SETTINGS_GAME_AUTOCANSKIPHIT_DESC": "叩きを続けるとラグが発生したり、ゲームがフリーズしたりする場合、AUTO中でそれ以上の叩きをやめできるようにします。一時停止キーを押したときにも一時的に有効になります。",
 
 		"SETTINGS_GAME_COMBODISPLAY": "最低表示コンボ",
-		"SETTINGS_GAME_COMBODISPLAY_DESC": "表示可能な最小コンボ数（ドラム）：画面に表示されるコンボの最小の数を指定します。1 ～ 99999 の値が指定可能です。",
+		"SETTINGS_GAME_COMBODISPLAY_DESC": "コンボ数を表示し始めるコンボです（1～100）。",
 		"SETTINGS_GAME_SCOREDISPLAY": "判定数表示",
 		"SETTINGS_GAME_SCOREDISPLAY_DESC": "左下に判定数を表示します。(1人プレイ専用)",
 		"SETTINGS_GAME_BRANCHANIME": "譜面分岐時アニメーション",
@@ -228,8 +231,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "タイムストレッチ",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "演奏速度の変更方式:ONにすると、演奏速度の変更を、周波数変更ではなくタイムストレッチで行います。これをONにすると、サウンド処理により多くのCPU性能を使用します。また、演奏速度をx0.850以下にすると、チップのズレが大きくなります。",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "速度変更時に音程を保つ",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "曲を速く・遅く再生するとき（トレーニングなど）、オンなら音楽の音程を保ち、オフならテープを早回ししたように音程が変わります。\nオンはCPUをより多く使い、0.9倍未満では音が荒れることがあります。",
 		"SETTINGS_SYSTEM_FASTRENDER": "高速描画",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "事前画像描画機能を使うかどうか。",
 		"SETTINGS_GAME_BRANCHGUIDE": "譜面分岐ガイド",
