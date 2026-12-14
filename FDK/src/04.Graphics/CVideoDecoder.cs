@@ -273,7 +273,8 @@ public unsafe class CVideoDecoder : IDisposable {
 		}
 	}
 
-	// BASS asks for samples on its mixing thread
+	// the sound's pump asks for samples on its own thread and queues them in BASS (UserStreamPump), so BASS's
+	// mixing thread plays them without calling .NET
 	private int AudioStreamProc(int handle, IntPtr buffer, int length, IntPtr user) {
 		var ring = this.audioRing;
 		return ring == null ? 0 : ring.Read(buffer, length);
