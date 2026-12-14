@@ -28,7 +28,7 @@ Lib ファイルは自分の Lua ステートを持ちません。require した
 | コンポーネント | モジュール | ページ |
 | --- | --- | --- |
 | `Core` | `Easing`, `Color`, `Util`, `Json`, `Here` | [Core](core.md) |
-| `Input` | `NavInput` | [Input](input.md) |
+| `Input` | `NavInput`, `HeldKey` | [Input](input.md) |
 | `Audio` | `MusicDuck` | [Audio](audio.md) |
 | `Locale` | `i18n` | [Locale](locale.md) |
 | `Calendar` | `almanac` | [Calendar](calendar.md) |

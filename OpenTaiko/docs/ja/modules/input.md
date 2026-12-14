@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.HeldKey
+
+キーボードのキーが押され続けている間、繰り返します。押したときに true、押し続けると 0.25 秒後、その後 0.08 秒ごとに true になります。NavInput の方向ではなくキー名に割り当てたショートカット用です。`require("Input.HeldKey")` で取得します。1 つのインスタンスで任意の数のキーを追跡できます。
+
+| 関数 | 説明 |
+| --- | --- |
+| `HeldKey.new()  -> repeater` | どのキーも押されていない状態のリピーター。 |
+| `repeater:poll(key)  -> bool` | キーごとに毎フレーム 1 回、INPUT:KeyboardPressed が受け取る形式のキー名で呼びます。押したときと繰り返しのたびに true、nil や空の名前では false を返します。 |

@@ -4,6 +4,7 @@
 local HERE = require("Core.Here")(...)
 local PopUI = require("PopUI")
 local Config = require("Core.Config")
+local HeldKey = require("Input.HeldKey")
 local Layout = Config.load(HERE .. "Config/Shortcuts/layout.json")
 local P, H, S = Layout.panel, Layout.helper, Layout.speed
 
@@ -36,6 +37,9 @@ local MODIFIERS = {
 }
 local TAP_MS = 500
 
+-- held down, these repeat
+local REPEATS = { speed_down = true, speed_up = true }
+
 local function tr(key, fallback)
     local ok, s = pcall(function() return THEME:GetSkinString(key) end)
     if ok and type(s) == "string" and s ~= "" and s:sub(1, 1) ~= "[" then return s end
@@ -64,6 +68,7 @@ function Shortcuts.new(o)
     self.ids, self.nav = o.ids, o.nav
     self.disabled = o.disabled or function() return false end
     self.keys, self.tapStart = {}, {}
+    self.held = HeldKey.new()
     self.ms = 0
     self.helperFont = TEXT:CreateGlyphCached(H.font)
     self.labelFont = TEXT:CreateGlyphCached(S.label_font)
@@ -90,7 +95,10 @@ function Shortcuts:pressed(id)
     if self.disabled(id) then return false end
     local k = self.keys[id]
     if k == nil or k == "" then return false end
-    if not MODIFIERS[k] then return INPUT:KeyboardPressed(k) end
+    if not MODIFIERS[k] then
+        if REPEATS[id] then return self.held:poll(k) end
+        return INPUT:KeyboardPressed(k)
+    end
     if INPUT:KeyboardPressed(k) then self.tapStart[id] = self.ms end
     if INPUT:KeyboardReleased(k) then
         local start = self.tapStart[id]
@@ -111,11 +119,12 @@ function Shortcuts.speed() return CONFIG.SONGSPEED:ToActual(CONFIG.SongSpeed) en
 
 -- one song speed step (+1 or -1); the song preview follows; returns the new multiplier
 function Shortcuts.stepSpeed(step)
-    CONFIG.SongSpeed = CONFIG.SongSpeed + step
+    local before = CONFIG.SongSpeed
+    CONFIG.SongSpeed = before + step
     local spd = CONFIG.SONGSPEED:ToActual(CONFIG.SongSpeed)
     local ps = SHARED:GetSharedSound("presound")
     if ps ~= nil then ps:SetSpeed(spd) end
-    sound("Skip")
+    if CONFIG.SongSpeed ~= before then sound("Skip") end   -- a key held at the limit stays quiet
     return spd
 end
 

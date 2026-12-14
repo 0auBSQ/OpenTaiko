@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.HeldKey
+
+Herhaalt een toets zolang die ingedrukt blijft: true bij het indrukken, dan na 0,25 s en elke 0,08 s zolang die ingedrukt blijft. Voor sneltoetsen die aan een toetsnaam zijn gekoppeld in plaats van aan een NavInput-richting. Haal het op met `require("Input.HeldKey")`; één instantie volgt willekeurig veel toetsen.
+
+| Functie | Beschrijving |
+| --- | --- |
+| `HeldKey.new()  -> repeater` | Een herhaler waarbij geen toets ingedrukt is. |
+| `repeater:poll(key)  -> bool` | Eén keer per frame per toets aanroepen, met een toetsnaam zoals INPUT:KeyboardPressed die aanneemt. True bij het indrukken en bij elke herhaling; false voor nil of een lege naam. |

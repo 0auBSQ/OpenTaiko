@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.HeldKey
+
+Répète une touche du clavier tant qu'elle est maintenue : true à l'appui, puis après 0,25 s et toutes les 0,08 s tant qu'elle reste enfoncée. Pour les raccourcis liés à un nom de touche plutôt qu'à une direction NavInput. S'obtient avec `require("Input.HeldKey")` ; une instance suit autant de touches que nécessaire.
+
+| Fonction | Description |
+| --- | --- |
+| `HeldKey.new()  -> repeater` | Un répéteur sans aucune touche maintenue. |
+| `repeater:poll(key)  -> bool` | À appeler une fois par frame pour chaque touche, avec un nom de touche tel que l'accepte INPUT:KeyboardPressed. True à l'appui et à chaque répétition ; false pour nil ou un nom vide. |

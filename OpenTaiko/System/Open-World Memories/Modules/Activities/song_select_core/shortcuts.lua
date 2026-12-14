@@ -3,6 +3,7 @@
 
 local PopUI = require("PopUI")
 local Config = require("Core.Config")
+local HeldKey = require("Input.HeldKey")
 local Layout = Config.load("Config/layout.json")
 local P      = Layout.shortcuts
 
@@ -95,11 +96,18 @@ local MODIFIERS = {
 local TAP_MS = 500
 local tapStart = {}   -- id -> modifier down time
 
+-- held down, these repeat
+local REPEATS = { speed_down = true, speed_up = true }
+local held = HeldKey.new()
+
 function M.pressed(id)
     if disabled(id) then return false end
     local k = M.keys[id]
     if k == nil or k == "" then return false end
-    if not MODIFIERS[k] then return INPUT:KeyboardPressed(k) end
+    if not MODIFIERS[k] then
+        if REPEATS[id] then return held:poll(k) end
+        return INPUT:KeyboardPressed(k)
+    end
     local now = (G and G.nowMs) or 0
     if INPUT:KeyboardPressed(k) then tapStart[id] = now end
     if INPUT:KeyboardReleased(k) then

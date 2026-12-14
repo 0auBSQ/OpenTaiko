@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.HeldKey
+
+키보드 키가 눌린 동안 반복합니다. 누를 때 true, 계속 누르고 있으면 0.25초 뒤, 그 뒤 0.08초마다 true입니다. NavInput 방향이 아닌 키 이름에 지정된 단축키용입니다. `require("Input.HeldKey")`로 가져오며, 인스턴스 하나로 여러 키를 추적합니다.
+
+| 함수 | 설명 |
+| --- | --- |
+| `HeldKey.new()  -> repeater` | 눌린 키가 없는 상태의 반복기. |
+| `repeater:poll(key)  -> bool` | 키마다 매 프레임 한 번, INPUT:KeyboardPressed가 받는 형식의 키 이름으로 호출합니다. 누를 때와 반복할 때마다 true, nil이나 빈 이름이면 false입니다. |
