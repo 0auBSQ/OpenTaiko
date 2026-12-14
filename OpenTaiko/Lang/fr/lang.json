@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Activer ou non la musique en jeu.",
 		"SETTINGS_SYSTEM_USESONGVOL": "Activer l'option SONGVOL",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Active l'option SONGVOL dans les fichiers .tja. Permet de faire varier le volume des notes.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "Limiteur de sortie",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "Réduit les pics brefs qui satureraient quand beaucoup de sons forts sont joués en même temps.\nA un effet près de 100 % du volume maître et, avec plusieurs joueurs, aussi à des volumes plus bas. La musique peut baisser légèrement sur les notes denses. N'ajoute aucun délai.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volume maître",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Ajuste le volume global du programme.",
 		"SETTINGS_SYSTEM_SEVOL": "Volume des effets sonores",

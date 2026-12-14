@@ -1673,6 +1673,7 @@ internal class OpenTaiko : Game {
 						soundDeviceType = ESoundDeviceType.Unknown;
 						break;
 				}
+				MasterOutputLimiter.Enabled = ConfigIni.OutputLimiter;
 				SoundManager = new SoundManager(Window_!,
 					soundDeviceType,
 					OpenTaiko.ConfigIni.nBassBufferSizeMs,

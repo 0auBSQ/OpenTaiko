@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Alterna si la música se reproduce.",
 		"SETTINGS_SYSTEM_USESONGVOL": "Aplicar Metadatos de SONGVOL",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Esto es una configuración parcialmente redundante que alterna si se utilizan metadatos de SONGVOL. Valores entre 0 y 100 reducirán el volumen de la canción, pero valores superiores a 100 no hacen nada.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "Limitador de salida",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "Reduce los picos breves que distorsionarían cuando suenan muchos sonidos fuertes a la vez.\nImporta cerca del 100 % del volumen general y, con varios jugadores, también a volúmenes más bajos. La música puede bajar un poco con notas densas. No añade retardo.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volumen General",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Ajusta el volumen general del programa.",
 		"SETTINGS_SYSTEM_SEVOL": "Volumen de Efectos de Sonidos",

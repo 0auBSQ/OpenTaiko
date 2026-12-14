@@ -295,6 +295,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		set => SetProperty(ref _applyLoudnessMetadata, value, nameof(ApplyLoudnessMetadata));
 	}
 
+	/// <summary>Turn down peaks of the whole mix that would distort (<see cref="MasterOutputLimiter"/>).</summary>
+	public bool OutputLimiter;
+
 	private double _targetLoudness;
 
 	public double TargetLoudness {
@@ -1414,6 +1417,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			$"; Loudness Target in dB (decibels) relative to full scale (0). ({CSound.MinimumLufs}-{CSound.MaximumLufs})");
 		sw.WriteLine("{0}={1}", nameof(TargetLoudness), TargetLoudness);
 		sw.WriteLine();
+		sw.WriteLine("; Turn down peaks that would distort when many loud sounds play at once (0=off, 1=on).");
+		sw.WriteLine("{0}={1}", nameof(OutputLimiter), this.OutputLimiter ? 1 : 0);
+		sw.WriteLine();
 		sw.WriteLine("; .tjaファイルのSONGVOLヘッダを音源の音量に適用する (0:OFF, 1:ON)");
 		sw.WriteLine("; Apply SONGVOL (0:OFF, 1:ON)");
 		sw.WriteLine("{0}={1}", nameof(ApplySongVol), this.ApplySongVol ? 1 : 0);
@@ -2255,6 +2261,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			case nameof(this.TargetLoudness):
 				this.TargetLoudness = CConversion.ParseDoubleInRange(value, CSound.MinimumLufs.ToDouble(),
 					CSound.MaximumLufs.ToDouble(), this.TargetLoudness);
+				break;
+			case nameof(this.OutputLimiter):
+				this.OutputLimiter = CConversion.bONorOFF(value[0]);
 				break;
 			case nameof(this.ApplySongVol):
 				this.ApplySongVol = CConversion.bONorOFF(value[0]);
