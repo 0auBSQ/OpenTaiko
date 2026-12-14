@@ -295,6 +295,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		set => SetProperty(ref _applyLoudnessMetadata, value, nameof(ApplyLoudnessMetadata));
 	}
 
+	/// <summary>Turn down peaks of the whole mix that would distort (<see cref="MasterOutputLimiter"/>).</summary>
+	public bool OutputLimiter;
+
 	private double _targetLoudness;
 
 	public double TargetLoudness {
@@ -556,6 +559,11 @@ internal class CConfigIni : INotifyPropertyChanged {
 		nSoundDeviceType; // #24820 2012.12.23 yyagi 出力サウンドデバイス(0=ACM(にしたいが設計がきつそうならDirectShow), 1=ASIO, 2=WASAPI)
 
 	public int nBassBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
+	public bool bUsePipeWire;
+	public bool bPipeWireForceGraphRate;
+	public int nPipeWireSampleRate = 48000;
+	public int nPipeWireQuantum = SoundManager.PipeWireDefaultFrames;
+	public string sPipeWireTarget = "";
 
 	public int nWASAPIBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 
@@ -1301,6 +1309,16 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; (0=Use system default buffer size, 1-9999=specify the buffer size(ms) by yourself)");
 		sw.WriteLine("BassBufferSizeMs={0}", (int)this.nBassBufferSizeMs);
 		sw.WriteLine();
+		sw.WriteLine("; Experimental, Linux only: play through PipeWire directly (0=BASS, 1=PipeWire)");
+		sw.WriteLine("UsePipeWire={0}", bUsePipeWire ? 1 : 0);
+		sw.WriteLine("; Stream rate (Hz), and the buffer to ask for (frames). Smaller is faster but may crackle; try 128, 64 or 32.");
+		sw.WriteLine("PipeWireSampleRate={0}", nPipeWireSampleRate);
+		sw.WriteLine("PipeWireQuantum={0}", nPipeWireQuantum);
+		sw.WriteLine("; Output to play on: a PipeWire node name, as \"pw-cli ls Node\" shows it. Empty: the system's default output.");
+		sw.WriteLine("PipeWireTarget={0}", sPipeWireTarget);
+		sw.WriteLine("; 1: PipeWire runs at the stream rate above while the game plays. This affects the sound of other programs.");
+		sw.WriteLine("PipeWireForceGraphRate={0}", bPipeWireForceGraphRate ? 1 : 0);
+		sw.WriteLine();
 
 		sw.WriteLine("; WASAPI使用時のサウンドバッファサイズ");
 		sw.WriteLine("; (0=デバイスに設定されている値を使用, 1～9999=バッファサイズ(単位:ms)の手動指定");
@@ -1413,6 +1431,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine(
 			$"; Loudness Target in dB (decibels) relative to full scale (0). ({CSound.MinimumLufs}-{CSound.MaximumLufs})");
 		sw.WriteLine("{0}={1}", nameof(TargetLoudness), TargetLoudness);
+		sw.WriteLine();
+		sw.WriteLine("; Turn down peaks that would distort when many loud sounds play at once (0=off, 1=on).");
+		sw.WriteLine("{0}={1}", nameof(OutputLimiter), this.OutputLimiter ? 1 : 0);
 		sw.WriteLine();
 		sw.WriteLine("; .tjaファイルのSONGVOLヘッダを音源の音量に適用する (0:OFF, 1:ON)");
 		sw.WriteLine("; Apply SONGVOL (0:OFF, 1:ON)");
@@ -2177,6 +2198,21 @@ internal class CConfigIni : INotifyPropertyChanged {
 			case "BassBufferSizeMs":
 				this.nBassBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nBassBufferSizeMs);
 				break;
+			case "UsePipeWire":
+				this.bUsePipeWire = CConversion.bONorOFF(value[0]);
+				break;
+			case "PipeWireSampleRate":
+				this.nPipeWireSampleRate = CConversion.ParseIntInRange(value, 8000, 768000, this.nPipeWireSampleRate);
+				break;
+			case "PipeWireQuantum":
+				this.nPipeWireQuantum = CConversion.ParseIntInRange(value, 1, 65536, this.nPipeWireQuantum);
+				break;
+			case "PipeWireTarget":
+				this.sPipeWireTarget = value;
+				break;
+			case "PipeWireForceGraphRate":
+				this.bPipeWireForceGraphRate = CConversion.bONorOFF(value[0]);
+				break;
 			case "WASAPIBufferSizeMs":
 				this.nWASAPIBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nWASAPIBufferSizeMs);
 				break;
@@ -2255,6 +2291,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			case nameof(this.TargetLoudness):
 				this.TargetLoudness = CConversion.ParseDoubleInRange(value, CSound.MinimumLufs.ToDouble(),
 					CSound.MaximumLufs.ToDouble(), this.TargetLoudness);
+				break;
+			case nameof(this.OutputLimiter):
+				this.OutputLimiter = CConversion.bONorOFF(value[0]);
 				break;
 			case nameof(this.ApplySongVol):
 				this.ApplySongVol = CConversion.bONorOFF(value[0]);

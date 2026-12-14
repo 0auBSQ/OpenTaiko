@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "切换是否播放音乐。",
 		"SETTINGS_SYSTEM_USESONGVOL": "应用音量（SONGVOL）元信息",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "切换是否使用 SONGVOL 元数据的部分无效选项。\n— 0—99：降低音量\n— 100+：没有任何作用",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "输出限制器",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "在许多响亮的声音同时播放时，压低会造成失真的短暂峰值。\n在主音量接近 100% 时有影响，多人游戏时在较低音量下也有影响。音符密集处音乐可能会略微变小。不会增加延迟。",
 		"SETTINGS_SYSTEM_MASTERVOL": "主音量",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "调整程序的的整体音量。",
 		"SETTINGS_SYSTEM_SEVOL": "音效音量",
@@ -143,6 +145,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "声音播放模式",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO：\n— 只在支持 ASIO 的音频设备上生效\n— 输入延迟最低\nWASAPI：\n— 仅与 Windows 兼容\n— 输入延迟次低\nBASS：\n— 支持所有平台退出设置界面以使此选项生效。",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "声音输出（Linux）",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS：适用于所有环境。\nPipeWire：实验性功能，直接通过 PipeWire 播放，可能降低延迟。\n\n注意：退出设置后生效。",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO 播放设备",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "选择播放模式为 ASIO 时合适的设备。退出设置界面以使此选项生效。",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPI 缓冲区大小",

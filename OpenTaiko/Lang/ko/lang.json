@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "곡 재생 여부를 설정합니다.",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL 옵션 적용하기",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tja 파일에 있는 SONGVOL 옵션을 적용합니다.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "출력 리미터",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "큰 소리가 동시에 많이 날 때 왜곡될 수 있는 짧은 피크를 줄입니다.\n마스터 볼륨이 100%에 가까울 때, 그리고 여러 명이 플레이할 때는 더 낮은 볼륨에서도 영향이 있습니다. 음표가 밀집되면 음악이 약간 작아질 수 있습니다. 지연은 늘어나지 않습니다.",
 		"SETTINGS_SYSTEM_MASTERVOL": "마스터 볼륨",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "프로그램의 전체 볼륨을 조정합니다.",
 		"SETTINGS_SYSTEM_SEVOL": "효과음 볼륨",
@@ -143,6 +145,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "곡 재생 모드",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO: ASIO를 지원하는 사운드 디바이스에서만 지원합니다. 제일 낮은 레이턴시를 가지고 있습니다.\nWASAPI: 윈도우에서만 지원합니다. 두번째로 낮은 레이턴시를 가지고 있습니다.\nBASS: 모든 기기에서 지원합니다 메인 메뉴로 돌아가시면 적용됩니다.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "사운드 출력 (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: 모든 환경에서 작동합니다.\nPipeWire: 실험적 기능입니다. PipeWire로 직접 재생하여 지연을 줄일 수 있습니다.\n\n참고: 설정 화면을 나가면 적용됩니다.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO 재생 디바이스",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "올바른 ASIO 재생 디바이스를 고르세요. 메인 메뉴로 돌아가시면 적용됩니다.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPI 버퍼 사이즈",
