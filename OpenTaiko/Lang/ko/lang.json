@@ -126,8 +126,6 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "곡 재생",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "곡 재생 여부를 설정합니다.",
-		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL 옵션 적용하기",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tja 파일에 있는 SONGVOL 옵션을 적용합니다.",
 		"SETTINGS_SYSTEM_MASTERVOL": "마스터 볼륨",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "프로그램의 전체 볼륨을 조정합니다.",
 		"SETTINGS_SYSTEM_SEVOL": "효과음 볼륨",
@@ -146,11 +144,11 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO 재생 디바이스",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "올바른 ASIO 재생 디바이스를 고르세요. 메인 메뉴로 돌아가시면 적용됩니다.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPI 버퍼 사이즈",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "WASAPI 버퍼를 변경할 수 있습니다. 0으로 설정하시면 자동으로 적절한 값으로 조정합니다. 엄청 낮으면 소리 찢김 현상이 일어날 수도 있습니다. 메인 메뉴로 돌아가시면 적용됩니다.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "WASAPI용 같은 설정입니다(0~500 ms). 0이면 알맞은 크기를 고릅니다. 소리가 깨지거나 타이밍이 어긋나지 않는 가장 작은 값을 쓰세요.\n설정을 나가면 적용됩니다.",
 		"SETTINGS_SYSTEM_BASSBUFFER": "BASS 버퍼 사이즈",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "BASS 버퍼를 변경할 수 있습니다. 0으로 설정하시면 OS가 자동으로 적절한 값으로 조정합니다. 엄청 낮으면 소리 찢김 현상이 일어날 수도 있습니다. 메인 메뉴로 돌아가시면 적용됩니다.",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "미리 준비해 두는 소리의 양입니다(0~500 ms). 0이면 시스템이 정합니다. 작을수록 반응이 빠르지만 소리가 깨질 수 있습니다.\n설정을 나가면 적용됩니다.",
 		"SETTINGS_SYSTEM_OSTIMER": "OS 타이머 모드", // Update the text of "Use OS Timer".
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "이 옵션을 켜면 노트 스크롤이 더 부드러워지지만 사운드 지연이 발생할 수 있습니다. 끄면 노트 스크롤이 불안정해지지만 사운드 지연이 발생하지 않습니다. 끄면 DTXMania는 원래의 타이머를 사용하며 그 반대의 효과도 발생합니다.",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "켜기(기본값): 노트가 컴퓨터 시계에 맞춰 움직입니다. 부드럽게 흐르지만 음악과 조금 어긋날 수 있습니다.\n끄기: 노트가 재생 중인 소리를 따라 움직입니다. 음악과 어긋나지 않지만 버퍼가 크면 끊길 수 있습니다.\n노트와 음악이 어긋날 때만 끄세요.",
 		// Please revise the text above from English.
 
 		// Settings - System - Misc.
@@ -207,7 +205,7 @@
 		"SETTINGS_GAME_AUTOCANSKIPHIT_DESC": "계속 치면 렉이 걸리거나 게임이 멈출 수 있는 경우, 오토 플레이가 이후의 타격을 건너뛸 수 있도록 허용합니다. 일시정지 단축키를 누를 때에도 일시적으로 건너뛰기가 허용됩니다.",
 
 		"SETTINGS_GAME_COMBODISPLAY": "최소 콤보 표시",
-		"SETTINGS_GAME_COMBODISPLAY_DESC": "콤보가 표시되는 초기 번호를 선택합니다. 1에서 99999 사이로 지정할 수 있습니다.",
+		"SETTINGS_GAME_COMBODISPLAY_DESC": "콤보 수를 표시하기 시작하는 콤보입니다(1~100).",
 		"SETTINGS_GAME_SCOREDISPLAY": "판정 통계 표시",
 		"SETTINGS_GAME_SCOREDISPLAY_DESC": "왼쪽 하단에 현재 얼쑤/좋다/에구 판정을 표시합니다 (싱글 플레이어만 해당).",
 		"SETTINGS_GAME_BRANCHANIME": "분기 애니메이션 ",
@@ -228,8 +226,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "시간 연장 모드",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "이 옵션의 기능을 잘 모르겠습니다 (네, 진짜로요.). 더 많은 CPU 전력을 사용하며, 재생 속도 0.9배 이하에서 사운드 문제가 발생할 수 있습니다.",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "다른 속도에서 음높이 유지",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "곡을 빠르게 또는 느리게 재생할 때(예: 트레이닝), 켜면 음악의 음높이를 유지하고, 끄면 빨리 감은 테이프처럼 음높이가 바뀝니다.\n켜면 CPU를 더 쓰고, 0.9배 미만에서는 소리가 거칠 수 있습니다.",
 		"SETTINGS_SYSTEM_FASTRENDER": "빠른 렌더링",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "노래가 로드되기 전에 이미지를 렌더링할지 여부를 설정합니다.",
 		"SETTINGS_GAME_BRANCHGUIDE": "분기 가이드",

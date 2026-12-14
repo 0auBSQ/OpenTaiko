@@ -126,8 +126,6 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Activer la musique en jeu",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Activer ou non la musique en jeu.",
-		"SETTINGS_SYSTEM_USESONGVOL": "Activer l'option SONGVOL",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Active l'option SONGVOL dans les fichiers .tja. Permet de faire varier le volume des notes.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volume maître",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Ajuste le volume global du programme.",
 		"SETTINGS_SYSTEM_SEVOL": "Volume des effets sonores",
@@ -146,11 +144,11 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Interface Asio",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Choisir une inderface pour ASIO.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Taille du buffer Wasapi",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Change la taille du buffer WASAPI. A définir au plus bas possible sans causer de problèmes de son comme des freezes ou un timing incorrect. Le definir à 0 pour une estimation automatique, ou chercher la valeur la plus appropriée en en essayant plusieurs.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Pareil pour WASAPI, de 0 à 500 ms. À 0, une taille adaptée est choisie. Prenez la plus petite valeur qui joue sans grésillements ni problèmes de rythme.\nPrend effet en quittant les paramètres.",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Taille du buffer Bass",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Taille du buffer avec Bass : entre 0 et 99999 ms. Avec 0, le système d'exploitation choisit automatiquement la taille. Plus la valeur est petite, plus la latence audio est faible, mais le son peut devenir anormal ou grésiller.\n※ NOTE : quittez le menu de configuration pour que les paramètres prennent effet.",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Quantité de son préparée à l'avance, de 0 à 500 ms. À 0, le système choisit. Les petites valeurs réagissent plus vite mais peuvent grésiller.\nPrend effet en quittant les paramètres.",
 		"SETTINGS_SYSTEM_OSTIMER": "Utiliser le timer de l'OS",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "Permet un défilement plus fluide des notes, mais peut augmenter les latences sonores. Le désactiver peut rendre le défilement plus sacadé, mais assure la présence d'aucun lag sonore. Seulement disponible avec WASAPI ou ASIO.",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "Activé (par défaut) : les notes avancent selon l'horloge de l'ordinateur. Elles défilent en douceur, mais peuvent se décaler un peu de la musique.\nDésactivé : les notes suivent le son joué. Elles restent en rythme avec la musique, mais peuvent saccader avec une grande mémoire tampon.\nNe le désactivez que si les notes et la musique se décalent.",
 		// Please revise the text above from English.
 
 		// Settings - System - Misc.
@@ -207,7 +205,7 @@
 		"SETTINGS_GAME_AUTOCANSKIPHIT_DESC": "Autorise le mode automatique à sauter les frappes suivantes si elles risquent de ralentir, voire figer le jeu. Le saut est aussi autorisé temporairement en appuyant sur la touche de pause.",
 
 		"SETTINGS_GAME_COMBODISPLAY": "Combo affiché minimum",
-		"SETTINGS_GAME_COMBODISPLAY_DESC": "Définit le combo minimum affiché. Entre 1 et 99999.",
+		"SETTINGS_GAME_COMBODISPLAY_DESC": "Le combo à partir duquel le nombre de combo s'affiche, de 1 à 100.",
 		"SETTINGS_GAME_SCOREDISPLAY": "Resultats en direct",
 		"SETTINGS_GAME_SCOREDISPLAY_DESC": "Affiche le nombre de BON/OK/MAUVAIS en direct sur le bas de l'écran. (Seulement en mode 1 joueur)",
 		"SETTINGS_GAME_BRANCHANIME": "Set d'animation des branches",
@@ -228,8 +226,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "Mode Time Stretch",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Non utilisé, ancienne option de DTXMania.",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "Garder la hauteur aux autres vitesses",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Quand une chanson joue plus vite ou plus lentement, par exemple en entraînement : activé garde la hauteur de la musique, désactivé la change, comme une cassette accélérée.\nActivé utilise plus de CPU et peut sonner rugueux sous 0,9x.",
 		"SETTINGS_SYSTEM_FASTRENDER": "Affichage rapide",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "Activer ou non le rendu des images avant le chargement des musiques.",
 		"SETTINGS_GAME_BRANCHGUIDE": "Guide des branches",
