@@ -67,7 +67,7 @@ public class CSound : IDisposable {
 			if (_Frequency != value) {
 				_Frequency = value;
 				if (IsBassSound) {
-					Bass.ChannelSetAttribute(this.hBassStream, ChannelAttribute.Frequency, (float)(_Frequency * _PlaySpeed * nOriginalFrequency));
+					Bass.ChannelSetAttribute(this.hBassStream, ChannelAttribute.Frequency, (float)(_Frequency * (_stretch != null ? 1.0 : _PlaySpeed) * nOriginalFrequency));
 				}
 			}
 		}
@@ -77,7 +77,7 @@ public class CSound : IDisposable {
 			return _PlaySpeed;
 		}
 		set {
-			if (this.IsUserStream)
+			if (this.IsUserStream || this._tempoFromStart)
 				this.SetSpeedWhilePlaying(value);
 			else if (_PlaySpeed != value)
 				this.SetSpeed(value);
@@ -92,6 +92,10 @@ public class CSound : IDisposable {
 	private void SetSpeed(double value) {
 		_PlaySpeed = value;
 		IsNormalSpeed = (_PlaySpeed == 1.000f);
+		if (_stretch != null) {
+			_stretch.SetSpeed(value);
+			return;
+		}
 		if (IsBassSound) {
 			if (_hTempoStream != 0 && !this.IsNormalSpeed)  // 再生速度がx1.000のときは、TempoStreamを用いないようにして高速化する
 			{
@@ -124,6 +128,10 @@ public class CSound : IDisposable {
 	public void SetSpeedWhilePlaying(double speed) {
 		_PlaySpeed = speed;
 		IsNormalSpeed = (speed == 1.000);
+		if (_stretch != null) {
+			_stretch.SetSpeed(speed);
+			return;
+		}
 		if (IsBassSound && nOriginalFrequency != 0) {
 			// Find which stream is actually connected to the mixer and apply there.
 			// IsUserStream: the speed on the stream that is in the mixer: tempo (pitch kept) when the tempo stream is there, the sample rate otherwise
@@ -131,7 +139,7 @@ public class CSound : IDisposable {
 				: (BassMix.ChannelGetMixer(_hBassStream) != 0) ? _hBassStream
 				: (BassMix.ChannelGetMixer(_hTempoStream) != 0) ? _hTempoStream
 				: hBassStream;
-			if ((this.IsUserStream || SoundManager.bIsTimeStretch) && _hTempoStream != 0 && streamInMixer == _hTempoStream)
+			if ((this.IsUserStream || this._tempoFromStart || SoundManager.bIsTimeStretch) && _hTempoStream != 0 && streamInMixer == _hTempoStream)
 				Bass.ChannelSetAttribute(streamInMixer, ChannelAttribute.Tempo, (float)(speed * 100 - 100));
 			else
 				Bass.ChannelSetAttribute(streamInMixer, ChannelAttribute.Frequency, (float)(_Frequency * speed * nOriginalFrequency));
@@ -267,6 +275,7 @@ public class CSound : IDisposable {
 				var dbVolume = LufsToLogarithmicVolume(value).Clamp(0, 1);
 				Bass.ChannelSetAttribute(this._hBassStream, ChannelAttribute.Volume, (float)dbVolume);
 				Bass.ChannelSetAttribute(this._hTempoStream, ChannelAttribute.Volume, (float)dbVolume);
+				if (this._stretch != null) Bass.ChannelSetAttribute(this._stretch.Handle, ChannelAttribute.Volume, (float)dbVolume);
 			}
 		}
 	}
@@ -340,6 +349,11 @@ public class CSound : IDisposable {
 
 	public void SetLoop(bool looped) {
 		if (IsBassSound) {
+			if (_stretch != null) {
+				_stretchLooped = looped;
+				_stretch.SetLoop(looped);
+				return;
+			}
 			if (looped) {
 				Bass.ChannelAddFlag(this.hBassStream, BassFlags.Loop);
 			} else {
@@ -385,7 +399,7 @@ public class CSound : IDisposable {
 					return Bass.ChannelIsActive(this.hBassStream) == PlaybackState.Paused;
 				}
 				bool ret = (!BassMixExtensions.ChannelIsPlaying(this.hBassStream)) &
-						   (BassMix.ChannelGetPosition(this.hBassStream) > 0);
+						   (this.MixerPositionBytes() > 0);
 				return ret;
 			} else {
 				return (this.PauseCount > 0);
@@ -400,7 +414,7 @@ public class CSound : IDisposable {
 			// 基本的にはBASS_ACTIVE_PLAYINGなら再生中だが、最後まで再生しきったchannelも
 			// BASS_ACTIVE_PLAYINGのままになっているので、小細工が必要。
 			bool ret = BassMixExtensions.ChannelIsPlaying(this.hBassStream)
-				&& !(BassMix.ChannelGetPosition(this.hBassStream) >= nBytes);
+				&& !(this.MixerPositionBytes() >= nBytes);
 			return ret;
 		}
 	}
@@ -416,9 +430,13 @@ public class CSound : IDisposable {
 					|| Bass.ChannelGetPosition(this.hBassStream) >= nBytes;
 			}
 			return (!BassMixExtensions.ChannelIsPlaying(this.hBassStream))
-				|| (BassMix.ChannelGetPosition(this.hBassStream) >= nBytes);
+				|| (this.MixerPositionBytes() >= nBytes);
 		}
 	}
+
+	// where the mixer is in the sound, in bytes of the source (with the stretch, its own bytes are output samples)
+	private long MixerPositionBytes()
+		=> this._stretch?.PlayedSourceBytes() ?? BassMix.ChannelGetPosition(this.hBassStream);
 
 	//public lint t時刻から位置を返す( long t )
 	//{
@@ -550,6 +568,10 @@ public class CSound : IDisposable {
 	public void tSetPositionToBegin() {
 		if (this.IsUserStream) return;
 		if (this.IsBassSound) {
+			if (this._stretch != null) {
+				this._stretch.Seek(0);
+				return;
+			}
 			if (this.hMixer == NoMixerHandle) {
 				Bass.ChannelSetPosition(this.hBassStream, 0);
 				return;
@@ -567,6 +589,10 @@ public class CSound : IDisposable {
 			if (this.hMixer != NoMixerHandle && BassMix.ChannelGetMixer(this.hBassStream) == 0) return;
 			bool b = true;
 			try {
+				if (this._stretch != null) {
+					b = this._stretch.Seek(Bass.ChannelSeconds2Bytes(this._hBassStream, positionMs * this.Frequency * this.PlaySpeed / 1000.0));
+					return;
+				}
 				long bytes = Bass.ChannelSeconds2Bytes(this.hBassStream, positionMs * this.Frequency * this.PlaySpeed / 1000.0);
 				b = this.hMixer == NoMixerHandle
 					? Bass.ChannelSetPosition(this.hBassStream, bytes, PositionFlags.Bytes)
@@ -590,11 +616,11 @@ public class CSound : IDisposable {
 	/// mapping (source seconds ÷ (Frequency × PlaySpeed)). Returns -1 when unavailable.</summary>
 	public long tGetPositionWallTimeMs() {
 		if (!this.IsBassSound) return -1;
-		long posByte = BassMix.ChannelGetPosition(this.hBassStream);
+		long posByte = this.MixerPositionBytes();
 		if (posByte < 0) return -1;
 		double denom = this.Frequency * this.PlaySpeed;
 		if (denom <= 0.0) return -1;
-		return (long)(1000.0 * Bass.ChannelBytes2Seconds(this.hBassStream, posByte) / denom);
+		return (long)(1000.0 * Bass.ChannelBytes2Seconds(this._stretch != null ? this._hBassStream : this.hBassStream, posByte) / denom);
 	}
 
 	/// <summary>
@@ -604,11 +630,12 @@ public class CSound : IDisposable {
 	/// <param name="positionMs"></param>
 	public void tGetPlayPosition(out long positionByte, out double positionMs) {
 		if (this.IsBassSound) {
-			positionByte = this.hMixer == NoMixerHandle
+			positionByte = this._stretch != null ? this._stretch.PlayedSourceBytes()
+				: this.hMixer == NoMixerHandle
 				? Bass.ChannelGetPosition(this.hBassStream)
 				: BassMix.ChannelGetPosition(this.hBassStream);
 			if (positionByte != -1) {
-				positionMs = 1000 * Bass.ChannelBytes2Seconds(this.hBassStream, positionByte);
+				positionMs = 1000 * Bass.ChannelBytes2Seconds(this._stretch != null ? this._hBassStream : this.hBassStream, positionByte);
 				return;
 			}
 		}
@@ -664,7 +691,7 @@ public class CSound : IDisposable {
 	private void ReapplyAttributes() {
 		if (!this.IsBassSound) return;
 		this.SetVolume();
-		if (this.IsUserStream)
+		if (this.IsUserStream || this._tempoFromStart)
 			this.SetSpeedWhilePlaying(this._PlaySpeed);
 		else
 			this.SetSpeed(this._PlaySpeed);
@@ -678,7 +705,7 @@ public class CSound : IDisposable {
 		foreach (var s in GetAllSoundsSnapshot()) {
 			if (!s.IsBassSound) continue;
 			bool playing = s.IsPlaying, paused = !playing && s.IsPaused;
-			bool looped = Bass.ChannelHasFlag(s.hBassStream, BassFlags.Loop);
+			bool looped = s._stretch != null ? s._stretchLooped : Bass.ChannelHasFlag(s.hBassStream, BassFlags.Loop);
 			long wallMs = (playing || paused) && !s.IsUserStream ? Math.Max(0, s.tGetPositionWallTimeMs()) : 0;
 			states.Add(new PlayState(s, s.SoundPosition, playing, paused, looped, wallMs));
 		}
@@ -724,6 +751,12 @@ public class CSound : IDisposable {
 		if (this.IsBassSound) {
 			#region [ ASIO, WASAPI の解放 ]
 			//-----------------
+			if (_stretch != null) {
+				// before its source, which it reads from
+				if (this.hMixer != NoMixerHandle) BassMix.MixerRemoveChannel(this._stretch.Handle);
+				this._stretch.Dispose();
+				this._stretch = null;
+			}
 			if (_hTempoStream != 0) {
 				if (this.hMixer != NoMixerHandle) BassMix.MixerRemoveChannel(this._hTempoStream);
 				Bass.StreamFree(this._hTempoStream);
@@ -789,6 +822,16 @@ public class CSound : IDisposable {
 	// set by the chart loader around its sounds: only a chart's audio is read whole (menu music keeps streaming)
 	[ThreadStatic] public static bool ReadSongFileWhole;
 	protected int _hTempoStream = 0;
+	// Keep Pitch with Signalsmith Stretch (song and preview sounds): in the mixer in place of the tempo stream
+	private TimeStretchStream? _stretch;
+	private bool _stretchLooped;
+
+	// How the tempo stream keeps the pitch: it plays the sound as short overlapping pieces and leaves some out (at
+	// x2.0 every other one). The quick search for where the pieces join sounded choppy at high speeds; the full
+	// search joins them more cleanly. BASS_FX picks the piece lengths for the speed itself.
+	public static void SetTimeStretchQuality(int hTempoStream)
+		=> Bass.ChannelSetAttribute(hTempoStream, ChannelAttribute.TempoUseQuickAlgorithm, 0);
+	private bool _tempoFromStart;   // the tempo stream is the one in the mixer at every speed, x1.000 included
 	protected int _hBassStream = -1;                    // ASIO, WASAPI 用
 	protected int hBassStream = 0;                      // #31076 2013.4.1 yyagi; プロパティとして実装すると動作が低速になったため、
 														// tBASSサウンドを作成する_ストリーム生成後の共通処理()のタイミングと、
@@ -936,7 +979,9 @@ public class CSound : IDisposable {
 
 		nBytes = Bass.ChannelGetLength(this._hBassStream);
 
-		tBASSSoundCreate_StreamCreateAfterCommonProcess(hMixer);
+		// a song preview changes speed while it plays (the song speed keys): with time-stretch its tempo stream is
+		// in the mixer from the start, so the pitch stays as in the game
+		tBASSSoundCreate_StreamCreateAfterCommonProcess(hMixer, this.SoundGroup == ESoundGroup.SongPreview && SoundManager.bIsTimeStretch);
 	}
 
 	// only once no stream decodes from them
@@ -947,6 +992,8 @@ public class CSound : IDisposable {
 
 	// a creation that failed after its stream was made from memory: the stream goes before the bytes it reads
 	private void tFreeFailedMemoryStream() {
+		this._stretch?.Dispose();
+		this._stretch = null;
 		if (this._hTempoStream != 0)
 			Bass.StreamFree(this._hTempoStream);   // frees its source as well
 		if (this._hBassStream != -1)
@@ -961,23 +1008,36 @@ public class CSound : IDisposable {
 		// 個々のストリームの出力をテンポ変更のストリームに入力する。テンポ変更ストリームの出力を、Mixerに出力する。
 
 		//			if ( CSound管理.bIsTimeStretch )	// TimeStretchのON/OFFに関わりなく、テンポ変更のストリームを生成する。後からON/OFF切り替え可能とするため。
-		if (hMixer != NoMixerHandle) {
-			this._hTempoStream = BassFx.TempoCreate(this._hBassStream, BassFlags.Decode | BassFlags.FxFreeSource);
-			if (this._hTempoStream == 0) {
-				Errors errcode = Bass.LastError;
-				throw new Exception(string.Format("サウンドストリームの生成に失敗しました。(BASS_FX_TempoCreate)[{0}]", errcode.ToString()));
-			} else {
-				Bass.ChannelSetAttribute(this._hTempoStream, ChannelAttribute.TempoUseQuickAlgorithm, 1f);  // 高速化(音の品質は少し落ちる)
-			}
-		}
-
-		// with time-stretch the tempo stream is the one in the mixer from the start, so the speed can change
-		// at any time without touching the mixer
-		if (_hTempoStream != 0 && (userTimeStretch || !this.IsNormalSpeed))  // 再生速度がx1.000のときは、TempoStreamを用いないようにして高速化する
-		{
-			this.hBassStream = _hTempoStream;
+		// Keep Pitch on a song or its preview: Signalsmith Stretch, in the mixer from the start at every speed, when the
+		// library is there; otherwise BASS_FX's tempo stream
+		if (hMixer != NoMixerHandle && SoundManager.bIsTimeStretch && this.CurrnetCreateType == CreateType.FromFile
+			&& this.SoundGroup is ESoundGroup.SongPlayback or ESoundGroup.SongPreview)
+			this._stretch = TimeStretchStream.Create(this._hBassStream);
+		if (this._stretch != null) {
+			this._tempoFromStart = true;
+			this.hBassStream = this._stretch.Handle;
+			this._stretch.SetSpeed(this._PlaySpeed);
+			this._stretch.SetLoop(this._stretchLooped);
 		} else {
-			this.hBassStream = _hBassStream;
+			if (hMixer != NoMixerHandle) {
+				this._hTempoStream = BassFx.TempoCreate(this._hBassStream, BassFlags.Decode | BassFlags.FxFreeSource);
+				if (this._hTempoStream == 0) {
+					Errors errcode = Bass.LastError;
+					throw new Exception(string.Format("サウンドストリームの生成に失敗しました。(BASS_FX_TempoCreate)[{0}]", errcode.ToString()));
+				} else {
+					SetTimeStretchQuality(this._hTempoStream);
+				}
+			}
+
+			// with time-stretch the tempo stream is the one in the mixer from the start, so the speed can change
+			// at any time without touching the mixer
+			this._tempoFromStart = _hTempoStream != 0 && userTimeStretch;
+			if (_hTempoStream != 0 && (userTimeStretch || !this.IsNormalSpeed))  // 再生速度がx1.000のときは、TempoStreamを用いないようにして高速化する
+			{
+				this.hBassStream = _hTempoStream;
+			} else {
+				this.hBassStream = _hBassStream;
+			}
 		}
 
 		if (hMixer != NoMixerHandle) {
