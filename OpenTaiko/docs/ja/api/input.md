@@ -48,6 +48,7 @@
 | `INPUT:GetMouseY()  -> number` | ゲームサーフェス座標でのマウスの y。 |
 | `INPUT:GetMouseXY()  -> number, number` | マウスの x と y を 2 つの戻り値として返します。 |
 | `INPUT:IsMouseInside()  -> bool` | マウスが描画サーフェス上にあるとき true、レターボックスの縁の上にあるとき false。 |
+| `INPUT:IsMouseActive()  -> bool` | 実際のマウス移動、ホイール操作、マウスボタンの押下の後に true になります。キーボード、ゲームパッド、ジョイスティック、MIDI の押下でフォーカスが戻り、その後ポインターが元の位置から 8 ピクセル以上動く (またはクリックかスクロールする) と再びアクティブになります。1 回のポーリングでマウスとそれ以外の入力が両方あった場合は、それ以外の入力が優先されます。状態はメニューとスクリプトの間で共有され、新しい入力があるまで続きます。入力がブロックされている間は false を返します。 |
 | `INPUT:GetSurfaceWidth()  -> int` | ゲームサーフェスの幅 (スクリプトが描画する座標空間)。 |
 | `INPUT:GetSurfaceHeight()  -> int` | ゲームサーフェスの高さ。 |
 | `INPUT:MousePressed(button)  -> bool` | ボタンが押されたフレームに true。 |
