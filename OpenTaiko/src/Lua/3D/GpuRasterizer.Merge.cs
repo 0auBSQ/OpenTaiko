@@ -146,14 +146,16 @@ namespace OpenTaiko {
 			mb.Cx = ((double)mnx + mxx) * 0.5; mb.Cy = ((double)mny + mxy) * 0.5; mb.Cz = ((double)mnz + mxz) * 0.5;
 			mb.Hx = ((double)mxx - mnx) * 0.5; mb.Hy = ((double)mxy - mny) * 0.5; mb.Hz = ((double)mxz - mnz) * 0.5;
 			Gl.BindBuffer(BufferTargetARB.ArrayBuffer, mb.Vbo);
-			Gl.BufferData<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(v), BufferUsageARB.DynamicDraw);
+			UploadBuffer<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(v), BufferUsageARB.DynamicDraw);
 			Gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, mb.Ebo);
-			Gl.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, (ReadOnlySpan<uint>)CollectionsMarshal.AsSpan(sc.I), BufferUsageARB.DynamicDraw);
+			UploadBuffer<uint>(BufferTargetARB.ElementArrayBuffer, (ReadOnlySpan<uint>)CollectionsMarshal.AsSpan(sc.I), BufferUsageARB.DynamicDraw);
 			_merge[key] = mb;
 		}
-		private unsafe void DrawMerged(in MergeBuf mb) {
+		private unsafe void DrawMerged(in MergeBuf mb, bool shadow = false) {
 			Bind3D(mb.Vbo);
 			Gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, mb.Ebo);
+			if (shadow) _counts.Shadows.Add(mb.Count);
+			else CountDraw(ref _counts.Merged, mb.Count);
 			Gl.DrawElements(PrimitiveType.Triangles, (uint)mb.Count, DrawElementsType.UnsignedInt, (void*)0);
 		}
 		/// <summary>Append an object's textured primitives whose texture id is a key of <paramref name="into"/> to that

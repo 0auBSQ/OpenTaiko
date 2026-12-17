@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using FDK;
 using Silk.NET.OpenGLES;
 
@@ -12,7 +13,7 @@ namespace OpenTaiko {
 		// standard world VS feeds the same varyings the built-in FS gets, so a custom water/mirror
 		// shader is a drop-in replacement for the built-in ripple/fresnel path.
 		// a compiled surface program; Dead once freed, so an object that kept it looks it up again
-		private sealed class SurfProg { public uint Prog; public FrameLoc Frame; public int Model, NormalMat, Tex, Time, User, Rsh, RttFlip, Alpha, Tint, Flat, SunDir, SunCol, Amb, SkyHor, SkyZen, Tex2, LightVP, Shadow, ShadowOn; public long Used; public bool Dead; }
+		private sealed class SurfProg { public uint Prog; public FrameLoc Frame; public int Model, NormalMat, Tex, Time, User, Rsh, RttFlip, Alpha, Tint, Flat, SunDir, SunCol, Amb, SkyHor, SkyZen, Tex2, LightVP, Shadow, ShadowOn; public long Used; public bool Dead, Warm; }
 		private readonly Dictionary<string, SurfProg> _surfProgs = new();
 		private const int SURF_CAP = 16;   // distinct sources kept; past this the least recently used is freed, never one drawn this frame
 		private const string SURF_PRELUDE = "#version 300 es\nprecision highp float;\n" +
@@ -20,16 +21,65 @@ namespace OpenTaiko {
 			"uniform sampler2D uTex; uniform int uRsh; uniform int uRttFlip;\n" +
 			"uniform vec3 uCam, uTint, uFlat; uniform float uTime, uAlpha; uniform vec4 uUser[4];\n" +
 			"out vec4 frag;\n";
+		private ConditionalWeakTable<SceneObject, SurfaceSections>? _sections;
+
+		// world-space water sheets, with room to turn before their map is needed
+		internal sealed class SurfaceSections {
+			private const int Quads = 8;
+			private readonly record struct Box(double X, double Y, double Z, double W, double H, double D);
+			private Box[] _boxes = Array.Empty<Box>();
+			private int _version;
+			internal bool InView(SceneObject o, in ViewFrustum view) {
+				if (o.Kind != 0 || o.Transform != null || o.BoundsSet || o.SwayAmp != 0 || o.N < 1) return true;
+				if (_version != o.GeomVersion || _boxes.Length == 0) {
+					if (o.N > o.Data.Length / PrimLayout.TexQuadStride) return true;
+					_version = o.GeomVersion;
+					int count = (o.N + Quads - 1) / Quads;
+					if (_boxes.Length != count) _boxes = new Box[count];
+					for (int k = 0; k < count; k++) {
+						int first = k * Quads, stop = Math.Min(first + Quads, o.N);
+						double x0 = double.MaxValue, y0 = x0, z0 = x0, x1 = -x0, y1 = -x0, z1 = -x0;
+						for (int i = first; i < stop; i++) {
+							int a = i * PrimLayout.TexQuadStride;
+							for (int j = a; j < a + 12; j += 3) {
+								double x = o.Data[j], y = o.Data[j + 1], z = o.Data[j + 2];
+								x0 = Math.Min(x0, x); x1 = Math.Max(x1, x);
+								y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
+								z0 = Math.Min(z0, z); z1 = Math.Max(z1, z);
+							}
+						}
+						_boxes[k] = new((x0+x1)*.5, (y0+y1)*.5, (z0+z1)*.5, (x1-x0)*.5+16, (y1-y0)*.5+.5, (z1-z0)*.5+16);
+					}
+				}
+				foreach (var b in _boxes)
+					if (view.BoxInView(b.X, b.Y, b.Z, b.W, b.H, b.D)) return true;
+				return false;
+			}
+		}
+		private bool SurfaceVisible(SceneObject o) {
+			if (o.SurfaceTex2 < 0) return true;
+			_sections ??= new();
+			if (_sections.GetOrCreateValue(o).InView(o, _view)) return true;
+			_counts.HiddenSurfaces++;
+			return false;
+		}
+
+		internal void WarmSurface(string src) {
+			if (Gl != null) SurfFor(src);
+		}
+
 		private SurfProg SurfFor(string src) {
 			if (_surfProgs.TryGetValue(src, out var hit)) { hit.Used = _frame; return hit; }
 			if (_surfProgs.Count >= SURF_CAP) {   // full: free the least recently used source's program, unless all were drawn this frame
 				string? oldest = null; long least = _frame;
-				foreach (var kv in _surfProgs) if (kv.Value.Used < least) { least = kv.Value.Used; oldest = kv.Key; }
+				foreach (var kv in _surfProgs) if (!kv.Value.Warm && kv.Value.Used < least) { least = kv.Value.Used; oldest = kv.Key; }
 				if (oldest != null && _surfProgs.Remove(oldest, out var old)) { old.Dead = true; if (old.Prog != 0) Gl.DeleteProgram(old.Prog); }
 			}
 			var sp = new SurfProg { Used = _frame };
 			string full = src.Contains("#version") ? src : SURF_PRELUDE + src;
 			try {
+				_counts.Compiles++;
+				_counts.SurfaceCompiles++;
 				sp.Prog = ShaderHelper.CreateShaderProgramFromSource(Ascii(VS), Ascii(full));
 				int g(string nm) => Gl.GetUniformLocation(sp.Prog, nm);
 				sp.Frame = FrameLoc.Of(Gl, sp.Prog);
@@ -49,7 +99,7 @@ namespace OpenTaiko {
 		}
 		// draw one surface through its custom program, then hand the pass back to the world program
 		private void DrawSurfaceCustom(Lua3DScene s, SceneObject o, ObjCache c, SurfProg sp, int texId, uint gt) {
-			Gl.UseProgram(sp.Prog);
+			UseProgram(sp.Prog);
 			SetCamera(sp.Frame, s);
 			Gl.UniformMatrix4(sp.Model, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
 			Gl.UniformMatrix3(sp.NormalMat, 1, false, (ReadOnlySpan<float>)(o.Transform == null ? _ident3 : NormalMatrix(o.Transform, _nmtx)));
@@ -77,13 +127,13 @@ namespace OpenTaiko {
 			if (sp.Tex2 >= 0) {     // first texture when none
 				uint t2 = o.SurfaceTex2 >= 0 ? TexFor(s, o.SurfaceTex2) : 0;
 				Gl.Uniform1(sp.Tex2, UNIT_SURF_TEX2);
-				Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_SURF_TEX2); Gl.BindTexture(TextureTarget.Texture2D, t2 != 0 ? t2 : gt);
+				Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_SURF_TEX2); BindTexture(t2 != 0 ? t2 : gt);
 			}
-			Gl.ActiveTexture(TextureUnit.Texture0); Gl.BindTexture(TextureTarget.Texture2D, gt);
+			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt);
 			Bind3D(c.Vbo);
 			int total = 0; foreach (var bt in c.Batches) total += bt.Count;
-			Gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)total);
-			Gl.UseProgram(WorldProg);
+			Triangles(ref _counts.Surfaces, 0, total);
+			UseProgram(WorldProg);
 		}
 
 		// A screen-texture mirror/portal surface (uMode 3): the FS samples the live RTT texture by screen
@@ -119,9 +169,9 @@ namespace OpenTaiko {
 				Gl.Uniform1(_uDeepOn, 1);
 				Gl.Uniform3(_uFlat2, (float)(o.DeepR / 255.0), (float)(o.DeepG / 255.0), (float)(o.DeepB / 255.0));
 			} else Gl.Uniform1(_uDeepOn, 0);
-			Gl.ActiveTexture(TextureUnit.Texture0); Gl.BindTexture(TextureTarget.Texture2D, gt);
+			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt);
 			int total = 0; foreach (var bt in c.Batches) total += bt.Count;
-			Gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)total);   // single mirror texture → one contiguous draw
+			Triangles(ref _counts.Surfaces, 0, total);   // single mirror texture → one contiguous draw
 		}
 	}
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace OpenTaiko {
@@ -50,10 +51,34 @@ namespace OpenTaiko {
 			else want = _rasterizer;                               // CPU fallback when GLES 3.1 is unavailable
 			if (want != _renderer) {
 				TraceUntraced();
-				_renderer = want; _renderer.Invalidate();
+				SwitchRenderer(want);
 				_renderFails = 0; _renderTraceAt = 0; _fallbackNote = "";
 			}
 		}
+		private void SwitchRenderer(IRenderer next) {
+			if (_renderer == _gpuRasterizer) {
+				if (_depth.Length == 0) _depth = new float[_w * _h];
+				_reloadNeeded = false;
+				RestoreGeometry();
+				RestorePixels(_tex, "texture");
+				RestorePixels(_sprites, "sprite");
+			}
+			_renderer = next;
+			_renderer.Invalidate();
+		}
+
+		private bool _reloadNeeded;
+		public bool NeedsTextureReload() => _reloadNeeded || (_outdoorVisible
+			&& (_tex.Values.Any(e => e.Dormant) || _sprites.Values.Any(e => e.Dormant)));
+		private void RestorePixels(Dictionary<int, TexEntry> entries, string kind) {
+			var models = new GltfModel.MaterialBatch(_releasePixels);
+			foreach (var (id, entry) in entries) {
+				if ((!entry.GpuOnly && entry.Pending == null) || entry.Restore(models, _retryOnCover && entry.Outdoor ? _imageCover : -1) || entry.Dormant) continue;
+				_reloadNeeded = true;
+				System.Diagnostics.Trace.TraceWarning($"Lua3DScene: re-register {kind} {id} for CPU rendering");
+			}
+		}
+
 		/// <summary>"raster" (GPU, the default), "raster_cpu" (CPU fallback) or "raytrace". After a renderer
 		/// failure this names the renderer that took over.</summary>
 		public string GetMode() => _renderer.Mode;
@@ -75,6 +100,7 @@ namespace OpenTaiko {
 			if (_disposedValue) return;
 			foreach (var c in _rttCanvases.Values) c.Dispose();
 			_rttCanvases.Clear(); _rttDepths.Clear(); _rttBufs.Clear();
+			if (_clearMapCaches) _rttLast.Clear();
 			_rttCanvas = null; _rttDepth = null;
 			foreach (var r in _made) r.ClearTransient();
 		}
@@ -160,7 +186,7 @@ namespace OpenTaiko {
 			if (next == null) return false;
 			string note = $"{name} failed: {e.GetType().Name}: {e.Message}".Replace('\n', ' ').Replace('\r', ' ');
 			_fallbackNote = note.Length > 120 ? note.Substring(0, 120) : note;
-			_renderer = next; _renderer.Invalidate();
+			SwitchRenderer(next);
 			_renderFails = 0; _renderTraceAt = 0; _gpuOwnsCanvas = false;   // the next renderer's first failure is traced in full
 			return true;
 		}

@@ -72,6 +72,10 @@ namespace OpenTaikoTests {
 					CSound.ReadSongFileWhole = false;
 				}
 				Assert.True(IsPinned(song));
+				Assert.Equal(new FileInfo(wav).Length, song.StreamBytes().pinned);
+				Assert.Equal(0L, effect.StreamBytes().pinned);
+				Assert.True(effect.StreamBytes().decoded > 0);
+				Assert.Equal(0L, effect.StreamBytes().queued);
 				Assert.False(IsPinned(effect));
 				effect.Dispose();
 

@@ -21,7 +21,7 @@ end
 -- def: { type = "folder", dir } or { type = "proc", build(world, maps) -> map }
 function Maps:register(id, def) self.defs[id] = def end
 
-function Maps:setTextureResolver(fn) self.texResolver = fn end
+function Maps:setTextureResolver(fn, terrain) self.texResolver, self.resolveTerrain = fn, terrain end
 
 -- disposes everything a map session made; bodies before physics reset, native buffers last
 -- pcall per step: one failure must not skip the rest
@@ -90,6 +90,7 @@ function Maps:load(id, spawnName)
     else
         local def, err = Json.loadMap(reg.dir)
         if def == nil then self.building = false; return nil, err end
+        if reg.prepare then reg.prepare(def) end
         map = self:buildFromDef(def)
         if map == nil then self:unload(); return nil, "map build failed" end
     end
@@ -116,7 +117,11 @@ function Maps:buildFromDef(def)
     local world = self.world
     -- stage resolver, else world:texIdFor (stable ids across loads)
     local texFn = self.texResolver or function(name) return world:texIdFor(name) end
-    local function texId(name) return texFn(name, def.textures and def.textures[name] or nil) end
+    local function texId(name)
+        local texture = def.textures and def.textures[name] or nil
+        if self.resolveTerrain then return texFn(name, texture, def.terrain) end
+        return texFn(name, texture)
+    end
 
     world.phys:beginStatic()
 

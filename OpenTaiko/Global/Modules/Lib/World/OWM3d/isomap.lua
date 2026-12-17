@@ -211,7 +211,7 @@ function IsoMap.build(world, def, texId)
         updateDoors = function(m, dt, px, pz)
             if #m.doors == 0 then return end
             local scene2 = world.scene
-            scene2:ObjBegin(world.doorObj)
+            local changed = not m.doorsBuilt
             for _, d in ipairs(m.doors) do
                 local mx, mz = d.hx + d.dx * d.w * 0.5, d.hz + d.dz * d.w * 0.5
                 local want = 0
@@ -220,6 +220,7 @@ function IsoMap.build(world, def, texId)
                     if dx2 * dx2 + dz2 * dz2 < 2.6 * 2.6 then want = 1 end
                 end
                 local k = 1 - math.exp(-6 * (dt or 0.016))
+                local before = d.open
                 d.open = d.open + (want - d.open) * k
                 if d.open < 0.001 then d.open = 0 elseif d.open > 0.999 then d.open = 1 end
                 -- door collision: solid when mostly closed
@@ -229,6 +230,12 @@ function IsoMap.build(world, def, texId)
                     world.phys:setGroupSolid(d.group, solid)
                 end
                 -- swing panel (~105° inward)
+                if before ~= d.open then changed = true end
+            end
+            if not changed then return end
+            m.doorsBuilt = true
+            scene2:ObjBegin(world.doorObj)
+            for _, d in ipairs(m.doors) do
                 local ang = d.open * 1.83
                 local ca, sa = cos(ang), sin(ang)
                 local pxd, pzd = d.dx * ca - d.dz * sa, d.dx * sa + d.dz * ca

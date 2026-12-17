@@ -38,12 +38,13 @@ namespace OpenTaiko {
 			long lastKey = -1;
 			for (int si = 0; si < systems.Count; si++) {
 				var ps = systems[si]; var arr = ps.P; int cnt = ps.Count;
+				if (!s._rttPass) _counts.Live += cnt;
 				for (int i = 0; i < cnt; i++) {
 					ref var p = ref arr[i];
 					double lf = p.LifeLeft;
 					double a = p.A0 * p.FadeAt(lf); if (a <= 0) continue; if (a > 1) a = 1;   // opacity and size over life
 					double hw = p.SizeAt(lf) * 0.5;
-					if (hw <= 0) continue;
+					if (hw <= 0 || !_view.SphereInView(p.X, p.Y, p.Z, hw * 1.4142136)) continue;
 					double depth = _view.Depth(p.X, p.Y, p.Z);
 					Reach(depth + hw * 1.4142136);   // the quad's corners lie within hw * sqrt(2) of its centre
 					int add = p.Additive ? 1 : 0, grp = lastGrp;
@@ -114,12 +115,12 @@ namespace OpenTaiko {
 
 		// the particle program with this pass's camera and fog, and this pass's particle vertices
 		private void BeginParticles(Lua3DScene s) {
-			Gl.UseProgram(_progP);
+			UseProgram(_progP);
 			SetCamera(_pFrame, s); Gl.Uniform1(_pTex, 0);
 			SetFog(_pFrame, s);
 			Gl.BindVertexArray(_vaoP);
 			Gl.BindBuffer(BufferTargetARB.ArrayBuffer, _partVbo);
-			Gl.BufferData<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(_partAll), BufferUsageARB.StreamDraw);
+			UploadBuffer<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(_partAll), BufferUsageARB.StreamDraw);
 		}
 		// one run of particles; a run whose sprite is not registered draws nothing
 		private void DrawParticleRun(Lua3DScene s, in PartRun run) {
@@ -129,10 +130,11 @@ namespace OpenTaiko {
 			else GlPass.BlendOver(Gl);
 			Gl.Uniform1(_pTextured, run.Tex >= 0 ? 1 : 0);
 			Gl.Uniform1(_pAdd, run.Add);
-			if (run.Tex >= 0) Gl.BindTexture(TextureTarget.Texture2D, gt);
-			Gl.DrawArrays(PrimitiveType.Triangles, run.At * 6, (uint)(run.N * 6));
+			if (run.Tex >= 0) BindTexture(gt);
+			if (!s._rttPass) _counts.Submitted += run.N;
+			Triangles(ref _counts.Particles, run.At * 6, run.N * 6);
 		}
 		// back to the world program after particle runs
-		private void EndParticles() { Gl.UseProgram(WorldProg); Gl.BindVertexArray(_vao); GlPass.BlendOver(Gl); }
+		private void EndParticles() { UseProgram(WorldProg); Gl.BindVertexArray(_vao); GlPass.BlendOver(Gl); }
 	}
 }

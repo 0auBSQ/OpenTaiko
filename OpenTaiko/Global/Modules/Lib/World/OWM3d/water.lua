@@ -43,15 +43,27 @@ local function ensureFoamSprite(scene)
     return true
 end
 
+local function reflectivePass(scene, p)
+    -- transparent pass (~70% alpha) over the bottom
+    scene:ObjSetPass(p.obj, 1, p.col[1], p.col[2], p.col[3], 178)
+    scene:ObjSetScreenTex(p.obj, true)
+    if scene.ObjSetScreenTexRipple then scene:ObjSetScreenTexRipple(p.obj, p.ripple * 3.0, 1.7, 2.1) end
+    -- per-pixel Schlick fresnel + depth tint (shade slot = depth)
+    if scene.ObjSetFresnel then scene:ObjSetFresnel(p.obj, 0.04) end
+    if scene.ObjSetWaterColors then scene:ObjSetWaterColors(p.obj, p.deep[1], p.deep[2], p.deep[3]) end
+end
+
 -- def: { rect = {x0, z0, x1, z1}, y, amp, reflect, ripple, tex, color = {r,g,b}, deepColor = {r,g,b} }
 function Water:add(def)
     local scene = self.world.scene
     local p = {
         x0 = def.rect[1], z0 = def.rect[2], x1 = def.rect[3], z1 = def.rect[4],
         y = def.y or 0, amp = def.amp or 0.05,
-        reflect = def.reflect and true or false,
+        texId = def.reflect and (TEX_BASE + #self.planes) or nil,
+        reflect = def.reflect and self.world.gpuRaster ~= false or false,
         ripple = def.ripple or 0.6,
         texName = def.tex,
+        cullWave = self.cullLava and def.body == "lava",
         col = def.color or { 52, 96, 122 },              -- shallow colour
         deep = def.deepColor or { 12, 34, 56 },          -- deep colour (depth tint)
     }
@@ -59,14 +71,7 @@ function Water:add(def)
     p.obj = scene:NewObject()
     scene:ObjSetLit(p.obj, false)
     if p.reflect then
-        p.texId = TEX_BASE + #self.planes
-        -- transparent pass (~70% alpha) over the bottom
-        scene:ObjSetPass(p.obj, 1, p.col[1], p.col[2], p.col[3], 178)
-        scene:ObjSetScreenTex(p.obj, true)
-        if scene.ObjSetScreenTexRipple then scene:ObjSetScreenTexRipple(p.obj, p.ripple * 3.0, 1.7, 2.1) end
-        -- per-pixel Schlick fresnel + depth tint (shade slot = depth)
-        if scene.ObjSetFresnel then scene:ObjSetFresnel(p.obj, 0.04) end
-        if scene.ObjSetWaterColors then scene:ObjSetWaterColors(p.obj, p.deep[1], p.deep[2], p.deep[3]) end
+        reflectivePass(scene, p)
         self:_mesh(p, 0)
     else
         scene:ObjSetPass(p.obj, 1, p.col[1] + 30, p.col[2] + 50, p.col[3] + 60, 185)
@@ -124,9 +129,10 @@ end
 function Water:_mesh(p, t)
     local scene = self.world.scene
     local span = max(p.x1 - p.x0, p.z1 - p.z0)
-    local seg = max(4, min(14, floor(span / 3)))
+    local seg = self.world.gpuRaster == false and 1 or max(4, min(14, floor(span / 3)))
     local dx, dz = (p.x1 - p.x0) / seg, (p.z1 - p.z0) / seg
     local function h(x, z)
+        if self.world.gpuRaster == false then return p.y end
         return p.y + p.amp * (0.6 * sin(x * 1.9 + t * 1.7) + 0.4 * sin(z * 2.3 + t * 2.1)
                             + 0.3 * sin((x + z) * 1.1 - t * 1.3))
     end
@@ -150,7 +156,7 @@ function Water:_mesh(p, t)
                 local shade = fresnel and ((p._depths and p._depthSeg == seg) and p._depths[i * seg + j] or 1) or 0.55
                 scene:ObjAddQuadTex(p.obj,
                     x0, h(x0, z0), z0, x1, h(x1, z0), z0,
-                    x1, h(x1, z1), z1, x0, h(x0, z1), z1, p.texId, 1, 1, shade)
+                    x1, h(x1, z1), z1, x0, h(x0, z1), z1, p.capture or p.texId, 1, 1, shade)
             end
         end
     else
@@ -166,8 +172,53 @@ function Water:_mesh(p, t)
     end
 end
 
+function Water:flatten()
+    local scene = self.world.scene
+    for _, p in ipairs(self.planes) do
+        if p.reflect then
+            p.reflect = false
+            scene:ObjSetPass(p.obj, 1, p.col[1] + 30, p.col[2] + 50, p.col[3] + 60, 185)
+            scene:ObjSetScreenTex(p.obj, false)
+            if scene.ObjSetFresnel then scene:ObjSetFresnel(p.obj, 0) end
+            if p.foamObj then scene:ObjSetVisible(p.foamObj, false) end
+        end
+        self:_mesh(p, 0)
+    end
+end
+
+function Water:unflatten()
+    local scene = self.world.scene
+    for _, p in ipairs(self.planes) do
+        if p.texId then
+            p.reflect, p.last = true, nil
+            reflectivePass(scene, p)
+            self:_buildFoam(p)
+            if p.foamObj then scene:ObjSetVisible(p.foamObj, true) end
+        end
+        self:_mesh(p, self.t)
+    end
+end
+
+local function area(world, p)
+    local scene = world.scene
+    if not scene.WorldToScreen then return math.huge end
+    local left, top, right, bottom = world.RW, world.RH, 0, 0
+    local front = 0
+    for i = 0, 3 do
+        local x, y, d = scene:WorldToScreen(i < 2 and p.x0 or p.x1, p.y, i % 2 == 0 and p.z0 or p.z1)
+        if d > 0 then
+            front = front + 1
+            left, top = min(left, x), min(top, y)
+            right, bottom = max(right, x), max(bottom, y)
+        end
+    end
+    if front == 0 then return 0 end
+    if front < 4 then return math.huge end
+    return max(0, min(world.RW, right) - max(0, left)) * max(0, min(world.RH, bottom) - max(0, top))
+end
+
 function Water:update(dt)
-    if #self.planes == 0 then return end
+    if #self.planes == 0 or self.world.gpuRaster == false then return end
     local world, scene = self.world, self.world.scene
     self.t = self.t + dt
     self._frame = self._frame + 1
@@ -178,33 +229,47 @@ function Water:update(dt)
     if remesh then self._meshT = 0 end
 
     local camX, camY, camZ = scene:GetCameraPosition()
+    local yaw, pitch, fov = scene:GetCameraYaw(), scene:GetCameraPitch(), scene:GetCameraFov()
+    local planes = self.captures or {}
+    self.captures = planes
+    for y in pairs(planes) do planes[y] = nil end
     for _, p in ipairs(self.planes) do
         if p.reflect then
-            if remesh then
+            local owner = planes[p.y] or p
+            planes[p.y] = owner
+            if owner == p then owner.pixels = 0 end
+            local dx = camX - max(p.x0, min(p.x1, camX))
+            local dz = camZ - max(p.z0, min(p.z1, camZ))
+            local pixels = camY > p.y and dx * dx + dz * dz < 90 * 90 and area(world, p) or 0
+            owner.pixels = owner.pixels + pixels
+            if p.capture ~= owner.texId or (remesh and pixels >= 4) then
+                p.capture = owner.texId
                 self:_mesh(p, self.t)
                 self:_buildFoam(p)
                 if p.foamObj then
-                    -- foam alpha pulse
                     local a = 120 + floor(55 * (0.5 + 0.5 * sin(self.t * 1.9)))
                     scene:ObjSetPass(p.foamObj, 1, 255, 255, 255, a)
                 end
             end
-            local ddx, ddz = p.cx - camX, p.cz - camZ
-            local near = camY > p.y and ddx * ddx + ddz * ddz < 90 * 90
+        elseif remesh and (not p.cullWave or (p.amp ~= 0 and area(world, p) >= 4)) then
+            self:_mesh(p, self.t)
+        end
+    end
+    -- refresh before another frame would exceed 1/30 s
+    for _, p in pairs(planes) do
+        local changed = p.eyeX ~= camX or p.eyeY ~= camY or p.eyeZ ~= camZ
+            or p.yaw ~= yaw or p.pitch ~= pitch or p.fov ~= fov or p.actors ~= world.actorRevision
+        if p.pixels >= 4 and (changed or p.pixels > world.RW * world.RH * 0.02
+            or not world.actorRevision or self.t - (p.last or -1) + dt > 1 / 30 + 1e-7) then
             local sky = world.curSky and world.curSky.hor or { 120, 150, 190 }
-            if near and scene.RenderViewReflect then
-                -- planar reflection every frame (GPU pass at 1/16 res)
-                scene:RenderViewReflect(p.texId, p.cx, p.y, p.cz, 0, 1, 0,
-                    floor(sky[1]), floor(sky[2]), floor(sky[3]))
-            elseif near and self._frame % 2 == 0 then
-                -- fallback: mirrored capture on alternate frames
-                scene:RenderView(p.texId,
-                    camX, 2 * p.y - camY, camZ,
-                    scene:GetCameraYaw(), -scene:GetCameraPitch(), scene:GetCameraFov(),
+            if scene.RenderViewReflect then
+                scene:RenderViewReflect(p.texId, p.cx, p.y, p.cz, 0, 1, 0, floor(sky[1]), floor(sky[2]), floor(sky[3]))
+            else
+                scene:RenderView(p.texId, camX, 2 * p.y - camY, camZ, yaw, -pitch, fov,
                     floor(sky[1]), floor(sky[2]), floor(sky[3]), 1)
             end
-        elseif remesh then
-            self:_mesh(p, self.t)
+            p.eyeX, p.eyeY, p.eyeZ, p.yaw, p.pitch, p.fov = camX, camY, camZ, yaw, pitch, fov
+            p.last, p.actors = self.t, world.actorRevision
         end
     end
 end
@@ -217,7 +282,7 @@ function Water:clear()
         -- free the reflection texture; the next map reuses the id
         if p.texId and scene.UnregisterTexture then scene:UnregisterTexture(p.texId) end
     end
-    self.planes = {}
+    self.planes, self.captures, self.cullLava = {}, nil, nil
     self._frame = 0
     self._meshT = 0
     self.t = 0
@@ -227,7 +292,7 @@ function Water:fromDefs(defs)
     for _, d in ipairs(defs or {}) do
         self:add{
             rect = { d.x0, d.z0, d.x1, d.z1 }, y = d.y, amp = d.amp,
-            reflect = d.reflect, ripple = d.ripple, tex = d.tex,
+            body = d.body, reflect = d.reflect, ripple = d.ripple, tex = d.tex,
             color = d.color, deepColor = d.deepColor,
         }
     end

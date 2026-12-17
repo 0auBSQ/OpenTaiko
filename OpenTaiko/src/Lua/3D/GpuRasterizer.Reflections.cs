@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Silk.NET.OpenGLES;
@@ -12,6 +13,7 @@ namespace OpenTaiko {
 		// objects are skipped (no mirrors-in-mirrors) because s._rttPass is true while this runs. This is the
 		// fix for the manor's 25fps: a 233-sector reflection re-render is now a GPU pass, not a CPU one.
 		private int _rttW, _rttH;
+		private ViewFrustum? _mirrorWindow;
 		private readonly Dictionary<int, uint> _rttColor = new();   // texId → colour texture
 		private readonly Dictionary<int, uint> _rttFbos = new();    // texId → its OWN FBO (no attachment swapping)
 		private readonly Dictionary<int, uint> _rttDepth = new();   // texId → its OWN depth RB (no shared GL state across FBOs)
@@ -20,8 +22,28 @@ namespace OpenTaiko {
 			End2D();
 			if (rw < 1) rw = 1; if (rh < 1) rh = 1;
 			var pass = GlPass.Begin(Gl);
-			try { DrawToTexture(s, texId, rw, rh, clr, clg, clb); }
-			finally { pass.End(Gl); }
+			Span<int> prev = stackalloc int[4];
+			try {
+				if (s._rttPass && s._clipOn && s._reflectionWindow is { } window) {
+					// texture rows follow logical y, including two texels for rounding
+					int x0 = Math.Max(0, (int)(window.left * rw) - 2), x1 = Math.Min(rw, (int)Math.Ceiling(window.right * rw) + 2);
+					int y0 = Math.Max(0, (int)(window.top * rh) - 2), y1 = Math.Min(rh, (int)Math.Ceiling(window.bottom * rh) + 2);
+					Gl.GetInteger(GLEnum.ScissorBox, prev);
+					_mirrorWindow = ViewFrustum.Window(s._camX, s._camY, s._camZ, s._Rx, s._Ry, s._Rz, s._Ux, s._Uy, s._Uz, s._Fx, s._Fy, s._Fz,
+						(x1 - rw * .5) / s._scale, (rw * .5 - x0) / s._scale, (rh * .5 - y0) / s._scale, (y1 - rh * .5) / s._scale);
+					Gl.Scissor(x0, y0, (uint)(x1 - x0), (uint)(y1 - y0));
+					Gl.Enable(EnableCap.ScissorTest);
+				}
+				DrawToTexture(s, texId, rw, rh, clr, clg, clb);
+			} finally {
+				if (_mirrorWindow.HasValue) {
+					_mirrorWindow = null;
+					Gl.Disable(EnableCap.ScissorTest);
+					Gl.Scissor(prev[0], prev[1], (uint)prev[2], (uint)prev[3]);
+				}
+				pass.End(Gl);
+				_countedProgram = 0;
+			}
 		}
 
 		private unsafe void DrawToTexture(Lua3DScene s, int texId, int rw, int rh, int clr, int clg, int clb) {
@@ -37,7 +59,7 @@ namespace OpenTaiko {
 			// Fully independent targets fix the multi-mirror/portal break.
 			if (!_rttFbos.TryGetValue(texId, out uint fbo)) {
 				uint color = Gl.GenTexture();
-				Gl.BindTexture(TextureTarget.Texture2D, color);
+				BindTexture(color);
 				Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.Rgba8, (uint)rw, (uint)rh, 0, PixelFormat.Rgba, PixelType.UnsignedByte, null);
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
@@ -58,9 +80,10 @@ namespace OpenTaiko {
 			PreparePass(s);
 
 			GlPass.Target(Gl, fbo, rw, rh);
-			GlPass.ClearColorDepth(Gl, clr, clg, clb);
+			if (s._blackSky) GlPass.ClearColorDepth(Gl, 0, 0, 0);
+			else GlPass.ClearColorDepth(Gl, clr, clg, clb);
 			// the reflection needs the sky behind the geometry too (water mirrors mostly sky), seen from this camera
-			EnsureSky(s);
+			if (!s._blackSky) EnsureSky(s);
 			GlPass.DepthTested(Gl); Gl.Disable(EnableCap.CullFace);
 			BindWorldProgram(false); Gl.BindVertexArray(_vao);   // mirror/portal RTT never casts/receives shadows
 			SetFrameUniforms(s);

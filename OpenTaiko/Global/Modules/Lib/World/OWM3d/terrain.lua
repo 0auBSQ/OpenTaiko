@@ -95,6 +95,10 @@ local function loadTexture(world, path, key, filter)
     local scene = world.scene
     local id = world:texIdFor(key)
     local ok = pcall(function()
+        if world.registerOutdoor and world.registerOutdoor(id, normPath(path), false) then
+            if scene.SetTextureFilter then scene:SetTextureFilter(id, filter or "mipmap") end
+            return
+        end
         local tex = TEXTURE:CreateTextureSync(normPath(path))
         if (tex.Width or 0) <= 0 then tex:Dispose(); error("missing") end
         scene:RegisterTextureFromImage(id, tex)
@@ -105,8 +109,12 @@ local function loadTexture(world, path, key, filter)
 end
 
 -- grass mask as a sprite: alpha kept (green share)
-local function loadMaskSprite(scene, path)
+local function loadMaskSprite(scene, path, register)
     return (pcall(function()
+        if register and register(MASK_SPR, normPath(path), true) then
+            scene:SetSpriteFilter(MASK_SPR, "linear")
+            return
+        end
         local tex = TEXTURE:CreateTextureSync(normPath(path))
         if (tex.Width or 0) <= 0 then tex:Dispose(); error("missing") end
         scene:RegisterSpriteFromTexture(MASK_SPR, tex)
@@ -125,7 +133,7 @@ function Terrain.setLook(world, L)
     for k, v in pairs(L or {}) do cur[k] = v end
     world._terrLook = cur
     scene:SetTerrainParam("detail", cur.scale2 or 0.137, cur.macro or 0.6, cur.bump or 0, cur.sharp or 0.5)
-    scene:SetTerrainParam("maps", cur.normal or 1, cur.tint or 1, cur.rim or 0, 0)
+    scene:SetTerrainParam("maps", cur.normal or 1, cur.tint or 1, cur.rim or 0, cur.peat or 0)
     scene:SetTerrainParam("triplanar", at(cur.triplanar, 1, 0), at(cur.triplanar, 2, 0), at(cur.triplanar, 3, 0), at(cur.triplanar, 4, 0))
     scene:SetTerrainParam("skyamb", at(cur.skyAmb, 1, 1), at(cur.skyAmb, 2, 1), at(cur.skyAmb, 3, 1), 0)
     scene:SetTerrainParam("groundamb", at(cur.groundAmb, 1, 1), at(cur.groundAmb, 2, 1), at(cur.groundAmb, 3, 1), 0)
@@ -164,6 +172,10 @@ function Terrain.setGrass(world, T, dir)
     if cur.atlas and base .. cur.atlas ~= cur._atlasAt then
         local path = normPath(base .. cur.atlas)
         local ok = pcall(function()
+            if world.registerOutdoor and world.registerOutdoor(ATLAS_SPR, path, true, true) then
+                scene:SetSpriteFilter(ATLAS_SPR, "mipmap")
+                return
+            end
             local tex = TEXTURE:CreateTextureSync(path)
             if (tex.Width or 0) <= 0 then tex:Dispose(); error("missing") end
             scene:RegisterSpriteFromTexture(ATLAS_SPR, tex)
@@ -174,7 +186,7 @@ function Terrain.setGrass(world, T, dir)
     end
     if cur.mask and base .. cur.mask ~= cur._maskAt then
         if scene.GrassTileMaskSprite then
-            ctx.maskSpr = loadMaskSprite(scene, base .. cur.mask) and MASK_SPR or nil
+            ctx.maskSpr = loadMaskSprite(scene, base .. cur.mask, world.registerOutdoor) and MASK_SPR or nil
             cur._maskAt = ctx.maskSpr and (base .. cur.mask) or nil
         else
             ctx.maskId = loadTexture(world, base .. cur.mask, "terrain:grassmask", "linear")

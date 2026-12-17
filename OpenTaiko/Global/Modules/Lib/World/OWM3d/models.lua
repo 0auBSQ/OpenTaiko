@@ -64,6 +64,9 @@ end
 function Models:add(o)
     local model = self:loadModel(o.file)
     if model == nil then return nil end
+    if o.smooth and model.SetSmoothShading and (not model.GetSmoothShading or not model:GetSmoothShading()) then
+        pcall(model.SetSmoothShading, model, true)
+    end
     local world = self.world
     local scene = world.scene
 
@@ -161,6 +164,7 @@ function Models:add(o)
     end
     inst:applyVisible()
 
+    if inst.anim then self.animated = nil end
     self.list[#self.list + 1] = inst
     self.uses[inst.file] = (self.uses[inst.file] or 0) + 1
     if inst.group then
@@ -204,7 +208,18 @@ end
 
 -- per-frame: advance + re-pose animated instances
 function Models:update(dt)
-    for _, inst in ipairs(self.list) do
+    local list = self.list
+    if self.animationList then
+        if not self.animated then
+            local active = {}
+            for _, inst in ipairs(list) do
+                if inst.anim then active[#active + 1] = inst end
+            end
+            self.animated = active
+        end
+        list = self.animated
+    end
+    for _, inst in ipairs(list) do
         local a = inst.anim
         if a and a.playing and inst.visible then
             a.t = a.t + dt * a.speed
@@ -226,6 +241,7 @@ function Models:toggleGroup(group, visible, solid)
 end
 
 function Models:clear()
+    self.animated = nil
     local scene = self.world.scene
     for _, inst in ipairs(self.list) do
         for _, id in ipairs(inst.objs) do scene:DeleteObject(id) end
@@ -240,6 +256,7 @@ end
 -- add without remove duplicates the geometry
 function Models:remove(inst)
     if inst == nil then return end
+    if inst.anim then self.animated = nil end
     local scene = self.world.scene
     for _, id in ipairs(inst.objs or {}) do scene:DeleteObject(id) end
     for i = #self.list, 1, -1 do
@@ -301,6 +318,7 @@ function Inst:play(index)
     local count = self.model:AnimCount()
     if count == 0 then return end
     index = math.min(index or 0, count - 1)
+    if not self.anim then self.models.animated = nil end
     self.anim = self.anim or { speed = 1, loop = true }
     self.anim.index = index
     self.anim.t = 0

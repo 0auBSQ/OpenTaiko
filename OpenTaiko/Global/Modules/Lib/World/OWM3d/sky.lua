@@ -235,7 +235,7 @@ local function crSample(p0, p1, p2, p3, f)
 end
 
 -- palette at an hour: { zen = {r,g,b}, hor = {..}, sun = {..}, cover =, star = }
-function Sky.paletteAt(hour)
+function Sky.paletteAt(hour, out)
     hour = hour % 24
     local n = #STOPS
     local seg = 1
@@ -247,7 +247,7 @@ function Sky.paletteAt(hour)
     local i0 = (seg > 1) and seg - 1 or n - 1               -- ring neighbours (stop n == stop 1)
     local i3 = (seg + 2 <= n) and seg + 2 or 2
     local p0, p1, p2, p3 = STOPS[i0], a, b, STOPS[i3]
-    local out = { zen = {}, hor = {}, sun = {} }
+    out = out or { zen = {}, hor = {}, sun = {} }
     for c = 1, 3 do
         out.zen[c] = max(0, crSample(p0[2][c], p1[2][c], p2[2][c], p3[2][c], f))
         out.hor[c] = max(0, crSample(p0[3][c], p1[3][c], p2[3][c], p3[3][c], f))
@@ -268,7 +268,7 @@ end
 
 -- call after the camera is applied; sun dir points to the sun
 -- coverBoost: 0..1 extra cloud cover (weather)
-function Sky.update(scene, fovDeg, rw, rh, sunX, sunY, sunZ, dayF, nightF, hour, coverBoost)
+function Sky.update(scene, fovDeg, rw, rh, sunX, sunY, sunZ, dayF, nightF, hour, coverBoost, palette)
     if scene.SetSkyUniform == nil then return end
     local fx, fy, fz = scene:GetCameraForward()
     local rx, ry, rz = scene:GetCameraRight()
@@ -278,7 +278,7 @@ function Sky.update(scene, fovDeg, rw, rh, sunX, sunY, sunZ, dayF, nightF, hour,
     scene:SetSkyUniform(1, rx, ry, rz, rw / rh)
     scene:SetSkyUniform(2, ux, uy, uz, dayF)
     scene:SetSkyUniform(3, sunX, sunY, sunZ, nightF)
-    local pal = Sky.paletteAt(hour or 12)
+    local pal = palette or Sky.paletteAt(hour or 12)
     local cover = min(1, pal.cover + (coverBoost or 0))
     scene:SetSkyUniform(4, pal.zen[1], pal.zen[2], pal.zen[3], pal.star)
     scene:SetSkyUniform(5, pal.hor[1], pal.hor[2], pal.hor[3], cover)

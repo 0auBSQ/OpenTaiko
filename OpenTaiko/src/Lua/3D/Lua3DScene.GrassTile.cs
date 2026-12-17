@@ -3,7 +3,32 @@ using System;
 namespace OpenTaiko {
 	// grass tile: tuft cards around a focus on a heightfield
 	public partial class Lua3DScene {
-		internal bool _gtOn;
+		internal bool _gtOn, _grassBounds, _grassLight, _grassTrim, _measureGrass;
+		/// <summary>Trim transparent margins on rooted grass. Enable before uploading the atlas.</summary>
+		public void SetGrassTrim(bool on) { _grassTrim = on; _measureGrass |= on; }
+		/// <summary>Share ambient and rim lighting across each rooted grass card.</summary>
+		public void SetGrassLight(bool on) { _grassLight = on; }
+		/// <summary>Reject empty and offscreen grass cards before shading. Off by default.</summary>
+		public void SetGrassBounds(bool on) { _grassBounds = on; }
+		internal GpuRasterizer.GrassCells? _grassCells;
+		/// <summary>Skip empty first-layer grass cells using the bound terrain splat. Pass nil to disable.</summary>
+		public void SetGrassCells(LuaSplatmap? layers) {
+			_grassCells = layers == null ? null : new GpuRasterizer.GrassCells(layers);
+		}
+		internal bool _fieldWind, _heldFlutter, _grassClusters;
+
+		/// <summary>opt into shared xz gusts (sprite lag in seconds), held flutter, and four-card clusters.</summary>
+		public void SetVegetationStyle(bool gusts, bool heldFlutter, double windX = 0.8, double windZ = 0.6, bool clusters = false) {
+			if (clusters != _grassClusters) _gtBufRev++;
+			_grassClusters = clusters;
+			if (gusts) {
+				double length = Math.Sqrt(windX * windX + windZ * windZ);
+				_gtP[12] = length < 1e-6 ? 1f : (float)(windX / length);
+				_gtP[13] = length < 1e-6 ? 0f : (float)(windZ / length);
+			}
+			_fieldWind = gusts;
+			_heldFlutter = gusts && heldFlutter;
+		}
 		internal int _gtBufRev, _gtHeightRev;
 		internal float[]? _gtHeights; internal int _gtHW, _gtHH; internal float _gtHCell = 1;
 		internal int _gtSplat = -1, _gtGround = -1, _gtTint = -1, _gtMask = -1, _gtAtlas = -1;

@@ -602,7 +602,10 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 	/// glReadPixels. Returns null if the texture isn't allocated. Main-thread only (GL calls);
 	/// note this forces a GPU sync, so use it for one-off operations, not per frame.
 	/// </summary>
-	public byte[]? ReadPixelsRGBA(out int width, out int height) {
+	public byte[]? ReadPixelsRGBA(out int width, out int height) => ReadPixelsIntoRGBA(null, out width, out height);
+
+	/// <summary>Read back RGBA, reusing an exact-size buffer when the stored and logical sizes agree.</summary>
+	public byte[]? ReadPixelsIntoRGBA(byte[]? buffer, out int width, out int height) {
 		tRealizeDeferred();   // a never-drawn lazy texture still has pixels to give
 		width = this.szImageSize.Width;
 		height = this.szImageSize.Height;
@@ -623,12 +626,13 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 				}
 			}
 		}
-		return tReadBack(width, height);
+		return tReadBack(width, height, buffer);
 	}
 
 	// glReadPixels of the whole GL texture (width x height must be its stored size)
-	private byte[]? tReadBack(int width, int height) {
-		byte[] px = new byte[width * height * 4];
+	private byte[]? tReadBack(int width, int height, byte[]? buffer = null) {
+		int n = width * height * 4;
+		byte[] px = buffer != null && buffer.Length == n ? buffer : new byte[n];
 		// remember the currently-bound framebuffer so we restore the engine's render target
 		uint prevFbo = (uint)Game.Gl.GetInteger(GLEnum.FramebufferBinding);
 		uint fbo = Game.Gl.GenFramebuffer();
@@ -835,26 +839,44 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 	/// works before the upload and whatever the render scale); anything else is read back from the GPU.</summary>
 	public byte[]? ReadImageRGBA(out int width, out int height) {
 		if (_sourcePath != null && !bDisposeCompleteDone) {
-			try {
-				using SKBitmap? bmp = tClampToMaxDimension(tDecodeForUpload(_sourcePath), _sourceMaxDimension);
-				if (bmp != null && bmp.Width > 0 && bmp.Height > 0) {
-					var info = new SKImageInfo(bmp.Width, bmp.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-					byte[] px = new byte[info.BytesSize];
-					bool ok;
-					using (var pm = bmp.PeekPixels()) {
-						unsafe {
-							fixed (byte* p = px) ok = pm != null && pm.ReadPixels(info, (IntPtr)p, info.RowBytes);
-						}
-					}
-					if (ok) {
-						width = bmp.Width;
-						height = bmp.Height;
-						return px;
-					}
-				}
-			} catch { /* fall back to the GPU copy */ }
+			var pixels = ReadFileRGBA(_sourcePath, _sourceMaxDimension, out width, out height);
+			if (pixels != null) return pixels;
 		}
 		return ReadPixelsRGBA(out width, out height);
+	}
+
+	public Func<byte[]?>? ImageReloader(int width, int height) {
+		string? path = _sourcePath;
+		int max = _sourceMaxDimension;
+		if (path == null) return null;
+		return () => {
+			var pixels = ReadFileRGBA(path, max, out int w, out int h);
+			return w == width && h == height ? pixels : null;
+		};
+	}
+
+	/// <summary>decode logical rgba pixels without allocating a graphics handle.</summary>
+	public static byte[]? ReadFileRGBA(string path, int max, out int width, out int height) {
+		try {
+			using SKBitmap? bmp = tClampToMaxDimension(tDecodeForUpload(path), max);
+			if (bmp != null && bmp.Width > 0 && bmp.Height > 0) {
+				var info = new SKImageInfo(bmp.Width, bmp.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+				byte[] px = new byte[info.BytesSize];
+				bool ok;
+				using (var pm = bmp.PeekPixels()) {
+					unsafe {
+						fixed (byte* p = px) ok = pm != null && pm.ReadPixels(info, (IntPtr)p, info.RowBytes);
+					}
+				}
+				if (ok) {
+					width = bmp.Width;
+					height = bmp.Height;
+					return px;
+				}
+			}
+		} catch { /* fall back to the GPU copy */ }
+		width = height = 0;
+		return null;
 	}
 
 	// ── Streamed (deferred) texture loading ───────────────────────────────────────────────────────
@@ -877,6 +899,16 @@ public partial class CTexture : IDisposable {   // streaming subsystem is in CTe
 	public static long s_gpuTextureBytes = 0;
 	public static int s_gpuTextureCount = 0;
 	public static long TotalTextureBytes => s_gpuTextureBytes;
+	/// <summary>uploaded bytes and source names for a render thread memory capture.</summary>
+	public static (long bytes, string owner)[] UploadSnapshot(IReadOnlyDictionary<uint, string>? owners = null) {
+		lock (s_cacheLock) return s_liveTextures.Select(t => {
+			string kind = t._pixBufW > 0 ? "pixel buffer" : t._countedBytes > 0 ? "bitmap" : "video frame";
+			string name = t._sourcePath ?? $"generated #{t.Pointer} {t._glW}x{t._glH} {kind}";
+			if (owners != null && owners.TryGetValue(t.Pointer, out var owner)) name += " " + owner;
+			return (t._gpuBytes, name);
+		}).ToArray();
+	}
+
 	private long _gpuBytes = 0;
 	private string? _sourcePath;            // file this texture was loaded from, for re-decode after eviction
 	private bool _sourceBlackTransparent;

@@ -5,6 +5,7 @@ layout(location=2) in float aShade;
 uniform vec3 uCam, uR, uU, uF;
 uniform float uSx, uSy, uA, uB, uTime;
 uniform vec2 uFade;
+out vec3 vPoint;
 out vec2 vUV; out float vShade; out float vCamZ;
 const vec2 CORNER[6] = vec2[6](vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(-1.0, 0.0), vec2(1.0, 1.0), vec2(-1.0, 1.0));
 void main(){
@@ -26,5 +27,6 @@ void main(){
     vec3 r = wp - uCam;
     float cx = dot(r, uR), cy = dot(r, uU), cz = dot(r, uF);
     vCamZ = cz;
+    vPoint = wp;
     gl_Position = vec4(cx * uSx, cy * uSy, uA * cz + uB, cz);
 }

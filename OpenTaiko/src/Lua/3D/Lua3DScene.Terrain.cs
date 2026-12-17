@@ -3,6 +3,10 @@ using System;
 namespace OpenTaiko {
 	// GPU rasterizer opt-in looks
 	public partial class Lua3DScene {
+		internal bool _terrainCells;
+		/// <summary>upload four corners and one normal per terrain cell. off by default.</summary>
+		public void SetTerrainCells(bool on) => _terrainCells = on;
+
 		// six vec4: detail, maps, triplanar, skyamb, groundamb, cloud
 		internal readonly float[] _terrP = {
 			0.137f, 0.8f, 0f, 0.5f,
@@ -34,6 +38,14 @@ namespace OpenTaiko {
 			_terrP[k] = (float)x; _terrP[k + 1] = (float)y; _terrP[k + 2] = (float)z; _terrP[k + 3] = (float)w;
 		}
 
+		internal bool _groundShadows, _blendGrass;
+		internal float ShadowStep => _groundShadows ? (float)(2 * _shadowHalf / 1920) : 0;
+		/// <summary>scale receiver offsets by texel size and blend grass with terrain, both off by default.</summary>
+		public void SetGroundStyle(bool groundShadows, bool blendGrass) {
+			_groundShadows = groundShadows;
+			_blendGrass = blendGrass;
+		}
+
 		internal float _shadowSoft, _shadowFade;
 		/// <summary>soft: radius in shadow texels (0 = four-tap); fade: fading share of the half extent (0 = hard).
 		/// Either above 0 uses the EXT world program.</summary>
@@ -41,10 +53,6 @@ namespace OpenTaiko {
 			_shadowSoft = (float)Math.Clamp(soft, 0, 4);
 			_shadowFade = (float)Math.Clamp(fade, 0, 0.9);
 		}
-
-		internal float _cel;
-		/// <summary>Sun ramp toward three steps, 0..1; 0 (default) = smooth. Above 0 uses the EXT world program.</summary>
-		public void SetCelShade(double strength) { _cel = (float)Math.Clamp(strength, 0, 1); }
 
 		internal bool _spriteLitUsed;
 		/// <summary>Scene light share on the object's sprites, 0..1; 0 (default) = own colours.</summary>

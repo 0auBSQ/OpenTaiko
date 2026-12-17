@@ -40,6 +40,9 @@ namespace OpenTaiko {
 		public (int, int, int, int, int, int) GetFrameStats()
 			=> _renderer is GpuRasterizer g ? g.FrameStats : (0, 0, 0, 0, 0, 0);
 
+		// last gpu frame including preceding reflections, space-separated key=value pairs
+		public string GetRenderCounters() => _renderer is GpuRasterizer g ? g.RenderCounters() : "";
+
 		internal bool _profile;
 		internal readonly double[] _prof = new double[5];
 		/// <summary>Debug GPU timing: glFinish after each Render pass, durations for GetProfile. Off by default.</summary>

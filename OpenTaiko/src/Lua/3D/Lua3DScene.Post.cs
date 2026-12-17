@@ -16,6 +16,32 @@ namespace OpenTaiko {
 
 		// Optional post-process antialiasing (FXAA-lite). Off by default; smooths a low-res render.
 		internal bool _aa;
+		internal bool _roomSolids;
+		/// <summary>Use early depth testing for fully opaque room passes. Off by default.</summary>
+		public void SetRoomSolids(bool on) { _roomSolids = on; }
+		internal bool _roomShader;
+		/// <summary>Specialize dry untagged geometry. Tagged objects use the full program. Off by default.</summary>
+		public void SetRoomShader(bool on) { _roomShader = on; }
+		/// <summary>Compile the requested room and surface programs during a loading cover.</summary>
+		public void WarmRoomPrograms(bool world, string window, string shaft, string marker) {
+			if (!_disposedValue && _renderer == _gpuRasterizer)
+				_gpuRasterizer.WarmRoomPrograms(this, world, window, shaft, marker);
+		}
+		/// <summary>Compile a surface shader during loading before its first visible draw.</summary>
+		public void WarmSurface(int id) {
+			if (!_disposedValue && _renderer == _gpuRasterizer && Obj(id)?.SurfaceSrc is { } src)
+				_gpuRasterizer.WarmSurface(src);
+		}
+		internal bool _surfaceBounds;
+		/// <summary>Check world-space quad groups before submitting two-texture surfaces. Off by default.</summary>
+		public void SetSurfaceBounds(bool on) { _surfaceBounds = on; }
+		internal bool _dryTerrain;
+		/// <summary>Specialize dry terrain without clip planes.</summary>
+		public void SetDryTerrain(bool on) => _dryTerrain = on;
+		internal bool _earlyXray;
+		/// <summary>Test silhouettes before grass cards write depth.</summary>
+		public void SetXrayBeforeGrass(bool enabled) => _earlyXray = enabled;
+
 		/// <summary>Enable/disable post-process edge smoothing on the final colour buffer.</summary>
 		public void SetAntialias(bool on) { _aa = on; }
 
@@ -118,6 +144,14 @@ namespace OpenTaiko {
 		}
 
 		// ── procedural SKY pass (GPU rasterizer) ─────────────────────────────────────────────────
+		internal bool _blackSky;
+		private bool _resumeSky;
+		/// <summary>Clear to black and suspend the GPU sky until restored or replaced. Off by default.</summary>
+		public void SetBlackSky(bool on) {
+			_blackSky = on;
+			if (on) _resumeSky = true;
+		}
+
 		internal string? _skySrc; internal int _skySrcRev;
 		internal readonly float[] _skyUser = new float[32];
 		/// <summary>Attach a full-screen SKY fragment shader, drawn into the canvas before the 3D pass
@@ -125,6 +159,11 @@ namespace OpenTaiko {
 		/// that uses the prelude's uRes/uTime/uUser[8] — no uTex; the sky has no input image). While
 		/// attached it replaces the stage's 2D sky fill. nil/"" detaches. Compile failure disables it.</summary>
 		public void SetSkyShader(string fragSrc) {
+			_blackSky = false;
+			if (_resumeSky) {
+				_resumeSky = false;
+				if (fragSrc == _skySrc && _skyCompiled == true) return;
+			}
 			_skySrc = string.IsNullOrWhiteSpace(fragSrc) ? null : fragSrc;
 			_skySrcRev++;
 		}
@@ -143,6 +182,6 @@ namespace OpenTaiko {
 		/// <summary>True when the GPU renderer will draw the attached sky shader this frame — the stage
 		/// can skip its 2D gradient fill then. False before attach, on the CPU renderer, or after a
 		/// compile failure (the stage's band fallback takes over on the next frame).</summary>
-		public bool SkyShaderActive() => _skySrc != null && _renderer.DrawsSkyShader && _skyCompiled != false;
+		public bool SkyShaderActive() => _renderer.DrawsSkyShader && (_blackSky || (_skySrc != null && _skyCompiled != false));
 	}
 }

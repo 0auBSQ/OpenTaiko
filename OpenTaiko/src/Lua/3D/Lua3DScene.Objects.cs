@@ -27,9 +27,10 @@ namespace OpenTaiko {
 		private SceneObject? Obj(int id) => _objects.TryGetValue(id, out var o) ? o : null;
 		/// <summary>Grow the object's primitive array to hold at least one more primitive of this stride.</summary>
 		internal static void EnsureCap(SceneObject o, int stride) {
+			if (o.Shared || o.ReloadGeometry != null) o.DetachGeometry(false);
 			int need = (o.N + 1) * stride;
 			if (need > o.D.Length)
-				Array.Resize(ref o.D, Math.Max(need, o.D.Length == 0 ? stride * 64 : o.D.Length * 2));
+				Array.Resize(ref o.Data, Math.Max(need, o.D.Length == 0 ? stride * 64 : o.D.Length * 2));
 		}
 		/// <summary>The object an ObjAdd* of this primitive kind writes into, or null. An object holds one kind
 		/// at a time: an add of another kind is ignored (traced once per object) until ObjBegin clears it.</summary>
@@ -101,6 +102,12 @@ namespace OpenTaiko {
 			var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; o.UvWarp = amp < 0 ? 0 : amp; o.UvWarpFreq = freq; MergeFlip(o, was); }
 		}
 
+		// tip displacement in world units, speed in radians per second
+		public void ObjSetSpriteSway(int id, double amp, double speed) {
+			var o = Obj(id);
+			if (o != null) { o.SwayAmp = (float)amp; o.SwaySpeed = (float)speed; }
+		}
+
 		/// <summary>X-RAY silhouette for a sprite object: where its billboards are OCCLUDED by world
 		/// geometry they re-draw as a faint ghost (depth-greater pass at this alpha, 0..1; 0 = off).
 		/// Keeps the player/NPCs readable behind walls, hills and buildings without moving the camera.</summary>
@@ -112,7 +119,9 @@ namespace OpenTaiko {
 		public void ObjBegin(int id) {
 			var o = Obj(id); if (o == null) return;
 			if (o.MergeCandidate) _geomRevision++;
-			o.N = 0; o.Kind = -1; o.GeomVersion++; RtEdit();
+			o.DetachGeometry(true);
+			o.TerrainData = null;
+			o.N = 0; o.Kind = -1; o.TerrainColumns = 0; o.GeomVersion++; RtEdit();
 			o.VnOn = false;
 			if (!o.BoundsSet) o.HasBounds = false;
 		}
@@ -157,6 +166,10 @@ namespace OpenTaiko {
 		}
 		/// <summary>Raytracer material id for this object (rasterizer ignores it). -1 = default.</summary>
 		public void ObjSetMaterial(int id, int matId) { var o = Obj(id); if (o != null) { if (o.Material != matId) _rtRevision++; o.Material = matId; } }
+		internal bool _propBounds;
+		/// <summary>reuse static model bounds for view and shadow culling. off by default.</summary>
+		public void SetPropBounds(bool on) => _propBounds = on;
+
 		/// <summary>Optional model matrix (Lua table of 16 numbers, row-major). nil/empty = identity.</summary>
 		public void ObjSetTransform(int id, LuaTable m) {
 			var o = Obj(id); if (o == null) return;
@@ -182,6 +195,7 @@ namespace OpenTaiko {
 			var t = o.Transform; if (t == null || t.Length != 16) { t = new double[16]; o.Transform = t; _rtRevision++; }
 			else if (t[0] != m0 || t[1] != m1 || t[2] != m2 || t[3] != m3 || t[4] != m4 || t[5] != m5
 				|| t[6] != m6 || t[7] != m7 || t[8] != m8 || t[9] != m9 || t[10] != m10 || t[11] != m11) _rtRevision++;   // the tracers read the top three rows
+			if (o.Placed != null) o.Placed.Matrix = null;
 			t[0] = m0; t[1] = m1; t[2] = m2; t[3] = m3; t[4] = m4; t[5] = m5; t[6] = m6; t[7] = m7;
 			t[8] = m8; t[9] = m9; t[10] = m10; t[11] = m11; t[12] = m12; t[13] = m13; t[14] = m14; t[15] = m15;
 			MergeFlip(o, was);
@@ -233,6 +247,7 @@ namespace OpenTaiko {
 			if (t != null && t.Length == 16 && m.SequenceEqual(t)) return;
 			bool was = o.MergeCandidate;
 			if (t == null || t.Length != 16) { t = new double[16]; o.Transform = t; }
+			if (o.Placed != null) o.Placed.Matrix = null;
 			m.CopyTo(t);
 			RtEdit(); MergeFlip(o, was);
 		}
@@ -243,6 +258,7 @@ namespace OpenTaiko {
 			int texId, double uMax, double vMax, double shade) {
 			var o = ObjFor(id, 0); if (o == null) return;
 			o.Kind = 0; EnsureCap(o, PrimLayout.TexQuadStride);
+			o.TerrainData = null;
 			int k = o.N * PrimLayout.TexQuadStride; var d = o.D;
 			d[k] = x0; d[k+1] = y0; d[k+2] = z0; d[k+3] = x1; d[k+4] = y1; d[k+5] = z1;
 			d[k+6] = x2; d[k+7] = y2; d[k+8] = z2; d[k+9] = x3; d[k+10] = y3; d[k+11] = z3;
@@ -278,6 +294,28 @@ namespace OpenTaiko {
 			o.N++; o.GeomVersion++; RtEdit();
 			if (o.VnOn) { EnsureVn(o); FlatVn(o, o.N - 1); }
 			if (o.MergeCandidate) _geomRevision++;
+		}
+
+		internal static (double x, double y, double z) StampPoint(double u, double v, double w,
+				double x, double y, double z, double c, double s, double height, double dx, double dz) {
+			double rx = c * u + s * w, rz = c * w - s * u;
+			return (x + rx, y + rx * dx + rz * dz + v * height, z + rz);
+		}
+
+		/// <summary>Append a flat triangle mesh on a slope. c and s are scaled yaw cosine and sine.</summary>
+		public void ObjStampTriangles(int id, int source, double x, double y, double z, double c, double s, double height, double dx, double dz, double shade) {
+			if (source == id || !_objects.TryGetValue(source, out var shape) || shape.Kind != 2 || ObjFor(id, 2) == null) return;
+			var d = shape.D;
+			if (shape.N > d.Length / PrimLayout.TexTriStride) return;
+			(double x, double y, double z) Point(int i) => StampPoint(d[i], d[i + 1], d[i + 2], x, y, z, c, s, height, dx, dz);
+			for (int i = 0; i < shape.N; i++) {
+				int k = i * PrimLayout.TexTriStride;
+				var a = Point(k);
+				var b = Point(k + 5);
+				var f = Point(k + 10);
+				ObjAddTriTex(id, a.x, a.y, a.z, d[k + 3], d[k + 4], b.x, b.y, b.z, d[k + 8], d[k + 9],
+					f.x, f.y, f.z, d[k + 13], d[k + 14], (int)d[k + PrimLayout.TexTriTex], d[k + PrimLayout.TexTriShade] * shade);
+			}
 		}
 
 		/// <summary>A textured triangle with a shade and a normal per corner (smooth shading): <paramref name="vs"/>

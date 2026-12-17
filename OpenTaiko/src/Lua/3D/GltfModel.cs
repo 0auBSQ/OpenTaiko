@@ -74,6 +74,8 @@ namespace OpenTaiko {
 
 		// per-material decoded base-colour TEXTURE (null = flat colour). Transparent texels are encoded
 		// as NEGATIVE ints — the engine's cutout convention across both renderers.
+		private ModelImagePlan? _sizes;
+		private int[]? _originalBytes;
 		private int[][]? _matPix; private int[]? _matTexW, _matTexH;
 		// material extras "filter"; null = nearest
 		private string?[]? _matFilter;
@@ -83,7 +85,7 @@ namespace OpenTaiko {
 		private static readonly int[] s_handedOver = Array.Empty<int>();
 		private string _path = "";   // re-read for handed-over pixels
 		// per-image lock: one decode across Preload threads
-		private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> s_sharedGates = new();
+		private static System.Collections.Concurrent.ConcurrentDictionary<string, object> s_sharedGates = new();
 		private int TexId(Lua3DScene scene, int tb, int m)
 			=> _matShare != null && m < _matShare.Length && _matShare[m] is string k ? scene.SharedTextureId(k) : tb + m;
 
@@ -93,6 +95,7 @@ namespace OpenTaiko {
 		// register a 2×2 solid texture per material into the scene (call once per scene)
 		public void Register(Lua3DScene scene) {
 			int tb = TexBase(scene);
+			GltfModel? restored = null;
 			for (int m = 0; m < _matRgb.Length; m++) {
 				if (_matPix != null && _matPix[m] != null) {     // real base-colour texture (VRM etc.)
 					int id = TexId(scene, tb, m);
@@ -103,14 +106,30 @@ namespace OpenTaiko {
 						continue;
 					}
 					if ((gone || (sharedId && gpuOnly)) && scene.HoldsTexture(id, _matTexW![m], _matTexH![m])) {
-						if (gpuOnly) _matPix[m] = s_handedOver;
+						if (scene._packedLimit > 0) scene._tex[id].Touch();
+						if (gpuOnly) {
+							if (scene._releasePixels && !gone && _matShare?[m] is string image)
+								lock (s_sharedPix) s_sharedPix[image] = (s_handedOver, _matTexW![m], _matTexH![m]);
+							_matPix[m] = s_handedOver;
+						}
 						continue;
 					}
 					if (gone) {
-						RereadPixels();
+						if (scene._decodes != null && scene._releasePixels) {
+							try {
+								var restoredPixels = new MaterialBatch(single: true, pool: scene._decodes, travel: scene._travel).Read(_key, m, _sizes);
+								if (restoredPixels != null && restoredPixels.Length == _matTexW![m] * _matTexH![m]) _matPix[m] = restoredPixels;
+							} catch (Exception e) { System.Diagnostics.Trace.TraceWarning(e.Message); }
+						} else RereadPixels(scene._releasePixels, m, ref restored);
 						if (ReferenceEquals(_matPix[m], s_handedOver)) continue;
 					}
 					scene.RegisterTexturePixels(id, _matPix[m], _matTexW![m], _matTexH![m]);
+					if (!scene._tex.TryGetValue(id, out var entry)) continue;
+					entry.Material = (_key, m);
+					if (gone && gpuOnly && scene._releasePixels) entry.DecodePool = scene._decodes;
+					entry.Sizes = _sizes;
+					if (scene._blockFolder != null) scene.CacheBlocks(entry, _matShare?[m]?[..64]);
+					entry.OriginalBytes = _originalBytes?[m] ?? 0;
 					if (_matFilter?[m] is string mf) scene.SetTextureFilter(id, mf);
 					if (gpuOnly) {
 						if (_matShare?[m] is string sk) lock (s_sharedPix) s_sharedPix[sk] = (s_handedOver, _matTexW![m], _matTexH![m]);
@@ -224,6 +243,24 @@ namespace OpenTaiko {
 				_tgtKeep[i] = _tgtHasFp[i] && scene.PoseHolds(_tgt[i], this, yawDeg, mirror, route, CollectionsMarshal.AsSpan(fp), _smooth);
 				if (!_tgtKeep[i]) scene.ObjBegin(_tgt[i]);
 			}
+			if (scene.BindProps && anim < 0 && !mirror && _smooth && _tgt.Count <= 32) {
+				for (int i = 0; i < _tgt.Count; i++) {
+					int id = _tgt[i];
+					if (_tgtKeep[i] || !scene._objects.TryGetValue(id, out var item) || !BindStatic(scene, item, id, route, yawDeg)) continue;
+					_tgtKeep[i] = true;
+					// stamp after every target has its geometry
+					item.ReloadGeometry = BindReload(scene, id, item, item.Pose ??= new());
+				}
+			}
+			if (scene._fitModelBuffers && anim < 0 && _tgt.Count <= 256) {
+				Span<int> triangles = stackalloc int[_tgt.Count];
+				triangles.Clear();
+				for (int p = 0; p < _prims.Count; p++)
+					triangles[TargetIndex(route == null ? objId : route[p])] += _prims[p].Idx.Length / 3;
+				for (int i = 0; i < _tgt.Count; i++)
+					if (!_tgtKeep[i] && scene._objects.TryGetValue(_tgt[i], out var obj) && obj.Data.Length == 0)
+						ReserveTriangles(obj, triangles[i], _smooth);
+			}
 
 			ModelPlacement.Light(yawDeg, out double lx, out double ly, out double lz);
 			double sg = mirror ? -1 : 1;
@@ -239,6 +276,163 @@ namespace OpenTaiko {
 
 			for (int i = 0; i < _tgt.Count; i++)
 				scene.StampPose(_tgt[i], this, anim, time, yawDeg, mirror, route, CollectionsMarshal.AsSpan(_tgtFp[i]), _tgtHasFp[i], _smooth);
+		}
+
+		internal string FileKey => _key;
+
+		internal void TrimBindScratch() {
+			if (_anims.Count != 0 || _jointNodes.Length != 0) return;
+			foreach (var pr in _prims) {
+				pr.Wt = Array.Empty<float>();
+				pr.Jt = Array.Empty<int>();
+			}
+			_skx = _sky = _skz = _snx = _sny = _snz = Array.Empty<double>();
+		}
+
+		private WeakReference<GltfModel>? _weak;
+		internal WeakReference<GltfModel> Weak => _weak ??= new(this);
+
+		internal Action BindReload(Lua3DScene scene, int id, SceneObject obj, PoseStamp pose) {
+			string path = _key;
+			var sizes = _sizes;
+			return () => {
+				var model = pose.Model as GltfModel ?? Load(path, sizes);
+				model.ReloadTriangles(scene, id, obj, pose);
+				pose.Model = model.Weak;
+			};
+		}
+
+		// workers share pose scratch per model
+		private readonly object _reloadLock = new();
+		internal void ReloadTriangles(Lua3DScene source, int id, SceneObject obj, PoseStamp pose) {
+			lock (_reloadLock) ReplayBind(source, id, obj, pose);
+		}
+
+		private void ReplayBind(Lua3DScene source, int id, SceneObject obj, PoseStamp pose) {
+			using var scratch = new Lua3DScene();
+			int dst = scratch.NewObject();
+			var copy = scratch._objects[dst];
+			ReserveTriangles(copy, obj.N, obj.VnOn);
+			ComputeGlobals(-1, 0);
+			ModelPlacement.Light(pose.Yaw, out double lx, out double ly, out double lz);
+			int tb = TexBase(source);
+			bool smooth = _smooth;
+			try {
+				_smooth = pose.Smooth;
+				for (int i = 0; i < _prims.Count; i++) {
+					if (pose.Route != null && pose.Route[i] != id) continue;
+					var pr = _prims[i];
+					int texId = TexId(source, tb, pr.Mat >= 0 && pr.Mat < _matRgb.Length ? pr.Mat : 0);
+					TransformPrim(pr);
+					WritePrim(scratch, dst, pr, texId, lx, ly, lz, pose.Mirror ? -1 : 1);
+				}
+			} finally { _smooth = smooth; }
+			if (copy.N != obj.N || copy.VnOn != obj.VnOn) throw new InvalidOperationException("invalid bind pose");
+			obj.Data = copy.Data;
+			obj.VN = copy.VN;
+			obj.Indexed = null;
+			obj.ReloadGeometry = null;
+		}
+
+		internal readonly record struct BindPart(int Texture, int[] Indices, float[] Position, float[] Uv, float[] Normal, float[] Shade);
+
+		// index untransformed props before allocating triangle buffers
+		private Dictionary<float[], WeakReference<float[]>>? _bindNormals;
+		private bool BindStatic(Lua3DScene scene, SceneObject obj, int id, int[]? route, double yaw) {
+			if (_jointNodes.Length != 0 || _anims.Count != 0 || _prims.Count == 0 || obj.GeomBusy
+				|| obj.BoundsSet || obj.Pass != 0 || obj.ScreenTex || obj.SplatSprite >= 0 || obj.Data.Length != 0) return false;
+			int count = 0;
+			for (int i = 0; i < _prims.Count; i++) {
+				if (route != null && route[i] != id) continue;
+				var pr = _prims[i];
+				count++;
+				if (pr.Skinned || pr.Nrm == null || pr.Idx.Length == 0 || pr.Idx.Length % 3 != 0) return false;
+				if (pr.Node < 0) continue;
+				if (pr.Node >= _global.Length) return false;
+				var g = _global[pr.Node];
+				for (int j = 0; j < 16; j++) if (g[j] != (j % 5 == 0 ? 1 : 0)) return false;
+			}
+
+			if (count == 0) return false;
+			ModelPlacement.Light(yaw, out double lx, out double ly, out double lz);
+			var parts = new BindPart[count];
+			int tb = TexBase(scene);
+			_bindNormals ??= new();
+			obj.MinX = obj.MinY = obj.MinZ = double.MaxValue;
+			obj.MaxX = obj.MaxY = obj.MaxZ = double.MinValue;
+			int n = 0;
+			for (int i = 0; i < _prims.Count; i++) {
+				if (route != null && route[i] != id) continue;
+				var pr = _prims[i];
+				int tex = TexId(scene, tb, pr.Mat >= 0 && pr.Mat < _matRgb.Length ? pr.Mat : 0);
+				TransformNormals(pr);
+				float[]? saved = null;
+				bool reuse = _bindNormals.TryGetValue(pr.Nrm!, out var weak) && weak.TryGetTarget(out saved);
+				var normal = reuse ? saved! : new float[pr.Pos.Length];
+				var shade = new float[pr.Pos.Length / 3];
+				for (int v = 0; v < shade.Length; v++) {
+					CornerShade(v, 0, lx, ly, lz);
+					shade[v] = (float)_vs[0];
+					if (!reuse) {
+						normal[3*v] = (float)_vs[1]; normal[3*v+1] = (float)_vs[2]; normal[3*v+2] = (float)_vs[3];
+					}
+				}
+				if (!reuse) _bindNormals[pr.Nrm!] = new(normal);
+				parts[n++] = new(tex, pr.Idx, pr.Pos, pr.Uv, normal, shade);
+				foreach (int v in pr.Idx) {
+					double x = pr.Pos[3*v], y = pr.Pos[3*v+1], z = pr.Pos[3*v+2];
+					obj.MinX = Math.Min(obj.MinX, x); obj.MinY = Math.Min(obj.MinY, y); obj.MinZ = Math.Min(obj.MinZ, z);
+					obj.MaxX = Math.Max(obj.MaxX, x); obj.MaxY = Math.Max(obj.MaxY, y); obj.MaxZ = Math.Max(obj.MaxZ, z);
+				}
+				obj.N += pr.Idx.Length / 3;
+			}
+			obj.Kind = 2;
+			obj.GeomVersion += obj.N;
+			obj.HasBounds = obj.VnOn = true;
+			obj.SetSphere();
+			obj.VN = null;
+			obj.Indexed = parts;
+			return true;
+		}
+
+		// keep only per-instance shades for unuploaded smooth props
+		internal BindPart[]? IndexBind(int id, SceneObject obj, PoseStamp pose, Dictionary<float[], float[]> normals) {
+			if (!pose.Smooth || !obj.VnOn || obj.VN == null || pose.Mirror || _jointNodes.Length != 0 || _anims.Count != 0) return null;
+			var parts = new List<BindPart>();
+			int tri = 0;
+			for (int i = 0; i < _prims.Count; i++) {
+				if (pose.Route != null && pose.Route[i] != id) continue;
+				var pr = _prims[i];
+				if (pr.Idx.Length == 0) continue;
+				if (pr.Nrm == null || tri + pr.Idx.Length / 3 > obj.N) return null;
+				if (!normals.TryGetValue(pr.Pos, out var normal)) {
+					normal = new float[pr.Pos.Length];
+					normals.Add(pr.Pos, normal);
+					for (int j = 0; j < pr.Idx.Length; j++) {
+						int v = pr.Idx[j] * 3, at = (tri * 3 + j) * 4;
+						for (int k = 0; k < 3; k++) normal[v + k] = (float)obj.VN[at + k + 1];
+					}
+				}
+				var shade = new float[pr.Pos.Length / 3];
+				int tex = (int)obj.Data[tri * PrimLayout.TexTriStride + PrimLayout.TexTriTex];
+				for (int j = 0; j < pr.Idx.Length; j++) {
+					int v = pr.Idx[j], at = (tri * 3 + j) * 4;
+					int q = (tri + j / 3) * PrimLayout.TexTriStride + j % 3 * 5;
+					// node transforms must agree with the source vertices
+					for (int k = 0; k < 3; k++)
+						if (pr.Pos[v * 3 + k] != obj.Data[q + k] || normal[v * 3 + k] != (float)obj.VN[at + k + 1]) return null;
+					shade[v] = (float)obj.VN[at];
+				}
+				parts.Add(new(tex, pr.Idx, pr.Pos, pr.Uv, normal, shade));
+				tri += pr.Idx.Length / 3;
+			}
+			return tri == obj.N ? parts.ToArray() : null;
+		}
+
+		internal static void ReserveTriangles(SceneObject obj, int count, bool smooth) {
+			if (count <= 0 || count > 1_000_000) return;
+			obj.D = new double[count * PrimLayout.TexTriStride];
+			if (smooth) obj.VN = new double[count * 12];
 		}
 
 		// one primitive's triangles, placed by TransformPrim, into object `target` (sg -1 mirrors them through the origin)
@@ -776,7 +970,16 @@ namespace OpenTaiko {
 		// parts into a rebuilt scene. CPU pixel buffers are kept so later scenes (model-icon previews)
 		// can Register too — bounded at ≤ ~1 MB × the distinct files shipped.
 		private static readonly Dictionary<string, GltfModel> _fileCache = new(StringComparer.OrdinalIgnoreCase);
-		public static void PurgeFileCache() { lock (_fileCache) _fileCache.Clear(); lock (s_sharedPix) s_sharedPix.Clear(); }
+		public static void PurgeFileCache() {
+			lock (_fileCache) {
+				_fileCache.Clear();
+				_loading.Clear();
+				lock (s_sharedPix) {
+					s_sharedPix.Clear();
+					s_sharedGates = new();
+				}
+			}
+		}
 		/// <summary>File cache readout (bytes); shared images counted once.</summary>
 		internal static (int files, long geom, long pix) CacheStats() {
 			long geom = 0, pix = 0; int n = 0;
@@ -793,8 +996,10 @@ namespace OpenTaiko {
 		}
 		private static readonly Dictionary<string, System.Threading.Tasks.Task<GltfModel?>> _loading = new(StringComparer.OrdinalIgnoreCase);
 		private static string CacheKey(string path) { try { return Path.GetFullPath(path); } catch { return path; } }
-		public static GltfModel Load(string path) {
-			string key = CacheKey(path);
+		public static GltfModel Load(string path) => Load(path, null);
+		internal static GltfModel Load(string path, ModelImagePlan? sizes) {
+			string file = CacheKey(path);
+			string key = sizes?.CacheKey(file) ?? file;
 			System.Threading.Tasks.Task<GltfModel?>? pending;
 			lock (_fileCache) {
 				if (_fileCache.TryGetValue(key, out var hit)) return hit;
@@ -805,34 +1010,61 @@ namespace OpenTaiko {
 				try { got = pending.Result; } catch (Exception) { }
 				if (got != null) return got;
 			}
-			var fresh = LoadUncached(path, key);
+			var fresh = LoadUncached(path, file, sizes: sizes);
 			lock (_fileCache) _fileCache[key] = fresh;
 			return fresh;
 		}
 		/// <summary>Worker-thread read into the cache. True when cached, being read or started.</summary>
-		public static bool Preload(string path) {
-			string key = CacheKey(path);
+		public static bool Preload(string path) => Preload(path, null);
+		internal static bool Preload(string path, ModelImagePlan? sizes, TravelAllocations? travel = null) {
+			string file = CacheKey(path);
+			string key = sizes?.CacheKey(file) ?? file;
 			lock (_fileCache) {
 				if (_fileCache.ContainsKey(key) || _loading.ContainsKey(key)) return true;
-				_loading[key] = System.Threading.Tasks.Task.Run<GltfModel?>(() => {
+				// a new preload may reuse the key after a purge
+				var gates = s_sharedGates;
+				System.Threading.Tasks.Task<GltfModel?>? request = null;
+				_loading[key] = request = System.Threading.Tasks.Task.Run<GltfModel?>(() => {
 					GltfModel? m = null;
-					try { m = LoadUncached(path, key); }
+					long start = travel != null ? TravelAllocations.Now : 0;
+					try { m = LoadUncached(path, file, gates: gates, sizes: sizes); }
 					catch (Exception e) { System.Diagnostics.Trace.TraceWarning("MODEL preload failed: " + e.Message); }
-					lock (_fileCache) { if (m != null) _fileCache[key] = m; _loading.Remove(key); }
+					if (travel != null) System.Threading.Interlocked.Add(ref travel.Preloads, TravelAllocations.Now - start);
+					lock (_fileCache) {
+						if (gates == s_sharedGates && _loading.TryGetValue(key, out var active) && active == request) {
+							_loading.Remove(key);
+							if (m != null) _fileCache[key] = m;
+						} else if (gates == s_sharedGates && sizes != null && m?._matShare != null) {
+							// evicted while decoding, keep images reused by other files
+							lock (s_sharedPix) for (int i = 0; i < m._matShare.Length; i++) {
+								if (m._matShare[i] is not string image || !s_sharedPix.TryGetValue(image, out var entry)
+									|| entry.pix.Length == 0 || entry.pix != m._matPix?[i]) continue;
+								bool used = false;
+								foreach (var model in _fileCache.Values)
+									if (model._matPix != null && Array.IndexOf(model._matPix, entry.pix) >= 0) { used = true; break; }
+								if (!used) s_sharedPix.Remove(image);
+							}
+						}
+					}
 					return m;
 				});
 			}
 			return true;
 		}
 		/// <summary>0 = not cached, 1 = being read, 2 = cached.</summary>
-		public static int CacheState(string path) {
-			string key = CacheKey(path);
+		public static int CacheState(string path) => CacheState(path, null);
+		internal static int CacheState(string path, ModelImagePlan? sizes) {
+			string file = CacheKey(path);
+			string key = sizes?.CacheKey(file) ?? file;
 			lock (_fileCache) return _fileCache.ContainsKey(key) ? 2 : _loading.ContainsKey(key) ? 1 : 0;
 		}
 		/// <summary>Drop a file and its unused shared images from the cache; scene textures stay.</summary>
-		public static void Evict(string path) {
-			string key = CacheKey(path);
+		public static void Evict(string path) => Evict(path, null);
+		internal static void Evict(string path, ModelImagePlan? sizes) {
+			string file = CacheKey(path);
+			string key = sizes?.CacheKey(file) ?? file;
 			lock (_fileCache) {
+				if (sizes?.Contains(file) == true) _loading.Remove(key);
 				if (!_fileCache.Remove(key)) return;
 				var used = new HashSet<int[]>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
 				foreach (var g in _fileCache.Values)
@@ -846,18 +1078,79 @@ namespace OpenTaiko {
 		}
 		/// <summary>Free this model's scene textures; delete its objects first. Register restores them.</summary>
 		public void Unregister(Lua3DScene scene) { scene?.ModelUnregistered(_key); }
+		internal static List<(long bytes, string file)> CachedImages() {
+			var rows = new List<(long bytes, string file)>();
+			var seen = new HashSet<int[]>();
+			lock (_fileCache) foreach (var model in _fileCache.Values) {
+				long size = 0;
+				if (model._matPix != null) foreach (var a in model._matPix)
+					if (a != null && seen.Add(a)) size += 4L * a.Length;
+				if (size > 0) rows.Add((size, model._key));
+			}
+			rows.Sort((a, b) => b.bytes.CompareTo(a.bytes));
+			return rows;
+		}
+
+		internal static void DropRegisteredPixels(Dictionary<string, int> ids, Lua3DScene scene) {
+			lock (_fileCache) lock (s_sharedPix) {
+				foreach (var model in _fileCache.Values) {
+					if (model._matPix == null || model._matShare == null || (model._sizes == null && !scene.HasModel(model._key))) continue;
+					for (int i = 0; i < model._matPix.Length; i++) {
+						if (model._matShare[i] is not string k || !ids.TryGetValue(k, out int id)
+							|| model._matPix[i] is not { Length: >= 16384 } || !scene.HoldsTexture(id, model._matTexW![i], model._matTexH![i])) continue;
+						model._matPix[i] = s_handedOver;
+						s_sharedPix[k] = (s_handedOver, model._matTexW[i], model._matTexH[i]);
+					}
+				}
+			}
+		}
+
 		/// <summary>Scene dropped a handed-over shared image: later reads decode it again.</summary>
 		internal static void ForgetShared(string key) {
 			lock (s_sharedPix) if (s_sharedPix.TryGetValue(key, out var e) && ReferenceEquals(e.pix, s_handedOver)) s_sharedPix.Remove(key);
 		}
-		private void RereadPixels() {
+
+		internal sealed class MaterialBatch {
+			private readonly Dictionary<string, (int[] pix, int w, int h)>? _images;
+
+			private readonly bool _single;
+			private readonly DecodeBuffers? _pool;
+			private readonly TravelAllocations? _travel;
+			internal MaterialBatch(bool share = false, bool single = false, DecodeBuffers? pool = null, TravelAllocations? travel = null) {
+				_travel = travel;
+				_pool = single ? pool : null;
+				_single = single;
+				if (share) _images = new();
+			}
+			private readonly Dictionary<string, int[][]?> _pixels = new(StringComparer.OrdinalIgnoreCase);
+
+			public int[]? Read(string key, int material, ModelImagePlan? sizes = null) {
+				if (!_pixels.TryGetValue(key, out var pixels)) {
+					if (_images != null && _pixels.Count >= 8) _pixels.Clear();
+					_pixels[key] = null;   // remember failed reads for this pass
+					long start = _travel != null ? TravelAllocations.Now : 0;
+					_pixels[key] = pixels = LoadUncached(key, key, materialsOnly: true, restored: _images, sizes: sizes, only: _single ? material : -1, pool: _pool)._matPix;
+					if (_travel != null) {
+						long bytes = TravelAllocations.Now - start;
+						System.Threading.Interlocked.Add(ref _travel.Materials, bytes);
+						if (key.Replace('\\', '/').Contains("/village/", StringComparison.OrdinalIgnoreCase))
+							System.Threading.Interlocked.Add(ref _travel.Village, bytes);
+					}
+				}
+				return pixels != null && material < pixels.Length ? pixels[material] : null;
+			}
+		}
+
+		private void RereadPixels(bool compact, int material, ref GltfModel? restored) {
 			try {
-				if (_matShare != null)
+				if (!compact && _matShare != null)
 					for (int m = 0; m < _matShare.Length; m++)
 						if (_matShare[m] is string k && _matPix != null && ReferenceEquals(_matPix[m], s_handedOver)) ForgetShared(k);
-				var fresh = LoadUncached(_path.Length > 0 ? _path : _key, _key);
+				var fresh = restored ?? LoadUncached(_path.Length > 0 ? _path : _key, _key, materialsOnly: compact, restored: compact ? new() : null, sizes: _sizes);
+				if (compact) restored = fresh;
 				if (fresh._matPix == null || _matPix == null) return;
-				for (int m = 0; m < _matPix.Length && m < fresh._matPix.Length; m++)
+				int end = compact ? material + 1 : _matPix.Length;
+				for (int m = compact ? material : 0; m < end && m < fresh._matPix.Length; m++)
 					if (ReferenceEquals(_matPix[m], s_handedOver) && fresh._matPix[m] != null && !ReferenceEquals(fresh._matPix[m], s_handedOver)) {
 						_matPix[m] = fresh._matPix[m]; _matTexW![m] = fresh._matTexW![m]; _matTexH![m] = fresh._matTexH![m];
 					}
@@ -866,9 +1159,47 @@ namespace OpenTaiko {
 		// Coordinates are used exactly as the file stores them, with no axis flip and no winding change:
 		// glTF's right-handed axes land as they are in the scene's left-handed camera basis (+X right,
 		// +Y up, +Z forward at yaw 0).
-		private static GltfModel LoadUncached(string path, string key) {
-			byte[] bytes = File.ReadAllBytes(path);
-			byte[]? glbBin = null; string? json = null;
+		private static unsafe int[] PackMaterial(SkiaSharp.SKBitmap bitmap, DecodeBuffers? pool) {
+			int w = bitmap.Width, h = bitmap.Height;
+			var pixels = pool?.Rent(checked(w * h)) ?? new int[checked(w * h)];
+			var info = new SkiaSharp.SKImageInfo(w, h, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Unpremul);
+			using var view = bitmap.PeekPixels();
+			fixed (int* ptr = pixels) {
+				if (!view.ReadPixels(info, (IntPtr)ptr, info.RowBytes)) throw new InvalidDataException("material pixels");
+			}
+			for (int i = 0; i < pixels.Length; i++)
+				pixels[i] = (pixels[i] & 0xffffff) | (pixels[i] < 0 ? 0 : int.MinValue);
+			return pixels;
+		}
+
+		private static (string? json, long bin, int size) MaterialHeader(string path) {
+			using var input = new BinaryReader(File.OpenRead(path));
+			if (input.ReadUInt32() != 0x46546C67) return default;
+			var file = input.BaseStream;
+			file.Position = 12;
+			string? json = null;
+			long bin = 0;
+			int size = 0;
+			while (file.Position + 8 <= file.Length) {
+				int length = input.ReadInt32();
+				uint type = input.ReadUInt32();
+				if (length < 0 || length > file.Length - file.Position) throw new InvalidDataException("invalid chunk");
+				if (type == 0x4E4F534A) json = Encoding.UTF8.GetString(input.ReadBytes(length));
+				else {
+					if (type == 0x004E4942 && bin == 0) (bin, size) = (file.Position, length);
+					file.Position += length;
+				}
+			}
+			return (json ?? throw new InvalidDataException("missing json"), bin, size);
+		}
+
+		private static GltfModel LoadUncached(string path, string key, bool materialsOnly = false,
+			Dictionary<string, (int[] pix, int w, int h)>? restored = null,
+			System.Collections.Concurrent.ConcurrentDictionary<string, object>? gates = null, ModelImagePlan? sizes = null, int only = -1, DecodeBuffers? pool = null) {
+			gates ??= s_sharedGates;
+			var (json, bin, binSize) = pool != null && only >= 0 ? MaterialHeader(path) : default;
+			byte[] bytes = json == null ? File.ReadAllBytes(path) : [];
+			byte[]? glbBin = null;
 			if (bytes.Length >= 12 && BitConverter.ToUInt32(bytes, 0) == 0x46546C67) {   // "glTF" → GLB
 				int p = 12;
 				while (p + 8 <= bytes.Length) {
@@ -879,13 +1210,13 @@ namespace OpenTaiko {
 					p += (int)clen;
 				}
 				if (json == null) throw new InvalidDataException("GLB without a JSON chunk");
-			} else {                                                                    // .gltf text, maybe with a UTF-8 BOM
+			} else if (json == null) {
 				int bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
 				json = Encoding.UTF8.GetString(bytes, bom, bytes.Length - bom);
 			}
 			string dir = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
 
-			var g = new GltfModel { _key = key, _path = path };
+			var g = new GltfModel { _key = key, _path = path, _sizes = sizes };
 			using var doc = JsonDocument.Parse(json);
 			var root = doc.RootElement;
 			var accs = root.GetProperty("accessors");
@@ -946,11 +1277,13 @@ namespace OpenTaiko {
 			if (root.TryGetProperty("materials", out var mats)) {
 				int nm = mats.GetArrayLength();
 				g._matRgb = new int[nm];
+				g._originalBytes = new int[nm];
 				g._matNames = new string[nm];
 				g._matEmissive = new double[nm][];
 				g._matPix = new int[nm][]; g._matTexW = new int[nm]; g._matTexH = new int[nm];
 				g._matFilter = new string?[nm]; g._matShare = new string?[nm];
 				for (int m = 0; m < nm; m++) {
+					if (only >= 0 && only != m) continue;
 					g._matNames[m] = mats[m].TryGetProperty("name", out var mnEl) ? (mnEl.GetString() ?? "") : "";
 					if (mats[m].TryGetProperty("emissiveFactor", out var emEl) && emEl.GetArrayLength() >= 3)
 						g._matEmissive[m] = new[] { emEl[0].GetDouble(), emEl[1].GetDouble(), emEl[2].GetDouble() };
@@ -972,19 +1305,35 @@ namespace OpenTaiko {
 							var img = imgsEl[imgIdx];
 							try {
 								byte[]? imgBytes = null;
-								if (img.TryGetProperty("bufferView", out var ibv)) {
+								bool embedded = img.TryGetProperty("bufferView", out var ibv);
+								string? imageFile = embedded ? sizes?.EmbeddedPath(path, imgIdx) : null;
+								if (embedded && imageFile == null) {
 									var view = views[ibv.GetInt32()];
-									var src = Buf(view.TryGetProperty("buffer", out var ib) ? ib.GetInt32() : 0);
+									int buffer = view.TryGetProperty("buffer", out var ib) ? ib.GetInt32() : 0;
 									int vOff = view.TryGetProperty("byteOffset", out var vo2) ? vo2.GetInt32() : 0;
 									int vLen = view.GetProperty("byteLength").GetInt32();
-									imgBytes = new byte[vLen];
-									Array.Copy(src, vOff, imgBytes, 0, vLen);
-								} else if (img.TryGetProperty("uri", out var iu)) imgBytes = ReadUri(iu.GetString() ?? "", dir);
+									if (bin > 0 && buffer == 0 && !bufsEl[0].TryGetProperty("uri", out _)) {
+										if (vOff < 0 || vLen < 0 || vLen > binSize - vOff) throw new InvalidDataException("image range");
+										using var file = File.OpenRead(path);
+										file.Position = bin + vOff;
+										imgBytes = new byte[vLen];
+										file.ReadExactly(imgBytes);
+									} else {
+										var src = Buf(buffer);
+										imgBytes = new byte[vLen];
+										Array.Copy(src, vOff, imgBytes, 0, vLen);
+									}
+								} else if (img.TryGetProperty("uri", out var iu)) {
+									string uri = iu.GetString() ?? "";
+									if ((pool != null || sizes?.StreamFiles == true || sizes?.Painted == true) && !uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) {
+										imageFile = Path.GetFullPath(Path.Combine(dir, Uri.UnescapeDataString(uri)));
+										if (sizes != null) imageFile = sizes.ImagePath(imageFile);
+									} else imgBytes = ReadUri(uri, dir);
+								}
 								// cap huge textures (VRoid ships 2048²); 512² is plenty at chara scale
 								// extras "maxSize" (16..2048), "filter": image shared by content
-								int max = 512; string? shareKey = null;
+								int max = 512; string? shareKey = null, hash = null; bool asked = embedded && imageFile != null;
 								if (mats[m].TryGetProperty("extras", out var ex) && ex.ValueKind == System.Text.Json.JsonValueKind.Object) {
-									bool asked = false;
 									if (ex.TryGetProperty("maxSize", out var ms) && ms.ValueKind == System.Text.Json.JsonValueKind.Number) {
 										max = Math.Clamp(ms.GetInt32(), 16, 2048); asked = true;
 									}
@@ -992,16 +1341,37 @@ namespace OpenTaiko {
 										&& (fe.GetString() ?? "") is "linear" or "mipmap" or "aniso" or "aniso2" or "aniso4" or "aniso16") {
 										g._matFilter![m] = fe.GetString(); asked = true;
 									}
-									if (asked && imgBytes != null)
-										shareKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(imgBytes)) + ":" + max + ":" + g._matFilter![m];
 								}
+								if (imageFile != null && (sizes?.Contains(key) == true || asked && !materialsOnly)) {
+									using var file = File.OpenRead(imageFile);
+									hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
+								}
+								if (sizes != null && (imgBytes != null || imageFile != null) && sizes.Contains(key)) {
+									asked = true;
+									hash ??= Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(imgBytes!));
+									int cap = sizes.Size(hash, max);
+									if (cap < max) {
+										using Stream stream = imageFile != null ? File.OpenRead(imageFile) : new MemoryStream(imgBytes!);
+										using var codec = SkiaSharp.SKCodec.Create(stream);
+										if (codec != null) {
+											int w = codec.Info.Width, h = codec.Info.Height;
+											int side = Math.Max(w, h);
+											if (side > max) { w = Math.Max(1, w * max / side); h = Math.Max(1, h * max / side); }
+											g._originalBytes[m] = w * h * 4;
+											max = sizes.Size(hash, max, codec.Info.Width, codec.Info.Height);
+										}
+									}
+								}
+								if (asked && (imgBytes != null || hash != null) && (!materialsOnly || restored != null))
+									shareKey = (hash ?? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(imgBytes!))) + ":" + max + ":" + g._matFilter![m];
 								g._matShare![m] = shareKey;
-								lock (shareKey != null ? s_sharedGates.GetOrAdd(shareKey, _ => new object()) : new object()) {
+								lock (shareKey != null && restored == null ? gates.GetOrAdd(shareKey, _ => new object()) : new object()) {
 								(int[] pix, int w, int h) kept = default;
 								bool have = false;
-								if (shareKey != null) lock (s_sharedPix) have = s_sharedPix.TryGetValue(shareKey, out kept);
+								if (shareKey != null && restored != null) have = restored.TryGetValue(shareKey, out kept);
+								else if (shareKey != null) lock (s_sharedPix) have = s_sharedPix.TryGetValue(shareKey, out kept);
 								if (have) { g._matPix[m] = kept.pix!; g._matTexW[m] = kept.w; g._matTexH[m] = kept.h; }
-								using var bmp = !have && imgBytes != null ? SkiaSharp.SKBitmap.Decode(imgBytes) : null;
+								using var bmp = have ? null : imageFile != null ? SkiaSharp.SKBitmap.Decode(imageFile) : imgBytes != null ? SkiaSharp.SKBitmap.Decode(imgBytes) : null;
 								if (bmp != null) {
 									int tw = bmp.Width, th = bmp.Height;
 									SkiaSharp.SKBitmap use = bmp;
@@ -1010,15 +1380,24 @@ namespace OpenTaiko {
 										use = bmp.Resize(new SkiaSharp.SKImageInfo(nw, nh), SkiaSharp.SKFilterQuality.Medium) ?? bmp;
 										tw = use.Width; th = use.Height;
 									}
-									var px2 = new int[tw * th];
-									var cols = use.Pixels;
-									for (int i = 0; i < px2.Length; i++) {
-										var c2 = cols[i];
-										int packed = (c2.Red << 16) | (c2.Green << 8) | c2.Blue;
-										px2[i] = c2.Alpha < 128 ? (packed | unchecked((int)0x80000000)) : packed;
+									int[] px2;
+									if ((pool != null || sizes?.StreamFiles == true) && BitConverter.IsLittleEndian) px2 = PackMaterial(use, pool);
+									else {
+										px2 = new int[tw * th];
+										var cols = use.Pixels;
+										for (int i = 0; i < px2.Length; i++) {
+											var c2 = cols[i];
+											int packed = (c2.Red << 16) | (c2.Green << 8) | c2.Blue;
+											px2[i] = c2.Alpha < 128 ? (packed | unchecked((int)0x80000000)) : packed;
+										}
 									}
 									g._matPix[m] = px2; g._matTexW[m] = tw; g._matTexH[m] = th;
-									if (shareKey != null) lock (s_sharedPix) s_sharedPix[shareKey] = (px2, tw, th);
+									if (shareKey != null && restored != null) {
+										if (restored.Count >= 32) restored.Clear();
+										restored[shareKey] = (px2, tw, th);
+									} else if (shareKey != null) lock (s_sharedPix) {
+										if (gates == s_sharedGates) s_sharedPix[shareKey] = (px2, tw, th);
+									}
 									if (!ReferenceEquals(use, bmp)) use.Dispose();
 								}
 								}
@@ -1027,6 +1406,8 @@ namespace OpenTaiko {
 					}
 				}
 			}
+
+			if (materialsOnly) return g;
 
 			// meshes → primitive TEMPLATES (per mesh); instanced per referencing node below so static
 			// glTF models (chairs, buildings — geometry placed via node TRS) come out assembled

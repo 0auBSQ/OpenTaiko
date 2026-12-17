@@ -14,6 +14,8 @@ namespace OpenTaiko {
 		private sealed class ObjCache {
 			public uint Vbo; public int Version = int.MinValue; public readonly List<OBatch> Batches = new();
 			public int Bytes;
+			public List<TerrainRegion>? Regions;
+			public bool Cells;
 			public SurfProg? Surf; public string? SurfSrc;   // the custom surface program last resolved for this object
 			public readonly List<Piece> Pieces = new(); public int PieceVersion = int.MinValue;   // transparent queue pieces
 			public int Serial;                                // bumped by every rebuild of the buffer
@@ -104,16 +106,21 @@ namespace OpenTaiko {
 			void TriV(double[] d, int k, double[] vn, int j);
 		}
 
+		private static void WalkQuads<T>(SceneObject o, int first, int end, ref T sink) where T : struct, IPrimSink {
+			var d = o.D;
+			for (int i = first; i < end; i++) {
+				int k = i * PrimLayout.TexQuadStride;
+				if (!sink.Use(1, (int)d[k + PrimLayout.TexQuadTex])) continue;
+				Nrm(o, d[k], d[k + 1], d[k + 2], d[k + 3], d[k + 4], d[k + 5], d[k + 9], d[k + 10], d[k + 11], out double nx, out double ny, out double nz);
+				sink.Quad(d, k, d[k + PrimLayout.TexQuadUMax], d[k + PrimLayout.TexQuadVMax], d[k + PrimLayout.TexQuadShade], nx, ny, nz);
+			}
+		}
+
 		// one object's quads and triangles into the sink, in order; a flat quad is a quad with no uv extent and full shade
 		internal static void Walk<T>(SceneObject o, ref T sink) where T : struct, IPrimSink {
 			var d = o.D;
 			if (o.Kind == 0) {
-				for (int i = 0; i < o.N; i++) {
-					int k = i * PrimLayout.TexQuadStride;
-					if (!sink.Use(1, (int)d[k + PrimLayout.TexQuadTex])) continue;
-					Nrm(o, d[k], d[k + 1], d[k + 2], d[k + 3], d[k + 4], d[k + 5], d[k + 9], d[k + 10], d[k + 11], out double nx, out double ny, out double nz);
-					sink.Quad(d, k, d[k + PrimLayout.TexQuadUMax], d[k + PrimLayout.TexQuadVMax], d[k + PrimLayout.TexQuadShade], nx, ny, nz);
-				}
+				WalkQuads(o, 0, o.N, ref sink);
 			} else if (o.Kind == 1) {
 				if (!sink.Use(0, 0)) return;
 				for (int i = 0; i < o.N; i++) {
@@ -180,6 +187,20 @@ namespace OpenTaiko {
 					Put(w, c * 9, d[q], d[q + 1], d[q + 2], u, v, vn[p], vn[p + 1], vn[p + 2], vn[p + 3]);
 				}
 			}
+			internal void Indexed(GltfModel.BindPart[] parts) {
+				foreach (var part in parts) {
+					Use(1, part.Texture);
+					var w = Grow(part.Indices.Length);
+					int at = 0;
+					foreach (int i in part.Indices) {
+						int v = i * 3;
+						Put(w, at, part.Position[v], part.Position[v + 1], part.Position[v + 2],
+							Pal ? _pu : part.Uv[i * 2], Pal ? _pv : part.Uv[i * 2 + 1],
+							part.Shade[i], part.Normal[v], part.Normal[v + 1], part.Normal[v + 2]);
+						at += STRIDE;
+					}
+				}
+			}
 			// room for n more vertices at the end of Dst
 			private readonly Span<float> Grow(int n) {
 				int at = Dst.Count;
@@ -199,7 +220,11 @@ namespace OpenTaiko {
 			var s = _scene;
 			if (s == null || (o.Kind != 0 && o.Kind != 2) || o.ScreenTex || o.SplatSprite >= 0) return null;
 			c.TexStamp = s._texRevision; c.RttStamp = _rttRev;
-			TexIds(o, _foldIds); _fold.Clear();
+			if (o.Indexed is { } parts) {
+				_foldIds.Clear();
+				foreach (var part in parts) if (!_foldIds.Contains(part.Texture)) _foldIds.Add(part.Texture);
+			} else TexIds(o, _foldIds);
+			_fold.Clear();
 			foreach (int id in _foldIds)
 				if (SolidUv(s, id, out float u, out float v, out int rev, out int[]? pix)) { _fold[id] = (u, v); c.Folded.Add((id, rev, pix)); }
 			return _fold.Count > 0 ? _fold : null;
@@ -215,21 +240,37 @@ namespace OpenTaiko {
 			return true;
 		}
 
+		internal bool Uploaded(SceneObject o) =>
+			_cache.TryGetValue(o, out var entry) && entry.Vbo != 0 && entry.Version == o.GeomVersion && entry.Bytes > 0;
+
 		private ObjCache EnsureObj(SceneObject o) {
 			if (!_cache.TryGetValue(o, out var c)) { c = new ObjCache { Vbo = Gl.GenBuffer() }; _cache[o] = c; }
-			if (c.Version == o.GeomVersion && FoldsHold(o, c)) return c;
+			bool grid = o.Kind == 0 && o.TerrainColumns > 0 && o.N % o.TerrainColumns == 0 && o.SplatSprite >= 0 && o.Pass == 0 && !o.ScreenTex;
+			bool cells = grid && o.TerrainMaps && _scene?._terrainCells == true && CellDepthReady();
+			if (c.Version == o.GeomVersion && grid == (c.Regions != null) && cells == c.Cells && FoldsHold(o, c)) return c;
 			c.Version = o.GeomVersion; c.Batches.Clear(); _tmp.Clear(); c.Serial++;
 			NextBuffer(c);
 			var b = new Batcher { Batches = c.Batches, Dst = _tmp, Mode = -1, Tex = int.MinValue, Fold = FoldFor(o, c) };
-			Walk(o, ref b); b.Flush();
+			c.Cells = cells;
+			if (cells) {
+				BuildTerrainCells(o, _tmp, c.Regions ??= new());
+				c.Batches.Add(new OBatch { Count = o.N * 6 });
+			} else {
+				if (grid) BuildTerrainRegions(o, ref b, c.Regions ??= new());
+				else if (o.Indexed is { } parts) { c.Regions = null; b.Indexed(parts); }
+				else { c.Regions = null; Walk(o, ref b); }
+				b.Flush();
+			}
 			Gl.BindBuffer(BufferTargetARB.ArrayBuffer, c.Vbo);
-			Gl.BufferData<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(_tmp), BufferUsageARB.StaticDraw);
+			UploadBuffer<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(_tmp), BufferUsageARB.StaticDraw);
 			c.Bytes = _tmp.Count * sizeof(float);
-			_stUploads++; _stUploadVerts += _tmp.Count / STRIDE;
+			o.Indexed = null;
+			_stUploads++; _stUploadVerts += cells ? o.N * 6 : _tmp.Count / STRIDE;
+			if (grid && _scene?._trimUploads == true) TrimVertices(_tmp);
 			return c;
 		}
 
-		private static void XfPt(double[]? t, double px, double py, double pz, out double x, out double y, out double z) {
+		internal static void XfPt(double[]? t, double px, double py, double pz, out double x, out double y, out double z) {
 			if (t == null) { x = px; y = py; z = pz; return; }
 			x = t[0] * px + t[1] * py + t[2] * pz + t[3];
 			y = t[4] * px + t[5] * py + t[6] * pz + t[7];
@@ -247,9 +288,9 @@ namespace OpenTaiko {
 				if (o.Kind < 0 || o.Kind == 3 || o.Kind == 4 || o.N <= 0) continue;   // 3/4 = sprites, drawn in the sprite pass
 				if (StaticMerged(o)) continue;
 				if (!o.Visible) continue;
-				bool bounded = o.WorldSphere(out double cx, out double cy, out double cz, out double r);
+				bool bounded = CullBounds(s, o, out double cx, out double cy, out double cz, out double r, out var box);
 				if (o.ScreenTex) {   // mirror/portal surfaces: own draw (never inside an RTT)
-					if (!s._rttPass && InView(o, bounded, cx, cy, cz, r)) _screenTex.Add(o);
+					if (!s._rttPass && InView(o, bounded, cx, cy, cz, r) && (!s._surfaceBounds || SurfaceVisible(o))) _screenTex.Add(o);
 					continue;
 				}
 				if (o.Overlay) {   // viewmodels: own pass, never culled
@@ -260,7 +301,17 @@ namespace OpenTaiko {
 				o.Dist = dx * dx + dy * dy + dz * dz;   // an unbounded object sorts by its origin
 				if (bounded && rd > 0) { double rr = rd + r; if (o.Dist > rr * rr) continue; }
 				if (o.Pass == 0 && o.Lit && o.CastShadow && o.SplatSprite < 0) _casters.Add(o);   // off-screen casters still shadow the view
+				if (s._deferUploads && bounded && o.Kind == 2 && !o.BoundsSet && o.Pose is { Anim: -1 } && o.SwayAmp == 0) {
+					var (hx, hy, hz) = box?.Half ?? Extents(o);
+					if (!_view.BoxInView(cx, cy, cz, hx, hy, hz)) {
+						if (!s._rttPass && o.Pass == 0 && !o.FacesAway(_view.Ex, _view.Ey, _view.Ez)
+							&& _view.BoxInView(cx, cy, cz, hx + _fringe, hy + _fringe, hz + _fringe)) _approaching.Add(o);
+						continue;
+					}
+				}
 				if (!InView(o, bounded, cx, cy, cz, r)) continue;
+				// preserve full-pass depth and light selection
+				if (bounded && _mirrorWindow.HasValue && !_mirrorWindow.Value.SphereInView(cx, cy, cz, r)) continue;
 				if (o.Pass == 0) _opaque.Add(o); else _trans.Add(o);
 			}
 			_opaque.Sort(_nearFirst);   // front to back: the depth test rejects hidden fragments before they shade
@@ -283,6 +334,81 @@ namespace OpenTaiko {
 			Reach(bounded ? _view.Depth(cx, cy, cz) + r : FAR);
 			return true;
 		}
+		private readonly List<SceneObject> _approaching = new();
+		private readonly HashSet<int> _nearSprites = new();
+
+		internal static bool CullBounds(Lua3DScene s, SceneObject o, out double x, out double y, out double z, out double r, out SceneObject.PropBox? box) {
+			if (!s._propBounds || o.Kind != 2 || !o.HasBounds || o.BoundsSet || o.Transform == null || o.SwayAmp != 0 || o.Pose is not { Anim: -1 }) {
+				box = null;
+				return o.WorldSphere(out x, out y, out z, out r);
+			}
+			box = o.Placed ??= new();
+			if (box.Matrix != o.Transform) {
+				o.WorldSphere(out box.X, out box.Y, out box.Z, out box.Radius);
+				box.Half = Extents(o);
+				box.Matrix = o.Transform;
+			}
+			x = box.X; y = box.Y; z = box.Z; r = box.Radius;
+			return true;
+		}
+
+		internal static (double x, double y, double z) Extents(SceneObject o) {
+			double x = (o.MaxX - o.MinX) * 0.5, y = (o.MaxY - o.MinY) * 0.5, z = (o.MaxZ - o.MinZ) * 0.5;
+			if (o.Transform is not { } t) return (x, y, z);
+			double Axis(int i) => Math.Abs(t[i]) * x + Math.Abs(t[i + 1]) * y + Math.Abs(t[i + 2]) * z;
+			return (Axis(0), Axis(4), Axis(8));
+		}
+
+		// visible draws and shadow casters take priority
+		private void UploadApproaching(Lua3DScene s) {
+			long remaining = (6L << 20) - _counts.RetainedBytes - _counts.TextureBytes;
+			int slots = 4;
+			if (remaining <= 0) return;
+			bool Take(long bytes) {
+				if (slots == 0 || bytes > remaining) return false;
+				remaining -= bytes;
+				slots--;
+				return true;
+			}
+			static long Bytes(TexEntry e) => e.Blocks?.Data.LongLength
+				?? (4L * e.W * e.H + (e.Filter >= 2 ? MipBytes(e.W, e.H, 32) : 0));
+			foreach (var o in _approaching) {
+				if (slots == 0) return;
+				if (!_cache.TryGetValue(o, out var c) || c.Version != o.GeomVersion || !FoldsHold(o, c)) {
+					if (!Take(3L * o.N * STRIDE * sizeof(float))) continue;
+					c = EnsureObj(o);
+				}
+				foreach (var b in c.Batches) {
+					if (b.Pal || b.Mode == 0 || _glTex.ContainsKey(b.TexId)) continue;
+					if (!s._tex.TryGetValue(b.TexId, out var e) || e.Material == null) continue;
+					if (s._streamImages && e.Evicted && e.Blocks == null) {
+						if (CanPrefetch(s, e) && (e.ReadBlocks != null || Bytes(e) <= remaining)) RequestImage(s, b.TexId, e, false);
+					} else if (Take(Bytes(e))) TexFor(s, b.TexId);
+				}
+			}
+			foreach (int id in _nearSprites) {
+				if (slots == 0) return;
+				if (_glSprite.ContainsKey(id) || !s._sprites.TryGetValue(id, out var e)) continue;
+				if (s._streamImages && e.Evicted) {
+					if (CanPrefetch(s, e) && (s._decodes == null || Bytes(e) <= remaining)) RequestImage(s, id, e, true);
+				}
+				else if (Take(Bytes(e))) SpriteFor(s, id);
+			}
+		}
+
+		internal static (float r, float g, float b)? ReloadColour(TexEntry e, SceneObject? o) {
+			if (!e.Evicted || e.Opaque != true) return null;
+			return o == null ? (e.AvR, e.AvG, e.AvB)
+				: (e.AvR * (float)o.TintR, e.AvG * (float)o.TintG, e.AvB * (float)o.TintB);
+		}
+
+		private bool DrawAverage(Lua3DScene s, int id, SceneObject? o = null) {
+			if (!s._streamImages || !s._tex.TryGetValue(id, out var e) || ReloadColour(e, o) is not { } colour) return false;
+			UMode(0);
+			UFlat(colour.r, colour.g, colour.b);
+			return true;
+		}
+
 		private static readonly Comparison<SceneObject> _nearFirst = (a, b) => a.Dist.CompareTo(b.Dist);
 
 		// Opaque (merged + per-object + screen-tex + sprites), the sky shader behind them, then transparent (surfaces, then
@@ -295,26 +421,63 @@ namespace OpenTaiko {
 			ULit(litScene); UModel(null);
 			foreach (var (tex, mb) in _mergeVis) {
 				Gl.ActiveTexture(TextureUnit.Texture0);
-				uint gt = TexFor(s, tex); if (gt == 0) continue;
+				uint gt = TexFor(s, tex);
+				if (gt == 0) {
+					if (DrawAverage(s, tex)) { DrawMerged(mb); UMode(1); }
+					continue;
+				}
 				BindNormalFor(s, tex);
-				Gl.ActiveTexture(TextureUnit.Texture0); Gl.BindTexture(TextureTarget.Texture2D, gt);
+				Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt);
 				DrawMerged(mb);
 			}
-			foreach (var o in _opaque) DrawObj(s, o, litScene);
+			bool opaquePost = HasOpaque && !skyOwnBasis && !s._rttPass;
+			if (s._instanceProps && _uPeerModel >= 0 && _uPeerNormal >= 0) DrawProps(s, litScene, opaquePost);
+			else foreach (var o in _opaque) {
+				if ((opaquePost && o.AfterOpaque) || (_worldRoom && o.Tag != 0)) continue;
+				DrawObj(s, o, litScene, mark: opaquePost && o.A == 255);
+			}
+			if (_worldRoom && (_worldSolid || _roomTagged > 0)) {
+				// restore cutouts before glass, foliage and sprites
+				BindWorldProgram(_worldShadow, allowRoom: _roomTagged == 0);
+				SetFrameUniforms(s);
+				if (_roomTagged > 0)
+					foreach (var o in _opaque)
+						if (o.Tag != 0 && !(opaquePost && o.AfterOpaque))
+							DrawObj(s, o, litScene, mark: opaquePost && o.A == 255);
+			}
+			bool measure = s._profile && s._worldTimings && !s._rttPass && !skyOwnBasis;
+			long at = _profT;
+			if (opaquePost) {
+				foreach (var o in _screenTex) if (o.Pass == 0) DrawScreenTex(s, o);
+				if (measure) _counts.OpaqueUs = WorldTime(s, ref at);
+				RunEffects(s, _opaquePasses);
+				if (measure) _counts.OpaquePostUs = WorldTime(s, ref at);
+				foreach (var o in _opaque) if (o.AfterOpaque) DrawObj(s, o, litScene);
+			}
+			if (measure && !opaquePost) _counts.OpaqueUs = WorldTime(s, ref at);
+			// test silhouettes against opaque scenery before tuft depth
+			bool earlyXray = s._earlyXray && _gtRuns.Count > 0 && !s._rttPass;
+			if (earlyXray) {
+				GlPass.Transparent(Gl);
+				DrawXray(s);
+				GlPass.Opaque(Gl);
+			}
 			DrawGrassTile(s);                                    // tuft cards (cutout, depth-written)
 			DrawGrass(s);                                        // wind-swayed blade field (cutout, depth-written)
-			foreach (var o in _screenTex) if (o.Pass == 0) DrawScreenTex(s, o);   // OPAQUE mirrors/portals (depth-written)
+			if (!opaquePost) foreach (var o in _screenTex) if (o.Pass == 0) DrawScreenTex(s, o);
+			if (measure) _counts.FoliageUs = WorldTime(s, ref at);
 			// pass boundary: assert opaque state (never assume); soft sprite edges must not lower the canvas alpha
 			GlPass.Covered(Gl);
 			Bind3D(_spriteVbo);
 			foreach (var bt in _sprBatches) if (bt.Pass == 0 && !bt.Obj.AfterPost) DrawSprite(bt);
 			// the sky on the pixels the opaque world left uncovered (the depth test skips the rest, before they shade); the
 			// transparent pass blends over it
-			if (_skyOk) {
+			if (_skyOk && !s._blackSky) {
 				DrawSky(s, w, h, skyOwnBasis);
-				Gl.UseProgram(WorldProg); Gl.BindVertexArray(_vao);
+				UseProgram(WorldProg); Gl.BindVertexArray(_vao);
 			}
 
+			if (measure) _counts.SpriteUs = WorldTime(s, ref at);
 			// Transparent pass, no depth write. The surfaces come first: translucent screen-tex surfaces (water, whose
 			// reflection blends over the bottom drawn beneath), then the sprite quads laid on the world (foam, ripples,
 			// ground shadows), so whatever stands over them layers on top. Then the queue back to front: the transparent
@@ -326,6 +489,11 @@ namespace OpenTaiko {
 			foreach (var bt in _sprBatches) if (bt.Pass == 1 && bt.Obj.Kind == 4 && !bt.Obj.AfterPost) DrawSprite(bt);
 			DrawQueue(s, litScene);
 
+			if (!earlyXray) DrawXray(s);
+			if (measure) _counts.TransparentUs = WorldTime(s, ref at);
+		}
+
+		private void DrawXray(Lua3DScene s) {
 			// X-RAY silhouettes: sprites flagged ObjSetXray re-draw ONLY where they lost the depth test
 			// (DepthFunc GREATER, no depth write) as a faint ghost — the player reads through walls/hills.
 			bool anyXray = false;
@@ -338,24 +506,26 @@ namespace OpenTaiko {
 				foreach (var bt in _sprBatches) {
 					var o = bt.Obj;
 					if (o.XrayAlpha <= 0) continue;
+					USpriteWind(o);
 					USprLit((float)o.SpriteLit);
 					UTint((float)(o.TintR * 0.75), (float)(o.TintG * 0.85), (float)o.TintB);
 					UAlpha((float)(o.A / 255.0 * o.XrayAlpha));
-					Gl.ActiveTexture(TextureUnit.Texture0); Gl.BindTexture(TextureTarget.Texture2D, bt.Tex);
-					Gl.DrawArrays(PrimitiveType.Triangles, bt.Start, (uint)bt.Count);
+					Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(bt.Tex);
+					Triangles(ref _counts.Sprites, bt.Start, bt.Count);
 				}
 				Gl.DepthFunc(DepthFunction.Lequal);
 			}
 		}
 
 		// an object, or the part of its batches within the vertex range [from, to) (a piece of the transparent queue)
-		private void DrawObj(Lua3DScene s, SceneObject o, int litScene, int from = 0, int to = int.MaxValue) {
+		private void DrawObj(Lua3DScene s, SceneObject o, int litScene, int from = 0, int to = int.MaxValue, bool mark = false, int instances = 1) {
 			var c = EnsureObj(o);
 			if (c.Batches.Count == 0) return;
-			Bind3D(c.Vbo);
+			if (!c.Cells) Bind3D(c.Vbo);
 			UModel(o.Transform);
 			UTint((float)o.TintR, (float)o.TintG, (float)o.TintB);
-			UAlpha(o.A / 255.0f); UCutout(1);   // alpha-test: free for opaque texels, makes VRM hair/lashes cut out
+			// mask only on the main opaque pass
+			UAlpha((mark ? o.PostMask : o.A) / 255.0f); UCutout(1);   // alpha-test: free for opaque texels, makes VRM hair/lashes cut out
 			ULit((litScene == 1 && o.Lit) ? 1 : 0);
 			UEmissive((float)o.EmR, (float)o.EmG, (float)o.EmB);
 			if (o.FlatR >= 0) UFlatCol((float)o.FlatR, (float)o.FlatG, (float)o.FlatB, 1f);
@@ -366,16 +536,31 @@ namespace OpenTaiko {
 			if (o.DepthBias != 0f) { Gl.Enable(EnableCap.PolygonOffsetFill); Gl.PolygonOffset(o.DepthBias, o.DepthBias); }
 			float fr = (float)(o.R / 255.0), fg = (float)(o.G / 255.0), fb = (float)(o.B / 255.0);
 			UUVAnim(o);
+			if (o.Tag != 0) Gl.Uniform1(_uTag, o.Tag);
+			if (o.StyleAnchor >= 0) {
+				double height = o.MaxY - o.MinY;
+				double centre = o.MinY + height * o.StyleAnchor;
+				Gl.Uniform4(_uBounds, (float)o.CenX, (float)centre, (float)o.CenZ, (float)height);
+			}
 			foreach (var bt in c.Batches) {
 				int a = Math.Max(bt.Start, from), b = Math.Min(bt.Start + bt.Count, to);
 				if (a >= b) continue;
 				uint gt = 0;
-				if (bt.Mode != 0) { Gl.ActiveTexture(TextureUnit.Texture0); gt = bt.Pal ? PaletteTex() : TexFor(s, bt.TexId); if (gt == 0) continue; }
+				if (bt.Mode != 0) {
+					Gl.ActiveTexture(TextureUnit.Texture0);
+					gt = bt.Pal ? PaletteTex() : TexFor(s, bt.TexId);
+					if (gt == 0) {
+						if (DrawAverage(s, bt.TexId, o)) DrawPropBatch(a, b - a, instances);
+						continue;
+					}
+				}
 				UMode(bt.Mode);
 				if (bt.Mode == 0) UFlat(fr, fg, fb);
-				else { BindNormalFor(s, bt.TexId); Gl.ActiveTexture(TextureUnit.Texture0); Gl.BindTexture(TextureTarget.Texture2D, gt); }
-				Gl.DrawArrays(PrimitiveType.Triangles, a, (uint)(b - a));
+				else { BindNormalFor(s, bt.TexId); Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt); }
+				DrawPropBatch(a, b - a, instances);
 			}
+			if (o.Tag != 0) Gl.Uniform1(_uTag, 0);
+			if (o.StyleAnchor >= 0) Gl.Uniform4(_uBounds, 0f, 0f, 0f, 0f);
 			if (_cUvAnim) { _cUvAnim = false; Gl.Uniform4(_uUVAnim, 0f, 0f, 0f, 0f); }   // later draws (merged geometry) never scroll
 			if (o.DepthBias != 0f) Gl.Disable(EnableCap.PolygonOffsetFill);
 		}
@@ -390,21 +575,47 @@ namespace OpenTaiko {
 			Gl.Uniform1(_uTex2, 2); Gl.Uniform1(_uTex3, 3); Gl.Uniform1(_uTex4, 4); Gl.Uniform1(_uSplat, 5);
 			Gl.Uniform2(_uSplatSize, o.SplatW, o.SplatH);
 			Gl.Uniform1(_uTexScale, o.LayerUvScale);
-			Gl.ActiveTexture(TextureUnit.Texture2); Gl.BindTexture(TextureTarget.Texture2D, t2 != 0 ? t2 : t1);
-			Gl.ActiveTexture(TextureUnit.Texture3); Gl.BindTexture(TextureTarget.Texture2D, t3 != 0 ? t3 : t1);
-			Gl.ActiveTexture(TextureUnit.Texture4); Gl.BindTexture(TextureTarget.Texture2D, t4 != 0 ? t4 : t1);
-			Gl.ActiveTexture(TextureUnit.Texture5); Gl.BindTexture(TextureTarget.Texture2D, sp);
-			Gl.ActiveTexture(TextureUnit.Texture0); Gl.BindTexture(TextureTarget.Texture2D, t1);
-			int total = 0; foreach (var bt in c.Batches) total += bt.Count;
-			Gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)total);
+			Gl.ActiveTexture(TextureUnit.Texture2); BindTexture(t2 != 0 ? t2 : t1);
+			Gl.ActiveTexture(TextureUnit.Texture3); BindTexture(t3 != 0 ? t3 : t1);
+			Gl.ActiveTexture(TextureUnit.Texture4); BindTexture(t4 != 0 ? t4 : t1);
+			Gl.ActiveTexture(TextureUnit.Texture5); BindTexture(sp);
+			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(t1);
+			DrawTerrainRanges(o, c, false);
+		}
+
+		internal static void TrimVertices(List<float> vertices) {
+			if (vertices.Capacity <= 1 << 20) return;
+			vertices.Clear();
+			vertices.Capacity = 4096;
+		}
+
+		internal void TrimUploads() {
+			TrimVertices(_tmp);
+			ReleaseScratch();
+			_scratch.Clear();
+		}
+
+		internal void TrimHidden(Lua3DScene s) {
+			Prune(s);
+			foreach (var o in s._objects.Values)
+				if (!o.Visible && o.TerrainColumns > 0 && _cache.Remove(o, out var c)) FreeBuffers(c);
 		}
 
 		private void Prune(Lua3DScene s) {
-			if (_cache.Count <= s._objects.Count) return;
+			if (_cache.Count == 0 && _spriteCasters.Count == 0) return;
 			_live.Clear(); foreach (var v in s._objects.Values) _live.Add(v);
 			List<SceneObject>? dead = null;
 			foreach (var kv in _cache) if (!_live.Contains(kv.Key)) { (dead ??= new()).Add(kv.Key); FreeBuffers(kv.Value); }
 			if (dead != null) foreach (var o in dead) _cache.Remove(o);
+			_gone.Clear();
+			foreach (var (o, c) in _spriteCasters) {
+				if (_live.Contains(o) && o.Kind == 3) continue;
+				if (c.Vbo != 0) Gl.DeleteBuffer(c.Vbo);
+				_gone.Add(o);
+			}
+			foreach (var o in _gone) _spriteCasters.Remove(o);
+			if (s._clearMapCaches) _live.Clear();
+			_gone.Clear();
 		}
 	}
 }

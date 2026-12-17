@@ -27,6 +27,13 @@ namespace OpenTaiko {
 		internal int _logicalW = 1, _logicalH = 1;   // LOGICAL size: what Lua requested / sees / the surface presents at (render-scale)
 		internal float[] _depth;
 
+		// registry tests without a graphics context
+		internal Lua3DScene() {
+			_canvas = null!;
+			_depth = Array.Empty<float>();
+			_renderer = _rasterizer;
+		}
+
 		public Lua3DScene(int width, int height) {
 			_logicalW = Math.Max(1, width);
 			_logicalH = Math.Max(1, height);
@@ -58,6 +65,7 @@ namespace OpenTaiko {
 				_canvas?.Dispose();
 				foreach (var c in _rttCanvases.Values) c.Dispose();
 				_rttCanvases.Clear(); _rttDepths.Clear(); _rttBufs.Clear();
+				if (_clearMapCaches) _rttLast.Clear();
 				_rttCanvas?.Dispose(); _rttCanvas = null; _rttDepth = null;
 				_disposeList?.Remove(this);
 				_depth = Array.Empty<float>();

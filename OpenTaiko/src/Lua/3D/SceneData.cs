@@ -6,13 +6,41 @@ namespace OpenTaiko {
 
 	/// <summary>A retained group of primitives (textured/flat quads, textured triangles).</summary>
 	internal sealed class SceneObject {
-		public double[] D = Array.Empty<double>();   // N primitives laid out as PrimLayout describes
+		internal double[] Data = Array.Empty<double>();
+		internal bool Shared;
+		internal Action? ReloadGeometry;
+		internal GltfModel.BindPart[]? Indexed;
+		internal Func<double[]>? TerrainData;
+		public double[] D {
+			get { ReloadGeometry?.Invoke(); return Data; }
+			set { Data = value; }
+		}
+
+		internal void DetachGeometry(bool clear) {
+			if (!clear) ReloadGeometry?.Invoke();
+			Indexed = null;
+			if (Shared || ReloadGeometry != null) {
+				Data = clear ? Array.Empty<double>() : (double[])Data.Clone();
+				VN = clear ? null : (double[]?)VN?.Clone();
+				Shared = false;
+				ReloadGeometry = null;
+			}
+		}
 		public int N;                 // primitive count
 		public int Kind = -1;         // 0 tex-quad, 1 flat-quad, 2 tex-tri, 3 sprite, 4 sprite-quad (PrimLayout)
 		public bool KindRefused;      // an add of another kind was ignored and traced (once per object)
 		public bool Visible = true;
+		public bool AfterOpaque;
+		public int Tag, PostMask = 255;
+		public double StyleAnchor = -1;
 		public int Pass;              // 0 opaque (front->back), 1 transparent (back->front)
 		public double R, G, B; public int A = 255;       // flat-quad colour
+		internal sealed class PropBox {
+			internal double[]? Matrix;
+			internal double X, Y, Z, Radius;
+			internal (double x, double y, double z) Half;
+		}
+		internal PropBox? Placed;
 		public bool HasBounds;
 		public bool BoundsSet;        // ObjSetBounds gave them; otherwise ObjAdd* grows them over the quads and triangles
 		public double MinX, MinY, MinZ, MaxX, MaxY, MaxZ;   // in the object's own space: Transform moves them
@@ -39,12 +67,15 @@ namespace OpenTaiko {
 		                              // (replaces the built-in ripple/fresnel path; null = built-in)
 		// TERRAIN SPLAT shading (GPU): blend 4 layer textures per pixel by a weight sprite instead
 		// of the per-quad dominant texture (smooth painted paths). SplatSprite < 0 = off.
+		public int TerrainColumns;
 		public int SplatSprite = -1;
 		public int LayerTex1 = -1, LayerTex2 = -1, LayerTex3 = -1, LayerTex4 = -1;
 		public float SplatW = 1, SplatH = 1;      // splat coverage in world units (world.xz → splat uv)
 		public float LayerUvScale = 1;            // world units → layer-texture uv repeat (1/cellSize)
 		// texture ids -1 = none; TerrMapSize: world extent
 		public bool TerrainMaps; public int TerrNormalTex = -1, TerrTintTex = -1; public float TerrMapSize = 1;
+		public float SwayAmp, SwaySpeed;
+		public SpriteBounds? Cards;
 		public double SpriteLit;      // sprites: 0..1 light share, 0 = full bright
 		public bool AfterPost;        // sprites: drawn after post, unshaded
 		public double Dist;           // scratch: squared distance to camera (set each Render)
@@ -62,7 +93,7 @@ namespace OpenTaiko {
 		/// <summary>Whether the GPU rasterizer may merge this object into its static geometry: lit, opaque, textured
 		/// quads or triangles with no transform, tint, emissive, colour override, terrain splat or special drawing.</summary>
 		public bool MergeCandidate => (Kind == 0 || Kind == 2) && N > 0 && Visible && Pass == 0 && Transform == null && Lit
-			&& !Overlay && !ScreenTex && A == 255 && TintR == 1.0 && TintG == 1.0 && TintB == 1.0
+			&& Tag == 0 && StyleAnchor < 0 && PostMask == 255 && !AfterOpaque && !Overlay && !ScreenTex && A == 255 && TintR == 1.0 && TintG == 1.0 && TintB == 1.0
 			&& EmR == 0.0 && EmG == 0.0 && EmB == 0.0 && FlatR < 0 && SplatSprite < 0 && CastShadow
 			&& UvDu == 0.0 && UvDv == 0.0 && UvWarp == 0.0;
 
@@ -97,6 +128,7 @@ namespace OpenTaiko {
 
 		/// <summary>The bounding sphere of the bounds box.</summary>
 		public void SetSphere() {
+			if (Placed != null) Placed.Matrix = null;
 			CenX = (MinX + MaxX) * 0.5; CenY = (MinY + MaxY) * 0.5; CenZ = (MinZ + MaxZ) * 0.5;
 			double rx = (MaxX - MinX) * 0.5, ry = (MaxY - MinY) * 0.5, rz = (MaxZ - MinZ) * 0.5;
 			Radius = Math.Sqrt(rx * rx + ry * ry + rz * rz);
@@ -196,7 +228,11 @@ namespace OpenTaiko {
 	/// <summary>What a model's Pose wrote into an object: a later Pose with the same model, clip, time, yaw,
 	/// mirror and part routing, while <see cref="Version"/> still matches the object, only moves it.</summary>
 	internal sealed class PoseStamp {
-		public object? Model;
+		private object? _model;
+		public object? Model {
+			get => _model is WeakReference<GltfModel> weak ? (weak.TryGetTarget(out var model) ? model : null) : _model;
+			set => _model = _model is WeakReference<GltfModel> && value is GltfModel g ? g.Weak : value;
+		}
 		public int Anim;
 		public double Time, Yaw;
 		public bool Mirror;
@@ -222,6 +258,79 @@ namespace OpenTaiko {
 		public int SubRev, SubX0, SubY0, SubX1, SubY1;
 		// only copy on the GPU (Pix null); Av*: its average colour
 		public bool GpuOnly; public float AvR = 0.5f, AvG = 0.5f, AvB = 0.5f;
+		public string? Source;
+		internal bool Outdoor, Dormant;
+		public Func<int[]?>? Reload;
+		public (string Key, int Index)? Material;
+		internal PendingImage? Pending;
+		internal TextureBlocks? Blocks;
+		internal Func<TextureBlocks?>? ReadBlocks;
+		internal int FailedCover = -1;
+		internal int MissedPrefetch = -1;
+		internal bool Reported;
+		internal DecodeBuffers? DecodePool;
+		internal void ResetLoading() {
+			DecodePool = null;
+			Blocks = null; ReadBlocks = null; FailedCover = MissedPrefetch = -1; Reported = false;
+		}
+		internal long LastUse;
+		internal bool? Opaque;
+		internal bool Evicted;
+		internal void EvictPixels() {
+			ReleaseUploaded();
+			Evicted = true;
+		}
+		internal bool Reloadable => Material != null || Reload != null;
+		internal void Touch() => LastUse = System.Diagnostics.Stopwatch.GetTimestamp();
+		internal ModelImagePlan? Sizes;
+		internal int OriginalBytes;
+		internal bool CanRelease(int minPixels, bool files) =>
+			minPixels > 0 && SubRev == 0 && (long)W * H >= minPixels
+			&& (!files || Reload != null || Material != null || (long)W * H >= 512 * 512);
+
+		internal void ReleaseUploaded() {
+			DecodePool?.Return(Pix);
+			DecodePool = null;
+			Pix = null;
+			Pending = null;
+			Blocks = null;
+			GpuOnly = true;
+		}
+
+		internal void Fail(int cover, string? error) {
+			FailedCover = cover;
+			if (Outdoor) Dormant = true;
+			if (Reported) return;
+			Reported = true;
+			System.Diagnostics.Trace.TraceWarning($"Texture reload failed: {Source ?? Material?.Key} {error}");
+		}
+
+		public bool Restore(GltfModel.MaterialBatch? models = null, int cover = -1) {
+			if (cover >= 0 && FailedCover == cover) return false;
+			if (Pending != null) {
+				Pix = Pending.Pixels(W * H);
+				Pending = null;
+			}
+			if (!GpuOnly) return Pix != null;
+			try {
+				var px = Material is { } m ? (models ?? new GltfModel.MaterialBatch()).Read(m.Key, m.Index, Sizes) : Reload?.Invoke();
+				if (px != null && px.Length == (long)W * H) {
+					Pix = px;
+					GpuOnly = Dormant = Evicted = false;
+					return true;
+				}
+			} catch (Exception e) {
+				if (cover >= 0) { Fail(cover, e.Message); return false; }
+				System.Diagnostics.Trace.TraceWarning($"Texture reload failed: {e.Message}");
+			}
+			if (cover >= 0) { Fail(cover, null); return false; }
+			if (Outdoor && Reload != null) Dormant = true;
+			else {
+				Reload = null;
+				Material = null;
+			}
+			return false;
+		}
 	}
 
 	/// <summary>A point light. Used by the raytracer (inverse-square) and the rasterizer's

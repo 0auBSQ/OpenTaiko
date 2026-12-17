@@ -15,7 +15,7 @@ namespace OpenTaiko {
 		private TexEntry TexOf(int id) { if (!_tex.TryGetValue(id, out var e)) _tex[id] = e = new TexEntry(); return e; }
 		/// <summary>The entry of texture <paramref name="id"/> when it has registered pixels.</summary>
 		internal bool TryTex(int id, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TexEntry e) => _tex.TryGetValue(id, out e) && e.Pix != null;
-		private void SetTexPixels(int id, int[] px, int w, int h) { var e = TexOf(id); e.Pix = px; e.W = w; e.H = h; e.Rev++; _texRevision++; }
+		private void SetTexPixels(int id, int[] px, int w, int h) { var e = TexOf(id); e.Opaque = null; e.ResetLoading(); e.Evicted = false; if (_packedLimit > 0) e.Touch(); e.Pending = null; e.Sizes = null; e.OriginalBytes = 0; e.GpuOnly = false; e.Reload = null; e.Material = null; e.Source = null; e.Dormant = e.Outdoor = false; e.Pix = px; e.W = w; e.H = h; e.Rev++; _texRevision++; }
 
 		/// <summary>GPU filter: "nearest" (default), "linear", "mipmap" (after registering), "aniso" (8x), "anisoN".
 		/// Photo textures (wood/plaster/brick) want mipmap; pixel-art stays nearest.</summary>
@@ -86,14 +86,85 @@ namespace OpenTaiko {
 		/// </summary>
 		public void RegisterTextureFromImage(int id, LuaTexture tex) {
 			if (_disposedValue || tex?._texture == null) return;
-			byte[]? rgba = tex.GetCachedPixels(out int w, out int h);
+			byte[]? rgba = tex.GetCachedPixels(out int w, out int h, !_releasePixels);
 			if (rgba == null || w <= 0 || h <= 0) return;
+			SetTexPixels(id, ImageRgb(rgba, w, h), w, h);
+			var read = tex._texture.ImageReloader(w, h);
+			if (read != null) _tex[id].Reload = () => read() is byte[] data ? ImageRgb(data, w, h) : null;
+			RtEdit();
+		}
+
+		internal bool RegisterFileImage(string path, int id, bool sprite, bool outdoor, int maxSize, out int width, out int height) {
+			int limit = _fitTextures ? Math.Max(0, maxSize) : 0;
+			var rgba = CTexture.ReadFileRGBA(path, limit, out width, out height);
+			if (_disposedValue || rgba == null) return false;
+			int w = width, h = height;
+			int[] Pack(byte[] data) => sprite ? ToSpriteArgb(data, w, h) : ImageRgb(data, w, h);
+			if (sprite) RegisterSprite(id, Pack(rgba), w, h);
+			else RegisterTexturePixels(id, Pack(rgba), w, h);
+			var e = (sprite ? _sprites : _tex)[id];
+			e.Source = path;
+			if (!sprite) CacheBlocks(e, null);
+			e.Outdoor = outdoor;
+			e.Reload = () => {
+				var data = CTexture.ReadFileRGBA(path, limit, out int rw, out int rh);
+				return data != null && rw == w && rh == h ? Pack(data) : null;
+			};
+			return true;
+		}
+
+		private bool _outdoorVisible = true;
+
+		/// <summary>park reloadable outdoor images while their layers are hidden, restoring under cover.</summary>
+		public void SetOutdoorImages(bool visible) => SetOutdoorVisibility(visible, false);
+
+		/// <summary>Resume outdoor layers under a loading cover, streaming visible files before TravelImagesReady.</summary>
+		public void StreamOutdoorImages() => SetOutdoorVisibility(true,
+			_streamImages && _retryOnCover && _gpuRasterizer != null && _renderer == _gpuRasterizer);
+
+		internal static bool WakeFile(TexEntry e, int cover) {
+			if (!e.Outdoor || !e.Dormant || !e.GpuOnly || e.Reload == null || e.Source == null || e.FailedCover == cover) return false;
+			e.Dormant = false;
+			e.Evicted = true;
+			return true;
+		}
+
+		private void SetOutdoorVisibility(bool visible, bool stream) {
+			if (_disposedValue) return;
+			_outdoorVisible = visible;
+			void Set(Dictionary<int, TexEntry> entries, bool sprites) {
+				foreach (var (id, e) in entries) {
+					if (!e.Outdoor || e.Dormant != visible) continue;
+					if (visible) {
+						if (stream && WakeFile(e, _imageCover)) {
+							if (sprites) _spriteRevision++;
+						} else if (e.Restore(cover: _retryOnCover ? _imageCover : -1)) {
+							if (!sprites && _blockFolder != null) CacheBlocks(e, null);
+							if (sprites) _spriteRevision++;
+						}
+					} else if (e.Reload != null) {
+						if (sprites) { _gpuRasterizer?.DropSprite(id); _spriteRevision++; }
+						else _gpuRasterizer?.DropTexture(id);
+						e.ReleaseUploaded();
+						e.Dormant = true;
+					}
+				}
+			}
+			_gpuRasterizer?.TrimHidden(this);
+			foreach (var obj in _objects.Values)
+				if (obj.TerrainColumns > 0 && obj.SplatSprite >= 0 && _sprites.TryGetValue(obj.SplatSprite, out var mask))
+					mask.Outdoor = true;
+			Set(_sprites, true);
+			Set(_tex, false);
+		}
+
+		private static int[] ImageRgb(byte[] rgba, int w, int h) {
 			var px = new int[w * h];
 			for (int i = 0; i < px.Length; i++) {
 				int o = i * 4;
 				px[i] = (rgba[o] << 16) | (rgba[o + 1] << 8) | rgba[o + 2];
 			}
-			SetTexPixels(id, px, w, h); RtEdit();
+			return px;
 		}
 
 		/// <summary>Register a texture from a raw packed-RGB int[] (length w*h). For engine-internal
@@ -134,6 +205,10 @@ namespace OpenTaiko {
 			_tex.Remove(id); _texRevision++;
 			_reflectTrue.Remove(id);
 			if (_rttCanvases.TryGetValue(id, out var cv)) { cv.Dispose(); _rttCanvases.Remove(id); }
+			if (_clearMapCaches) {
+				_rttLast.Remove(id);
+				if (cv != null && ReferenceEquals(cv, _rttCanvas)) { _rttCanvas = null; _rttDepth = null; }
+			}
 			_rttDepths.Remove(id); _rttBufs.Remove(id);
 			foreach (var r in _made) r.DropTexture(id);
 			RtEdit();
@@ -142,7 +217,7 @@ namespace OpenTaiko {
 		/// <summary>Forget a registered particle/billboard sprite (CPU pixels + GPU upload).</summary>
 		public void UnregisterSprite(int id) {
 			if (_disposedValue) return;
-			_sprites.Remove(id);
+			_sprites.Remove(id); _spriteRevision++;
 			foreach (var r in _made) r.DropSprite(id);
 			RtEdit();
 		}
@@ -154,22 +229,30 @@ namespace OpenTaiko {
 		// registered sprites by id: pixels, size, GPU filter (0 nearest, the default for pixel-art characters; 1 linear
 		// for soft particles/foam/grass) and the revision, bumped whenever the pixels or filter change, at which the
 		// GPU renderer re-uploads its copy
+		internal int _spriteRevision;
 		internal readonly Dictionary<int, TexEntry> _sprites = new();
 		private TexEntry SpriteOf(int id) { if (!_sprites.TryGetValue(id, out var e)) _sprites[id] = e = new TexEntry(); return e; }
 		/// <summary>The entry of sprite <paramref name="id"/> when it has registered pixels.</summary>
 		internal bool TrySprite(int id, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TexEntry e) => _sprites.TryGetValue(id, out e) && e.Pix != null;
+		/// <summary>bind a foliage normal texture to a sprite, negative or unset disables it.</summary>
+		public void SetSpriteNormalMap(int id, int normalId) {
+			if (!_sprites.TryGetValue(id, out var e)) return;
+			e.Normal = normalId;
+			if (normalId >= 0) _spriteLitUsed = true;
+		}
+
 		/// <summary>Sprite filter: "nearest" (default), "linear", "mipmap" (keeps cut-out cover), "aniso".</summary>
 		public void SetSpriteFilter(int id, string mode) {
 			var e = SpriteOf(id);
 			e.Filter = FilterCode(mode);
-			e.Rev++;
+			e.Rev = ++_spriteRevision;
 		}
 
 		/// <summary>Register a particle sprite from a flat ARGB array (length w*h, top-left origin). The scene
 		/// keeps the array itself, so callers pass one they no longer write to.</summary>
 		internal void RegisterSprite(int spriteId, int[] argb, int w, int h) {
 			if (_disposedValue || argb == null || w <= 0 || h <= 0 || argb.Length < (long)w * h) return;
-			var e = SpriteOf(spriteId); e.Pix = argb; e.W = w; e.H = h; e.Rev++; RtEdit();
+			var e = SpriteOf(spriteId); e.Normal = -1; e.ResetLoading(); e.Evicted = false; if (_packedLimit > 0) e.Touch(); e.Pending = null; e.GpuOnly = false; e.Reload = null; e.Source = null; e.Dormant = e.Outdoor = false; e.Pix = argb; e.W = w; e.H = h; e.Rev = ++_spriteRevision; RtEdit();
 		}
 
 		/// <summary>Register a particle sprite from a Lua array of ARGB ints (1-based, length w*h).</summary>
@@ -183,10 +266,7 @@ namespace OpenTaiko {
 		/// <summary>Capture a LuaTexture's pixels as a particle sprite, so any drawn/loaded image can be
 		/// used as a particle (main-thread; one-off at load).</summary>
 		public void RegisterSpriteFromTexture(int spriteId, LuaTexture tex) {
-			if (_disposedValue || tex == null) return;
-			var rgba = tex.GetCachedPixels(out int w, out int h);
-			if (rgba == null || w <= 0 || h <= 0) return;
-			RegisterSprite(spriteId, ToSpriteArgb(rgba, w, h), w, h);
+			RegisterSpriteFromTextureGradient(spriteId, tex, null);
 		}
 
 		/// <summary>Like <see cref="RegisterSpriteFromTexture"/>, with the pixels recoloured through a gradient
@@ -194,9 +274,16 @@ namespace OpenTaiko {
 		/// the map's colour, mixed in by the map's blend strength. A nil map registers the plain pixels.</summary>
 		public void RegisterSpriteFromTextureGradient(int spriteId, LuaTexture tex, LuaGradientMap? gradient) {
 			if (_disposedValue || tex == null) return;
-			var rgba = tex.GetCachedPixels(out int w, out int h);
+			var rgba = tex.GetCachedPixels(out int w, out int h, !_releasePixels);
 			if (rgba == null || w <= 0 || h <= 0) return;
-			RegisterSprite(spriteId, ToSpriteArgb(rgba, w, h, gradient?._gradientMap?.Lut, gradient?.BlendStrength ?? 0f), w, h);
+			var lut = gradient?._gradientMap?.Lut;
+			float blend = gradient?.BlendStrength ?? 0f;
+			RegisterSprite(spriteId, ToSpriteArgb(rgba, w, h, lut, blend), w, h);
+			var read = tex._texture?.ImageReloader(w, h);
+			if (read != null) {
+				lut = (byte[]?)lut?.Clone();
+				_sprites[spriteId].Reload = () => read() is byte[] data ? ToSpriteArgb(data, w, h, lut, blend) : null;
+			}
 		}
 
 		/// <summary>Straight RGBA pixels as the ARGB ints the sprite registry keeps; with a gradient LUT

@@ -31,9 +31,49 @@ namespace OpenTaiko {
 		public int SlideIters = 4;
 
 		// uniform-grid broadphase over the static tris (XZ; tracks are roughly planar)
-		private double _cell = 8.0;
+		private const double _cell = 8.0;
 		private readonly Dictionary<long, List<int>> _grid = new();
 		private static long Key(int cx, int cz) => ((long)cx << 32) ^ (uint)cz;
+
+		private sealed class ContactTile {
+			public int X, Z;
+			public readonly List<int> Contacts = new(), Vertical = new();
+		}
+		private ContactTile?[]? _contactTiles;
+
+		/// <summary>cache nearby static faces for smooth characters and vertical rays, off by default.</summary>
+		public void SetContactTiles(bool on) {
+			_contactTiles = on ? new ContactTile?[1024] : null;
+		}
+
+		private void ClearGrid() {
+			_grid.Clear();
+			if (_contactTiles != null) Array.Clear(_contactTiles);
+		}
+
+		// unit tiles inside each grid cell, padded for a half-unit sphere
+		private ContactTile TileAt(double x, double z, int cx, int cz) {
+			int tx = (int)Math.Floor(x), tz = (int)Math.Floor(z);
+			var tiles = _contactTiles!;
+			ref var slot = ref tiles[unchecked(tx * 37 + tz * 173) & (tiles.Length - 1)];
+			if (slot != null && slot.X == tx && slot.Z == tz) return slot;
+			var tile = slot ??= new ContactTile();
+			tile.X = tx; tile.Z = tz;
+			tile.Contacts.Clear(); tile.Vertical.Clear();
+			double x0 = tx - 0.5, x1 = tx + 1.5, z0 = tz - 0.5, z1 = tz + 1.5;
+			// preserve contact order for ties and test live groups in the solver
+			for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+				if (!_grid.TryGetValue(Key(cx + dx, cz + dz), out var faces)) continue;
+				foreach (int index in faces) {
+					var t = Face(index);
+					if ((t.ax < x0 && t.bx < x0 && t.cx < x0) || (t.ax > x1 && t.bx > x1 && t.cx > x1)
+						|| (t.az < z0 && t.bz < z0 && t.cz < z0) || (t.az > z1 && t.bz > z1 && t.cz > z1)) continue;
+					tile.Contacts.Add(index);
+					if (dx == 0 && dz == 0) tile.Vertical.Add(index);
+				}
+			}
+			return tile;
+		}
 
 		public void SetGravity(double x, double y, double z) { Gx = x; Gy = y; Gz = z; }
 		public void SetFloorMaxAngleY(double y) { FloorMaxY = y; }
@@ -53,23 +93,29 @@ namespace OpenTaiko {
 		}
 		private bool GroupOff(int g) => g < _groupOff.Length && _groupOff[g];
 
-		public void BeginStatic() { _tris.Clear(); _grid.Clear(); _curGroup = 0; _groupOff = Array.Empty<bool>(); }
+		public void BeginStatic() { _gridHeights = null; _tris.Clear(); ClearGrid(); _curGroup = 0; _groupOff = Array.Empty<bool>(); }
 
 		/// <summary>Release the static soup NOW (map unload): clears tris + grid AND trims their backing
 		/// storage, so a 300k-tri terrain's ~30 MB doesn't ride along into the next map (BeginStatic's
 		/// Clear keeps the capacity). Also resets the collider-group state.</summary>
 		public void ClearStatic() {
+			_gridHeights = null;
 			_tris.Clear(); _tris.TrimExcess();
-			_grid.Clear(); _grid.TrimExcess();
+			ClearGrid(); _grid.TrimExcess();
 			_curGroup = 0; _groupOff = Array.Empty<bool>();
 		}
 		public void AddTri(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz) {
+			var t = Triangle(ax, ay, az, bx, by, bz, cx, cy, cz, _curGroup);
+			if (t.Group >= 0) _tris.Add(t);
+		}
+
+		private static PhysTri Triangle(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz, int group) {
 			double ux = bx - ax, uy = by - ay, uz = bz - az;
 			double vx = cx - ax, vy = cy - ay, vz = cz - az;
 			double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-			double l = Math.Sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-12) return;   // degenerate
+			double l = Math.Sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-12) return new PhysTri { Group = -1 };
 			nx /= l; ny /= l; nz /= l;
-			_tris.Add(new PhysTri { ax = ax, ay = ay, az = az, bx = bx, by = by, bz = bz, cx = cx, cy = cy, cz = cz, nx = nx, ny = ny, nz = nz, Group = _curGroup });
+			return new PhysTri { ax = ax, ay = ay, az = az, bx = bx, by = by, bz = bz, cx = cx, cy = cy, cz = cz, nx = nx, ny = ny, nz = nz, Group = group };
 		}
 		// also accept a quad (two tris) for convenience
 		public void AddQuad(double ax, double ay, double az, double bx, double by, double bz,
@@ -78,9 +124,9 @@ namespace OpenTaiko {
 			AddTri(ax, ay, az, cx, cy, cz, dx, dy, dz);
 		}
 		public void EndStatic() {
-			_grid.Clear();
-			for (int i = 0; i < _tris.Count; i++) {
-				var t = _tris[i];
+			ClearGrid();
+			for (int i = 0; i < StaticTriCount(); i++) {
+				var t = Face(i);
 				int x0 = (int)Math.Floor(Math.Min(t.ax, Math.Min(t.bx, t.cx)) / _cell);
 				int x1 = (int)Math.Floor(Math.Max(t.ax, Math.Max(t.bx, t.cx)) / _cell);
 				int z0 = (int)Math.Floor(Math.Min(t.az, Math.Min(t.bz, t.cz)) / _cell);
@@ -122,9 +168,10 @@ namespace OpenTaiko {
 			int x0 = (int)Math.Floor(Math.Min(ox, ex) / _cell), x1 = (int)Math.Floor(Math.Max(ox, ex) / _cell);
 			int z0 = (int)Math.Floor(Math.Min(oz, ez) / _cell), z1 = (int)Math.Floor(Math.Max(oz, ez) / _cell);
 			for (int cz = z0; cz <= z1; cz++) for (int cx = x0; cx <= x1; cx++) {
-				if (!_grid.TryGetValue(Key(cx, cz), out var list)) continue;
+				var list = _contactTiles != null && dx == 0 && dz == 0 ? TileAt(ox, oz, cx, cz).Vertical : null;
+				if (list == null && !_grid.TryGetValue(Key(cx, cz), out list)) continue;
 				for (int li = 0; li < list.Count; li++) {
-					var t = _tris[list[li]];
+					var t = Face(list[li]);
 					if (GroupOff(t.Group)) continue;
 					if (RayTri(ox, oy, oz, dx, dy, dz, t, out double tt) && tt < hitDist) {
 						hitDist = tt; hnx = t.nx; hny = t.ny; hnz = t.nz; hit = true;
@@ -139,7 +186,61 @@ namespace OpenTaiko {
 			return double.NaN;
 		}
 
-		internal IReadOnlyList<PhysTri> Tris => _tris;
+		private double[]? _gridHeights;
+		private int _columns, _terrainCount, _terrainGroup;
+		private double _spacing;
+
+		private PhysTri GridFace(int i) {
+			int cell = i / 2, row = cell / _columns, col = cell % _columns;
+			int a = cell + row, c = a + _columns + 2;
+			double x = col * _spacing, z = row * _spacing, x1 = x + _spacing, z1 = z + _spacing;
+			var h = _gridHeights!;
+			return (i & 1) == 0
+				? Triangle(x, h[a], z, x, h[c - 1], z1, x1, h[c], z1, _terrainGroup)
+				: Triangle(x, h[a], z, x1, h[c], z1, x1, h[a + 1], z, _terrainGroup);
+		}
+
+		internal PhysTri Face(int i) => _gridHeights == null ? _tris[i] :
+			i < _terrainCount ? GridFace(i) : _tris[i - _terrainCount];
+
+		/// <summary>pack a leading regular height grid after static indexing, preserving existing triangle ids.</summary>
+		public bool PackTerrain(int columns, int rows, double spacing) {
+			if (_gridHeights != null || columns < 1 || rows < 1 || !(spacing > 0) || 2L * columns * rows > _tris.Count) return false;
+			_columns = columns;
+			_spacing = spacing;
+			_terrainCount = 2 * rows * columns;
+			_terrainGroup = _tris[0].Group;
+			_gridHeights = new double[(columns + 1) * (rows + 1)];
+			for (int i = 0; i < _terrainCount; i += 2) {
+				int a = i / 2 + i / 2 / columns;
+				var t = _tris[i];
+				_gridHeights[a] = t.ay;
+				_gridHeights[a + 1] = _tris[i + 1].cy;
+				_gridHeights[a + columns + 1] = t.by;
+				_gridHeights[a + columns + 2] = t.cy;
+			}
+			for (int i = 0; i < _terrainCount; i++) {
+				var t = _tris[i]; var q = GridFace(i);
+				if (t.Group != q.Group || t.ax != q.ax || t.ay != q.ay || t.az != q.az
+					|| t.bx != q.bx || t.by != q.by || t.bz != q.bz || t.cx != q.cx || t.cy != q.cy || t.cz != q.cz
+					|| t.nx != q.nx || t.ny != q.ny || t.nz != q.nz) {
+					_gridHeights = null;
+					return false;
+				}
+			}
+			_tris.RemoveRange(0, _terrainCount);
+			_tris.Capacity = _tris.Count;
+			return true;
+		}
+
+		internal IReadOnlyList<PhysTri> Tris {
+			get {
+				if (_gridHeights == null) return _tris;
+				var faces = new PhysTri[StaticTriCount()];
+				for (int i = 0; i < faces.Length; i++) faces[i] = Face(i);
+				return faces;
+			}
+		}
 		public PhysicsBody NewCharacter(double radius) { var b = new PhysicsBody { Radius = radius, Kind = PhysBodyKind.Character, World = this }; _bodies.Add(b); return b; }
 		public VehicleBody NewVehicle(double radius, double mass) { var v = new VehicleBody(this, radius, mass); return v; }
 		public PhysicsBody NewRigid(double radius, double mass) { var b = new PhysicsBody { Radius = radius, Mass = mass, Kind = PhysBodyKind.Rigid, UseGravity = true, World = this }; _bodies.Add(b); return b; }
@@ -153,7 +254,11 @@ namespace OpenTaiko {
 		public MeshCollider NewMeshCollider() => new MeshCollider();      // build it, then call w:AddMesh(mc) inside BeginStatic/EndStatic
 		public void AddMesh(MeshCollider mc) { mc?.AddToWorld(this); }
 		public void RemoveBody(PhysicsBody b) { _bodies.Remove(b); }
-		public int StaticTriCount() => _tris.Count;
+		/// <summary>fit the static triangle buffer after a map build, under cover.</summary>
+		public void FitStaticTriangles() {
+			if (_tris.Capacity - _tris.Count > 4096) _tris.Capacity = _tris.Count;
+		}
+		public int StaticTriCount() => _tris.Count + (_gridHeights == null ? 0 : _terrainCount);
 		/// <summary>Backing-array capacity of the tri soup — lets the leak test assert ClearStatic's
 		/// TrimExcess deterministically (process-wide GC.GetTotalMemory is flaky under parallel tests).</summary>
 		public int StaticTriCapacity() => _tris.Capacity;
@@ -222,7 +327,7 @@ namespace OpenTaiko {
 					for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
 						if (!_grid.TryGetValue(Key(gcx + dx, gcz + dz), out var list)) continue;
 						for (int li = 0; li < list.Count; li++) {
-							var tri = _tris[list[li]];
+							var tri = Face(list[li]);
 							if (GroupOff(tri.Group)) continue;
 							ClosestOnTri(tri, pxp, pyp, pzp, out double ox, out double oy, out double oz);
 							double ex = pxp - ox, ey = pyp - oy, ez = pzp - oz;
@@ -255,10 +360,13 @@ namespace OpenTaiko {
 			for (int iter = 0; iter < iters; iter++) {
 				int gcx = (int)Math.Floor(b.X / _cell), gcz = (int)Math.Floor(b.Z / _cell);
 				double bnx = 0, bny = 0, bnz = 0, bpush = 0, boy = 0; bool found = false;
-				for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-					if (!_grid.TryGetValue(Key(gcx + dx, gcz + dz), out var list)) continue;
+				var nearby = _contactTiles != null && r <= 0.5 ? TileAt(b.X, b.Z, gcx, gcz).Contacts : null;
+				int span = nearby == null ? 1 : 0;
+				for (int dz = -span; dz <= span; dz++) for (int dx = -span; dx <= span; dx++) {
+					var list = nearby;
+					if (list == null && !_grid.TryGetValue(Key(gcx + dx, gcz + dz), out list)) continue;
 					for (int li = 0; li < list.Count; li++) {
-						var t = _tris[list[li]];
+						var t = Face(list[li]);
 						if (GroupOff(t.Group)) continue;
 						ClosestOnTri(t, b.X, b.Y, b.Z, out double ox, out double oy, out double oz);
 						double ex = b.X - ox, ey = b.Y - oy, ez = b.Z - oz;
@@ -316,7 +424,7 @@ namespace OpenTaiko {
 				for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
 					if (!_grid.TryGetValue(Key(gcx + dx, gcz + dz), out var list)) continue;
 					for (int li = 0; li < list.Count; li++) {
-						var t = _tris[list[li]];
+						var t = Face(list[li]);
 						if (GroupOff(t.Group)) continue;
 						ClosestOnTri(t, b.X, b.Y, b.Z, out double ox, out double oy, out double oz);
 						double ex = b.X - ox, ey = b.Y - oy, ez = b.Z - oz;

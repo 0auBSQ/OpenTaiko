@@ -264,7 +264,7 @@ namespace OpenTaiko {
 			int r = 0, n = _tq.Count;
 			for (int g = 0; ; g++) {
 				for (; r < _partRuns.Count && _partRuns[r].Gap == g; r++) {
-					if (!parts) { Gl.UseProgram(_progP); Gl.BindVertexArray(_vaoP); parts = true; }
+					if (!parts) { UseProgram(_progP); Gl.BindVertexArray(_vaoP); parts = true; }
 					DrawParticleRun(s, _partRuns[r]);
 				}
 				if (g >= n) break;
