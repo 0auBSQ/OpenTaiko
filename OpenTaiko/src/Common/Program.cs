@@ -47,7 +47,7 @@ internal class Program {
 	// same version is used.
 	private static readonly Dictionary<string, IntPtr> ffmpegLibraries = new();
 
-	private static IntPtr LoadFFmpegLibrary(string name) {
+	internal static IntPtr LoadFFmpegLibrary(string name) {
 		IntPtr handle = TryLoadFFmpegLibrary(name);
 		if (handle == IntPtr.Zero)
 			throw new DllNotFoundException($"Unable to load lib{name}.so.{FFmpeg.AutoGen.ffmpeg.LibraryVersionMap[name]} from {FFmpeg.AutoGen.ffmpeg.RootPath} or the system.");

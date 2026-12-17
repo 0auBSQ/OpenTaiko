@@ -295,6 +295,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		set => SetProperty(ref _applyLoudnessMetadata, value, nameof(ApplyLoudnessMetadata));
 	}
 
+	/// <summary>Measure the loudness of songs with the FFmpeg libraries that come with the game.</summary>
+	public bool ScanSongLoudness;
+
 	private double _targetLoudness;
 
 	public double TargetLoudness {
@@ -1408,6 +1411,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; BS1770GAIN によるラウドネスメータの測量を適用する (0:OFF, 1:ON)");
 		sw.WriteLine("; Apply BS1770GAIN loudness metadata (0:OFF, 1:ON)");
 		sw.WriteLine("{0}={1}", nameof(ApplyLoudnessMetadata), this.ApplyLoudnessMetadata ? 1 : 0);
+		sw.WriteLine("; Measure the loudness of songs in the background (0=off, 1=on).");
+		sw.WriteLine("; Saves a .bs1770gain.xml file next to the song's audio, which ApplyLoudnessMetadata uses.");
+		sw.WriteLine("{0}={1}", nameof(ScanSongLoudness), this.ScanSongLoudness ? 1 : 0);
 		sw.WriteLine();
 		sw.WriteLine($"; BS1770GAIN によるラウドネスメータの目標値 (0). ({CSound.MinimumLufs}-{CSound.MaximumLufs})");
 		sw.WriteLine(
@@ -2251,6 +2257,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case nameof(this.ApplyLoudnessMetadata):
 				this.ApplyLoudnessMetadata = CConversion.bONorOFF(value[0]);
+				break;
+			case nameof(this.ScanSongLoudness):
+				this.ScanSongLoudness = CConversion.bONorOFF(value[0]);
 				break;
 			case nameof(this.TargetLoudness):
 				this.TargetLoudness = CConversion.ParseDoubleInRange(value, CSound.MinimumLufs.ToDouble(),

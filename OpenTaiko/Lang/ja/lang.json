@@ -126,6 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "譜面のBGMを再生",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "譜面自身が指定するBGM（音源）を再生します。全体音量ではなく譜面のBGMタグです。",
+		"SETTINGS_SYSTEM_SCANLOUDNESS": "曲の音量を測定",
+		"SETTINGS_SYSTEM_SCANLOUDNESS_DESC": "音楽の大きさは保ちつつ、他よりかなり大きい曲や小さい曲をそろえたいときに選びます。\nすべての曲を一定の音量にします：Config.iniのTargetLoudness（変更しなければ-7.4 LUFS）。曲はバックグラウンドで測定し、各曲の音声ファイルの隣に小さな.bs1770gain.xmlファイルを保存します。音声ファイル自体は変更しません。",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL使用",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tjaファイルのSONGVOLヘッダを音源の音量に適用します。設定による音量調整を使用する場合はこの設定をOFFにしてください。",
 		"SETTINGS_SYSTEM_MASTERVOL": "マスター音量",

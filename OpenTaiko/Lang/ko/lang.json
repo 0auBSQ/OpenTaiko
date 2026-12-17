@@ -126,6 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "곡 재생",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "곡 재생 여부를 설정합니다.",
+		"SETTINGS_SYSTEM_SCANLOUDNESS": "곡 음량 측정",
+		"SETTINGS_SYSTEM_SCANLOUDNESS_DESC": "음악은 크게 유지하면서, 다른 곡보다 훨씬 크거나 작은 곡을 맞추고 싶을 때 선택하세요.\n모든 곡을 하나의 고정 음량으로 맞춥니다: Config.ini의 TargetLoudness(바꾸지 않으면 -7.4 LUFS). 곡은 백그라운드에서 측정하며, 각 곡의 오디오 파일 옆에 작은 .bs1770gain.xml 파일을 저장합니다. 오디오 파일은 변경하지 않습니다.",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL 옵션 적용하기",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tja 파일에 있는 SONGVOL 옵션을 적용합니다.",
 		"SETTINGS_SYSTEM_MASTERVOL": "마스터 볼륨",

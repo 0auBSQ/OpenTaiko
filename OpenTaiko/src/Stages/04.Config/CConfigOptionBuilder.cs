@@ -187,6 +187,14 @@ public static class CConfigOptionBuilder {
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
+		if (FfmpegLoudnessAnalyzer.IsAvailable())
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio, L("SETTINGS_SYSTEM_SCANLOUDNESS"), L("SETTINGS_SYSTEM_SCANLOUDNESS_DESC"),
+				cfg.ScanSongLoudness, v => {
+					cfg.ScanSongLoudness = v;
+					LoudnessMetadataScanner.StopBackgroundScanning(joinImmediately: false);
+					LoudnessMetadataScanner.UseBundledFfmpeg = v;
+					LoudnessMetadataScanner.StartBackgroundScanning();
+				}));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
 			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
 

@@ -126,6 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Musikwiedergabe umschalten",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Bestimmt, ob Musik abgespielt wird.",
+		"SETTINGS_SYSTEM_SCANLOUDNESS": "Songlautstärke messen",
+		"SETTINGS_SYSTEM_SCANLOUDNESS_DESC": "Wähle dies, wenn die Musik laut bleiben soll, aber Songs, die viel lauter oder leiser als der Rest sind, angeglichen werden sollen.\nJeder Song wird auf eine feste Lautstärke gebracht: TargetLoudness in der Config.ini (-7,4 LUFS, wenn nicht geändert). Die Songs werden im Hintergrund gemessen; neben der Audiodatei jedes Songs wird eine kleine .bs1770gain.xml-Datei gespeichert, die Audiodatei selbst wird nicht verändert.",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL-Metadaten anwenden",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Dies ist eine teilweise redundante Einstellung, die festlegt, ob SONGVOL-Metadaten verwendet werden. Werte zwischen 0 und 100 verringern die Lautstärke des Songs, aber Werte über 100 bewirken nichts.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Gesamtlautstärke",

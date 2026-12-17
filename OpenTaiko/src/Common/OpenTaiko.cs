@@ -1693,6 +1693,7 @@ internal class OpenTaiko : Game {
 					MountActivity(actScanningLoudness);
 					LoudnessMetadataScanner.ScanningStateChanged +=
 						(_, args) => actScanningLoudness!.bIsActivelyScanning = args.IsActivelyScanning;
+					LoudnessMetadataScanner.UseBundledFfmpeg = ConfigIni.ScanSongLoudness;
 					LoudnessMetadataScanner.StartBackgroundScanning();
 
 					SongGainController = new SongGainController();
