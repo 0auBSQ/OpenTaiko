@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0.27] - 2026-12-17 (Beta)
+
+- [Enhancement] Minor memory and performance enhancements for textures and 3d elements
+- [Experimental] Move post process shaders on the 3D engine to be sendable from Lua modules (no incidence on current OWM stages)
+
 ## [0.7.0.26] - 2026-12-13 (Beta)
 
 - [Feat] Optional #NEXTSONG field to play a video full screen before that dan song's reveal (e.g. `#NEXTSONG Title,Subtitle,Genre,song.ogg,350,80,10,3,true,video.webm`), skipped if the dan is already failed by then
