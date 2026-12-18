@@ -77,7 +77,7 @@ public class CSound : IDisposable {
 			return _PlaySpeed;
 		}
 		set {
-			if (this.IsUserStream)
+			if (this.IsUserStream || this._tempoFromStart)
 				this.SetSpeedWhilePlaying(value);
 			else if (_PlaySpeed != value)
 				this.SetSpeed(value);
@@ -131,7 +131,7 @@ public class CSound : IDisposable {
 				: (BassMix.ChannelGetMixer(_hBassStream) != 0) ? _hBassStream
 				: (BassMix.ChannelGetMixer(_hTempoStream) != 0) ? _hTempoStream
 				: hBassStream;
-			if ((this.IsUserStream || SoundManager.bIsTimeStretch) && _hTempoStream != 0 && streamInMixer == _hTempoStream)
+			if ((this.IsUserStream || this._tempoFromStart || SoundManager.bIsTimeStretch) && _hTempoStream != 0 && streamInMixer == _hTempoStream)
 				Bass.ChannelSetAttribute(streamInMixer, ChannelAttribute.Tempo, (float)(speed * 100 - 100));
 			else
 				Bass.ChannelSetAttribute(streamInMixer, ChannelAttribute.Frequency, (float)(_Frequency * speed * nOriginalFrequency));
@@ -673,7 +673,7 @@ public class CSound : IDisposable {
 	private void ReapplyAttributes() {
 		if (!this.IsBassSound) return;
 		this.SetVolume();
-		if (this.IsUserStream)
+		if (this.IsUserStream || this._tempoFromStart)
 			this.SetSpeedWhilePlaying(this._PlaySpeed);
 		else
 			this.SetSpeed(this._PlaySpeed);
@@ -798,6 +798,13 @@ public class CSound : IDisposable {
 	// set by the chart loader around its sounds: only a chart's audio is read whole (menu music keeps streaming)
 	[ThreadStatic] public static bool ReadSongFileWhole;
 	protected int _hTempoStream = 0;
+
+	// How the tempo stream keeps the pitch: it plays the sound as short overlapping pieces and leaves some out (at
+	// x2.0 every other one). The quick search for where the pieces join sounded choppy at high speeds; the full
+	// search joins them more cleanly. BASS_FX picks the piece lengths for the speed itself.
+	public static void SetTimeStretchQuality(int hTempoStream)
+		=> Bass.ChannelSetAttribute(hTempoStream, ChannelAttribute.TempoUseQuickAlgorithm, 0);
+	private bool _tempoFromStart;   // the tempo stream is the one in the mixer at every speed, x1.000 included
 	protected int _hBassStream = -1;                    // ASIO, WASAPI 用
 	protected int hBassStream = 0;                      // #31076 2013.4.1 yyagi; プロパティとして実装すると動作が低速になったため、
 														// tBASSサウンドを作成する_ストリーム生成後の共通処理()のタイミングと、
@@ -945,7 +952,9 @@ public class CSound : IDisposable {
 
 		nBytes = Bass.ChannelGetLength(this._hBassStream);
 
-		tBASSSoundCreate_StreamCreateAfterCommonProcess(hMixer);
+		// a song preview changes speed while it plays (the song speed keys): with time-stretch its tempo stream is
+		// in the mixer from the start, so the pitch stays as in the game
+		tBASSSoundCreate_StreamCreateAfterCommonProcess(hMixer, this.SoundGroup == ESoundGroup.SongPreview && SoundManager.bIsTimeStretch);
 	}
 
 	// only once no stream decodes from them
@@ -976,12 +985,13 @@ public class CSound : IDisposable {
 				Errors errcode = Bass.LastError;
 				throw new Exception(string.Format("サウンドストリームの生成に失敗しました。(BASS_FX_TempoCreate)[{0}]", errcode.ToString()));
 			} else {
-				Bass.ChannelSetAttribute(this._hTempoStream, ChannelAttribute.TempoUseQuickAlgorithm, 1f);  // 高速化(音の品質は少し落ちる)
+				SetTimeStretchQuality(this._hTempoStream);
 			}
 		}
 
 		// with time-stretch the tempo stream is the one in the mixer from the start, so the speed can change
 		// at any time without touching the mixer
+		this._tempoFromStart = _hTempoStream != 0 && userTimeStretch;
 		if (_hTempoStream != 0 && (userTimeStretch || !this.IsNormalSpeed))  // 再生速度がx1.000のときは、TempoStreamを用いないようにして高速化する
 		{
 			this.hBassStream = _hTempoStream;
