@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "Тема",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Выбрать скин для использования в папке System.",
+		"SETTINGS_SYSTEM_RELOADSKIN": "Перезагрузить текущий скин",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "Текущий скин будет перезагружен при выходе из настроек.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Разрешение рендера",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Отрисовка игры в доле от разрешения скина с растяжением до окна. Меньшие значения быстрее на слабых ПК (менее чётко). Изменение перезагружает скин.",
 

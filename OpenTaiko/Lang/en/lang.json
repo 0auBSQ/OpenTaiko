@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "Theme",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Choose the visual theme (skin) used by the game.",
+		"SETTINGS_SYSTEM_RELOADSKIN": "Reload Current Skin",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "The current skin will be reloaded when you leave the settings.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Render Resolution",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Render the game at a fraction of the skin resolution, upscaled to the window. Lower values run faster on weaker machines (less sharp). Changing this reloads the skin.",
 

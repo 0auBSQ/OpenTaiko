@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "Thème",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Choisir le skin utilisé dans le dossier System.",
+		"SETTINGS_SYSTEM_RELOADSKIN": "Recharger le skin actuel",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "Le skin actuel sera rechargé lorsque vous quitterez les paramètres.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Résolution de rendu",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Affiche le jeu à une fraction de la résolution du skin, agrandie à la fenêtre. Les valeurs basses sont plus rapides (moins nettes). Changer recharge le skin.",
 
