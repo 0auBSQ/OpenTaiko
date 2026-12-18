@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "サウンド出力方式",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "サウンドの出力方式:WASAPI, ASIO, DSound(DirectSound)の中からサウンド出力方式を選択します。WASAPIはVista以降でのみ使用可能です。ASIOは対応機器でのみ使用可能です。WASAPIかASIOを指定することで、遅延の少ない演奏を楽しむことができます。\n\n※ 設定はCONFIGURATION画面の終了時に有効になります。",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "サウンド出力（Linux）",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS：どの環境でも動作します。\nPipeWire：実験的な機能です。PipeWireで直接再生し、遅延を減らせる場合があります。\n\n注意：この設定はコンフィグ画面を出ると反映されます。",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIOデバイス",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "ASIOデバイス:ASIO使用時のサウンドデバイスを選択します。\n\n※ 設定はCONFIGURATION画面の終了時に有効になります。",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPIバッファサイズ",
