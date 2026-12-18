@@ -171,6 +171,9 @@ public static class CConfigOptionBuilder {
 		if (OperatingSystem.IsWindows())
 			O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_AUDIOPLAYBACK"), L("SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC"),
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
+		if (SoundManager.IsPipeWireAvailable)
+			O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_LINUXAUDIO"), L("SETTINGS_SYSTEM_LINUXAUDIO_DESC"),
+				new[] { "BASS", "PipeWire" }, cfg.bUsePipeWire ? 1 : 0, idx => cfg.bUsePipeWire = idx == 1));
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
 			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
 		if (OperatingSystem.IsWindows()) {
@@ -189,6 +192,9 @@ public static class CConfigOptionBuilder {
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
 			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid()))   // played without a mixer there
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio, L("SETTINGS_SYSTEM_OUTPUTLIMITER"), L("SETTINGS_SYSTEM_OUTPUTLIMITER_DESC"),
+				cfg.OutputLimiter, v => MasterOutputLimiter.Enabled = cfg.OutputLimiter = v));
 
 		// Volume
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),

@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Play the music (BGM) track defined by the chart itself. This is the chart's BGM tag, not the master/song volume.",
 		"SETTINGS_SYSTEM_USESONGVOL": "Apply SONGVOL Metadata",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "This is a partially redundant setting that toggles whether SONGVOL metadata is used. Values between 0 and 100 will lower song volume, but any values over 100 do nothing.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "Output Limiter",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "Turns down short peaks that would distort when many loud sounds play at once.\nMatters near 100% master volume, and with several players at lower volumes too. The music can get slightly quieter on dense notes. Adds no delay.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Master Volume",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Adjust the overall volume of the program.",
 		"SETTINGS_SYSTEM_SEVOL": "Sound Effect Volume",
@@ -143,6 +145,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Sound Playback Mode",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Only works on sound devices that support asio playback\n- Has the least input delay Wasapi:\n- Only compatible with Windows\n- Has the second lowest input delay BASS:\n- Supported on all platforms\nNote: Exit CONFIGURATION to make the setting take effect.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "Audio Output (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: works everywhere.\nPipeWire: experimental, plays through PipeWire directly, which can lower the delay.\n\nNote: Exit CONFIGURATION to make the setting take effect.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Asio Playback Device",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Choose a valid device to enable asio playback mode with.\nNote: Exit CONFIGURATION to make the setting take effect.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi Buffer Size",

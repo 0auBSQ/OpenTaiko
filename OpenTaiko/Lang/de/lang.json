@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Bestimmt, ob Musik abgespielt wird.",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL-Metadaten anwenden",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Dies ist eine teilweise redundante Einstellung, die festlegt, ob SONGVOL-Metadaten verwendet werden. Werte zwischen 0 und 100 verringern die Lautstärke des Songs, aber Werte über 100 bewirken nichts.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "Ausgangs-Limiter",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "Senkt kurze Spitzen ab, die verzerren würden, wenn viele laute Töne gleichzeitig spielen.\nVon Bedeutung nahe 100 % Gesamtlautstärke, mit mehreren Spielern auch bei geringerer Lautstärke. Die Musik kann bei dichten Noten etwas leiser werden. Fügt keine Verzögerung hinzu.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Gesamtlautstärke",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Passt die Gesamtlautstärke des Programms an.",
 		"SETTINGS_SYSTEM_SEVOL": "Soundeffekt-Lautstärke",
@@ -143,6 +145,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Audio-Wiedergabemodus",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Funktioniert nur mit Audiogeräten, die ASIO-Wiedergabe unterstützen\n- Hat die geringste Eingabeverzögerung Wasapi:\n- Nur kompatibel mit Windows\n- Hat die zweitgeringste Eingabeverzögerung BASS:\n- Unterstützt auf allen Plattformen\nHinweis: Verlasse die KONFIGURATION, um die Einstellung zu übernehmen.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "Audioausgabe (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: funktioniert überall.\nPipeWire: experimentell, spielt direkt über PipeWire, was die Verzögerung verringern kann.\n\nHinweis: Die Einstellung wird beim Verlassen der Einstellungen wirksam.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO-Wiedergabegerät",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Wähle ein gültiges Gerät, um den ASIO-Wiedergabemodus zu aktivieren.\nHinweis: Verlasse die KONFIGURATION, um die Einstellung zu übernehmen.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi-Puffergröße",
