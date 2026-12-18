@@ -47,6 +47,14 @@ OpenTaiko在MIT许可证下开放源代码。
 请同样遵守其它皮肤或曲目包创作者的许可证和规则。
 OpenTaiko许可不适用于这类情况。
 
+### 从源代码构建
+
+安装 .NET SDK 后（在 Ubuntu、Debian、Fedora 和 Arch Linux 上可用 `install-dotnet-sdk.sh` 安装），在仓库文件夹中：
+
+- `build-win-x64-fast.bat`、`build-win-x86-fast.bat`、`build-linux-x64-fast.sh`、`build-osx-x64-fast.sh`：用于试验改动的快速增量构建，输出到 `OpenTaiko/bin/Release/net10.0/<runtime>/`。运行需要 .NET 运行时。
+- `build-win-x64.bat`、`build-win-x86.bat`、`build-linux-x64.sh`、`build-osx-x64.sh`：可独立运行的发布包，输出到 `OpenTaiko/bin/Release/net10.0/<runtime>/publish/`。
+- `build-win-x64-debug.bat`：同一发布包的调试版本，输出到 `OpenTaiko/bin/Debug/net10.0/win-x64/publish/`。
+
 ### 目标/非目标
 
 **目标**
