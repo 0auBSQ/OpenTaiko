@@ -28,7 +28,7 @@ Lib 文件没有自己的 Lua 状态：它运行在 require 它的模块的状�
 | 组件 | 模块 | 页面 |
 | --- | --- | --- |
 | `Core` | `Easing`, `Color`, `Util`, `Json`, `Here` | [Core](core.md) |
-| `Input` | `NavInput` | [Input](input.md) |
+| `Input` | `NavInput`, `KeyRepeat` | [Input](input.md) |
 | `Audio` | `MusicDuck` | [Audio](audio.md) |
 | `Locale` | `i18n` | [Locale](locale.md) |
 | `Calendar` | `almanac` | [Calendar](calendar.md) |

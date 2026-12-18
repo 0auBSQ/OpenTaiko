@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.KeyRepeat
+
+Repeats a menu step while a NavInput direction is held: one step on the press, then another after 0.25 s and every 0.08 s while it stays down. Get it with `require("Input.KeyRepeat")` and keep one per list.
+
+| Function | Description |
+| --- | --- |
+| `KeyRepeat.new()  -> repeater` | A repeater with nothing held. |
+| `repeater:poll(navPn, nextKey, prevKey, useUniversal)  -> int` | Call once a frame. `navPn` is a NavInput binding set (`NavInput.getPn(player)`), `nextKey` and `prevKey` are binding names such as `"right"` and `"left"`, and `useUniversal` is passed on to them. Returns 1 to step forward, -1 to step back, 0 to stay. Decide or Cancel ends the repeat, so a repeated step never swallows them. |
