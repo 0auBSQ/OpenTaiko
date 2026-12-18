@@ -139,7 +139,7 @@ namespace OpenTaiko {
 
 		public LuaSound CreateSFX(string path) => CreateSound(path, ESoundGroup.SoundEffect);
 		public LuaSound CreateVoice(string path) => CreateSound(path, ESoundGroup.Voice);
-		public LuaSound CreateBGM(string path) => CreateSound(path, ESoundGroup.SongPlayback);
+		public LuaSound CreateBGM(string path) => CreateSound(path, ESoundGroup.MenuMusic);
 		public LuaSound CreatePreview(string path) => CreateSound(path, ESoundGroup.SongPreview);
 		public LuaSound CreateSFXFromAbsolutePath(string path) => CreateSoundFromAbsolutePath(path, ESoundGroup.SoundEffect);
 		public LuaSound CreateVoiceFromAbsolutePath(string path) => CreateSoundFromAbsolutePath(path, ESoundGroup.Voice);

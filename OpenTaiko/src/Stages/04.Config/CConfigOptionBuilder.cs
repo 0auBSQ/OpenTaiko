@@ -201,6 +201,8 @@ public static class CConfigOptionBuilder {
 			cfg.SongPreviewLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SongPreviewLevel = v));
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_SONGVOL"), L("SETTINGS_SYSTEM_SONGVOL_DESC"),
 			cfg.SongPlaybackLevel, CSound.MinimumGroupLevel, CSound.MaximumGroupLevel, 1, v => cfg.SongPlaybackLevel = v));
+		O.Add(CLuaConfigOption.Toggle_(SYS, secVolume,L("SETTINGS_SYSTEM_MENUMUSIC"), L("SETTINGS_SYSTEM_MENUMUSIC_DESC"),
+			cfg.MenuMusic, v => cfg.MenuMusic = v));
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_VOLINCREMENT"), L("SETTINGS_SYSTEM_VOLINCREMENT_DESC"),
 			cfg.KeyboardSoundLevelIncrement, 1, 20, 1, v => cfg.KeyboardSoundLevelIncrement = v));
 

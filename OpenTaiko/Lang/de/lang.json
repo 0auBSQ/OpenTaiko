@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "Passt die Lautstärke der Sprachsounds eines Charakters an.",
 		"SETTINGS_SYSTEM_SONGVOL": "Musikwiedergabe-Lautstärke",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "Passt die Lautstärke der Musikwiedergabe an.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "Menümusik",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "Spielt Hintergrundmusik in Menüs, Shops und Ergebnisbildschirmen ab. Songs und Song-Vorschauen sind nicht betroffen.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "Song-Vorschau-Lautstärke",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "Passt die Lautstärke der Song-Vorschau an.",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "Lautstärke-Inkrement der Tastatur",

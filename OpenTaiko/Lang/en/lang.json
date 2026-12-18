@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "Adjust the volume of sounds related to a character's voice.",
 		"SETTINGS_SYSTEM_SONGVOL": "Song Playback Volume",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "Adjust the volume of song playback.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "Menu Music",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "Play background music in menus, shops and result screens. Songs and song previews are not affected.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "Song Preview Volume",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "Adjust the volume of song preview.",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "Keyboard Volume Increment",
