@@ -15,6 +15,7 @@ namespace OpenTaiko {
 		internal CSkin.CSystemSound? _sound;
 		internal HashSet<LuaSound>? _disposeList = null;
 		internal bool HoldExempt;   // a transition's sound: never held back
+		internal bool IsSongPreview;   // a song's audio, not a sound of the skin
 
 		// State set on the stub before the deferred sound is built (async-load path) — applied on LoadDeferred,
 		// so e.g. SetLoop(true)/Play() called in onStart aren't lost while the BASS stream is still being created.
@@ -40,7 +41,7 @@ namespace OpenTaiko {
 		internal void LoadDeferred(string path, ESoundGroup group) {
 			if (_disposedValue) return;   // disposed while still queued: don't resurrect an unowned native sound
 			Path = path;
-			var s = new CSkin.CSystemSound(path, false, false, false, group) { HoldExempt = HoldExempt };
+			var s = new CSkin.CSystemSound(path, false, false, false, group) { HoldExempt = HoldExempt, IsSongPreview = IsSongPreview };
 			s.tLoading();
 			_sound = s;
 			// Apply anything set on the stub while it was still loading. Play BEFORE the buffered seek:
@@ -146,16 +147,16 @@ namespace OpenTaiko {
 		public LuaSound CreateBGMFromAbsolutePath(string path) => CreateSoundFromAbsolutePath(path, ESoundGroup.SongPlayback);
 		public LuaSound CreatePreviewFromAbsolutePath(string path) => CreateSoundFromAbsolutePath(path, ESoundGroup.SongPreview);
 		internal LuaSound CreateSound(string path, ESoundGroup group, bool autoDispose = true)
-			=> CreateSoundFromAbsolutePath($@"{DirPath}{Path.DirectorySeparatorChar}{path}", group, autoDispose);
+			=> CreateSoundFromAbsolutePath($@"{DirPath}{Path.DirectorySeparatorChar}{path}", group, autoDispose, ofSkin: true);
 
-		internal LuaSound CreateSoundFromAbsolutePath(string path, ESoundGroup group, bool autoDispose = true) {
+		internal LuaSound CreateSoundFromAbsolutePath(string path, ESoundGroup group, bool autoDispose = true, bool ofSkin = false) {
 			string full_path = $@"{path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)}";
 			if (OpenTaiko.TraceAllocations) Trace.TraceInformation($"[ALLOC_SND] {full_path}");
 
 			// Return an empty stub + create the BASS stream non-blocking on the render thread (BASS is sync-
 			// critical, so it is NOT moved off-thread — just spread across frames). Until it's built every method
 			// is a harmless no-op and Play/Set* are buffered, so the sound simply starts working when ready.
-			LuaSound sound = new() { HoldExempt = HoldExempt };
+			LuaSound sound = new() { HoldExempt = HoldExempt, IsSongPreview = group == ESoundGroup.SongPreview && !ofSkin };
 			Sounds.Add(sound);
 			if (autoDispose)
 				sound._disposeList = this.Sounds;
