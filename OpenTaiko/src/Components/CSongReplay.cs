@@ -93,15 +93,18 @@ class CSongReplay {
 		}
 	}
 
-	// The best-plays prefetch hashes the same chart file once per difficulty — cache by write time.
+	// The best-plays prefetch hashes the same chart file once per difficulty — cache by write time and size.
+	// The size matters on Windows, where write times move in steps of about 15 ms: a chart edited right after
+	// it was read can keep its write time, but an edit that adds or removes text changes its size.
 	// internal: LuaSongNode.ChartMd5 exposes this as the content-stable cross-machine song key.
-	private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long ticks, string md5)> _md5Cache = new();
+	private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long ticks, long length, string md5)> _md5Cache = new();
 	internal static string tComputeChartMd5Cached(string path) {
 		try {
-			long t = File.GetLastWriteTimeUtc(path).Ticks;
-			if (_md5Cache.TryGetValue(path, out var e) && e.ticks == t) return e.md5;
+			var info = new FileInfo(path);
+			long t = info.LastWriteTimeUtc.Ticks, length = info.Length;
+			if (_md5Cache.TryGetValue(path, out var e) && e.ticks == t && e.length == length) return e.md5;
 			string m = tComputeChartMd5(path);
-			_md5Cache[path] = (t, m);
+			_md5Cache[path] = (t, length, m);
 			return m;
 		} catch {
 			return "";
