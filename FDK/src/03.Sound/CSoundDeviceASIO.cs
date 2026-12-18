@@ -49,20 +49,28 @@ internal class CSoundDeviceASIO : ISoundDevice {
 	// CSoundTimer 用に公開しているプロパティ
 
 	public long ElapsedTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return (long)this.msPlayed;
+		}
 	}
 	public double dbElapsedTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return this.msPlayed;
+		}
 	}
 	public long UpdateSystemTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return this.msUpdateSystemTime;
+		}
 	}
 	public double dbUpdateSystemTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return this.dbmsUpdateSystemTime;
+		}
 	}
 	public CTimer SystemTimer {
 		get;
@@ -108,8 +116,6 @@ internal class CSoundDeviceASIO : ISoundDevice {
 			throw new Exception("The ASIO driver crashed or stopped answering earlier; ASIO opens again after a restart.");
 		this.SoundDeviceType = ESoundDeviceType.Unknown;
 		this.OutputDelay = 0;
-		this.ElapsedTimeMs = 0;
-		this.UpdateSystemTimeMs = CTimer.UnusedNum;
 		this.SystemTimer = new CTimer(CTimer.TimerType.GameTimeAtDraw);
 		this.ASIODevice = deviceIndex;
 
@@ -204,45 +210,6 @@ internal class CSoundDeviceASIO : ISoundDevice {
 		}
 
 
-		// ASIO 出力チャンネルの初期化。
-
-		this.tAsioProc = new AsioProcedure(this.tAsioProcess);       // アンマネージに渡す delegate は、フィールドとして保持しておかないとGCでアドレスが変わってしまう。
-		if (!BassAsio.ChannelEnable(false, 0, this.tAsioProc, IntPtr.Zero))     // 出力チャンネル0 の有効化。
-		{
-			#region [ ASIO 出力チャンネルの初期化に失敗。]
-			//-----------------
-			BassAsio.Free();
-			Bass.Free();
-			this.bIsBASSFree = true;
-			throw new Exception(string.Format("Failed BASS_ASIO_ChannelEnable() [{0}]", BassAsio.LastError.ToString()));
-			//-----------------
-			#endregion
-		}
-		for (int i = 1; i < this.nOutputChannelCount; i++)        // 出力チャネルを全てチャネル0とグループ化する。
-		{                                                       // チャネル1だけを0とグループ化すると、3ch以上の出力をサポートしたカードでの動作がおかしくなる
-			if (!BassAsio.ChannelJoin(false, i, 0)) {
-				#region [ 初期化に失敗。]
-				//-----------------
-				BassAsio.Free();
-				Bass.Free();
-				this.bIsBASSFree = true;
-				throw new Exception(string.Format("Failed BASS_ASIO_ChannelJoin({1}) [{0}]", BassAsio.LastError, i));
-				//-----------------
-				#endregion
-			}
-		}
-		if (!BassAsio.ChannelSetFormat(false, 0, this.fmtASIOChannelFormat))  // 出力チャンネル0のフォーマット
-		{
-			#region [ ASIO 出力チャンネルの初期化に失敗。]
-			//-----------------
-			BassAsio.Free();
-			Bass.Free();
-			this.bIsBASSFree = true;
-			throw new Exception(string.Format("Failed BASS_ASIO_ChannelSetFormat() [{0}]", BassAsio.LastError.ToString()));
-			//-----------------
-			#endregion
-		}
-
 		// ASIO 出力と同じフォーマットを持つ BASS ミキサーを作成。
 
 		var flag = BassFlags.MixerNonStop | BassFlags.Decode;   // デコードのみ＝発声しない。ASIO に出力されるだけ。
@@ -261,16 +228,9 @@ internal class CSoundDeviceASIO : ISoundDevice {
 		// BASS ミキサーの1秒あたりのバイト数を算出。
 
 		var mixerInfo = Bass.ChannelGetInfo(this.hMixer);
-		int nSampleSizebyte = 0;
-		switch (this.fmtASIOChannelFormat) {
-			case AsioSampleFormat.Bit16: nSampleSizebyte = 2; break;
-			case AsioSampleFormat.Bit24: nSampleSizebyte = 3; break;
-			case AsioSampleFormat.Bit32: nSampleSizebyte = 4; break;
-			case AsioSampleFormat.Float: nSampleSizebyte = 4; break;
-		}
-		//long nミキサーの1サンプルあたりのバイト数 = /*mixerInfo.chans*/ 2 * nサンプルサイズbyte;
-		long nMixer1SamplePerByteCount = mixerInfo.Channels * nSampleSizebyte;
-		this.nBytesPerSec = nMixer1SamplePerByteCount * mixerInfo.Frequency;
+		int nSampleSizebyte = (flag & BassFlags.Float) != 0 ? 4 : 2;   // the mixer's own samples: the clock counts what it gives
+		this.nBytesPerFrame = mixerInfo.Channels * nSampleSizebyte;
+		this.nBytesPerSec = this.nBytesPerFrame * mixerInfo.Frequency;
 
 
 		// 単純に、hMixerの音量をMasterVolumeとして制御しても、
@@ -298,12 +258,29 @@ internal class CSoundDeviceASIO : ISoundDevice {
 		}
 
 
+		// ASIO 出力チャンネルの初期化。
+		// BASSASIO reads hMixer_DeviceOut itself (it calls BASS_ChannelGetData on the driver's thread), so no C# runs
+		// on the audio thread and a .NET garbage collection does not stop the sound. It joins every output channel to
+		// channel 0 to take the mixer's channels, and gives the channels the mixer's sample format.
+		if (!BassAsio.ChannelEnableBass(false, 0, this.hMixer_DeviceOut, true)) {
+			#region [ ASIO 出力チャンネルの初期化に失敗。]
+			//-----------------
+			Errors err = BassAsio.LastError;
+			BassAsio.Free();
+			Bass.Free();
+			this.bIsBASSFree = true;
+			throw new Exception(string.Format("Failed BASS_ASIO_ChannelEnableBass() [{0}]", err));
+			//-----------------
+			#endregion
+		}
+
+
 		// 出力を開始。
 
-		this.nBufferSizesample = (int)(bufferSize * this.dbFrequency / 1000.0);
-		//this.nバッファサイズsample = (int)  nバッファサイズbyte;
-		if (!BassAsio.Start(this.nBufferSizesample))       // 範囲外の値を指定した場合は自動的にデフォルト値に設定される。
-		{
+		BassAsio.GetInfo(out asioInfo);
+		int nBufferSizesample = (int)(bufferSize * this.dbFrequency / 1000.0);
+		int nStartedLength = this.tStart(nBufferSizesample, asioInfo);
+		if (nStartedLength < 0) {
 			Errors err = BassAsio.LastError;
 			BassAsio.Free();
 			Bass.Free();
@@ -311,20 +288,40 @@ internal class CSoundDeviceASIO : ISoundDevice {
 			throw new Exception("ASIO デバイス出力開始に失敗しました。" + err.ToString());
 		} else {
 			this.OpenedTick = Environment.TickCount64;
-			Volatile.Write(ref this.lastCallbackTick, this.OpenedTick);
+			Volatile.Write(ref this.lastPullTick, this.OpenedTick);
+			// each pull takes one buffer: the clock counts from before the last one, as when the game pulled it itself
+			this.nBufferBytes = (long)(nStartedLength > 0 ? nStartedLength : asioInfo.PreferredBufferLength) * this.nBytesPerFrame;
 			int nDelaysample = BassAsio.GetLatency(false); // この関数は BASS_ASIO_Start() 後にしか呼び出せない。
-			int nDesiredDelaysample = (int)(bufferSize * this.dbFrequency / 1000.0);
 			this.BufferSize = this.OutputDelay = (long)(nDelaysample * 1000.0f / this.dbFrequency);
-			Trace.TraceInformation("ASIO デバイス出力開始：バッファ{0}sample(希望{1}) [{2}ms(希望{3}ms)]", nDelaysample, nDesiredDelaysample, this.OutputDelay, bufferSize);
+			lock (this.clockLock) this.bStarted = true;
+			Trace.TraceInformation("ASIO デバイス出力開始：バッファ{0}sample(希望{1}), 遅延{2}sample [{3}ms(希望{4}ms)], フォーマット:{5}",
+				this.nBufferBytes / this.nBytesPerFrame, nBufferSizesample, nDelaysample, this.OutputDelay, bufferSize, BassAsio.ChannelGetFormat(false, 0));
 		}
 	}
+
+	// Starts the output at the buffer length asked for; a driver that does not take it (many take only powers of two)
+	// starts at the next power of two, else at its preferred length. Returns the length started at (0: the
+	// preferred one), or -1.
+	private int tStart(int length, AsioInfo info) {
+		if (length > 0) {
+			if (BassAsio.Start(length)) return length;
+			int powerOfTwo = (int)Math.Min(System.Numerics.BitOperations.RoundUpToPowerOf2((uint)length), int.MaxValue);
+			if (powerOfTwo != length && BassAsio.Start(powerOfTwo)) {
+				Trace.TraceInformation($"The ASIO driver did not take a {length}-sample buffer; it plays with {powerOfTwo}.");
+				return powerOfTwo;
+			}
+			Trace.TraceInformation($"The ASIO driver did not take a {length}-sample buffer; it plays with its preferred {info.PreferredBufferLength}.");
+		}
+		return BassAsio.Start(0) ? 0 : -1;
+	}
+
 
 	public void tCreateSound(string strFileName, CSound sound)
 		=> sound.CreateBassSound(strFileName, this.hMixer, deviceType: ESoundDeviceType.ASIO);
 	public void tCreateUserSound(int frequency, int channels, double durationSeconds, StreamProcedure proc, CSound sound)
 		=> sound.CreateBassUserSound(frequency, channels, durationSeconds, this.hMixer, proc, ESoundDeviceType.ASIO, SoundManager.bIsTimeStretch);
 
-	/// <summary>The driver stops asking for sound (tAsioProcess is no longer called); Dispose closes it. A driver
+	/// <summary>The driver stops asking for sound (BASSASIO no longer reads the mixers); Dispose closes it. A driver
 	/// that does not answer in time or crashes meanwhile is left alone (<see cref="Abandon"/>).</summary>
 	public void StopOutput() {
 		if (bIsBASSFree || abandoned) return;
@@ -338,7 +335,6 @@ internal class CSoundDeviceASIO : ISoundDevice {
 	/// <summary>True once an ASIO driver crashed or stopped answering in this run: it is never called again, and
 	/// no ASIO device opens until the game restarts.</summary>
 	public static bool DriverAbandoned { get; private set; }
-	private static readonly List<CSoundDeviceASIO> abandonedDevices = new();   // their procedures stay callable
 	private bool abandoned;
 
 	/// <summary>Leaves the driver alone from now on: it is neither stopped nor closed (it may hold its own locks).</summary>
@@ -346,7 +342,6 @@ internal class CSoundDeviceASIO : ISoundDevice {
 		if (abandoned) return;
 		abandoned = true;
 		DriverAbandoned = true;
-		lock (abandonedDevices) abandonedDevices.Add(this);
 		Trace.TraceWarning("The ASIO driver is left alone until the game restarts: it crashed or stopped answering.");
 	}
 
@@ -378,11 +373,11 @@ internal class CSoundDeviceASIO : ISoundDevice {
 	}
 	protected void Dispose(bool bManagedDispose) {
 		SoundDeviceType = ESoundDeviceType.Unknown;     // まず出力停止する(Dispose中にクラス内にアクセスされることを防ぐ)
-		// the driver stops calling tAsioProcess first: it reads both mixers
+		lock (this.clockLock) this.bStarted = false;    // the clock reads no more of the mixers or of the system timer
+		// the driver stops first: BASSASIO reads both mixers on its thread
 		if (!bIsBASSFree) {
 			if (!abandoned) {
 				Trace.TraceInformation("Closing the ASIO driver.");
-				// システムタイマより先に呼び出すこと。（tAsio処理() の中でシステムタイマを参照してるため）
 				if (CallDriver(BassAsio.Free))
 					Trace.TraceInformation("ASIO driver closed.");
 				else
@@ -416,50 +411,54 @@ internal class CSoundDeviceASIO : ISoundDevice {
 	protected int hMixer_DeviceOut = -1;
 	protected int nOutputChannelCount = 0;
 	protected double dbFrequency = 0.0;
-	protected int nBufferSizesample = 0;
 	protected AsioSampleFormat fmtASIODeviceFormat = AsioSampleFormat.Unknown;
-	protected AsioSampleFormat fmtASIOChannelFormat = AsioSampleFormat.Bit16;     // 16bit 固定
-																				//protected BASSASIOFormat fmtASIOチャンネルフォーマット = BASSASIOFormat.BASS_ASIO_FORMAT_32BIT;// 16bit 固定
-	protected AsioProcedure? tAsioProc = null;
 
-	protected int tAsioProcess(bool input, int channel, IntPtr buffer, int length, IntPtr user) {
-		// nothing once closed: a driver left alone may still call (its mixers and timer are gone)
-		if (input || this.SoundDeviceType != ESoundDeviceType.ASIO) return 0;
-
-
-		// BASSミキサからの出力データをそのまま ASIO buffer へ丸投げ。
-
-		int num = Bass.ChannelGetData(this.hMixer_DeviceOut, buffer, length);       // num = 実際に転送した長さ
-
-		if (num == -1) num = 0;
-
-
-		// 経過時間を更新。
-		// データの転送差分ではなく累積転送バイト数から算出する。
-
-		this.dbElapsedTimeMs = (this.nCumulativeTransferByteCount * 1000.0 / this.nBytesPerSec) - this.OutputDelay;
-		this.ElapsedTimeMs = (long)this.dbElapsedTimeMs;
-		this.UpdateSystemTimeMs = this.SystemTimer.SystemTimeMs;
-		this.dbUpdateSystemTimeMs = this.SystemTimer.SystemTimeMs_Double;
-
-
-		// 経過時間を更新後に、今回分の累積転送バイト数を反映。
-
-		this.nCumulativeTransferByteCount += num;
-		Volatile.Write(ref this.lastCallbackTick, Environment.TickCount64);
-		this.calledBack = true;
-		return num;
+	// The clock is read when asked, from what BASSASIO took from the mixer: as when the game gave the driver each
+	// buffer itself, it counts up to the start of the last buffer taken, less the driver's latency, from the time the
+	// count is first seen to have moved. The same count tells whether the driver still asks for sound.
+	private void tReadClock() {
+		lock (this.clockLock) {
+			if (!this.bStarted) return;
+			long nPulledBytes = Bass.ChannelGetPosition(this.hMixer_DeviceOut);
+			if (nPulledBytes <= this.nPulledBytes) return;   // nothing taken since the last look (or an error)
+			this.nPulledBytes = nPulledBytes;
+			Volatile.Write(ref this.lastPullTick, Environment.TickCount64);
+			this.pulled = true;
+			double played = (nPulledBytes - this.nBufferBytes) * 1000.0 / this.nBytesPerSec - this.OutputDelay;
+			if (this.msUpdateSystemTime == CTimer.UnusedNum || played > this.msPlayed) {
+				this.msPlayed = played;
+				this.msUpdateSystemTime = this.SystemTimer.SystemTimeMs;
+				this.dbmsUpdateSystemTime = this.SystemTimer.SystemTimeMs_Double;
+			}
+		}
 	}
+	private readonly object clockLock = new();
+	private bool bStarted = false;
+	private long nPulledBytes = 0;
+	private long nBufferBytes = 0;
+	private long nBytesPerFrame = 0;
+	private double msPlayed = 0;
+	private long msUpdateSystemTime = CTimer.UnusedNum;
+	private double dbmsUpdateSystemTime = CTimer.UnusedNum;
 
-	/// <summary>Environment.TickCount64 of the driver's last request for sound (or of the start).</summary>
-	public long LastCallbackTick => Volatile.Read(ref this.lastCallbackTick);
-	private long lastCallbackTick;
+	/// <summary>Environment.TickCount64 of the driver's last request for sound seen (or of the start).</summary>
+	public long LastCallbackTick {
+		get {
+			this.tReadClock();
+			return Volatile.Read(ref this.lastPullTick);
+		}
+	}
+	private long lastPullTick;
 	/// <summary>Whether the driver asked for sound since the start: some take half a second to begin.</summary>
-	public bool HasCalledBack => this.calledBack;
-	private volatile bool calledBack;
+	public bool HasCalledBack {
+		get {
+			this.tReadClock();
+			return this.pulled;
+		}
+	}
+	private volatile bool pulled;
 	/// <summary>Environment.TickCount64 of the start.</summary>
 	public long OpenedTick { get; private set; }
 
-	private long nCumulativeTransferByteCount = 0;
 	private bool bIsBASSFree = true;
 }

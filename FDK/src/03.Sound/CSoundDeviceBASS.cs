@@ -23,20 +23,29 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 	// CSoundTimer 用に公開しているプロパティ
 
 	public long ElapsedTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return (long)this.msPlayed;
+		}
 	}
 	public double dbElapsedTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return this.msPlayed;
+		}
 	}
 	public long UpdateSystemTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return this.msUpdateSystemTime;
+		}
+		protected set => this.msUpdateSystemTime = value;
 	}
 	public double dbUpdateSystemTimeMs {
-		get;
-		protected set;
+		get {
+			this.tReadClock();
+			return this.dbmsUpdateSystemTime;
+		}
 	}
 	public CTimer SystemTimer {
 		get;
@@ -80,7 +89,6 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 		Trace.TraceInformation("Start initialization of BASS");
 		this.SoundDeviceType = ESoundDeviceType.Unknown;
 		this.OutputDelay = 0;
-		this.ElapsedTimeMs = 0;
 		this.UpdateSystemTimeMs = CTimer.UnusedNum;
 		this.SystemTimer = new CTimer(CTimer.TimerType.GameTimeAtDraw);
 
@@ -135,9 +143,6 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 		if (OperatingSystem.IsMacOS() && Bass.GetInfo(out var deviceInfo) && deviceInfo.SampleRate > 0)
 			freq = deviceInfo.SampleRate;
 
-		this.STREAMPROC = new StreamProcedure(StreamProc);
-		this.MainStreamHandle = Bass.CreateStream(freq, 2, BassFlags.Default, this.STREAMPROC, IntPtr.Zero);
-
 		var flag = BassFlags.MixerNonStop | BassFlags.Decode;   // デコードのみ＝発声しない。
 		this.MixerHandle = BassMix.CreateMixerStream(freq, 2, flag);
 
@@ -157,12 +162,10 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 		long mixer_BlockAlign = mixerInfo.Channels * bytesPerSample;
 		this.Mixer_BytesPerSec = mixer_BlockAlign * mixerInfo.Frequency;
 
-		// 単純に、hMixerの音量をMasterVolumeとして制御しても、
-		// ChannelGetData()の内容には反映されない。
-		// そのため、もう一段mixerを噛ませて、一段先のmixerからChannelGetData()することで、
-		// hMixerの音量制御を反映させる。
+		// The master volume is MixerHandle's, so a second mixer plays it on the device. BASS's update thread feeds the
+		// device from it, so no C# runs on the audio thread and a .NET garbage collection does not stop the sound.
 		Mixer_DeviceOut = BassMix.CreateMixerStream(
-			freq, 2, flag);
+			freq, 2, BassFlags.MixerNonStop);
 		if (this.Mixer_DeviceOut == 0) {
 			Errors errcode = Bass.LastError;
 			Bass.Free();
@@ -193,12 +196,19 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 			Bass.GetInfo(out var info);
 
 			this.BufferSize = this.OutputDelay = info.Latency + bufferSize;//求め方があっているのだろうか…
+			this.msDeviceLatency = info.Latency;
 
 			Trace.TraceInformation("BASS デバイス出力開始:[{0}ms]", this.OutputDelay);
 			Trace.TraceInformation($"BASS device: mixer {freq} Hz, device rate {info.SampleRate} Hz, latency {info.Latency} ms, minimum buffer {info.MinBufferLength} ms, buffer setting {bufferSize} ms");
 		}
 
-		Bass.ChannelPlay(this.MainStreamHandle, false);
+		if (!Bass.ChannelPlay(this.Mixer_DeviceOut, false)) {
+			Errors err = Bass.LastError;
+			Bass.Free();
+			this.IsBASSSoundFree = true;
+			throw new Exception("BASS デバイス出力開始に失敗しました。" + err.ToString());
+		}
+		lock (this.clockLock) this.bStarted = true;
 
 	}
 
@@ -215,15 +225,16 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 	}
 	protected void Dispose(bool bManagedDispose) {
 		this.SoundDeviceType = ESoundDeviceType.Unknown;      // まず出力停止する(Dispose中にクラス内にアクセスされることを防ぐ)
-		if (MainStreamHandle != -1) {
-			Bass.StreamFree(this.MainStreamHandle);
+		lock (this.clockLock) this.bStarted = false;    // the clock reads no more of the mixer or of the system timer
+		if (Mixer_DeviceOut != -1) {
+			Bass.StreamFree(this.Mixer_DeviceOut);
 		}
 		if (MixerHandle != -1) {
 			Bass.StreamFree(this.MixerHandle);
 		}
 		if (!this.IsBASSSoundFree) {
 			Bass.Stop();
-			Bass.Free();// システムタイマより先に呼び出すこと。（Stream処理() の中でシステムタイマを参照してるため）
+			Bass.Free();
 		}
 
 		if (bManagedDispose) {
@@ -237,34 +248,31 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 	//-----------------
 	#endregion
 
-	public int StreamProc(int handle, IntPtr buffer, int length, IntPtr user) {
-		// BASSミキサからの出力データをそのまま ASIO buffer へ丸投げ。
-
-		int num = Bass.ChannelGetData(this.Mixer_DeviceOut, buffer, length);      // num = 実際に転送した長さ
-
-		if (num == -1) num = 0;
-
-		// 経過時間を更新。
-		// データの転送差分ではなく累積転送バイト数から算出する。
-
-		this.dbElapsedTimeMs = (this.TotalByteCount * 1000.0 / this.Mixer_BytesPerSec) - this.OutputDelay;
-		this.ElapsedTimeMs = (long)this.dbElapsedTimeMs;
-		this.UpdateSystemTimeMs = this.SystemTimer.SystemTimeMs;
-		this.dbUpdateSystemTimeMs = this.SystemTimer.SystemTimeMs_Double;
-
-
-		// 経過時間を更新後に、今回分の累積転送バイト数を反映。
-
-		this.TotalByteCount += num;
-		return num;
+	// The clock is read when asked: the position BASS plays on the device, less the device's latency. The stamp
+	// moves only with the position, so once the output stops, it tells since when it is silent.
+	private void tReadClock() {
+		lock (this.clockLock) {
+			if (!this.bStarted) return;
+			long nPlayedBytes = Bass.ChannelGetPosition(this.Mixer_DeviceOut);
+			if (nPlayedBytes <= 0) return;   // not playing yet (or an error)
+			double played = nPlayedBytes * 1000.0 / this.Mixer_BytesPerSec - this.msDeviceLatency;
+			if (this.msUpdateSystemTime == CTimer.UnusedNum || played > this.msPlayed) {
+				this.msPlayed = played;
+				this.msUpdateSystemTime = this.SystemTimer.SystemTimeMs;
+				this.dbmsUpdateSystemTime = this.SystemTimer.SystemTimeMs_Double;
+			}
+		}
 	}
+	private readonly object clockLock = new();
+	private bool bStarted = false;
+	private double msPlayed = 0;
+	private long msUpdateSystemTime = CTimer.UnusedNum;
+	private double dbmsUpdateSystemTime = 0;
+	private int msDeviceLatency = 0;
 	private long Mixer_BytesPerSec = 0;
-	private long TotalByteCount = 0;
 
-	protected int MainStreamHandle = -1;
 	protected int MixerHandle = -1;
 	protected int Mixer_DeviceOut = -1;
-	protected StreamProcedure? STREAMPROC = null;
 	private bool IsBASSSoundFree = true;
 
 	//WASAPIとASIOはLinuxでは使えないので、ここだけで良し
