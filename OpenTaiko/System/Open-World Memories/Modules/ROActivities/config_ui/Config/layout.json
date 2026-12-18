@@ -49,13 +49,13 @@
         "wheel_step": 60
     },
     "controls": {
-        "_note": "value_w reserves room right of a slider so its number stays clear of the scrollbar.",
+        "_note": "value_w reserves room right of a slider so its number stays clear of the scrollbar (150 fits \"1000 FPS\"); longer numbers are squished.",
         "toggle_w": 92,
         "toggle_gap": 0,
         "text_input_w": 200,
-        "slider_w": 240,
+        "slider_w": 190,
         "slider_h": 40,
-        "value_w": 96,
+        "value_w": 150,
         "chooser_w": 300,
         "button_h": 56,
         "key_button_w": 300,

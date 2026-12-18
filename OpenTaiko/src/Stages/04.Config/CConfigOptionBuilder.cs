@@ -139,6 +139,13 @@ public static class CConfigOptionBuilder {
 		else
 			O.Add(CLuaConfigOption.Toggle_(SYS, secDisplay,L("SETTINGS_SYSTEM_VSYNC"), L("SETTINGS_SYSTEM_VSYNC_DESC"),
 				cfg.bEnableVSync, v => { cfg.bEnableVSync = v; OpenTaiko.app.bSwitchVSyncAtTheNextFrame = true; }));
+		// Desktop only: the mobile hosts drive the frames themselves.
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())) {
+			O.Add(CLuaConfigOption.Int_(SYS, secDisplay,L("SETTINGS_SYSTEM_MENUFPS"), L("SETTINGS_SYSTEM_MENUFPS_DESC"),
+				cfg.nMenuFrameRateLimit, 0, 1000, 10, v => cfg.nMenuFrameRateLimit = v, o => o.Value == 0 ? "OFF" : o.Value + " FPS"));
+			O.Add(CLuaConfigOption.Int_(SYS, secDisplay,L("SETTINGS_SYSTEM_IDLETIMEOUT"), L("SETTINGS_SYSTEM_IDLETIMEOUT_DESC"),
+				cfg.nIdleTimeoutMinutes, 0, 60, 1, v => cfg.nIdleTimeoutMinutes = v, o => o.Value == 0 ? "OFF" : o.Value + " min"));
+		}
 		// iOS only: resize the on-screen Don drum circle (radius as % of screen width).
 		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
 			O.Add(CLuaConfigOption.Int_(SYS, secDisplay,L("SETTINGS_SYSTEM_TOUCHDRUMSIZE", "Touch Drum Size"), L("SETTINGS_SYSTEM_TOUCHDRUMSIZE_DESC", "Radius of the Don drum circle as % of screen width."),

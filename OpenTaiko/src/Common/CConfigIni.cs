@@ -257,6 +257,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 	public bool bOutputLogs; // For ensuring complete log messages, output is enabled before reading Config.ini
 	public bool bDisplayDebugInfo;
 	public bool bEnableVSync;
+	public int nMenuFrameRateLimit;   // fps cap of the menus, with or without VSync; 0 = none
+	public int nIdleTimeoutMinutes;   // minutes without input before the menus dim and slow down; 0 = never
 	public int nWindowMode;   // 0 = Windowed, 1 = Fullscreen (exclusive), 2 = Borderless Fullscreen
 	public float fRenderScale = 1.0f;   // skin render-scale multiplier in (0,1]; internal render res = skin Resolution × this
 	public bool bIgnoreSongUnlockables;
@@ -833,6 +835,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 		this.bFullScreen = false;
 		this.bIgnoreSongUnlockables = false;
 		this.bEnableVSync = true;
+		this.nIdleTimeoutMinutes = 3;
+		this.nMenuFrameRateLimit = 60;
 		this.nWindowBaseXPosition = 100; // #30675 2013.02.04 ikanick add
 		this.nWindowBaseYPosition = 100;
 		this.nWindowWidth = GameWindowSize.Width; // #23510 2010.10.31 yyagi add
@@ -1271,6 +1275,12 @@ internal class CConfigIni : INotifyPropertyChanged {
 
 		sw.WriteLine("; 垂直帰線同期(0:OFF,1:ON)");
 		sw.WriteLine("VSyncWait={0}", this.bEnableVSync ? 1 : 0);
+		sw.WriteLine();
+		sw.WriteLine("; Frame rate limit of the menus, with or without VSync. Songs, also paused, always run at full speed. (0: no limit, up to 1000)");
+		sw.WriteLine("MenuFrameRateLimit={0}", this.nMenuFrameRateLimit);
+		sw.WriteLine();
+		sw.WriteLine("; Minutes without input before the menus and a paused song dim and drop to 30 fps to save power. (0: never, up to 60)");
+		sw.WriteLine("IdleTimeoutMinutes={0}", this.nIdleTimeoutMinutes);
 		sw.WriteLine();
 		sw.WriteLine("; iOS only: 1 = render at the display's max refresh (e.g. 120Hz), 0 = cap at 60fps. Applied at launch.");
 		sw.WriteLine("iOSUnlimitedFrameRate={0}", this.biOSUnlimitedFrameRate ? 1 : 0);
@@ -2201,6 +2211,12 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "VSyncWait":
 				this.bEnableVSync = CConversion.bONorOFF(value[0]);
+				break;
+			case "MenuFrameRateLimit":
+				this.nMenuFrameRateLimit = CConversion.ParseIntInRange(value, 0, 1000, this.nMenuFrameRateLimit);
+				break;
+			case "IdleTimeoutMinutes":
+				this.nIdleTimeoutMinutes = CConversion.ParseIntInRange(value, 0, 60, this.nIdleTimeoutMinutes);
 				break;
 			case "iOSUnlimitedFrameRate":
 				this.biOSUnlimitedFrameRate = CConversion.bONorOFF(value[0]);
