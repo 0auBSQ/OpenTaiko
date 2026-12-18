@@ -26,6 +26,27 @@ public static class CEnumerateAllAsioDevices {
 	}
 }
 
+/// <summary>What an ASIO driver reports it can do: the sample rates it takes and its buffer lengths, in frames.</summary>
+/// <param name="Granularity">The step between buffer lengths; -1: they go up in powers of two.</param>
+public sealed record AsioDriverCaps(int[] Rates, int CurrentRate, int MinFrames, int MaxFrames, int PreferredFrames, int Granularity) {
+	/// <summary>The rates the settings offer, checked against the driver when it is open.</summary>
+	public static readonly int[] CommonRates = { 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000 };
+
+	/// <summary>The driver's abilities while the game plays through it on <paramref name="device"/>; null when ASIO is
+	/// not open there (opening a driver only to ask could take it from the program using it).</summary>
+	public static AsioDriverCaps? OfOpenDevice(int device) {
+		try {
+			BassAsio.CurrentDevice = device;   // throws when this device is not open
+			if (!BassAsio.GetInfo(out AsioInfo info)) return null;
+			int[] rates = CommonRates.Where(rate => BassAsio.CheckRate(rate)).ToArray();
+			return new AsioDriverCaps(rates, (int)BassAsio.Rate, info.MinBufferLength, info.MaxBufferLength,
+				info.PreferredBufferLength, info.BufferLengthGranularity);
+		} catch {
+			return null;
+		}
+	}
+}
+
 internal class CSoundDeviceASIO : ISoundDevice {
 	// Properties
 
@@ -41,6 +62,11 @@ internal class CSoundDeviceASIO : ISoundDevice {
 		get;
 		protected set;
 	}
+	public int SampleRate => (int)this.dbFrequency;
+	/// <summary>The buffer the driver asks for: the one chosen, else the size of its first request.</summary>
+	public int BufferFrames => this.nBufferSizesample > 0 ? this.nBufferSizesample : Volatile.Read(ref this.nCallbackFrames);
+	/// <summary>The output delay the driver reports (buffer, transfer and converter), to the frame.</summary>
+	public double TitleDelayMs => this.dbFrequency > 0 ? this.nOutputLatencyFrames * 1000.0 / this.dbFrequency : this.OutputDelay;
 	public int ASIODevice {
 		get;
 		set;
@@ -100,7 +126,10 @@ internal class CSoundDeviceASIO : ISoundDevice {
 
 	// メソッド
 
-	public CSoundDeviceASIO(long bufferSize, int deviceIndex) {
+	/// <param name="bufferSize">The buffer in ms; 0 keeps the driver's own. Not used when <paramref name="bufferFrames"/> is set.</param>
+	/// <param name="sampleRate">The rate to open the driver at, in Hz; 0, or one it doesn't take, keeps its own.</param>
+	/// <param name="bufferFrames">The buffer in frames; 0 uses <paramref name="bufferSize"/>.</param>
+	public CSoundDeviceASIO(long bufferSize, int deviceIndex, int sampleRate = 0, int bufferFrames = 0) {
 		// 初期化。
 
 		Trace.TraceInformation("BASS (ASIO) の初期化を開始します。");
@@ -157,6 +186,14 @@ internal class CSoundDeviceASIO : ISoundDevice {
 			this.SoundDeviceType = ESoundDeviceType.ASIO;
 			BassAsio.GetInfo(out asioInfo);
 			this.nOutputChannelCount = asioInfo.Outputs;
+			if (sampleRate > 0 && sampleRate != (int)BassAsio.Rate) {
+				try {
+					if (!BassAsio.CheckRate(sampleRate)) throw new Exception(BassAsio.LastError.ToString());
+					BassAsio.Rate = sampleRate;
+				} catch (Exception e) {
+					Trace.TraceWarning($"The ASIO driver does not take {sampleRate} Hz ({e.Message}); it stays at {BassAsio.Rate} Hz.");
+				}
+			}
 			this.dbFrequency = BassAsio.Rate;
 			this.fmtASIODeviceFormat = BassAsio.ChannelGetFormat(false, 0);
 
@@ -270,6 +307,7 @@ internal class CSoundDeviceASIO : ISoundDevice {
 		}
 		//long nミキサーの1サンプルあたりのバイト数 = /*mixerInfo.chans*/ 2 * nサンプルサイズbyte;
 		long nMixer1SamplePerByteCount = mixerInfo.Channels * nSampleSizebyte;
+		this.nBytesPerFrame = (int)nMixer1SamplePerByteCount;
 		this.nBytesPerSec = nMixer1SamplePerByteCount * mixerInfo.Frequency;
 
 
@@ -300,9 +338,15 @@ internal class CSoundDeviceASIO : ISoundDevice {
 
 		// 出力を開始。
 
-		this.nBufferSizesample = (int)(bufferSize * this.dbFrequency / 1000.0);
+		this.nBufferSizesample = bufferFrames > 0 ? bufferFrames : (int)(bufferSize * this.dbFrequency / 1000.0);
 		//this.nバッファサイズsample = (int)  nバッファサイズbyte;
-		if (!BassAsio.Start(this.nBufferSizesample))       // 範囲外の値を指定した場合は自動的にデフォルト値に設定される。
+		bool started = BassAsio.Start(this.nBufferSizesample);
+		if (!started && this.nBufferSizesample > 0) {   // a size the driver turns down (some list one size but take others): its own
+			Trace.TraceWarning($"The ASIO driver does not take a buffer of {this.nBufferSizesample} frames ({BassAsio.LastError}); it uses its own.");
+			this.nBufferSizesample = 0;
+			started = BassAsio.Start(0);
+		}
+		if (!started)
 		{
 			Errors err = BassAsio.LastError;
 			BassAsio.Free();
@@ -313,9 +357,13 @@ internal class CSoundDeviceASIO : ISoundDevice {
 			this.OpenedTick = Environment.TickCount64;
 			Volatile.Write(ref this.lastCallbackTick, this.OpenedTick);
 			int nDelaysample = BassAsio.GetLatency(false); // この関数は BASS_ASIO_Start() 後にしか呼び出せない。
-			int nDesiredDelaysample = (int)(bufferSize * this.dbFrequency / 1000.0);
+			this.nOutputLatencyFrames = nDelaysample;
+			// the driver's own buffer is known once it asks for sound
+			for (int waited = 0; this.nBufferSizesample == 0 && Volatile.Read(ref this.nCallbackFrames) == 0 && waited < 500; waited += 5)
+				Thread.Sleep(5);
+			int nDesiredDelaysample = this.nBufferSizesample;
 			this.BufferSize = this.OutputDelay = (long)(nDelaysample * 1000.0f / this.dbFrequency);
-			Trace.TraceInformation("ASIO デバイス出力開始：バッファ{0}sample(希望{1}) [{2}ms(希望{3}ms)]", nDelaysample, nDesiredDelaysample, this.OutputDelay, bufferSize);
+			Trace.TraceInformation("ASIO デバイス出力開始：バッファ{0}sample(希望{1}) [{2}ms(希望{3}ms)] {4}", nDelaysample, nDesiredDelaysample, this.OutputDelay, bufferSize, SoundManager.FormatSoundTitle("ASIO", this.SampleRate, this.BufferFrames, this.TitleDelayMs));
 		}
 	}
 
@@ -417,6 +465,9 @@ internal class CSoundDeviceASIO : ISoundDevice {
 	protected int nOutputChannelCount = 0;
 	protected double dbFrequency = 0.0;
 	protected int nBufferSizesample = 0;
+	private int nCallbackFrames = 0;   // the frames the driver asked for in its first call
+	private int nBytesPerFrame = 0;
+	private int nOutputLatencyFrames = 0;
 	protected AsioSampleFormat fmtASIODeviceFormat = AsioSampleFormat.Unknown;
 	protected AsioSampleFormat fmtASIOChannelFormat = AsioSampleFormat.Bit16;     // 16bit 固定
 																				//protected BASSASIOFormat fmtASIOチャンネルフォーマット = BASSASIOFormat.BASS_ASIO_FORMAT_32BIT;// 16bit 固定
@@ -425,6 +476,7 @@ internal class CSoundDeviceASIO : ISoundDevice {
 	protected int tAsioProcess(bool input, int channel, IntPtr buffer, int length, IntPtr user) {
 		// nothing once closed: a driver left alone may still call (its mixers and timer are gone)
 		if (input || this.SoundDeviceType != ESoundDeviceType.ASIO) return 0;
+		if (this.nCallbackFrames == 0 && this.nBytesPerFrame > 0) Volatile.Write(ref this.nCallbackFrames, length / this.nBytesPerFrame);
 
 
 		// BASSミキサからの出力データをそのまま ASIO buffer へ丸投げ。
@@ -437,7 +489,8 @@ internal class CSoundDeviceASIO : ISoundDevice {
 		// 経過時間を更新。
 		// データの転送差分ではなく累積転送バイト数から算出する。
 
-		this.dbElapsedTimeMs = (this.nCumulativeTransferByteCount * 1000.0 / this.nBytesPerSec) - this.OutputDelay;
+		// the output delay to the frame, not cut to whole ms (3.5 ms counted as 3)
+		this.dbElapsedTimeMs = (this.nCumulativeTransferByteCount * 1000.0 / this.nBytesPerSec) - this.nOutputLatencyFrames * 1000.0 / this.dbFrequency;
 		this.ElapsedTimeMs = (long)this.dbElapsedTimeMs;
 		this.UpdateSystemTimeMs = this.SystemTimer.SystemTimeMs;
 		this.dbUpdateSystemTimeMs = this.SystemTimer.SystemTimeMs_Double;

@@ -32,6 +32,8 @@ internal class CStageConfig : CStage {
 		base.ePhaseID = CStage.EPhase.Common_NORMAL;
 		try {
 			OpenTaiko.Skin.bgmConfigScreen.tPlay();
+			// ASIO's rate and buffer, applied with the sound device's below
+			(_asioRateOrg, _asioFramesOrg) = (OpenTaiko.ConfigIni.nASIOSampleRate, OpenTaiko.ConfigIni.nASIOBufferFrames);
 
 			// snapshot the entry values whose heavy apply is deferred to exit (skin / render scale / sound device)
 			_skinOrg = OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true);
@@ -54,6 +56,7 @@ internal class CStageConfig : CStage {
 	private static LuaROActivityWrapper? UI => LuaROActivityWrapper.GetROActivity("config_ui");
 	private CLuaConfigModel? _model;
 	private CConfigOptionBuilder.Hooks? _hooks;
+	private int _asioRateOrg, _asioFramesOrg;
 	private string _skinOrg = null!;
 	private float _renderOrg;
 	private int _soundTypeOrg, _bassBufOrg, _wasapiBufOrg, _asioOrg;
@@ -84,8 +87,24 @@ internal class CStageConfig : CStage {
 		OpenTaiko.actEnumSongs.Activate();
 	}
 
+	/// <summary>Reopens the sound output now (ASIO's rate and buffer), so that the title shows the new latency and the
+	/// lists what the driver takes; leaving the settings then needs not reopen it.</summary>
+	internal void tApplySoundNow() {
+		tApplySoundDeviceIfChanged();
+		var cfg = OpenTaiko.ConfigIni;
+		_soundTypeOrg = cfg.nSoundDeviceType;
+		_bassBufOrg = cfg.nBassBufferSizeMs;
+		_wasapiBufOrg = cfg.nWASAPIBufferSizeMs;
+		_asioOrg = cfg.nASIODevice;
+		_asioRateOrg = cfg.nASIOSampleRate;
+		_asioFramesOrg = cfg.nASIOBufferFrames;
+		_osTimerOrg = cfg.bUseOSTimer;
+		_hooks?.Refresh();
+	}
+
 	private bool tSoundDeviceChanged() {
 		var cfg = OpenTaiko.ConfigIni;
+		if (OperatingSystem.IsWindows() && (_asioRateOrg != cfg.nASIOSampleRate || _asioFramesOrg != cfg.nASIOBufferFrames)) return true;
 		if (OperatingSystem.IsWindows())
 			return _soundTypeOrg != cfg.nSoundDeviceType || _bassBufOrg != cfg.nBassBufferSizeMs ||
 				_wasapiBufOrg != cfg.nWASAPIBufferSizeMs || _asioOrg != cfg.nASIODevice || _osTimerOrg != cfg.bUseOSTimer;
@@ -101,10 +120,9 @@ internal class CStageConfig : CStage {
 		if (!tSoundDeviceChanged()) return;
 		var cfg = OpenTaiko.ConfigIni;
 		if (OperatingSystem.IsWindows()) {
-			ESoundDeviceType t = cfg.nSoundDeviceType switch {
-				0 => ESoundDeviceType.Bass, 1 => ESoundDeviceType.ASIO,
-				2 => ESoundDeviceType.ExclusiveWASAPI, 3 => ESoundDeviceType.SharedWASAPI, _ => ESoundDeviceType.Unknown,
-			};
+			ESoundDeviceType t = CConfigOptionBuilder.SoundOutputOf(cfg.nSoundDeviceType);
+			SoundManager.ASIOSampleRate = cfg.nASIOSampleRate;
+			SoundManager.ASIOBufferFrames = cfg.nASIOBufferFrames;
 			OpenTaiko.SoundManager.tInitialize(t, cfg.nBassBufferSizeMs, cfg.nWASAPIBufferSizeMs, 0, cfg.nASIODevice, cfg.bUseOSTimer);
 			OpenTaiko.app.ShowWindowTitle();
 			OpenTaiko.Skin.ReloadSystemSounds();

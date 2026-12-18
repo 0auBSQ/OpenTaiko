@@ -126,8 +126,6 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Play Chart BGM",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Play the music (BGM) track defined by the chart itself. This is the chart's BGM tag, not the master/song volume.",
-		"SETTINGS_SYSTEM_USESONGVOL": "Apply SONGVOL Metadata",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": "This is a partially redundant setting that toggles whether SONGVOL metadata is used. Values between 0 and 100 will lower song volume, but any values over 100 do nothing.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Master Volume",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Adjust the overall volume of the program.",
 		"SETTINGS_SYSTEM_SEVOL": "Sound Effect Volume",
@@ -146,11 +144,16 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Asio Playback Device",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Choose a valid device to enable asio playback mode with.\nNote: Exit CONFIGURATION to make the setting take effect.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi Buffer Size",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Change the sound buffer for wasapi sound playback mode. Set the number to be as low as possible without causing sound issues such as song freezing and incorrect timing. Set it to 0 to use an estimated correct value, or use trial and error to find the correct value.\nNote: Exit CONFIGURATION to make the setting take effect.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "How much sound is prepared ahead for WASAPI, from 0 to 500 ms. 0 picks a suitable size. Use the smallest value that plays without crackles or timing problems.\nTakes effect when you leave the settings.",
+		"SETTINGS_SYSTEM_ASIORATE": "ASIO Sample Rate",
+		"SETTINGS_SYSTEM_ASIORATE_DESC": "The rate the ASIO driver runs at. Only the rates the driver takes are listed.",
+		"SETTINGS_SYSTEM_ASIOBUFFER": "ASIO Buffer",
+		"SETTINGS_SYSTEM_ASIOBUFFER_DESC": "How much sound the ASIO driver asks for at a time (frames in brackets). Smaller is faster but may crackle. Only the sizes the driver takes are listed; some drivers set them in their own control panel.",
+		"SETTINGS_SYSTEM_ASIODRIVERSETTING": "Driver",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Bass Buffer Size",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Buffer size when using Bass: Size can be between 0～99999ms. A value of 0 will make the OS automatically decide the size. The smaller the value, the less audio lag there is, but may also cause abnormal/crackling audio.\n※ NOTE: Exit CONFIGURATION to make the settings take effect.",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "How much sound is prepared ahead, from 0 to 500 ms. 0 lets the system choose. Smaller values react faster but can crackle.\nTakes effect when you leave the settings.",
 		"SETTINGS_SYSTEM_OSTIMER": "Use OS Timer",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "Turning this on will make notes scroll more smoothly, but might cause the chart to desync with song. Turning it off will prevent the chart from desyncing with the song, but might make notes jitter when scrolling.",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "On (default): notes move by the computer's clock. They scroll smoothly, but can drift slightly from the music.\nOff: notes follow the sound as it plays. They stay in time with the music, but can stutter with a large buffer.\nTurn it off only if notes and music drift apart.",
 
 		// Settings - System - Misc.
 		"SETTINGS_SYSTEM_LOG": "Create Log File",
@@ -205,7 +208,7 @@
 		"SETTINGS_GAME_AUTOCANSKIPHIT_DESC": "Allow auto play to skip further hits if it is possible to lags or even freezes the game. The skip is also allowed temporarily when pressing the pause hotkey.",
 
 		"SETTINGS_GAME_COMBODISPLAY": "Minimum Combo Display",
-		"SETTINGS_GAME_COMBODISPLAY_DESC": "Choose the initial number that combo is displayed at. Can be specified between 1 and 99999.",
+		"SETTINGS_GAME_COMBODISPLAY_DESC": "The combo from which the combo number is shown, from 1 to 100.",
 		"SETTINGS_GAME_SCOREDISPLAY": "Toggle Score Display",
 		"SETTINGS_GAME_SCOREDISPLAY_DESC": "Display the current good/ok/bad judgements in the bottom left. (Single Player Only)",
 		"SETTINGS_GAME_BRANCHANIME": "Branch Animation Set",
@@ -226,8 +229,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "Time Stretch Mode",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Not sure what this option does. It uses more CPU power, and might cause sound issues below 0.9x playback speed.",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "Keep Pitch at Other Speeds",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "When a song plays faster or slower, for example in training: on keeps the music's pitch, off changes it like a tape played faster.\nOn uses more CPU power and can sound rough below 0.9x.",
 		"SETTINGS_SYSTEM_FASTRENDER": "Fast Render",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "Toggle whether images are rendered prior to songs loading.",
 		"SETTINGS_GAME_BRANCHGUIDE": "Branch Guide",
