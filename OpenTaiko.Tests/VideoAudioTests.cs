@@ -11,11 +11,16 @@ using Xunit;
 namespace OpenTaikoTests {
 	// A video opened with an audio factory decodes its audio track through FFmpeg, pushes it into a BASS
 	// stream, and takes that stream's playback position as its clock. Runs against a clip generated with
-	// the ffmpeg CLI (skipped where the CLI or the Windows libraries are missing).
-	public class VideoAudioTests {
+	// the ffmpeg CLI (skipped where the CLI or the bundled libraries are missing: Windows x64 and Linux x64).
+	[Collection("bass")]
+	public class VideoAudioTests : IDisposable {
+		public void Dispose() => TestBass.Close();
+
+		private static string FFmpegFolder => Path.Combine(AppContext.BaseDirectory, "FFmpeg", OperatingSystem.IsWindows() ? "win-x64" : "linux-x64");
+
 		private static string? MakeClip() {
-			string dir = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "win-x64");
-			if (!OperatingSystem.IsWindows() || !Directory.Exists(dir)) return null;
+			bool platform = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) && RuntimeInformation.ProcessArchitecture == Architecture.X64;
+			if (!platform || !Directory.Exists(FFmpegFolder) || !TestBass.Ready()) return null;
 			string clip = Path.Combine(Path.GetTempPath(), "opentaiko_video_audio_" + Guid.NewGuid().ToString("N") + ".mp4");
 			try {
 				var p = Process.Start(new ProcessStartInfo("ffmpeg",
@@ -32,12 +37,25 @@ namespace OpenTaikoTests {
 		}
 
 		private static void ffmpeg_setup() {
-			FFmpeg.AutoGen.ffmpeg.RootPath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "win-x64") + Path.DirectorySeparatorChar;
-			NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Libs", "win-x64", "bass.dll"));
-			NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Libs", "win-x64", "bassmix.dll"));
-			NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Libs", "win-x64", "bass_fx.dll"));
-			if (!Bass.Init(0, 48000, DeviceInitFlags.Default, IntPtr.Zero))
-				Assert.Equal(Errors.Already, Bass.LastError);
+			FFmpeg.AutoGen.ffmpeg.RootPath = FFmpegFolder + Path.DirectorySeparatorChar;
+			if (OperatingSystem.IsLinux()) FFmpeg.AutoGen.ffmpeg.GetOrLoadLibrary = LoadLinuxFFmpeg;
+		}
+
+		// as the game does on Linux (Program.LoadFFmpegLibrary): each library from its full-version file, after
+		// the ones it needs, which it then finds by soname among the loaded ones
+		private static readonly System.Collections.Generic.Dictionary<string, IntPtr> linuxFFmpeg = new();
+		private static IntPtr LoadLinuxFFmpeg(string name) {
+			lock (linuxFFmpeg) {
+				if (linuxFFmpeg.TryGetValue(name, out IntPtr handle)) return handle;
+				if (FFmpeg.AutoGen.ffmpeg.LibraryDependenciesMap.TryGetValue(name, out string[]? dependencies))
+					foreach (string dependency in dependencies) LoadLinuxFFmpeg(dependency);
+				string soname = $"lib{name}.so.{FFmpeg.AutoGen.ffmpeg.LibraryVersionMap[name]}";
+				string? file = null;
+				foreach (var f in new DirectoryInfo(FFmpegFolder).GetFiles(soname + "*"))
+					if (f.Length > 0 && (file == null || f.Name.Length > Path.GetFileName(file).Length)) file = f.FullName;
+				if (file == null || !NativeLibrary.TryLoad(file, out handle)) NativeLibrary.TryLoad(soname, out handle);
+				return linuxFFmpeg[name] = handle;
+			}
 		}
 
 		// the frame texture needs a GL context to free, which this process has none of
