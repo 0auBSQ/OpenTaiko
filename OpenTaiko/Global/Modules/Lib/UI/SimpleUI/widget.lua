@@ -75,12 +75,14 @@ function Widget:hitTest(px, py)
     return U.pointInRoundRect(px, py, self.x, self.y, self.w, self.h, self:radius())
 end
 
--- highlighted when hovered, or focused while the mouse doesn't lead
+-- highlighted (ring): the focused widget only, so one at a time; hovering just enlarges (isRaised)
+-- mouseOnly widgets can't be used by key: they light up under the mouse instead
 function Widget:isHighlighted()
     if not self.enabled then return false end
-    if self.hovered then return true end
-    return self.focused and not (self.mgr and self.mgr:mouseActive())
+    if self.mouseOnly then return self.hovered end
+    return self.focused
 end
+function Widget:isRaised() return self.enabled and (self.hovered or self:isHighlighted()) end
 function Widget:isCapturingHighlighted() return self.enabled and (self.capturing) end
 
 -- ==== baking ====
@@ -293,7 +295,7 @@ function Widget:_refreshHighlight()
     local hi = self:isHighlighted()
     if (hi and 1 or 0) ~= self._hiTo then self:_tweenHighlight(hi and 1 or 0) end
     if self.noPop then return end
-    local target = hi and self:_hoverScale() or 1.0
+    local target = self:isRaised() and self:_hoverScale() or 1.0
     if not self.pressed and target ~= self._scaleTo then self:_tweenScale(target) end
 end
 
@@ -314,7 +316,7 @@ function Widget:release(inside)
     if not self.pressed then return end
     self.pressed = false
     if not self.noPop then
-        self:_tweenScaleEase(self:isHighlighted() and self:_hoverScale() or 1.0,
+        self:_tweenScaleEase(self:isRaised() and self:_hoverScale() or 1.0,
             self.eff.anim.releaseTime, self.eff.anim.releaseEase or { "OUT", "BACK" })
     end
     if inside and self.enabled then self:onActivate() end
@@ -327,7 +329,7 @@ function Widget:keyActivate()
     if not self.noPop then
         local ps = self:_pressScale()
         self._scaleCur, self._scaleFrom = ps, ps
-        self:_tweenScaleEase(self:isHighlighted() and self:_hoverScale() or 1.0,
+        self:_tweenScaleEase(self:isRaised() and self:_hoverScale() or 1.0,
             self.eff.anim.releaseTime, self.eff.anim.releaseEase or { "OUT", "BACK" })
     end
     self:onActivate()
@@ -359,7 +361,7 @@ function Widget:setVisible(b)
     if self.mgr then self.mgr:_rebuildFocus() end
 end
 
--- Left/Right-edited widgets: keyboard Left/Right always edit
+-- Left/Right-edited widgets: keyboard Left/Right always edit, without entering edit mode
 -- pad Left/Right move focus unless Decide entered edit mode (Cancel leaves it)
 -- step(self, dir) applies one edit, dir = -1 / 1
 function Widget.editable(cls, step)
@@ -371,11 +373,11 @@ function Widget.editable(cls, step)
         return false
     end
     function cls:onNavLeft(forPad)
-        if not forPad or self.capturing then self:setCapturing(true, true); step(self, -1); return true end
+        if not forPad or self.capturing then step(self, -1); return true end
         return false
     end
     function cls:onNavRight(forPad)
-        if not forPad or self.capturing then self:setCapturing(true, true); step(self, 1); return true end
+        if not forPad or self.capturing then step(self, 1); return true end
         return false
     end
 end

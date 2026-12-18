@@ -48,7 +48,6 @@ local tabs            -- tab list (exit tab last)
 -- tabs.n             -- #tabs
 -- tabs.idxKeysTab    -- index of the keys tab (exit is the last tab)
 -- tabs.idxActive
--- tabs.idxFocused
 local pages
 -- pages.cats         -- pages.cats[catId]  = page
 -- pages.keysTab      -- the keys tab page (lists the key-config rows)
@@ -59,7 +58,8 @@ local keysBack, keysTitle
 local bgCanvas
 local scrollTarget, scrollCur = 0, 0
 local lastTs = 0
-local lastFocusIdx = -1   -- scroll snaps to the focused row on focus change only (free wheel)
+local lastFocusIdx = -1   -- scroll snaps to the focused row when the keys move the focus only (free wheel)
+local mouseLed = false    -- the mouse was the last device used
 local wasCapturing = false
 local captureBtn = nil
 local lastThumbIdx, lastThumbOpt = nil, nil
@@ -168,6 +168,12 @@ local function makeControl(opt)
     return ui:button{ text = "?", h = BUTTON_H }, false
 end
 
+-- rows scrolled past the pane edges are covered by the masks: the mouse must not reach them there
+local function clipToPane(ctrl)
+    local hitTest = ctrl.hitTest
+    ctrl.hitTest = function(self, px, py) return py >= VY and py < VY + VH and hitTest(self, px, py) end
+end
+
 -- right-align the control and tag it for focus/preview/scroll
 local function placeControl(ctrl, kind, entry, opt)
     local x
@@ -176,6 +182,7 @@ local function placeControl(ctrl, kind, entry, opt)
     ctrl.x = floor(x)
     ctrl._entry = entry
     ctrl._opt = opt
+    clipToPane(ctrl)
     -- up from the first row: active tab (main mode); bind mode falls through to focusPrev (back button)
     ctrl.onNavUpOrPadLeft = function(self)
         if mode == "main" and pages.current and self == pages.current.firstCtrl then setFocusTo(activeTab()); return true end
@@ -270,6 +277,7 @@ local function addBindRow(page, act)
     btn._entry = entry
     btn._opt = entry.opt
     btn._act = act
+    clipToPane(btn)
     btn.onNavUpOrPadLeft = function(self)
         if mode == "main" and pages.current and self == pages.current.firstCtrl then setFocusTo(activeTab()); return true end
         return false
@@ -323,7 +331,6 @@ end
 function switchTab(i)
     if tabs[i] and tabs[i]._exit then requestExit(); return end   -- never switch to the exit tab; it just leaves
     tabs.idxActive = i
-    tabs.idxFocused = i
     mode = "main"
     keysBack:setVisible(false); keysTitle:setVisible(false)
     setTabsVisible(true)
@@ -418,23 +425,50 @@ local function handleScrollbar()
     end
 end
 
+-- the settings row under the mouse, name included
+local function rowUnderMouse()
+    if not pages.current or not ui:mouseActive() or not INPUT:IsMouseInside() or sbDrag then return nil end
+    local mx, my = INPUT:GetMouseXY()
+    if mx < VX or mx >= SB_X - SCROLLBAR.grab_margin or my < VY or my >= VY + VH then return nil end
+    local y = my - VY + scrollCur
+    for _, e in ipairs(pages.current.entries) do
+        if e.ctrl and y >= e.baseY and y < e.baseY + e.h then return e end
+    end
+    return nil
+end
+
+-- the info pane describes the setting last pointed at or focused, whichever came later; the focus stays put
+local pointed = { opt = nil, page = nil, focus = nil }
+local function trackPointed()
+    local focus = ui.focusables[ui.focusIdx]
+    if pointed.page ~= pages.current or pointed.focus ~= focus or not ui:mouseActive() then pointed.opt = nil end
+    pointed.page, pointed.focus = pages.current, focus
+    local e = rowUnderMouse()
+    if e and e.opt then pointed.opt = e.opt end
+end
+
+-- the whole row takes the click, not just its control: clicking a name focuses it without changing its value
+local function clickRow()
+    if not INPUT:MousePressed("Left") or ui._hoverW or ui._pressW then return end
+    local e = rowUnderMouse()
+    if e then setFocusTo(e.ctrl) end
+end
+
 -- focus a tab: category/keys tabs switch page; the exit tab only highlights (decide/click exits)
-local function focusTab(i, silence)
+local function focusTab(i)
     if tabs[i]._exit then
-        setFocusTo(tabs[i]); tabs.idxFocused = i
-        if silence then ui:clearPrevFocus() end
+        setFocusTo(tabs[i])
     else
         switchTab(i)
-        if silence then ui:clearPrevFocus()
-        else SHARED:GetSharedSound("Skip"):Play()
-        end
+        SHARED:GetSharedSound("Skip"):Play()
     end
 end
 
 -- left/right (or LBlue/RBlue) move between tabs while one is focused, wrapping
+-- from the focused tab, which the mouse may have hovered without opening it
 local function setupHandleTabKeys(tab)
-    function tab:onNavRight() focusTab((tabs.idxFocused or 1) % tabs.n + 1); return true end
-    function tab:onNavLeft() focusTab(((tabs.idxFocused or 1) - 2) % tabs.n + 1); return true end
+    function tab:onNavRight() focusTab(self._tab % tabs.n + 1); return true end
+    function tab:onNavLeft() focusTab((self._tab - 2) % tabs.n + 1); return true end
 end
 
 -- ==== Gradient background ====
@@ -457,7 +491,7 @@ end
 
 -- ==== Preview pane ====
 local function currentTitleDesc()
-    local opt = focusedOpt()
+    local opt = pointed.opt or focusedOpt()
     if opt then return opt.Name, opt.Desc, opt end
     if mode == "bind" then return keysTitle.text, tr("SETTINGS_UI_KEYS_BIND_DESC", "Pick an action. Each can hold several keys: Enter adds one, Delete removes the most recent."), nil end
     if tabs.idxActive and tabs.idxActive < tabs.idxKeysTab then
@@ -528,11 +562,17 @@ function activate(model)
     tabLabels[#tabLabels + 1] = tr("SETTINGS_UI_KEYS", "Input")
     local tx = VX
     local function tabDecide(self) self:keyActivate(); return self:onNavDown() end
-    local function tabNavDown()
+    -- a tab focused by the mouse isn't open yet: the keys enter its own page
+    local function openHovered(self)
+        if not self._exit and self._tab ~= tabs.idxActive then switchTab(self._tab) end
+    end
+    local function tabNavDown(self)
+        openHovered(self)
         if mode == "main" and pages.current and pages.current.firstCtrl then setFocusTo(pages.current.firstCtrl); return true end
         return false
     end
-    local function tabNavUp()
+    local function tabNavUp(self)
+        openHovered(self)
         if mode == "main" and pages.current and pages.current.lastCtrl then setFocusTo(pages.current.lastCtrl); return true end
         return true
     end
@@ -578,7 +618,6 @@ function reload(model)
     -- language change: rebuild, keeping the place; shared PopUI fonts flushed (the main font depends on the language)
     PopUI.flushSharedFonts()
     local keepTab   = tabs.idxActive or 1
-    local keepTabFocus = tabs.idxFocused or keepTab
     local keepFocus = ui and ui.focusIdx or 1
     local keepCapturing = ui and ui.focusables[ui.focusIdx] and ui.focusables[ui.focusIdx].capturing or false
     local keepST, keepSC = scrollTarget, scrollCur
@@ -586,7 +625,6 @@ function reload(model)
     if ui then ui:disposeWidgets(); ui:clear() end
     activate(model)
     if keepTab > 1 and keepTab <= tabs.n then switchTab(keepTab) end
-    if keepTabFocus ~= keepTab and keepTabFocus > 1 and keepTabFocus <= tabs.n then focusTab(keepTab, silence) end
     if keepPageKeys and keepPageKeys[1] == "binds" then enterKeys(keepPageKeys[2]) end
     scrollTarget, scrollCur = keepST, keepSC
     ui.focusIdx = clamp(keepFocus, 1, math.max(1, #ui.focusables))
@@ -631,6 +669,7 @@ function update(ts)
     local r = ui:update(ts)
 
     if not typing then
+        clickRow()
         -- bind mode: delete/backspace clears the most-recently-added binding of the focused action
         if mode == "bind" and (INPUT:KeyboardPressed("Delete") or INPUT:KeyboardPressed("Backspace")) then
             local fw = ui.focusables[ui.focusIdx]
@@ -657,9 +696,13 @@ function update(ts)
         end
     end
 
-    -- follow the focused row on focus change only (free wheel)
-    if ui.focusIdx ~= lastFocusIdx then ensureFocusedVisible(); lastFocusIdx = ui.focusIdx end
+    -- follow the focused row when the keys move the focus or take over from the mouse
+    -- never for the mouse: hovering a cut-off row would scroll the next one under the pointer, and so on
+    local byMouse = ui:mouseActive()
+    if not byMouse and (mouseLed or ui.focusIdx ~= lastFocusIdx) then ensureFocusedVisible() end
+    lastFocusIdx, mouseLed = ui.focusIdx, byMouse
     reposition(dt)
+    trackPointed()
 
     if r == "cancel" then
         if mode == "bind" then backToKeysTab()

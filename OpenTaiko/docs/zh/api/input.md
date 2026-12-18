@@ -48,6 +48,7 @@
 | `INPUT:GetMouseY()  -> number` | 鼠标在游戏画面坐标中的 y。 |
 | `INPUT:GetMouseXY()  -> number, number` | 以两个返回值给出鼠标的 x 和 y。 |
 | `INPUT:IsMouseInside()  -> bool` | 鼠标位于渲染画面之上时为 true，位于黑边上时为 false。 |
+| `INPUT:IsMouseActive()  -> bool` | 在真实的鼠标移动、滚轮操作或鼠标按键按下之后为 true。按下键盘、手柄、摇杆或 MIDI 会夺回焦点，此后指针须从原位置移动至少 8 像素（或点击、滚动）才会重新激活；若同一次轮询中同时有鼠标和其他输入，以其他输入为准。该状态在各菜单和脚本之间共享，并保持到有更新的输入为止；输入被屏蔽时此方法返回 false。 |
 | `INPUT:GetSurfaceWidth()  -> int` | 游戏画面的宽度（脚本绘制所用的坐标空间）。 |
 | `INPUT:GetSurfaceHeight()  -> int` | 游戏画面的高度。 |
 | `INPUT:MousePressed(button)  -> bool` | 按钮按下的那一帧为 true。 |
