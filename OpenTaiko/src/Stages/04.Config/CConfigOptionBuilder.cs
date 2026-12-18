@@ -172,10 +172,10 @@ public static class CConfigOptionBuilder {
 			O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_AUDIOPLAYBACK"), L("SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC"),
 				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
 		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
-			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
+			cfg.nBassBufferSizeMs, 0, 500, 1, v => cfg.nBassBufferSizeMs = v));
 		if (OperatingSystem.IsWindows()) {
 			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
-				cfg.nWASAPIBufferSizeMs, 0, 99999, 1, v => cfg.nWASAPIBufferSizeMs = v));
+				cfg.nWASAPIBufferSizeMs, 0, 500, 1, v => cfg.nWASAPIBufferSizeMs = v));
 			var asio = CEnumerateAllAsioDevices.GetAllASIODevices();
 			if (asio != null && asio.Length > 0)
 				O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
@@ -187,8 +187,6 @@ public static class CConfigOptionBuilder {
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
-			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
 
 		// Volume
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),
@@ -244,7 +242,7 @@ public static class CConfigOptionBuilder {
 		O.Add(CLuaConfigOption.Toggle_(GAME, secGameplay,L("SETTINGS_GAME_NOTELOCK"), L("SETTINGS_GAME_NOTELOCK_DESC"), cfg.bTight, v => cfg.bTight = v));
 
 		// Display & Feedback
-		O.Add(CLuaConfigOption.Int_(GAME, secFeedback,L("SETTINGS_GAME_COMBODISPLAY"), L("SETTINGS_GAME_COMBODISPLAY_DESC"), cfg.nMinDisplayedCombo, 1, 99999, 1, v => cfg.nMinDisplayedCombo = v));
+		O.Add(CLuaConfigOption.Int_(GAME, secFeedback,L("SETTINGS_GAME_COMBODISPLAY"), L("SETTINGS_GAME_COMBODISPLAY_DESC"), cfg.nMinDisplayedCombo, 1, 100, 1, v => cfg.nMinDisplayedCombo = v));
 		O.Add(CLuaConfigOption.Toggle_(GAME, secFeedback,L("SETTINGS_GAME_SCOREDISPLAY"), L("SETTINGS_GAME_SCOREDISPLAY_DESC"), cfg.bJudgeCountDisplay, v => cfg.bJudgeCountDisplay = v));
 		O.Add(CLuaConfigOption.Toggle_(GAME, secFeedback,L("SETTINGS_GAME_BRANCHGUIDE"), L("SETTINGS_GAME_BRANCHGUIDE_DESC"), cfg.bBranchGuide, v => cfg.bBranchGuide = v));
 		O.Add(CLuaConfigOption.Choice_(GAME, secFeedback,L("SETTINGS_GAME_BRANCHANIME"), L("SETTINGS_GAME_BRANCHANIME_DESC"),

@@ -126,8 +126,6 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Alternar Reproducción de Canción",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Alterna si la música se reproduce.",
-		"SETTINGS_SYSTEM_USESONGVOL": "Aplicar Metadatos de SONGVOL",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Esto es una configuración parcialmente redundante que alterna si se utilizan metadatos de SONGVOL. Valores entre 0 y 100 reducirán el volumen de la canción, pero valores superiores a 100 no hacen nada.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volumen General",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Ajusta el volumen general del programa.",
 		"SETTINGS_SYSTEM_SEVOL": "Volumen de Efectos de Sonidos",
@@ -146,11 +144,11 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Dispositivo de Reproducción de ASIO",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Elige un dispositivo válido para habilitar el modo de reproducción de ASIO.\n\nNota: Sal de CONFIGURACIÓN para realizar los ajustes.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Tamaño de Búfer de WASAPI",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Cambia el búfer de sonido para el modo de reproducción de sonido de Wasapi. Deja el número más bajo posible evitando problemas como congelamiento de la canción y el tiempo incorrecto. Déjalo en 0 para usar un valor estimado, o encuentra el valor correcto para ti a base de prueba y error.\nNota: Sal de CONFIGURACIÓN para realizar los ajustes.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Lo mismo para WASAPI, de 0 a 500 ms. Con 0 se elige un tamaño adecuado. Usa el valor más bajo que suene sin crepitar ni problemas de ritmo.\nSe aplica al salir de la configuración.",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Tamaño de Búfer de Bass",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Tamaño del búfer cuando se usan Bass: Tamaño puede estar entre 0 ~ 99999ms. Un valor de 0 hará que el sistema operativo decida automáticamente el tamaño. Menos el valor, menos retraso de audio hay, pero también puede causar audio anormal o crepitante.\n※ NOTA: Sal de CONFIGURACIÓN para realizar los ajustes.",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Cuánto sonido se prepara por adelantado, de 0 a 500 ms. Con 0 decide el sistema. Los valores bajos responden antes, pero pueden crepitar.\nSe aplica al salir de la configuración.",
 		"SETTINGS_SYSTEM_OSTIMER": "Usar Temporizador del Sistema",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "Activar esto hará notas se desplacen más suavemente, pero podría hacer que la partitura se desincronice con la canción. Desactivar esto evitará que la partitura se desincronice con la canción, pero puede hacer que las notas fluctúen al desplazarse.",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "Activado (predeterminado): las notas se mueven con el reloj del ordenador. Se desplazan con suavidad, pero pueden desfasarse un poco de la música.\nDesactivado: las notas siguen al sonido que se reproduce. Van a tiempo con la música, pero pueden dar tirones con un búfer grande.\nDesactívalo solo si las notas y la música se desfasan.",
 
 		// Settings - System - Misc.
 		"SETTINGS_SYSTEM_LOG": "Crear Archivo de Registro",
@@ -205,7 +203,7 @@
 		"SETTINGS_GAME_AUTOCANSKIPHIT_DESC": "Permite que el modo auto omita los golpes restantes cuando podrían ralentizar o incluso congelar el juego. La omisión también se permite temporalmente al presionar la tecla de pausa.",
 
 		"SETTINGS_GAME_COMBODISPLAY": "Visualización de Combo Mínimo",
-		"SETTINGS_GAME_COMBODISPLAY_DESC": "Elije el número inicial en el que se muestra el combo. Se puede especificar entre 1 y 99999.",
+		"SETTINGS_GAME_COMBODISPLAY_DESC": "El combo a partir del cual se muestra el número de combo, de 1 a 100.",
 		"SETTINGS_GAME_SCOREDISPLAY": "Alternar Visualización de Punto",
 		"SETTINGS_GAME_SCOREDISPLAY_DESC": "Muestra los juicios Bien/Vale/Mal actuales en la parte inferior izquierda. (Solo para un Jugador)",
 		"SETTINGS_GAME_BRANCHANIME": "Conjunto de Animación de Rama",
@@ -226,8 +224,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "Modo de Estiramiento de Tiempo",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "No se está seguro de qué hace esta opción. Utiliza más potencia de CPU, y puede causar problemas de sonido por debajo de 0,9 veces la velocidad de reproducción.",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "Mantener el tono a otras velocidades",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Cuando una canción suena más rápida o más lenta, por ejemplo en el entrenamiento: activado mantiene el tono de la música; desactivado lo cambia, como una cinta acelerada.\nActivado usa más CPU y puede sonar áspero por debajo de 0,9x.",
 		"SETTINGS_SYSTEM_FASTRENDER": "Renderizado Rápido",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "Alterna si las imágenes se procesan antes de cargar las canciones.",
 		"SETTINGS_GAME_BRANCHGUIDE": "Guía de Rama",
