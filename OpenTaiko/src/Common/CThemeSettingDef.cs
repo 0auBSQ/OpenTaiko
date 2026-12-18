@@ -56,6 +56,13 @@ internal class CThemeSettingDef {
 	[JsonProperty("options")]
 	public string[] Options { get; set; } = [];
 
+	/// <summary>Optional localized label of each option, in the order of <see cref="Options"/>; the option string where missing.</summary>
+	[JsonProperty("option_labels")]
+	public CLocalizationData[] OptionLabels { get; set; } = [];
+
+	public string OptionLabel(int index) => index < OptionLabels.Length && OptionLabels[index] != null
+		? OptionLabels[index].GetString(Options[index]) : Options[index];
+
 	/// <summary>Step of the settings menu's left/right for int types (1 when absent).</summary>
 	[JsonProperty("step")]
 	public int Step { get; set; } = 1;

@@ -353,16 +353,23 @@ local function moveMenu(d)
     sounds.Move:Play()
 end
 
--- fast_transitions: way-out transition (no title card)
+-- transitions "none": the way-out transition, no title card
 local function fastTransitions()
-    local ok, v = pcall(function() return THEME:GetThemeSetting("fast_transitions") end)
-    return ok and (v == "1" or v == "true")
+    local ok, v = pcall(function() return THEME:GetThemeSetting("transitions") end)
+    return ok and v == "none"
+end
+
+local function skipMenuTransitions()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("transitions") end)
+    return ok and v == "none"
 end
 
 local function doExit()
     local m = menus[curIdx]
     if m.back then pcall(function() SHARED:SetSharedString("my_room_return", m.back) end) end
-    if     m.via == "stage"       then return Exit("stage",  m.stage, (m.fastTrans and fastTransitions()) and m.fastTrans or m.trans)
+    if m.via == "stage" then
+        if skipMenuTransitions() then return Exit("stage", m.stage) end
+        return Exit("stage", m.stage, (m.fastTrans and fastTransitions()) and m.fastTrans or m.trans)
     elseif m.via == "config"      then return Exit("legacy", "config", m.trans)
     elseif m.via == "exit"        then return Exit("legacy", "exit", m.trans)
     elseif m.via == "onlinelounge"then return Exit("legacy", "onlinelounge", m.trans)
@@ -472,9 +479,13 @@ function update(ts)
 
     -- exponential smoothing (frame-rate independent)
     local SCROLL = Animation.menu_scroll
-    local alpha = 1.0 - math.exp(-dt / SCROLL.time_constant_ms)
-    scrollPos = scrollPos + (curIdx - scrollPos) * alpha
-    if math.abs(scrollPos - curIdx) < SCROLL.snap_distance then scrollPos = curIdx end
+    if skipMenuTransitions() then
+        scrollPos = curIdx
+    else
+        local alpha = 1.0 - math.exp(-dt / SCROLL.time_constant_ms)
+        scrollPos = scrollPos + (curIdx - scrollPos) * alpha
+        if math.abs(scrollPos - curIdx) < SCROLL.snap_distance then scrollPos = curIdx end
+    end
 
     -- locked vault static bursts
     local ST = Animation.locked_static
