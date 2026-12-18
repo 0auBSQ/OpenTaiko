@@ -16,7 +16,7 @@ local HOVER_TICK = 0.06   -- min s between hover move sounds
 -- onChange: selection moved; onSelect: chosen (Decide or click)
 -- locked rows: onLockedSelect(i, item, menu) runs on choose (error sound when absent or false)
 -- drawLocked(item, right, cy, menu) replaces the padlock; lockedW px kept free for it
--- hoverSelects = false: click to pick only; textReserve: px kept free at each row's right end
+-- hoverSelects = true: the pointer previews rows (default: only a click picks); textReserve: px kept free at each row's right end
 -- scrollbar = true: bar beside the menu while the rows don't fit
 function Menu.new(o)
     o = o or {}
@@ -92,13 +92,13 @@ end
 
 function Menu:update(ctx)
     Widget.update(self, ctx)
-    -- pointer previews a row (unless hoverSelects = false); a click picks it
+    -- a click picks a row; the pointer alone previews one only with hoverSelects
     if self.hovered and ctx.inside and (ctx.moved or ctx.mPressed or not self._wasHovered) then
         local rel = ctx.my - self.y + self._scrollCur
         local row = math.floor(rel / self.rowHeight) + 1
         if row >= 1 and row <= self:_count() then
             if ctx.mPressed then self:setSelected(row) end
-            if self.hoverSelects ~= false and row ~= self.selected and not ctx.mPressing then
+            if self.hoverSelects and row ~= self.selected and not ctx.mPressing then
                 local quiet = (ctx.ts or 0) - (self._tickTs or -1e9) < HOVER_TICK * 1000
                 if not quiet then self._tickTs = ctx.ts end
                 self:setSelected(row, true, quiet)

@@ -236,6 +236,8 @@ namespace OpenTaiko {
 
 		private CInputMouse? MouseDevice => OpenTaiko.InputManager?.Mouse as CInputMouse;
 
+		public bool IsMouseActive() => !Blocked && (OpenTaiko.InputManager?.MouseActive ?? false);
+
 		private (double x, double y) MouseSurfacePosition() {
 			var m = MouseDevice;
 			if (m == null || Blocked) return (-1, -1);

@@ -33,6 +33,10 @@
 		// Settings
 		"SETTINGS_SYSTEM": "Systeem",
 		"SETTINGS_SYSTEM_DESC": "Instellingen voor het hele systeem.",
+		"SETTINGS_VIDEO": "Video",
+		"SETTINGS_VIDEO_DESC": "Weergave, prestaties en wat er tijdens een nummer te zien is.",
+		"SETTINGS_AUDIO": "Audio",
+		"SETTINGS_AUDIO_DESC": "Volumes, geluidsuitvoer en het afspelen van nummers.",
 		"SETTINGS_GAME": "Gameplay",
 		"SETTINGS_GAME_DESC": "Instellingen voor het drummen.",
 		"SETTINGS_THEME": "Thema",
