@@ -93,6 +93,7 @@ Les méthodes de recherche prennent une fonction Lua qui reçoit un nœud de cha
 | `list:OpenFolder()  -> bool` | Ouvre le dossier sous le curseur et place le curseur sur son premier enfant ; renvoie false si le curseur n'est pas sur un dossier fermé et non vide. |
 | `list:CloseFolder()  -> bool` | Ferme le dossier contenant le curseur et place le curseur sur ce dossier ; renvoie false s'il n'y a rien à fermer. Quitter un dossier virtuel restaure le curseur sauvegardé par OpenVirtualFolder. |
 | `list:OpenVirtualFolder(baseFolder, songs, title)  -> bool` | Ouvre un dossier temporaire nommé `title` contenant les nœuds de chanson de la table Lua `songs` (clés 1..n), avec des boîtes de retour générées et une boîte aléatoire finale, et place le curseur dedans. `baseFolder` devient le parent du dossier virtuel. Renvoie false si la table ne contient aucun nœud de chanson. |
+| `list:OpenSearchResults(baseFolder, title)  -> bool` | Ouvre les résultats de la recherche SONGSEARCH terminée comme un dossier virtuel nommé `title`, comme OpenVirtualFolder, et réinitialise la recherche. `baseFolder` doit être le dossier passé à `SONGSEARCH:Begin` ; sinon, ou sans résultat, rien n'est ouvert et la méthode renvoie false. Renvoie false dans un module en lecture seule. |
 | `list:InsertVirtualFolder(baseFolder, index, songs, title, genre)  -> songNode` | Insère une boîte virtuelle durable nommée `title` parmi les enfants de `baseFolder` à la position `index` (0 = première), contenant les nœuds de chanson de la table Lua `songs` (clés 1..n) avec des boîtes de retour générées et une boîte aléatoire à la fin ; elle s'ouvre et se ferme comme tout dossier jusqu'à la reconstruction de la liste. `genre` (optionnel) est le genre de la boîte pour l'art par genre. Le curseur ne bouge pas. Retourne la boîte, ou nil si la table ne contient aucun nœud de chanson. |
 | `list:GetSongByUniqueId(id)  -> song node` | Renvoie la première chanson dont l'identifiant unique correspond, ou nil. |
 | `list:GetRandomNodeInFolder(node, recursive, predicate)  -> song node` | Choisit une chanson au hasard parmi les frères et sœurs de `node` (la page qui le contient). Avec `recursive` (true par défaut), le tirage couvre aussi les chansons des dossiers frères. Il ignore les chansons verrouillées sauf si IgnoreUnlockables est défini. `predicate` est facultatif. Renvoie nil quand rien ne convient. |
@@ -108,6 +109,23 @@ for i = 0, results.Count - 1 do
     local node = results[i]
 end
 ```
+
+### SONGSEARCH
+
+Une recherche de chansons qui s'exécute sur un thread de travail, pour que la saisie ne l'attende jamais. Enregistrée comme la globale SONGSEARCH dans les modules qui ne sont pas en lecture seule (nil dans les ROActivities et les arrière-plans). Le module copie les chansons d'un dossier dans un instantané, quelques-unes par frame, demande une recherche, interroge jusqu'à ce qu'elle soit terminée, puis ouvre les résultats avec `list:OpenSearchResults`.
+
+| Méthode | Description |
+| --- | --- |
+| `SONGSEARCH:Begin(baseFolder)  -> void` | Commence un nouvel instantané des chansons de `baseFolder` et abandonne l'instantané, la recherche et les résultats précédents. |
+| `SONGSEARCH:AddSong(node, title, subtitle)  -> void` | Ajoute un nœud de chanson à l'instantané, avec le titre et le sous-titre à comparer (par exemple ceux localisés). Les niveaux et les charters de ses charts sont lus à ce moment. Ignoré après FinishSnapshot. |
+| `SONGSEARCH:BeginSlice()  -> void` | Démarre le budget de temps des appels à AddSong de cette frame. |
+| `SONGSEARCH:HasSliceTime()  -> bool` | True pendant la première milliseconde après BeginSlice ; arrêtez d'ajouter des chansons pour cette frame dès qu'elle renvoie false. |
+| `SONGSEARCH:FinishSnapshot()  -> void` | Termine l'instantané ; une recherche demandée avant démarre maintenant. |
+| `SONGSEARCH:Request(difficulty, levelFrom, levelTo, title, subtitle, charter)  -> void` | Lance une recherche et annule celle en cours. `difficulty` est un indice de difficulté, -1 pour toutes, ou 34 pour Extreme ou Extra Extreme ; `levelFrom` et `levelTo` valent -1 pour aucune limite. Les comparaisons de texte ignorent la casse (A–Z), la ponctuation et les espaces ; les mots de `title` sont aussi cherchés dans le sous-titre et les charters ; une chaîne vide correspond à tout. |
+| `SONGSEARCH:Poll()  -> bool` | True une fois la recherche demandée terminée. Lève l'erreur de la recherche si elle a échoué. |
+| `SONGSEARCH.Count  -> int` | Le nombre de résultats de la recherche terminée ; 0 avant. |
+| `SONGSEARCH:Result(index)  -> song node` | Le résultat à un indice commençant à 0, dans l'ordre de l'instantané ; nil hors limites. |
+| `SONGSEARCH:Reset()  -> void` | Annule la recherche et abandonne l'instantané et les résultats. |
 
 ## Nœuds, partitions et scores
 

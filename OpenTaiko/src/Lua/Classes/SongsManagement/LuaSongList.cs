@@ -385,6 +385,7 @@ namespace OpenTaiko {
 		/// The cursor position before this call is saved and restored when <see cref="CloseFolder"/> exits the virtual folder.
 		/// </summary>
 		private static List<LuaSongNode> SongsFromTable(object songTableObj) {
+			if (songTableObj is List<LuaSongNode> nodes) return nodes;
 			// song nodes from a Lua table (array, keys 1…n)
 			var songs = new List<LuaSongNode>();
 			if (songTableObj is LuaTable table) {
@@ -441,6 +442,11 @@ namespace OpenTaiko {
 			baseFolder.InsertChildInternal(index, box);
 			if (_currentNode != null) _currentPage = GetCurrentPage();
 			return box;
+		}
+
+		public bool OpenSearchResults(LuaSongNode? baseFolder, string title) {
+			if (CLuaScript.BlockedInReadOnly("SongList.OpenSearchResults")) return false;
+			return OpenVirtualFolder(baseFolder, LuaSongSearchSession.Shared.TakeResults(baseFolder), title);
 		}
 
 		public bool OpenVirtualFolder(LuaSongNode? baseFolder, object songTableObj, string title) {

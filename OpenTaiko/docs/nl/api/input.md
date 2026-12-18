@@ -117,6 +117,9 @@ Roep Update eenmaal per frame aan terwijl het veld actief is en teken DisplayTex
 | `textInput:Update()  -> bool` | Verwerkt het typen van dit frame. Geeft true terug in het frame waarin de speler op Enter drukt. |
 | `textInput.Text  -> string` | De huidige tekst. Leesbaar en toewijsbaar (nil wordt een lege string). |
 | `textInput.DisplayText  -> string` | De huidige tekst met een knipperende caret op de cursorpositie ingevoegd, om te tekenen. |
+| `textInput.HasSelection  -> bool` | True zolang een deel van de tekst geselecteerd is. |
+| `textInput.SelectedText  -> string` | De geselecteerde tekst; leeg zonder selectie. |
+| `textInput.BeforeSelection  -> string` | De tekst vóór de selectie, bijvoorbeeld om te meten waar een selectiemarkering begint. |
 
 ```lua
 local field, font

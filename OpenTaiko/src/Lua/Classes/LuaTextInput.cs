@@ -35,6 +35,9 @@ namespace OpenTaiko {
 
 		/// <summary>The current text with a blinking cursor appended, suitable for on-screen display.</summary>
 		public string DisplayText => _input.DisplayText;
+		public bool HasSelection => _input.HasSelection;
+		public string BeforeSelection => _input.BeforeSelection;
+		public string SelectedText => _input.SelectedText;
 
 		public void Dispose() { }
 	}
