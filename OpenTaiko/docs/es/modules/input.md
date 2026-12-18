@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.HeldKey
+
+Repite una tecla del teclado mientras se mantiene: true al pulsarla, luego tras 0,25 s y cada 0,08 s mientras siga pulsada. Para atajos asignados a un nombre de tecla en lugar de a una dirección de NavInput. Se obtiene con `require("Input.HeldKey")`; una instancia sigue cualquier número de teclas.
+
+| Función | Descripción |
+| --- | --- |
+| `HeldKey.new()  -> repeater` | Un repetidor sin ninguna tecla mantenida. |
+| `repeater:poll(key)  -> bool` | Llámalo una vez por fotograma para cada tecla, con un nombre de tecla como el que acepta INPUT:KeyboardPressed. True al pulsar y en cada repetición; false para nil o un nombre vacío. |

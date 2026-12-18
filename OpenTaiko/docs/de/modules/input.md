@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.HeldKey
+
+Wiederholt eine Tastaturtaste, solange sie gehalten wird: true beim Drücken, dann nach 0,25 s und alle 0,08 s, solange sie gedrückt bleibt. Für Tastenkürzel, die an einen Tastennamen statt an eine NavInput-Richtung gebunden sind. Mit `require("Input.HeldKey")` laden; eine Instanz verfolgt beliebig viele Tasten.
+
+| Funktion | Beschreibung |
+| --- | --- |
+| `HeldKey.new()  -> repeater` | Ein Wiederholer, bei dem keine Taste gehalten wird. |
+| `repeater:poll(key)  -> bool` | Einmal pro Frame für jede Taste aufrufen, mit einem Tastennamen, wie ihn INPUT:KeyboardPressed erwartet. True beim Drücken und bei jeder Wiederholung; false für nil oder einen leeren Namen. |

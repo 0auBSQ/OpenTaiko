@@ -36,3 +36,12 @@ function update(ts)
     if NavInput.cancel() then return Exit("stage", "_title") end
 end
 ```
+
+## Input.HeldKey
+
+Repeats a keyboard key while it is held: true on the press, then after 0.25 s and every 0.08 s while it stays down. For shortcuts bound to a key name rather than a NavInput direction. Get it with `require("Input.HeldKey")`; one instance tracks any number of keys.
+
+| Function | Description |
+| --- | --- |
+| `HeldKey.new()  -> repeater` | A repeater with no key held. |
+| `repeater:poll(key)  -> bool` | Call once a frame for each key, with a key name as INPUT:KeyboardPressed takes it. True on the press and on each repeat; false for nil or an empty name. |
