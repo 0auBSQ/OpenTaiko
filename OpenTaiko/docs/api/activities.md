@@ -222,7 +222,7 @@ The engine looks up some ROActivities by fixed folder name and drives them itsel
 | Name | What the engine calls |
 | --- | --- |
 | `nameplate` | `activate(player, name, title, dan, data)` when a player's plate changes; `update()` once per frame; `draw(mode, ...)` with mode 0 = full plate `(x, y, opacity, player, side)`, 1 = dan plate `(x, y, opacity, danGrade, textTexture)`, 2 = title plate `(x, y, opacity, type, textTexture, rarity, nameplateId)`. |
-| `modal` | `activate(player, rarity, modalType, ...)` for each queued unlock modal, then `update()` and `draw()` every frame. The script calls DEACTIVATE() to dismiss the modal; the engine then activates the next one. |
+| `modal` | `activate(player, rarity, modalType, ...)` for each queued unlock modal, then `update()` and `draw()` every frame. The script calls DEACTIVATE() to dismiss the modal; the engine then activates the next one. Leaving the results with Escape calls `deactivate()` and drops the queued ones. |
 | `modicons` | `activate()` once, then `draw(x, y, player, layout, alpha)` with layout "menu" or "game". The MODICONS global wraps this. |
 | `danplate` | `draw(x, y, opacity, danTick, r, g, b, titleText)` on the result screen and in dan courses. |
 | `results_tower` | `activate(info)` when the tower result opens, with the play as a LuaResultInfo (read-only getters such as `ReachedFloor`, `TotalFloors`, `Lives`, `TowerRank`, `IsNewBestFloor`, `GetScore(player)`); `update()` and `draw()` every frame; `skip()` through Call on decide, returning true while it is still animating (that decide then only skips); `deactivate()`. |

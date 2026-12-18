@@ -222,7 +222,7 @@ De engine zoekt sommige ROActivities op vaste mapnaam op en stuurt ze zelf aan. 
 | Naam | Wat de engine aanroept |
 | --- | --- |
 | `nameplate` | `activate(player, name, title, dan, data)` wanneer het plaatje van een speler verandert; `update()` eenmaal per frame; `draw(mode, ...)` met mode 0 = volledig plaatje `(x, y, opacity, player, side)`, 1 = dan-plaatje `(x, y, opacity, danGrade, textTexture)`, 2 = titelplaatje `(x, y, opacity, type, textTexture, rarity, nameplateId)`. |
-| `modal` | `activate(player, rarity, modalType, ...)` voor elke ontgrendelmodal in de wachtrij, daarna `update()` en `draw()` elk frame. Het script roept DEACTIVATE() aan om de modal te sluiten; de engine activeert dan de volgende. |
+| `modal` | `activate(player, rarity, modalType, ...)` voor elke ontgrendelmodal in de wachtrij, daarna `update()` en `draw()` elk frame. Het script roept DEACTIVATE() aan om de modal te sluiten; de engine activeert dan de volgende. Wie de resultaten met Escape verlaat, roept `deactivate()` aan en de modals in de wachtrij vervallen. |
 | `modicons` | `activate()` eenmalig, daarna `draw(x, y, player, layout, alpha)` met layout "menu" of "game". De MODICONS-global omhult dit. |
 | `danplate` | `draw(x, y, opacity, danTick, r, g, b, titleText)` op het resultatenscherm en in dan-cursussen. |
 | `results_tower` | `activate(info)` bij het openen van het torenresultaat, met de play als LuaResultInfo (alleen-lezen getters zoals `ReachedFloor`, `TotalFloors`, `Lives`, `TowerRank`, `IsNewBestFloor`, `GetScore(player)`); `update()` en `draw()` elk frame; `skip()` via Call bij bevestigen, geeft true terug zolang het nog animeert (die bevestiging slaat dan alleen over); `deactivate()`. |

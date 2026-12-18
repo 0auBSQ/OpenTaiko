@@ -222,7 +222,7 @@ Die Engine schlägt einige ROActivities unter festem Ordnernamen nach und steuer
 | Name | Aufrufe der Engine |
 | --- | --- |
 | `nameplate` | `activate(player, name, title, dan, data)`, wenn sich das Namensschild eines Spielers ändert; `update()` einmal pro Frame; `draw(mode, ...)` mit mode 0 = vollständiges Namensschild `(x, y, opacity, player, side)`, 1 = Dan-Schild `(x, y, opacity, danGrade, textTexture)`, 2 = Titelschild `(x, y, opacity, type, textTexture, rarity, nameplateId)`. |
-| `modal` | `activate(player, rarity, modalType, ...)` für jedes eingereihte Freischalt-Modal, dann `update()` und `draw()` jeden Frame. Das Skript ruft DEACTIVATE() auf, um das Modal zu schließen; die Engine aktiviert dann das nächste. |
+| `modal` | `activate(player, rarity, modalType, ...)` für jedes eingereihte Freischalt-Modal, dann `update()` und `draw()` jeden Frame. Das Skript ruft DEACTIVATE() auf, um das Modal zu schließen; die Engine aktiviert dann das nächste. Verlässt man die Ergebnisse mit Escape, wird `deactivate()` aufgerufen und die eingereihten Modals werden verworfen. |
 | `modicons` | `activate()` einmal, dann `draw(x, y, player, layout, alpha)` mit layout "menu" oder "game". Das globale Objekt MODICONS kapselt dies. |
 | `danplate` | `draw(x, y, opacity, danTick, r, g, b, titleText)` auf dem Ergebnisbildschirm und in Dan-Kursen. |
 | `results_tower` | `activate(info)` beim Öffnen des Tower-Ergebnisses, mit dem Spiel als LuaResultInfo (schreibgeschützte Getter wie `ReachedFloor`, `TotalFloors`, `Lives`, `TowerRank`, `IsNewBestFloor`, `GetScore(player)`); `update()` und `draw()` in jedem Frame; `skip()` über Call beim Bestätigen, gibt true zurück, solange es noch animiert (diese Bestätigung überspringt dann nur); `deactivate()`. |
