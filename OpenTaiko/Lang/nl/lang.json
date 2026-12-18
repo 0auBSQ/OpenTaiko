@@ -143,6 +143,8 @@
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Geluid Afspeelmodus",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Werkt alleen op apparaten die ASIO audio ondersteunen\n- Heeft de laagste inputvertraging Wasapi:\n- Alleen compatibel met Windows\n- Heeft de op een na laagste inputvertraging BASS:\n- Op alle platforms ondersteund\nOpmerking: verlaat de instellingen om dit op te slaan.",
+		"SETTINGS_SYSTEM_LINUXAUDIO": "Geluidsuitvoer (Linux)",
+		"SETTINGS_SYSTEM_LINUXAUDIO_DESC": "BASS: werkt overal.\nPipeWire: experimenteel, speelt rechtstreeks via PipeWire, wat de vertraging kan verminderen.\n\nLet op: verlaat de instellingen om dit toe te passen.",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO Afspeelapparaat",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Kies een apparaat om ASIO audio mee af te spelen.\nOpmerking: Verlaat de instellingen om deze configuratie op te slaan.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi Buffer Grootte",
