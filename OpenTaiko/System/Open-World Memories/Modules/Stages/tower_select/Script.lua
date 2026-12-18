@@ -2,54 +2,51 @@
 local TowerArt = require("TowerArt")
 local EM = require("EventMode")
 local Shortcuts = require("Shortcuts")
-local OWM = require("World.OWM3d")
-local Sky3D = require("World.OWM3d.sky")
-local Terrain = require("World.OWM3d.terrain")
+local UnlockInfo = require("UnlockInfo")
+local MusicDuck = require("MusicDuck")
+local FolderFocus = require("Songs.FolderFocus")
 -- layout: Config/layout.json; timings: Config/animation.json
 local Config = require("Core.Config")
 local Layout = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 
-local ROAD, TOWERS, BLOCKS, MONO, PAPER = Layout.road, Layout.towers, Layout.blocks, Layout.monoliths, Layout.paper
-local INFO, TAGS, CONF, CAMERA, TERR = Layout.info, Layout.tags, Layout.confirm, Layout.camera, Layout.terrain
-local ENTER, SIGNS = Animation.enter, Animation.signs
-local VISIBLE = TOWERS.visible_each_side
-local MAX_SCROLL = 3              -- max tower lag behind the cursor, slots
-local SPAN = VISIBLE + MAX_SCROLL -- slots per side; outer ones only while sliding
-local A, B = ROAD.half_width, ROAD.half_depth
-local CZ = ROAD.z0 + ROAD.half_depth
-local OX, OZ = TERR.origin[1], TERR.origin[2]   -- camera foot on the terrain (terrain starts at 0, 0)
-local Y_ROAD, Y_LINE, Y_PLAZA, Y_RIM, Y_RING = 0.02, 0.03, 0.04, 0.045, 0.05
-local GROUND_SHADE = Layout.light.ground_shade
+local WORLD, LIST, PANEL, CRUMB, MODES = Layout.world, Layout.list, Layout.panel, Layout.crumb, Layout.modes
+local PAPER, INFO, TAGS, CONF, UNL = Layout.paper, Layout.info, Layout.tags, Layout.confirm, Layout.unlock
+local ENTER, HOP, SIGNS = Animation.enter, Animation.hop, Animation.signs
+local MAX_SCROLL = 3              -- max camera lag behind the cursor, entries
+local RISE = WORLD.rise           -- camera height over the mode screen, px
 
 local songlist = nil
 local art = nil
-local world = nil           -- OWM3d world (as in the pagoda)
-local scene = nil
 local clock = 0
 
--- "modes" (monoliths) | "enter" | "leave" | "select" (towers)
+-- "modes" (papers) | "enter" | "leave" | "select" (towers)
 local state = "modes"
 local T = 0                 -- enter timeline clock
-local focus = 1             -- mode screen: 1, 2 monoliths; 3 back box
-local refused = -100        -- clock when Coming Soon refused
-local landShake = -100      -- clock of the last tower landing
-local scroll, scrollV = 0, 0 -- tower lag behind plazas (slots) and its speed; each move adds 1
+local focus = 1             -- mode screen: 1, 2 papers; 3 back box
+local refused = -100        -- clock of the last refusal
 local backFromPlay = false  -- back from a tower play: open on the towers
-local depth = 0             -- open folder depth under root
-local onBack = false        -- cursor on the root's back-to-modes entry (after the random box)
+local onBack = false        -- root: cursor on the back-to-modes entry (after the random box)
 
-local tex, obj, snd, act, fonts, col = {}, {}, {}, {}, {}, {}
-local models = {}
-local slots = {}            -- offset -SPAN..SPAN -> slot
-local chosen = nil          -- chosen tower info; nil unless a song
+local entries = {}          -- the page, entry index i at entries[i + 1]; the row repeats both ways
+local cur = 0               -- cursor's entry index
+local vcur = 0              -- cursor's place on the endless row: cur = vcur mod #entries
+local base = 0              -- world px of the row's place 0
+local scroll, scrollV = 0, 0 -- camera lag behind the cursor (entries) and its speed
+local hop = nil             -- camera rise between pages: { t, old, oldBase, oldV, fromPx, toPx, swapped }
+local holdDir, holdT = 0, 0 -- held move: direction, s until the next repeat
+local previewDuck = MusicDuck.new()   -- ducks the preview during the unlock reward modal
+local path = {}             -- open folder titles under root
+local folderFocus = FolderFocus.new()   -- each folder's cursor, restored when it reopens
+
+local tex, snd, act, fonts, col = {}, {}, {}, {}, {}
+local chosen = nil          -- chosen tower info; nil unless a tower
 local confirm = nil
+local unlockPending = false -- confirm_dialog opened for a locked tower: refresh once it closes
 local chara = nil
 local grey = nil
-local modicons = nil         -- modicons ROActivity
+local modicons = nil
 local sc = nil              -- song select shortcuts
-
-local arcPhi, arcLen, perimeter, step = {}, {}, 0, ROAD.slot
 
 local function skinString(key, fallback)
     local ok, s = pcall(function() return THEME:GetSkinString(key) end)
@@ -60,7 +57,6 @@ end
 local function clamp01(v) return math.max(0, math.min(1, v)) end
 local function smooth(v) v = clamp01(v); return v * v * (3 - 2 * v) end
 local function span(t, range) return clamp01((t - range[1]) / math.max(1e-6, range[2] - range[1])) end
-local function lerp(a, b, k) return a + (b - a) * k end
 
 -- ==== Text ====
 -- glyph box padding added by the engine
@@ -75,325 +71,9 @@ local function text(font, s, x, y, anchor, color, scale, maxW, opacity)
     font:Draw(s, x, y + (math.floor(pad(font) / 2) - 1) * scale, color, col.clear, opacity or 1, scale, maxW and (maxW * scale + 2 * p) or 0, anchor)
 end
 
--- ==== Road ====
--- ellipse, long axis front to back; front point straight ahead
-local function buildArc()
-    local n = 4096
-    local px, pz = 0, ROAD.z0
-    arcPhi[1], arcLen[1], perimeter = 0, 0, 0
-    for i = 1, n do
-        local phi = 2 * math.pi * i / n
-        local x, z = A * math.sin(phi), CZ - B * math.cos(phi)
-        perimeter = perimeter + math.sqrt((x - px) ^ 2 + (z - pz) ^ 2)
-        arcPhi[i + 1], arcLen[i + 1] = phi, perimeter
-        px, pz = x, z
-    end
-    step = perimeter / math.max(1, math.floor(perimeter / ROAD.slot + 0.5))
-end
-
--- s: metres from the front point (negative: left); returns x, z, outward normal
-local function roadAt(s)
-    s = s % perimeter
-    local lo, hi = 1, #arcLen
-    while hi - lo > 1 do
-        local mid = math.floor((lo + hi) / 2)
-        if arcLen[mid] <= s then lo = mid else hi = mid end
-    end
-    local k = (s - arcLen[lo]) / math.max(1e-9, arcLen[hi] - arcLen[lo])
-    local phi = arcPhi[lo] + (arcPhi[hi] - arcPhi[lo]) * k
-    local tx, tz = A * math.cos(phi), B * math.sin(phi)
-    local len = math.sqrt(tx * tx + tz * tz)
-    return OX + A * math.sin(phi), OZ + CZ - B * math.cos(phi), tz / len, -tx / len
-end
-
-local function slotAt(pos) return roadAt(pos * step) end
-
--- ==== 3D field ====
-local TEX_IDS = { grass = 1, road = 2, pave = 3, rim = 4, rock = 6, snow = 7 }
-local SPRITE_IDS = { disc = 5, rainbow = 6, back = 7, random = 8, folder = 9 }
-local nextSprite = 32
-local pieceSprites = {}
-
-local function registerTexture(id, path, filter)
-    local t = TEXTURE:CreateTexture(path)
-    tex[#tex + 1] = t
-    scene:RegisterTextureFromImage(id, t)
-    scene:SetTextureFilter(id, filter or "mipmap")
-end
-
-local function registerSprite(id, path)
-    local t = TEXTURE:CreateTexture(path)
-    tex[#tex + 1] = t
-    scene:RegisterSpriteFromTexture(id, t)
-    scene:SetSpriteFilter(id, "linear")
-end
-
--- TowerArt texture -> sprite id, registered on first use
-local function pieceSprite(t)
-    local id = pieceSprites[t]
-    if id == nil then
-        id = nextSprite
-        nextSprite = nextSprite + 1
-        scene:RegisterSpriteFromTexture(id, t)
-        scene:SetSpriteFilter(id, "linear")
-        pieceSprites[t] = id
-    end
-    return id
-end
-
-local function newObject(pass, lit)
-    local id = scene:NewObject()
-    scene:ObjSetPass(id, pass or 0, 255, 255, 255, 255)
-    scene:ObjSetLit(id, lit == true)
-    return id
-end
-
--- lit, no shadow cast, tinted GROUND_SHADE
-local function groundObject()
-    local id = newObject(0, true)
-    scene:ObjSetCastShadow(id, false)
-    scene:ObjSetTint(id, GROUND_SHADE, GROUND_SHADE, GROUND_SHADE)
-    return id
-end
-
-local function place(id, x, y, z, s)
-    s = s or 1
-    scene:ObjSetTransform16(id, s, 0, 0, x, 0, s, 0, y, 0, 0, s, z, 0, 0, 0, 1)
-end
-
--- up-facing quad x0..x1 by z0..z1; normal = (c1 - c0) x (c3 - c0)
-local function groundQuad(id, x0, z0, x1, z1, y, texId, tile)
-    scene:ObjAddQuadTex(id, x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0, texId, (z1 - z0) / tile, (x1 - x0) / tile, 1)
-end
-
--- terrain (Maps/field) plus a grass frame around it
-local function buildGround()
-    local w = (TERR.samples - 1) * TERR.cell
-    local def = { dir = TERR.dir, terrain = { heights = "height.r16", w = TERR.samples, h = TERR.samples, minY = 0, maxY = TERR.max_y,
-        cellSize = TERR.cell, splat = "splat.png", layers = { "grass", "rock", "snow", "grass" }, grass = { density = 0 } } }
-    world.phys:beginStatic()
-    local ok, err = pcall(function() Terrain.build(world, def, function(name) return TEX_IDS[name] or TEX_IDS.grass end) end)
-    world.phys:endStatic()
-    if not ok and debugLog then debugLog("[tower_select] terrain: " .. tostring(err)) end
-    scene:ObjSetCastShadow(world.floorObj, false)
-    scene:ObjSetTint(world.floorObj, GROUND_SHADE, GROUND_SHADE, GROUND_SHADE)
-    local f = TERR.frame
-    obj.ground = groundObject()
-    groundQuad(obj.ground, -f, -f, 0, w + f, 0, TEX_IDS.grass, ROAD.grass_tile)
-    groundQuad(obj.ground, w, -f, w + f, w + f, 0, TEX_IDS.grass, ROAD.grass_tile)
-    groundQuad(obj.ground, 0, -f, w, 0, 0, TEX_IDS.grass, ROAD.grass_tile)
-    groundQuad(obj.ground, 0, w, w, w + f, 0, TEX_IDS.grass, ROAD.grass_tile)
-end
-
--- reveal: 0..1 of the length, from the front point both ways
-local function buildRoad(reveal)
-    scene:ObjBegin(obj.road)
-    scene:ObjBegin(obj.lines)
-    if reveal <= 0 then return end
-    local half = perimeter / 2 * math.min(1, reveal)
-    local n = math.max(1, math.ceil(2 * half / ROAD.segment))
-    local hw, lw = ROAD.width / 2, ROAD.line / 2
-    local prev
-    for i = 0, n do
-        local s = -half + 2 * half * i / n
-        local x, z, nx, nz = roadAt(s)
-        local cur = { s = s, x = x, z = z, nx = nx, nz = nz }
-        if prev ~= nil then
-            local v0, v1 = prev.s / ROAD.road_tile, s / ROAD.road_tile
-            local aix, aiz, aox, aoz = prev.x - prev.nx * hw, prev.z - prev.nz * hw, prev.x + prev.nx * hw, prev.z + prev.nz * hw
-            local bix, biz, box, boz = x - nx * hw, z - nz * hw, x + nx * hw, z + nz * hw
-            scene:ObjAddTriTex(obj.road, aix, Y_ROAD, aiz, 0, v0, box, Y_ROAD, boz, 1, v1, aox, Y_ROAD, aoz, 1, v0, TEX_IDS.road, 1)
-            scene:ObjAddTriTex(obj.road, aix, Y_ROAD, aiz, 0, v0, bix, Y_ROAD, biz, 0, v1, box, Y_ROAD, boz, 1, v1, TEX_IDS.road, 1)
-            for _, e in ipairs({ -hw, hw }) do
-                scene:ObjAddQuadFlat(obj.lines,
-                    prev.x + prev.nx * (e - lw), Y_LINE, prev.z + prev.nz * (e - lw),
-                    x + nx * (e - lw), Y_LINE, z + nz * (e - lw),
-                    x + nx * (e + lw), Y_LINE, z + nz * (e + lw),
-                    prev.x + prev.nx * (e + lw), Y_LINE, prev.z + prev.nz * (e + lw))
-            end
-        end
-        prev = cur
-    end
-end
-
--- plaza at the origin: pave and rim into fill, rim edge lines into ring
-local function buildPlaza(fill, ring)
-    local R, seg, tile = ROAD.plaza_radius, ROAD.plaza_segments, ROAD.pave_tile
-    local ri = R - ROAD.rim
-    local lw = ROAD.line / 2
-    for i = 0, seg - 1 do
-        local a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
-        local c0, s0, c1, s1 = math.cos(a0), math.sin(a0), math.cos(a1), math.sin(a1)
-        scene:ObjAddTriTex(fill, 0, Y_PLAZA, 0, 0, 0, ri * c1, Y_PLAZA, ri * s1, ri * c1 / tile, ri * s1 / tile,
-            ri * c0, Y_PLAZA, ri * s0, ri * c0 / tile, ri * s0 / tile, TEX_IDS.pave, 1)
-        scene:ObjAddTriTex(fill, ri * c0, Y_RIM, ri * s0, ri * c0 / tile, ri * s0 / tile, ri * c1, Y_RIM, ri * s1, ri * c1 / tile, ri * s1 / tile,
-            R * c1, Y_RIM, R * s1, R * c1 / tile, R * s1 / tile, TEX_IDS.rim, 1)
-        scene:ObjAddTriTex(fill, ri * c0, Y_RIM, ri * s0, ri * c0 / tile, ri * s0 / tile, R * c1, Y_RIM, R * s1, R * c1 / tile, R * s1 / tile,
-            R * c0, Y_RIM, R * s0, R * c0 / tile, R * s0 / tile, TEX_IDS.rim, 1)
-        for _, r in ipairs({ R, ri }) do
-            scene:ObjAddQuadFlat(ring, (r - lw) * c0, Y_RING, (r - lw) * s0, (r - lw) * c1, Y_RING, (r - lw) * s1,
-                (r + lw) * c1, Y_RING, (r + lw) * s1, (r + lw) * c0, Y_RING, (r + lw) * s0)
-        end
-    end
-end
-
-local function loadModel(path)
-    local m = MODEL:Load(path)
-    if m ~= nil then m:Register(scene) end
-    return m
-end
-
--- monolith scaled to Layout.monoliths.size, foot centre on the ground
-local monoFit = nil
-
-local function buildMonoliths()
-    obj.monoliths = {}
-    if models.monolith == nil then return end
-    local x0, y0, z0, x1, y1, z1 = models.monolith:GetBounds()
-    monoFit = { sx = MONO.size[1] / (x1 - x0), sy = MONO.size[2] / (y1 - y0), sz = MONO.size[3] / (z1 - z0), cx = (x0 + x1) / 2, cy = y0, cz = (z0 + z1) / 2 }
-    for i = 1, 2 do
-        local id = newObject(0, true)
-        models.monolith:Pose(scene, id, -1, 0, 0, 0, 0, 0, 1)
-        obj.monoliths[i] = id
-    end
-end
-
-local function placeMonolith(id, x, y, z)
-    local f = monoFit
-    scene:ObjSetTransform16(id, f.sx, 0, 0, OX + x - f.sx * f.cx, 0, f.sy, 0, y - f.sy * f.cy, 0, 0, f.sz, OZ + z - f.sz * f.cz, 0, 0, 0, 1)
-end
-
--- sign scaled to Layout.blocks.width, foot centre on the plaza
--- boardY, boardZ: Layout.blocks.board (model units) in placed metres
-local signFit = nil
-
-local function fitSign()
-    if models.sign == nil then return end
-    local x0, y0, z0, x1, y1, z1 = models.sign:GetBounds()
-    local s = BLOCKS.width / (x1 - x0)
-    local cz = (z0 + z1) / 2
-    signFit = { s = s, cx = (x0 + x1) / 2, cy = y0, cz = cz, height = (y1 - y0) * s,
-        boardY = (BLOCKS.board[1] - y0) * s, boardZ = (BLOCKS.board[2] - cz) * s }
-end
-
-local function placeSign(id, x, y, z)
-    local f = signFit
-    scene:ObjSetTransform16(id, f.s, 0, 0, x - f.s * f.cx, 0, f.s, 0, y - f.s * f.cy, 0, 0, f.s, z - f.s * f.cz, 0, 0, 0, 1)
-end
-
-local function buildScene()
-    local L = Layout.light
-    world = OWM.World.new{ rw = 1920, rh = 1080, screenW = 1920, screenH = 1080, fov = CAMERA.fov, yaw = 0,
-        pitch = CAMERA.modes.pitch, dist = CAMERA.target_dist, lit = true, hour = L.hour }
-    scene = world.scene
-    scene:SetAntialias(true)
-    scene:SetCameraNear(CAMERA.near)
-    scene:SetShadowArea(L.shadow_area)
-
-    registerTexture(TEX_IDS.grass, "Textures/Field/grass.png")
-    registerTexture(TEX_IDS.road, "Textures/Field/road.png")
-    registerTexture(TEX_IDS.pave, "Textures/Field/pave.png")
-    registerTexture(TEX_IDS.rim, "Textures/Field/rim.png")
-    registerTexture(TEX_IDS.rock, "Textures/Field/rock.png")
-    registerTexture(TEX_IDS.snow, "Textures/Field/snow.png")
-    registerSprite(SPRITE_IDS.disc, "Textures/icon_disc.png")
-    registerSprite(SPRITE_IDS.rainbow, "Textures/icon_rainbow.png")
-    registerSprite(SPRITE_IDS.back, "Textures/icon_back.png")
-    registerSprite(SPRITE_IDS.random, "Textures/icon_random.png")
-    registerSprite(SPRITE_IDS.folder, "Textures/icon_folder.png")
-
-    buildGround()
-    local ink = Layout.colors.ink
-    obj.road = groundObject()
-    obj.lines = groundObject()
-    scene:ObjSetPass(obj.lines, 0, ink[1], ink[2], ink[3], 255)
-    scene:ObjSetDepthBias(obj.road, -1)
-    scene:ObjSetDepthBias(obj.lines, -2)
-
-    models.monolith = loadModel("Models/monolith.glb")
-    buildMonoliths()
-    models.sign = loadModel("Models/sign.glb")
-    fitSign()
-
-    -- objects per slot
-    for k = -SPAN, SPAN do
-        local s = {}
-        s.plaza, s.ring = groundObject(), groundObject()
-        scene:ObjSetPass(s.ring, 0, ink[1], ink[2], ink[3], 255)
-        scene:ObjSetDepthBias(s.plaza, -3)
-        scene:ObjSetDepthBias(s.ring, -4)
-        buildPlaza(s.plaza, s.ring)
-        s.tower = newObject(1)
-        s.block = newObject(0, true)
-        if models.sign ~= nil then models.sign:Pose(scene, s.block, -1, 0, 0, 0, 0, 0, 1) end
-        s.disc = newObject(1)
-        s.icon = newObject(1)
-        scene:ObjSetCastShadow(s.disc, false)
-        scene:ObjSetCastShadow(s.icon, false)
-        obj[k] = s
-    end
-end
-
--- ==== Slot contents ====
-local MPP = 0                -- metres per tower art pixel
-
-local function buildTower(id, look, floors)
-    scene:ObjBegin(id)
-    local p = art:preload(look)
-    if p == nil or #p.bases == 0 then return 0 end
-    local base0 = p.bases[1]
-    MPP = TOWERS.width / math.max(1, base0.Width)
-    local pitch = p.layout.floor_height * MPP
-    for i = 0, floors - 1 do
-        local b = p.bases[(math.floor(i / 10) % #p.bases) + 1]
-        scene:ObjAddSprite(id, 0, i * pitch, -0.002 * i, b.Width * MPP, b.Height * MPP, pieceSprite(b), 0, 0)
-    end
-    local top = floors * pitch
-    local half = base0.Width * MPP / 2
-    if p.top ~= nil then
-        scene:ObjAddSprite(id, 0, top, -0.002 * floors, p.top.Width * MPP, p.top.Height * MPP, pieceSprite(p.top), 0, 0)
-        top = top + p.top.Height * MPP
-        half = math.max(half, p.top.Width * MPP / 2)
-    end
-    scene:ObjSetBounds(id, -half, 0, -0.1, half, top, 0.1)
-    return top
-end
-
--- badge on the sign board (sign posed once per slot); returns sign height
-local function buildBlock(s, kind, color)
-    local f = signFit or { height = 3, boardY = 1.5, boardZ = 0 }
-    local h = f.height
-    local r = BLOCKS.badge / 2
-    local cy, zf = f.boardY, f.boardZ - 0.03
-    scene:ObjBegin(s.icon)
-    scene:ObjAddSpriteQuad(s.icon, -r, cy - r, zf - 0.01, r, cy - r, zf - 0.01, r, cy + r, zf - 0.01, -r, cy + r, zf - 0.01, SPRITE_IDS[kind], 0)
-    scene:ObjSetBounds(s.icon, -r, cy - r, zf - 0.05, r, cy + r, zf + 0.05)
-    scene:ObjSetBounds(s.disc, -r, cy - r, zf - 0.05, r, cy + r, zf + 0.05)
-    s.discR, s.discY, s.discZ = r * 0.86, cy, zf
-    s.rainbow = kind == "random"
-    if not s.rainbow then
-        scene:ObjBegin(s.disc)
-        local q = s.discR
-        scene:ObjAddSpriteQuad(s.disc, -q, cy - q, zf, q, cy - q, zf, q, cy + q, zf, -q, cy + q, zf, SPRITE_IDS.disc, 0)
-        local c = color or BLOCKS.disc_color
-        local cr, cg, cb = c.R or c[1], c.G or c[2], c.B or c[3]
-        scene:ObjSetTint(s.disc, cr / 255, cg / 255, cb / 255)
-    end
-    return h
-end
-
-local function turnRainbow(s, deg)
-    local q, cy, zf = s.discR, s.discY, s.discZ
-    local a = math.rad(deg)
-    local function corner(k)
-        local ang = a + math.rad(225 + 90 * k)
-        return math.cos(ang) * q * math.sqrt(2), cy + math.sin(ang) * q * math.sqrt(2)
-    end
-    local ax, ay = corner(0); local bx, by = corner(1); local cx, cyy = corner(2); local dx, dy = corner(3)
-    scene:ObjBegin(s.disc)
-    scene:ObjAddSpriteQuad(s.disc, ax, ay, zf, bx, by, zf, cx, cyy, zf, dx, dy, zf, SPRITE_IDS.rainbow, 0)
-    scene:ObjSetTint(s.disc, 1, 1, 1)
-end
+-- ==== Entries ====
+local BADGE_CELLS = { [2] = 0, [3] = 1, [4] = 2, [5] = 3, [6] = 4, [7] = 5, [8] = 6 }
+local CLEARED = 6           -- Clear! badge
 
 -- folder colour lightened like song select level digits; { r, g, b }, 0-255
 local function folderColor(node)
@@ -404,7 +84,11 @@ local function folderColor(node)
     return { up(c.R), up(c.G), up(c.B) }
 end
 
-local BADGE_CELLS = { [2] = 0, [3] = 1, [4] = 2, [5] = 3, [6] = 4, [7] = 5, [8] = 6 }
+local function rawColor(node)
+    local c = node ~= nil and node.BoxColor or nil
+    if c == nil then return Config.plain(Layout.colors.disc) end
+    return { c.R, c.G, c.B }
+end
 
 local function towerInfo(node)
     local chart = node:GetChart(5)
@@ -423,91 +107,137 @@ local function towerInfo(node)
     }
 end
 
--- page around the cursor; at root, TO_MODES follows the random box (list wraps there)
-local TO_MODES = { toModes = true }
-
-local function atRoot() return depth == 0 end
-
-local function page()
-    local out = {}
-    if songlist == nil then return out end
-    if not atRoot() then
-        for k = -SPAN, SPAN do out[k] = songlist:GetSongNodeAtOffset(k) end
-        return out
-    end
-    local function isRandom(n) return n ~= nil and n ~= TO_MODES and n.IsRandom end
-    if onBack then
-        out[0] = TO_MODES
-        local r, l = 1, 0
-        for k = 1, SPAN do out[k] = songlist:GetSongNodeAtOffset(r); r = r + 1 end
-        for k = -1, -SPAN, -1 do out[k] = songlist:GetSongNodeAtOffset(l); l = l - 1 end
-        return out
-    end
-    out[0] = songlist:GetSongNodeAtOffset(0)
-    local r = 1
-    for k = 1, SPAN do
-        if isRandom(out[k - 1]) then out[k] = TO_MODES
-        else out[k] = songlist:GetSongNodeAtOffset(r); r = r + 1 end
-    end
-    local l = -1
-    for k = -1, -SPAN, -1 do
-        local n = songlist:GetSongNodeAtOffset(l)
-        if isRandom(n) and out[k + 1] ~= TO_MODES then out[k] = TO_MODES
-        else out[k] = n; l = l - 1 end
-    end
-    return out
-end
-
-local function selectedNode()
-    if songlist == nil or onBack then return nil end
-    return songlist:GetSelectedSongNode()
-end
-
-local function refresh()
-    chosen = nil
-    local nodes = page()
-    for k = -SPAN, SPAN do
-        local s = obj[k]
-        local slot = { kind = "none" }
-        local node = nodes[k]
-        if node == TO_MODES then
-            slot = { kind = "back", toModes = true, name = skinString("TOWERSELECT_RETURN", "Return"), sub = skinString("TOWERSELECT_TO_MODES", "Mode select") }
-            slot.top = buildBlock(s, "back")
-        elseif node ~= nil then
-            if node.IsSong then
-                local t = towerInfo(node)
-                slot = { kind = "tower", name = node.Title, side = node.Side == 1 and "spicy" or "sweet", status = t.status, level = t.level, plus = t.plus,
-                         color = folderColor(node) }
-                local floors = math.max(1, math.min(TOWERS.floors_max, t.floors > 0 and t.floors or TOWERS.floors_max))
-                slot.top = buildTower(s.tower, t.look, floors)
-                if k == 0 then
-                    chosen = t
-                    chosen.node = node
-                    chosen.title = node.Title
-                    chosen.subtitle = node.Subtitle
-                    chosen.charter = node.Maker
-                    chosen.side = slot.side
-                    chosen.color = slot.color
-                end
-            elseif node.IsReturn or node.IsRandom or node.IsFolder then
-                local kind = node.IsReturn and "back" or node.IsRandom and "random" or "folder"
-                slot = { kind = kind }
-                if kind == "folder" then
-                    slot.name = node.Title
-                else
-                    slot.name = kind == "random" and skinString("TOWERSELECT_RANDOM", "Random Tower") or skinString("TOWERSELECT_RETURN", "Return")
-                    local parent = node.Parent
-                    slot.sub = parent ~= nil and parent.Title or "/"
-                end
-                slot.top = buildBlock(s, kind, kind == "folder" and node.BoxColor or nil)
+-- towers under a folder: total, cleared, locked
+local function folderStats(node)
+    local total, cleared, locked = 0, 0, 0
+    local function walk(f, d)
+        local kids = f.Children
+        if kids == nil or d > 8 then return end
+        for i = 0, kids.Count - 1 do
+            local c = kids[i]
+            if c.IsSong then
+                total = total + 1
+                if UnlockInfo.state(c) ~= nil then locked = locked + 1 end
+                local chart = c:GetChart(5)
+                local best = chart ~= nil and chart:GetPlayerBestScore(0) or nil
+                if best ~= nil and best.HasBeenPlayed and (best.ClearStatus or 0) >= CLEARED then cleared = cleared + 1 end
+            elseif c.IsFolder then
+                walk(c, d + 1)
             end
         end
-        if slot.kind ~= "tower" then scene:ObjBegin(s.tower) end
-        if slot.kind ~= "back" and slot.kind ~= "random" and slot.kind ~= "folder" then
-            scene:ObjBegin(s.disc); scene:ObjBegin(s.icon)
-        end
-        slots[k] = slot
     end
+    pcall(walk, node, 0)
+    return total, cleared, locked
+end
+
+-- true when the folder holds the song, at any depth
+local function holds(folder, uid)
+    local found = false
+    local function walk(f, d)
+        local kids = f.Children
+        if kids == nil or d > 8 or found then return end
+        for i = 0, kids.Count - 1 do
+            local c = kids[i]
+            if c.IsSong and c.UniqueId == uid then found = true; return end
+            if c.IsFolder then walk(c, d + 1) end
+        end
+    end
+    pcall(walk, folder, 0)
+    return found
+end
+
+local function countText(n)
+    local key = n == 1 and "TOWERSELECT_TOWER_COUNT_ONE" or "TOWERSELECT_TOWER_COUNT"
+    local s = skinString(key, n == 1 and "{0} tower" or "{0} towers")
+    return (s:gsub("{0}", tostring(n)))
+end
+
+local function atRoot() return #path == 0 end
+local TO_MODES = { toModes = true }
+
+local function entryOf(node)
+    if node == TO_MODES then
+        return { kind = "back", toModes = true, name = skinString("TOWERSELECT_TO_MODES", "Mode select"), sub = skinString("TOWERSELECT_RETURN", "Return") }
+    end
+    if node == nil then return { kind = "none" } end
+    if node.IsSong then
+        return { kind = "tower", node = node, name = node.Title, info = towerInfo(node), side = node.Side == 1 and "spicy" or "sweet",
+                 color = folderColor(node), lock = UnlockInfo.state(node) }
+    elseif node.IsFolder then
+        local total, cleared, locked = folderStats(node)
+        return { kind = "folder", node = node, name = node.Title, color = folderColor(node), disc = rawColor(node),
+                 total = total, cleared = cleared, locked = locked, sub = countText(total) }
+    elseif node.IsRandom then
+        return { kind = "random", node = node, name = skinString("TOWERSELECT_RANDOM", "Random Tower"),
+                 sub = atRoot() and skinString("TOWERSELECT_RANDOM_ALL", "All folders") or skinString("TOWERSELECT_RANDOM_HERE", "This folder") }
+    elseif node.IsReturn then
+        local parent = #path >= 2 and path[#path - 1] or skinString("TOWERSELECT_STANDARD", "Standard Tower")
+        return { kind = "back", node = node, name = skinString("TOWERSELECT_RETURN", "Return"), sub = parent }
+    end
+    return { kind = "none" }
+end
+
+-- page size and the selected node's index: one random box per page, last
+local function pageShape()
+    local function isRandom(s)
+        local n = songlist:GetSongNodeAtOffset(s)
+        return n ~= nil and n.IsRandom
+    end
+    local s1 = nil
+    for s = 0, 4096 do
+        if isRandom(s) then s1 = s; break end
+    end
+    if s1 == nil then return 1, 0 end
+    local n = 1
+    for s = s1 + 1, s1 + 4097 do
+        if isRandom(s) then n = s - s1; break end
+    end
+    return n, (n - 1 - s1) % n
+end
+
+local function pickChosen()
+    chosen = nil
+    local e = entries[cur + 1]
+    if e == nil or e.kind ~= "tower" then return end
+    local node = e.node
+    chosen = e.info
+    chosen.node = node
+    chosen.lock = e.lock
+    chosen.unlock = e.lock ~= nil and UnlockInfo.of(node, 0) or nil
+    chosen.title = node.Title
+    chosen.subtitle = node.Subtitle
+    chosen.charter = node.Maker
+    chosen.side = e.side
+    chosen.color = e.color
+end
+
+local function cursorIndex()
+    local n, idx = pageShape()
+    return (atRoot() and onBack) and n or idx
+end
+
+-- cursor to another index of the page, the short way round; returns the step
+local function stepTo(i)
+    local n = math.max(1, #entries)
+    local d = (i - cur) % n
+    if d > n / 2 then d = d - n end
+    cur, vcur = i, vcur + d
+    pickChosen()
+    return d
+end
+
+-- newPage: the cursor starts over at its index; else it keeps its place on the row
+local function refresh(newPage)
+    entries = {}
+    if songlist == nil then cur, vcur, chosen = 0, 0, nil; return end
+    local n, idx = pageShape()
+    local root = atRoot()
+    for j = 0, (root and n or n - 1) do
+        local node = (root and j == n) and TO_MODES or songlist:GetSongNodeAtOffset(j - idx)
+        entries[j + 1] = entryOf(node)
+    end
+    local i = (root and onBack) and n or idx
+    if newPage then cur, vcur = i, i; pickChosen() else stepTo(i) end
 end
 
 local function preloadTowers()
@@ -555,11 +285,14 @@ local function previewUpdate(dt)
     end
     if snd == nil or not snd.Loaded then return end
     if preview.loaded and snd.DurationMs > 0 then preview.length = snd.DurationMs / preview.speed end
-    if preview.vol ~= preview.target then
+    local modal = ROACTIVITY:GetROActivity("modal")
+    local duckBefore = previewDuck.factor
+    local duck = previewDuck:update(dt, modal ~= nil and modal.IsActive)
+    if preview.vol ~= preview.target or duck ~= duckBefore then
         local ms = preview.target > preview.vol and P.fade_in_ms or P.fade_out_ms
         local stepv = ms > 0 and 100 * dt * 1000 / ms or 100
         preview.vol = preview.vol < preview.target and math.min(preview.target, preview.vol + stepv) or math.max(preview.target, preview.vol - stepv)
-        snd:SetVolume(preview.vol)
+        snd:SetVolume(preview.vol * duck)
     end
     if preview.loaded then
         if snd.IsPlaying then preview.playing = true
@@ -579,15 +312,6 @@ local function loadSounds()
     for k, path in pairs(Config.plain(Animation.sounds)) do
         if STORAGE:FileExists(path) then snd[k] = SOUND:CreateSFX(path) end
     end
-    if snd.slide ~= nil then snd.slide:SetVolumePercent(Animation.slide_volume) end
-    snd.lands = {}
-    if STORAGE:FileExists(Animation.sounds.land) then
-        for i, sp in ipairs(Animation.land_speeds) do
-            local s = SOUND:CreateSFX(Animation.sounds.land)
-            s:SetSpeed(sp)
-            snd.lands[i] = s
-        end
-    end
     -- one plank sfx per confirm sign, to overlap
     snd.planks = {}
     if STORAGE:FileExists(SIGNS.sound) then
@@ -602,74 +326,23 @@ end
 local function play(name) if snd[name] ~= nil then snd[name]:Play() end end
 local function shared(name) SHARED:GetSharedSound(name):Play() end
 
--- ==== Enter timeline ====
--- monolith lift: 0 on the ground, 1 out of sight
-local function monoAt(t)
-    local k = span(t, ENTER.monoliths)
-    if state == "leave" then return 1 - (1 - k) * (1 - k) end
-    return k * k
+-- ==== Camera ====
+-- camera height: the mode screen is RISE over the ground
+local function cameraRise()
+    if state == "modes" then return RISE end
+    if state == "enter" or state == "leave" then return RISE * (1 - smooth(span(T, ENTER.descend))) end
+    return 0
 end
-local function cameraAt(t) return smooth(span(t, ENTER.camera)) end
-local function roadRevealAt(t) return smooth(span(t, ENTER.road)) end
+
+-- page hop: up, then down on the new page
+local function hopRise()
+    if hop == nil then return 0 end
+    local half = HOP.seconds / 2
+    local k = hop.t < half and smooth(hop.t / half) or smooth(1 - (hop.t - half) / half)
+    return HOP.rise * k
+end
+
 local function boxAt(t) return smooth(span(t, ENTER.box)) end
-
-local function fallStart(k) return ENTER.fall_start + math.min(math.abs(k), VISIBLE + 1) * ENTER.fall_stagger end
-
--- tower height above ground (nil: not dropped yet)
-local function liftAt(t, k)
-    local u = (t - fallStart(k)) / ENTER.fall_s
-    if u <= 0 then return nil end
-    if u >= 1 then return 0 end
-    return ENTER.fall_height * (1 - u * u)
-end
-
-local function enterSounds(prev, t)
-    local function crossed(at) return prev < at and t >= at end
-    for k = 0, VISIBLE do
-        if crossed(fallStart(k)) then play("fall") end
-        if crossed(fallStart(k) + ENTER.fall_s) then
-            local s = snd.lands[(k % math.max(1, #snd.lands)) + 1]
-            if s ~= nil then s:Play() end
-            landShake = clock
-        end
-    end
-    if crossed(ENTER.box[1]) then play("box") end
-end
-
--- ==== Camera and sky ====
-local function cameraUpdate()
-    local k = cameraAt(T)
-    local h = lerp(CAMERA.modes.height, CAMERA.menu.height, k)
-    local pitch = lerp(CAMERA.modes.pitch, CAMERA.menu.pitch, k)
-    local S = Animation.land_shake
-    local u = clock - landShake
-    local sy = u >= 0 and S.metres * math.exp(-u * S.decay_per_s) * math.sin(u * S.rad_per_s) or 0
-    local cam, d, p = world.cam, CAMERA.target_dist, math.rad(pitch)
-    cam.yaw, cam.pitch, cam.fov, cam.dist = 0, pitch, CAMERA.fov, d
-    cam:setTarget(OX, h + sy + math.sin(p) * d, OZ + math.cos(p) * d)
-end
-
--- fog colour: sky horizon/zenith mix (L.horizon_mix)
--- sun from the camera side, lights the visible fronts
-local function render()
-    local L = Layout.light
-    world:drawSky()
-    local pal = Sky3D.paletteAt(world.hour or L.hour)
-    local function c(i) return math.max(0, math.min(255, math.floor(lerp(pal.hor[i], pal.zen[i], L.horizon_mix) * 255 + 0.5))) end
-    scene:SetFog(true, c(1), c(2), c(3), L.fog_start, L.fog_end)
-    local sd = L.sun_dir
-    local sun = pal.sun
-    scene:SetSun(sd[1], sd[2], sd[3], sun[1] * L.sun_strength, sun[2] * L.sun_strength * 0.92, sun[3] * L.sun_strength * 0.82)
-    scene:SetShadowFocus(OX, 0, OZ + lerp(L.shadow_focus_modes, L.shadow_focus_menu, cameraAt(T)))
-    scene:Render()
-    scene:Upload()
-    world:blit()
-end
-
--- ==== Per frame ====
-local lastReveal = -1
-
-local function slotPos(k) return k + scroll end
 
 -- critically damped spring, exact step
 local function scrollUpdate(dt)
@@ -683,68 +356,147 @@ end
 local function refuseShake()
     local u = clock - refused
     local R = Animation.refuse_shake
-    if u >= 0 and u < R.seconds then return R.metres * math.sin(u * R.rad_per_s) * (1 - u / R.seconds) end
+    if u >= 0 and u < R.seconds then return R.px * math.sin(u * R.rad_per_s) * (1 - u / R.seconds) end
     return 0
 end
 
-local function sceneUpdate()
-    local reveal = roadRevealAt(T)
-    if math.abs(reveal - lastReveal) > 1e-4 then
-        buildRoad(reveal)
-        lastReveal = reveal
-    end
-    local half = perimeter / 2 * reveal
+local function camPx() return base + (vcur + scroll) * WORLD.spacing end
 
-    local up = monoAt(T)
-    for i, id in ipairs(obj.monoliths) do
-        local x = (i == 1 and -MONO.x or MONO.x)
-        if i == 2 then x = x + refuseShake() end
-        scene:ObjSetVisible(id, up < 0.999)
-        placeMonolith(id, x, MONO.lift * up, MONO.z)
-        local k = i == focus and 1 or MONO.unfocused_shade
-        scene:ObjSetTint(id, k, k, k)
-    end
+-- the row shown, its origin px, the camera px and the cursor's place: the old row until the hop's top
+local function view()
+    if hop == nil then return entries, base, camPx(), vcur end
+    local px = hop.fromPx + (hop.toPx - hop.fromPx) * smooth(hop.t / HOP.seconds)
+    if not hop.swapped then return hop.old, hop.oldBase, px, hop.oldV end
+    return entries, base, px, vcur
+end
 
-    for k = -SPAN, SPAN do
-        local s, slot = obj[k], slots[k] or { kind = "none" }
-        local pos = slotPos(k)
-        local alpha = clamp01(VISIBLE + 1 - math.abs(pos))
-        local lift = liftAt(T, k)
-        local shown = slot.kind ~= "none" and lift ~= nil and alpha > 0
-        local x, z = slotAt(pos)
-        local y = lift or 0
-        -- plaza: shown once the road reaches it, shrinks past the last slot
-        local pop = clamp01((half - math.abs(pos) * step) / 4 + 0.25)
-        local ps = (0.4 + 0.6 * smooth(pop)) * smooth(alpha)
-        local plaza = slot.kind ~= "none" and reveal > 0 and pop > 0 and ps > 0.05
-        scene:ObjSetVisible(s.plaza, plaza); scene:ObjSetVisible(s.ring, plaza)
-        if plaza then place(s.plaza, x, 0, z, ps); place(s.ring, x, 0, z, ps) end
-        local isTower, isBlock = slot.kind == "tower", slot.kind == "back" or slot.kind == "random" or slot.kind == "folder"
-        scene:ObjSetVisible(s.tower, shown and isTower)
-        scene:ObjSetVisible(s.block, shown and isBlock and alpha > 0.5)
-        scene:ObjSetVisible(s.disc, shown and isBlock)
-        scene:ObjSetVisible(s.icon, shown and isBlock)
-        if shown then
-            local a = math.floor(255 * alpha)
-            local shade = k == 0 and 1 or TOWERS.unchosen_shade
-            if isTower then
-                place(s.tower, x, y, z)
-                scene:ObjSetPass(s.tower, 1, 255, 255, 255, a)
-                scene:ObjSetTint(s.tower, shade, shade, shade)
-            else
-                if signFit ~= nil then placeSign(s.block, x, y, z) end
-                place(s.disc, x, y, z); place(s.icon, x, y, z)
-                scene:ObjSetPass(s.disc, 1, 255, 255, 255, a)
-                scene:ObjSetPass(s.icon, 1, 255, 255, 255, a)
-                scene:ObjSetTint(s.block, shade, shade, shade)
-                scene:ObjSetTint(s.icon, shade, shade, shade)
-                if slot.kind == "random" and s.rainbow then turnRainbow(s, clock * Animation.rainbow_deg_per_s) end
-            end
-        end
+-- ==== World ====
+local towerFit = {}         -- look -> { scale, width }
+
+local function fitTower(look)
+    local key = look or ""
+    local f = towerFit[key]
+    if f == nil then
+        local p = art:preload(look)
+        local h = art:height(look, 1, WORLD.floors)
+        local s = h > 0 and WORLD.tower_h / h or 0
+        local w = (p ~= nil and #p.bases > 0) and p.bases[1].Width or 0
+        f = { scale = s, width = w * s }
+        towerFit[key] = f
+    end
+    return f
+end
+
+local function noise(look, on)
+    local p = art:preload(look)
+    if p == nil then return end
+    for _, t in ipairs(p.bases) do t:SetUseNoiseEffect(on) end
+    for _, t in ipairs(p.decos) do t:SetUseNoiseEffect(on) end
+    if p.top ~= nil then p.top:SetUseNoiseEffect(on) end
+end
+
+local function drawShadow(x, foot, w)
+    local s = tex.shadow
+    s:SetScale(w * WORLD.shadow_w / s.Width, WORLD.shadow_h / s.Height)
+    s:DrawAtAnchor(x, foot, "center")
+end
+
+-- back, folder and random discs; cx, cy: centre, d: diameter
+local function drawDisc(e, cx, cy, d, shade, alpha)
+    local k = d / tex.disc.Width
+    if e.kind == "random" then
+        local r = tex.rainbow
+        r:SetScale(k, k); r:SetRotation(clock * Animation.rainbow_deg_per_s); r:SetColor(shade, shade, shade); r:SetOpacity(alpha)
+        r:DrawAtAnchor(cx, cy, "center")
+        r:SetRotation(0)
+    else
+        local c = e.kind == "folder" and e.disc or Layout.colors.disc
+        tex.disc:SetScale(k, k); tex.disc:SetColor(c[1] / 255 * shade, c[2] / 255 * shade, c[3] / 255 * shade); tex.disc:SetOpacity(alpha)
+        tex.disc:DrawAtAnchor(cx, cy, "center")
+    end
+    local icon = tex.icons[e.kind]
+    if icon ~= nil then
+        icon:SetScale(k, k); icon:SetColor(shade, shade, shade); icon:SetOpacity(alpha)
+        icon:DrawAtAnchor(cx, cy, "center")
     end
 end
 
--- ==== Monolith papers ====
+local function drawEntry(e, x, foot, picked)
+    local shade = picked and 1 or WORLD.unchosen_shade
+    if e.kind == "tower" then
+        local look, f = e.info.look, fitTower(e.info.look)
+        drawShadow(x, foot, f.width)
+        if e.lock == 1 then
+            if grey ~= nil then GRADIENT:SetActive(grey) end
+            art:draw(look, x, foot, f.scale, WORLD.floors, { color = picked and col.white or col.unchosen })
+            if grey ~= nil then GRADIENT:ClearActive() end
+        elseif e.lock == 2 then
+            art:draw(look, x, foot, f.scale, WORLD.floors, { color = picked and col.blurred or col.blurredUnchosen })
+            noise(look, true)
+            art:draw(look, x, foot, f.scale, WORLD.floors, { opacity = UNL.static_opacity })
+            noise(look, false)
+        else
+            art:draw(look, x, foot, f.scale, WORLD.floors, { color = picked and col.white or col.unchosen })
+        end
+    elseif e.kind ~= "none" then
+        local d = WORLD.disc
+        drawShadow(x, foot, d)
+        drawDisc(e, x, foot - WORLD.disc_lift - d / 2, d, shade, 1)
+    end
+end
+
+-- a looping strip across the screen, its bottom at screen y bottom, scrolled off px
+local function drawStrip(t, off, bottom)
+    local o = off % t.Width
+    local ox = math.floor(o)
+    local y = bottom - t.Height
+    local ty = y < 0 and math.floor(-y) or 0
+    local h = math.min(t.Height - ty, 1081 - math.floor(y + ty))
+    if h <= 0 then return end
+    t:SetScale(1, 1)
+    t:DrawRectAtAnchor(ox - o, y + ty, ox, ty, 1922, h, "topleft")
+end
+
+-- under the chosen entry, pointing up; foot: its feet on screen
+local function drawMarker(x, foot)
+    local M, t = WORLD.marker, tex.marker
+    t:SetScale(M.scale, M.scale)
+    t:SetRotation(180)
+    t:DrawAtAnchor(x, foot + M.gap + t.Height * M.scale / 2 + M.bob_px * (0.5 + 0.5 * math.sin(clock * M.bob_rad_per_s)), "center")
+    t:SetRotation(0)
+    t:SetScale(1, 1)
+end
+
+-- sky, clouds and treeline, ground strip, entries; list: the row from world px org, cam: camera px, picked: cursor's place
+local function drawWorld(list, org, cam, picked, rise)
+    local SK = Layout.sky
+    -- sky bottom on screen: it goes down with the ground, the ground strip hides it
+    local bottom = SK.bottom_y + rise
+    drawStrip(tex.skyBase, 0, bottom)
+    drawStrip(tex.clouds, cam * SK.clouds_parallax + clock * SK.clouds_px_per_s, bottom)
+    drawStrip(tex.trees, cam * SK.parallax, bottom)
+
+    local g = tex.ground
+    local gy = 1080 - g.Height + rise
+    if gy < 1080 then
+        local go = cam % g.Width
+        local gx = math.floor(go)
+        g:SetScale(1, 1)
+        g:DrawRectAtAnchor(gx - go, gy, gx, 0, 1922, g.Height, "topleft")
+    end
+
+    local foot = WORLD.foot_y + rise
+    local n = #list
+    if foot - WORLD.tower_h > 1080 or n == 0 then return end
+    local SP = WORLD.spacing
+    for v = math.floor((cam - org - WORLD.cam_x - 400) / SP), math.ceil((cam - org + 2320 - WORLD.cam_x) / SP) do
+        drawEntry(list[(v % n) + 1], WORLD.cam_x + org + v * SP - cam, foot, v == picked)
+    end
+    local e = list[(picked % n) + 1]
+    if e ~= nil and e.kind ~= "none" then drawMarker(WORLD.cam_x + org + picked * SP - cam, foot) end
+end
+
+-- ==== Mode screen ====
 local function intersect(a, b)
     local x0, y0 = math.max(a[1], b[1]), math.max(a[2], b[2])
     local x1, y1 = math.min(a[1] + a[3], b[1] + b[3]), math.min(a[2] + a[4], b[2] + b[4])
@@ -778,29 +530,20 @@ local MODE_TEXTS = {
     { "TOWERSELECT_SOON", "Coming Soon...", "TOWERSELECT_SOON_DESC", "This game mode will come later, stay tuned!" },
 }
 
-local function drawPaper(i)
-    local up = monoAt(T)
-    if up >= 0.999 then return end
-    local Q = MONO.paper
-    local mx = OX + (i == 1 and -MONO.x or MONO.x)
-    if i == 2 then mx = mx + refuseShake() end
-    local mz = OZ + MONO.z
-    local dy = MONO.lift * up
-    local tlx, tly = scene:WorldToScreen(mx - Q.width / 2, Q.top + dy, mz + Q.z_top)
-    local trx, try = scene:WorldToScreen(mx + Q.width / 2, Q.top + dy, mz + Q.z_top)
-    local blx, bly = scene:WorldToScreen(mx - Q.width / 2, Q.bottom + dy, mz + Q.z_bottom)
-    local brx, bry = scene:WorldToScreen(mx + Q.width / 2, Q.bottom + dy, mz + Q.z_bottom)
-    local x0, x1 = (tlx + blx) / 2, (trx + brx) / 2
-    local y0, y1 = (tly + try) / 2, (bly + bry) / 2
+-- dy: paper offset, 0 on the mode screen
+local function drawPaper(i, dy)
     local W, H = PAPER.size[1], PAPER.size[2]
-    local sx, sy = (x1 - x0) / W, (y1 - y0) / H
-    local shade = i == focus and 1 or MONO.unfocused_shade
+    local k = MODES.height / H
+    local x0 = MODES.x[i] - W * k / 2 + (i == 2 and refuseShake() or 0)
+    local y0 = MODES.y + dy
+    if y0 + H * k < 0 then return end
+    local shade = i == focus and 1 or MODES.unfocused_shade
     local paper = tex.paper
-    paper:SetScale(sx, sy)
+    paper:SetScale(k, k)
     paper:SetColor(shade, shade, shade)
     paper:Draw(x0, y0)
     local pic = PAPER.picture
-    local r = { x0 + pic[1] * sx, y0 + pic[2] * sy, pic[3] * sx, pic[3] * sy }
+    local r = { x0 + pic[1] * k, y0 + pic[2] * k, pic[3] * k, pic[3] * k }
     if i == 1 then
         setClip(intersect(r, { 0, 0, 1920, 1080 }))
         drawPicture(r, shade)
@@ -808,42 +551,51 @@ local function drawPaper(i)
     end
     local t = MODE_TEXTS[i]
     local ink = i == focus and col.paperInk or col.paperInkDim
-    local cx = x0 + W / 2 * sx
-    text(fonts.paperTitle, skinString(t[1], t[2]), cx, y0 + PAPER.title_y * sy, "center", ink, sx, PAPER.title_w)
+    local cx = x0 + W / 2 * k
+    text(fonts.paperTitle, skinString(t[1], t[2]), cx, y0 + PAPER.title_y * k, "center", ink, k, PAPER.title_w)
     local lines = fonts.paperText:WrapToLines(skinString(t[3], t[4]), PAPER.text_w, 1)
     for n = 0, lines.Length ~= nil and lines.Length - 1 or #lines - 1 do
         local line = lines.Length ~= nil and lines[n] or lines[n + 1]
-        text(fonts.paperText, line, cx, y0 + (PAPER.text_y + n * PAPER.text_pitch) * sy, "center", ink, sx, PAPER.text_w)
+        text(fonts.paperText, line, cx, y0 + (PAPER.text_y + n * PAPER.text_pitch) * k, "center", ink, k, PAPER.text_w)
     end
 end
 
 -- mode screen back box (focus 3)
-local function drawModesBack(alpha)
+local function drawModesBack(alpha, dy)
     if alpha <= 0 then return end
     local MB = Layout.modes_back
     local picked = focus == 3
-    local shade = picked and 1 or MONO.unfocused_shade
+    local shade = picked and 1 or MODES.unfocused_shade
     local s = MB.scale * (picked and (1 + Animation.modes_back.pulse * math.sin(clock * Animation.modes_back.pulse_rad_per_s)) or 1)
+    local y = MB.y + dy
     local box = tex.tag
     box:SetScale(s, s)
     box:SetColor(shade, shade, shade)
     box:SetOpacity(alpha)
-    box:DrawAtAnchor(MB.x, MB.y, "center")
-    local w, h = box.Width * s, box.Height * s
+    box:DrawAtAnchor(MB.x, y, "center")
+    local w = box.Width * s
     local ix = MB.x - w / 2 + MB.icon_x * s
-    local disc, icon = tex.disc, tex.backIcon
+    local disc, icon = tex.disc, tex.icons.back
     local is = MB.icon * s / icon.Width
-    local c = BLOCKS.disc_color
+    local c = Layout.colors.disc
     disc:SetScale(is, is); disc:SetColor(c[1] / 255 * shade, c[2] / 255 * shade, c[3] / 255 * shade); disc:SetOpacity(alpha)
-    disc:DrawAtAnchor(ix, MB.y, "center")
+    disc:DrawAtAnchor(ix, y, "center")
     icon:SetScale(is, is); icon:SetColor(shade, shade, shade); icon:SetOpacity(alpha)
-    icon:DrawAtAnchor(ix, MB.y, "center")
-    text(fonts.tag, skinString("TOWERSELECT_RETURN", "Return"), MB.x + MB.text_dx * s, MB.y, "center", picked and col.text or col.grey, s, MB.text_w, alpha)
+    icon:DrawAtAnchor(ix, y, "center")
+    text(fonts.tag, skinString("TOWERSELECT_RETURN", "Return"), MB.x + MB.text_dx * s, y, "center", picked and col.text or col.grey, s, MB.text_w, alpha)
     box:SetColor(1, 1, 1)
     box:SetOpacity(1)
 end
 
--- ==== Tags and info box ====
+local function drawModes(rise)
+    local dy = rise - RISE
+    if dy < -1100 then return end
+    drawPaper(1, dy)
+    drawPaper(2, dy)
+    drawModesBack(clamp01(1 + dy / 300), dy)
+end
+
+-- ==== Badges and digits ====
 local function badgeTexture(status)
     local cell = BADGE_CELLS[status]
     if cell ~= nil then return tex.ranks, cell end
@@ -867,6 +619,17 @@ local function drawBadge(status, cx, cy, h, opacity, assisted)
         t:SetOpacity(opacity or 1)
         t:DrawAtAnchor(cx, cy, "center")
     end
+end
+
+local function drawPadlock(lock, cx, cy, h, opacity)
+    local p = tex.padlock[lock == 0 and 0 or 1]
+    if p == nil or not p.Loaded or p.Height <= 0 then return end
+    local s = h / p.Height
+    p:SetScale(s, s)
+    p:SetOpacity(opacity or 1)
+    p:DrawAtAnchor(cx, cy, "center")
+    p:SetOpacity(1)
+    p:SetScale(1, 1)
 end
 
 -- song bar level digits: base and tinted fill, "+" for plus
@@ -911,54 +674,192 @@ local function barNumber(n, x, cy, scale, fill, plus, opacity)
     return width
 end
 
-local function drawTags(alpha)
-    if alpha <= 0 or songlist == nil then return end
-    local list = {}
-    for k = -SPAN, SPAN do
-        local slot = slots[k]
-        local pos = slotPos(k)
-        local a = clamp01(VISIBLE + 0.5 - math.abs(pos)) * alpha
-        if slot ~= nil and slot.kind ~= "none" and a > 0 and not (k == 0 and slot.kind == "tower") and slot.top ~= nil then
-            local x, z = slotAt(pos)
-            local sx, sy, d = scene:WorldToScreen(x, slot.top + 0.4, z)
-            if d > 0 then list[#list + 1] = { k = k, slot = slot, x = sx, y = sy, depth = d, a = a } end
+-- ==== List ====
+local function stripColor(e)
+    if e.kind == "tower" then
+        return (e.lock ~= nil and e.lock > 0) and UNL.dim_strip or e.color
+    elseif e.kind == "folder" then return e.color
+    elseif e.kind == "random" then return Layout.colors.random_strip end
+    return Layout.colors.back_strip
+end
+
+-- one row: tag.png at scale s, top left x0, y0
+local function drawRow(e, x0, y0, s, a)
+    local lock = e.kind == "tower" and e.lock or nil
+    local dim = lock ~= nil and lock > 0
+    local t = tex.tag
+    t:SetScale(s, s)
+    t:SetOpacity(a)
+    if dim then local d = UNL.dim_tag; t:SetColor(d[1], d[2], d[3]) end
+    t:Draw(x0, y0)
+    t:SetColor(1, 1, 1)
+    local strip, c = tex.tagStrip, stripColor(e)
+    strip:SetScale(s, s)
+    strip:SetOpacity(a)
+    strip:SetColor(c[1] / 255, c[2] / 255, c[3] / 255)
+    strip:Draw(x0, y0)
+    local w, h = t.Width * s, t.Height * s
+    local fs = s / LIST.scale
+    if e.kind == "tower" then
+        local hasBadge = lock ~= nil or badgeTexture(e.info.status) ~= nil
+        local lw = dim and 0 or barNumber(e.info.level, x0 + TAGS.level_x * s, y0 + TAGS.level_y * s, TAGS.level_scale * s, e.color, e.info.plus, a) / s
+        local left = TAGS.level_x + lw + TAGS.level_gap
+        local right = hasBadge and TAGS.name_right_badge or TAGS.name_right
+        text(fonts.row, lock == 2 and "???" or e.name, x0 + (left + right) / 2 * s, y0 + TAGS.text_y * s, "center", col.text, fs, (right - left) * LIST.scale, a)
+        if lock ~= nil then
+            drawPadlock(lock, x0 + TAGS.badge_x * s, y0 + h / 2, TAGS.badge_h * UNL.padlock_h * s, a)
+        elseif hasBadge then
+            drawBadge(e.info.status, x0 + TAGS.badge_x * s, y0 + h / 2, TAGS.badge_h * s, a)
+        end
+    else
+        local d = h * LIST.disc
+        local dx = x0 + LIST.disc_x * s
+        drawDisc(e, dx + d / 2, y0 + h / 2, d, 1, a)
+        local cx, tw = (dx + d + x0 + w) / 2, (w - (dx + d - x0)) / fs - 16 * LIST.scale
+        if e.sub ~= nil then
+            text(fonts.rowName, e.name, cx, y0 + LIST.name_y[1] * s, "center", col.text, fs, tw, a)
+            text(fonts.rowSub, e.sub, cx, y0 + LIST.name_y[2] * s, "center", col.grey, fs, tw, a)
+        else
+            text(fonts.row, e.name, cx, y0 + TAGS.text_y * s, "center", col.text, fs, tw, a)
         end
     end
-    table.sort(list, function(p, q) return p.depth > q.depth end)
-    for _, e in ipairs(list) do
-        local slot = e.slot
-        local scale = math.min(1, ROAD.z0 / e.depth) * ((e.k == 0) and TAGS.chosen_scale or TAGS.scale)
-        local t = slot.sub ~= nil and tex.tagSub or tex.tag
-        t:SetScale(scale, scale)
-        t:SetOpacity(e.a)
-        local w, h = t.Width * scale, t.Height * scale
-        local x0, y0 = e.x - w / 2, e.y - TAGS.gap * scale - h
-        t:Draw(x0, y0)
-        if slot.kind == "tower" then
-            local strip, c = tex.tagStrip, slot.color
-            strip:SetScale(scale, scale)
-            strip:SetOpacity(e.a)
-            strip:SetColor(c[1] / 255, c[2] / 255, c[3] / 255)
-            strip:Draw(x0, y0)
+end
+
+-- rows grow and fade with their distance from the camera's place
+local function drawList(list, org, cam, picked, alpha)
+    local n = #list
+    if alpha <= 0 or n == 0 then return end
+    local hv = tex.hover
+    local at = (cam - org) / WORLD.spacing
+    for v = math.floor(at - LIST.fade_to), math.ceil(at + LIST.fade_to) do
+        local e = list[(v % n) + 1]
+        if e.kind ~= "none" then
+            local off = v - at
+            local d = math.abs(off)
+            local emph = clamp01(1 - d)
+            local isPicked = v == picked
+            local s = LIST.scale * (1 + (LIST.chosen_scale - 1) * emph)
+            local w, h = tex.tag.Width * s, tex.tag.Height * s
+            local y = LIST.cy + off * LIST.gap
+            local a = alpha * smooth((LIST.fade_to - d) / (LIST.fade_to - LIST.fade_from))
+            if a > 0 then
+                local x0 = LIST.x + (LIST.chosen_x - LIST.x) * emph
+                if isPicked then
+                    local p, fp = LIST.hover_pad * s, Animation.frame_pulse
+                    hv:SetScale(s, s)
+                    hv:SetOpacity(a * (fp.opacity_base + fp.opacity_range * math.sin(clock * fp.rad_per_s)))
+                    hv:Draw(x0 - p, y - h / 2 - p)
+                    hv:SetScale(1, 1)
+                    hv:SetOpacity(1)
+                end
+                drawRow(e, x0, y - h / 2, s, a)
+            end
         end
-        local hasBadge = slot.kind == "tower" and badgeTexture(slot.status) ~= nil
-        local nameW = hasBadge and TAGS.name_w_badge or TAGS.name_w
-        local tx = hasBadge and x0 + (TAGS.badge_x / 2 + 6) * scale or e.x
-        if slot.kind == "tower" then
-            -- name between level and badge
-            local lw = barNumber(slot.level, x0 + TAGS.level_x * scale, y0 + TAGS.level_y * scale, TAGS.level_scale * scale,
-                slot.color, slot.plus, e.a) / scale
-            local left = TAGS.level_x + lw + TAGS.level_gap
-            local right = hasBadge and TAGS.name_right_badge or TAGS.name_right
-            nameW, tx = right - left, x0 + (left + right) / 2 * scale
+    end
+end
+
+local function drawCrumb(alpha)
+    if alpha <= 0 then return end
+    local t, s = tex.tagSub, CRUMB.scale
+    t:SetScale(s, s)
+    t:SetOpacity(alpha)
+    t:Draw(CRUMB.x, CRUMB.y)
+    t:SetOpacity(1)
+    local w = t.Width * s
+    local cx, cy = CRUMB.x + w / 2, CRUMB.y + t.Height * s / 2
+    local standard = skinString("TOWERSELECT_STANDARD", "Standard Tower")
+    local title, sub = standard, skinString("TOWERSELECT_FOLDERS", "Folders")
+    if #path > 0 then
+        title = path[#path]
+        local parts = { standard }
+        for i = 1, #path - 1 do parts[#parts + 1] = path[i] end
+        sub = table.concat(parts, " / ")
+    end
+    text(fonts.crumb, title, cx, cy + CRUMB.title_dy, "center", col.text, 1, w - 40, alpha)
+    text(fonts.crumbSub, sub, cx, cy + CRUMB.sub_dy, "center", col.grey, 1, w - 40, alpha)
+end
+
+-- ==== Panels ====
+-- tex nine-sliced: corner c source px drawn at scale k
+local function nine(t, x, y, w, h, c, k)
+    local W, H = t.Width, t.Height
+    local cw = math.floor(c * k + 0.5)
+    local xs = { x, x + cw, x + w - cw, x + w }
+    local ys = { y, y + cw, y + h - cw, y + h }
+    local us = { 0, c, W - c, W }
+    local vs = { 0, c, H - c, H }
+    for r = 1, 3 do
+        for q = 1, 3 do
+            local sw, sh = us[q + 1] - us[q], vs[r + 1] - vs[r]
+            t:SetScale((xs[q + 1] - xs[q]) / sw, (ys[r + 1] - ys[r]) / sh)
+            t:DrawRectAtAnchor(xs[q], ys[r], us[q], vs[r], sw, sh, "topleft")
         end
-        if slot.sub ~= nil then
-            text(fonts.tag, slot.name, tx, y0 + TAGS.sub_text_y[1] * scale, "center", col.text, scale, nameW, e.a)
-            text(fonts.tagSub, slot.sub, tx, y0 + TAGS.sub_text_y[2] * scale, "center", col.grey, scale, nameW, e.a)
-        else
-            text(fonts.tag, slot.name, tx, y0 + TAGS.text_y * scale, "center", col.text, scale, nameW, e.a)
+    end
+    t:SetScale(1, 1)
+end
+
+local function panelBack(x, y, color, alpha)
+    local t, st = tex.tag, tex.tagStrip
+    t:SetOpacity(alpha); st:SetOpacity(alpha)
+    nine(t, x, y, PANEL.w, PANEL.h, PANEL.corner, PANEL.tag_scale)
+    st:SetColor(color[1] / 255, color[2] / 255, color[3] / 255)
+    nine(st, x, y, PANEL.w, PANEL.h, PANEL.corner, PANEL.tag_scale)
+    st:SetColor(1, 1, 1)
+    t:SetOpacity(1); st:SetOpacity(1)
+end
+
+local function panelOrigin(alpha)
+    return PANEL.x + refuseShake(), PANEL.y - (1 - alpha) * (PANEL.h + PANEL.y + 40)
+end
+
+local function unlockStatus(info)
+    if info.coin ~= nil then
+        return info.met and (skinString("TOWERSELECT_UNLOCK_BUY", "[Decide] to buy") .. " (" .. info.coin .. ")")
+            or (info.blocked or skinString("TOWERSELECT_UNLOCK_NOT_MET", "Not met yet"))
+    end
+    return info.met and skinString("TOWERSELECT_UNLOCK_READY", "Press [Decide] to unlock!") or skinString("TOWERSELECT_UNLOCK_NOT_MET", "Not met yet")
+end
+
+-- a locked tower: name, padlock, condition lines, status
+local function drawUnlockPanel(c, alpha)
+    local info = c.unlock or { lines = {}, met = false }
+    local x0, y0 = panelOrigin(alpha)
+    panelBack(x0, y0, (c.lock ~= nil and c.lock > 0) and UNL.dim_strip or c.color, alpha)
+    local tw = PANEL.w - PANEL.text_x - 40
+    text(fonts.panelName, c.lock == 2 and "???" or c.title, x0 + PANEL.w / 2, y0 + PANEL.name_y, "center", col.text, 1, PANEL.w - 80, alpha)
+    drawPadlock(c.lock, x0 + PANEL.icon_x, y0 + PANEL.icon_y, PANEL.padlock_h, alpha)
+    text(fonts.panelLabel, skinString("TOWERSELECT_UNLOCK_TITLE", "How to unlock"), x0 + PANEL.text_x, y0 + PANEL.label_y, "left", col.grey, 1, tw, alpha)
+    local lines = info.lines or {}
+    local small = #lines > 2
+    local font = small and fonts.panelLineSmall or fonts.panelLine
+    local pitch = small and PANEL.line_pitch_small or PANEL.line_pitch
+    pitch = math.min(pitch, (PANEL.status_y - PANEL.lines_y - 36) / math.max(1, #lines - 1))
+    for i, line in ipairs(lines) do
+        text(font, line, x0 + PANEL.text_x, y0 + PANEL.lines_y + (i - 1) * pitch, "left", col.text, 1, tw, alpha)
+    end
+    text(fonts.panelStatus, unlockStatus(info), x0 + PANEL.text_x, y0 + PANEL.status_y, "left", info.met and col.readyInk or col.notMetInk, 1, tw, alpha)
+end
+
+-- a folder, back or random entry
+local function drawEntryPanel(e, alpha)
+    local x0, y0 = panelOrigin(alpha)
+    panelBack(x0, y0, stripColor(e), alpha)
+    local tw = PANEL.w - PANEL.text_x - 40
+    text(fonts.panelName, e.name, x0 + PANEL.w / 2, y0 + PANEL.name_y, "center", col.text, 1, PANEL.w - 80, alpha)
+    drawDisc(e, x0 + PANEL.icon_x, y0 + PANEL.icon_y, PANEL.disc, 1, alpha)
+    if e.kind == "folder" then
+        local rows = {
+            { skinString("TOWERSELECT_COUNT_TOWERS", "Towers"), e.total },
+            { skinString("TOWERSELECT_COUNT_CLEARED", "Cleared"), e.cleared },
+            { skinString("TOWERSELECT_COUNT_LOCKED", "Locked"), e.locked },
+        }
+        for i, r in ipairs(rows) do
+            local y = y0 + PANEL.rows_y + (i - 1) * PANEL.rows_pitch
+            text(fonts.panelLabel, r[1], x0 + PANEL.text_x, y, "left", col.grey, 1, tw, alpha)
+            text(fonts.panelValue, tostring(r[2]), x0 + PANEL.value_right, y, "right", col.text, 1, 200, alpha)
         end
-        if hasBadge then drawBadge(slot.status, x0 + TAGS.badge_x * scale, y0 + h / 2, TAGS.badge_h * scale, e.a) end
+    else
+        text(fonts.panelLine, e.sub, x0 + PANEL.text_x, y0 + PANEL.rows_y + PANEL.rows_pitch, "left", col.grey, 1, tw, alpha)
     end
 end
 
@@ -967,8 +868,8 @@ local function drawInfo(alpha)
     if c == nil or alpha <= 0 then return end
     local box, tint, pill = tex.infoBox, tex.infoTint, tex.pills[c.side]
     local fill = c.side == "spicy" and tex.fillSpicy or tex.fillSweet
-    local x0 = INFO.x - box.Width / 2
-    local y0 = INFO.y - (1 - alpha) * (box.Height + 40)
+    local x0 = INFO.x
+    local y0 = INFO.y - (1 - alpha) * (box.Height + INFO.y + 40)
     local I, D = INFO, Layout.digits
     local df = c.color
     box:Draw(x0, y0)
@@ -1010,6 +911,18 @@ local function drawInfo(alpha)
     end
     tick:SetOpacity(1)
     drawBadge(c.status, x0 + I.badge[1], y0 + I.badge[2], I.badge[3], 1, I.assisted_scale)
+end
+
+-- the chosen entry's panel; none mid-hop
+local function drawPanel(alpha)
+    if alpha <= 0 or (hop ~= nil and not hop.swapped) then return end
+    local e = entries[cur + 1]
+    if e == nil or e.kind == "none" then return end
+    if e.kind == "tower" then
+        if chosen ~= nil and chosen.lock ~= nil then drawUnlockPanel(chosen, alpha) else drawInfo(alpha) end
+    else
+        drawEntryPanel(e, alpha)
+    end
 end
 
 -- ==== Confirm menu ====
@@ -1130,10 +1043,12 @@ local function drawConfirm()
         if q ~= nil then
             local picked = c.items[c.pos] == s.id
             if picked then
+                pk.frame:SetScale(1, 1)
                 pk.frame:SetRotation(q.angle)
                 local fp = Animation.frame_pulse
                 pk.frame:SetOpacity(fp.opacity_base + fp.opacity_range * math.sin(clock * fp.rad_per_s))
                 pk.frame:DrawAtAnchor(q.x, q.y, "center")
+                pk.frame:SetRotation(0)
             end
             local shade = picked and 1 or CONF.unchosen_shade
             pk.option:SetColor(shade, shade, shade)
@@ -1171,31 +1086,6 @@ local function drawConfirm()
     local f = fonts.confirm
     local x, y = at(tq, 0, math.floor((f.BoxHeight - math.ceil(f.LineHeight)) / 2) - 1)
     f:Draw(skinString("TOWERSELECT_CONFIRM", "Challenge the Tower?"), x, y, col.sign, col.signOutline, 1, 1, title.w - CONF.title_text_inset, "center", 0, tq.angle)
-end
-
--- returns success, entered ("song"/"folder"/nil)
-local function handleDecide()
-    if songlist == nil then return false end
-    local node = songlist:GetSelectedSongNode()
-    if node == nil then return false end
-    if node.IsFolder then
-        local success = songlist:OpenFolder()
-        if success then depth = depth + 1 end
-        refresh()
-        return success, "folder"
-    elseif node.IsReturn then
-        local success = songlist:CloseFolder()
-        if success then depth = math.max(0, depth - 1) end
-        refresh()
-        return success
-    elseif node.IsRandom then
-        local pick = songlist:GetRandomNodeInFolder(node, true)
-        if pick == nil then return false end
-        return pick:Mount(5), "song"
-    elseif node.IsSong then
-        return node:Mount(5), "song"
-    end
-    return false
 end
 
 -- returns "play" once a tower is mounted
@@ -1244,8 +1134,7 @@ local function updateConfirm()
             if act.customize_dialog ~= nil then act.customize_dialog:Activate(0) end
             shared("Decide")
         elseif id == "challenge" then
-            local success, entered = handleDecide()
-            if success and entered == "song" then
+            if chosen ~= nil and chosen.node ~= nil and chosen.node:MountIfNotLocked(5) then
                 shared("SongDecide")
                 return "play"
             end
@@ -1255,48 +1144,121 @@ local function updateConfirm()
     return nil
 end
 
--- ==== Moving and leaving ====
-local function move(amount)
-    if songlist == nil then return end
+-- ==== Moving between entries and pages ====
+-- before a page change: the row and camera it leaves
+local function snapshot() return { list = entries, base = base, v = vcur, px = camPx() } end
+
+-- the camera rises, travels dir across, and comes down on the new page's cursor
+local function startHop(snap, dir)
+    scroll, scrollV = 0, 0
+    local toPx = snap.px + dir * HOP.travel * WORLD.spacing
+    base = toPx - vcur * WORLD.spacing
+    hop = { t = 0, old = snap.list, oldBase = snap.base, oldV = snap.v, fromPx = snap.px, toPx = toPx, swapped = false }
+end
+
+local function move(d)
+    if songlist == nil or hop ~= nil then return end
     if atRoot() then
-        if amount > 0 then
+        if d > 0 then
+            local sel = songlist:GetSelectedSongNode()
             if onBack then onBack = false; songlist:Move(1)
-            elseif songlist:GetSelectedSongNode() ~= nil and songlist:GetSelectedSongNode().IsRandom then onBack = true
+            elseif sel ~= nil and sel.IsRandom then onBack = true
             else songlist:Move(1) end
         else
-            local left = songlist:GetSongNodeAtOffset(-1)
             if onBack then onBack = false
-            elseif left ~= nil and left.IsRandom then songlist:Move(-1); onBack = true
+            elseif cur == 0 then songlist:Move(-1); onBack = true
             else songlist:Move(-1) end
         end
     else
-        songlist:Move(amount)
+        songlist:Move(d)
     end
-    scroll = math.max(-MAX_SCROLL, math.min(MAX_SCROLL, scroll + (amount > 0 and 1 or -1)))
-    refresh()
-    if snd.slide ~= nil then snd.slide:Play() else shared("Move") end
+    scroll = math.max(-MAX_SCROLL, math.min(MAX_SCROLL, scroll - stepTo(cursorIndex())))
+    shared("Skip")
+end
+
+local function openFolder(node)
+    local snap = snapshot()
+    if not songlist:OpenFolder() then return false end
+    path[#path + 1] = node.Title
+    onBack = false
+    -- where it was left, else past the back box onto the first entry
+    if not folderFocus:restore(songlist, node) and pageShape() > 2 then songlist:Move(1) end
+    refresh(true)
+    startHop(snap, 1)
+    return true
+end
+
+local function closeFolder()
+    if songlist == nil or atRoot() then return false end
+    local snap = snapshot()
+    folderFocus:remember(songlist)
+    if not songlist:CloseFolder() then return false end
+    path[#path] = nil
+    onBack = false
+    refresh(true)
+    startHop(snap, -1)
+    return true
+end
+
+-- a random unlocked tower under the box: the camera goes to it, opening folders on the way
+local function goRandom(node)
+    local pick = songlist:GetRandomNodeInFolder(node, true)
+    if pick == nil then return false end
+    local uid = pick.UniqueId
+    local snap = snapshot()
+    local opened = false
+    for _ = 1, 8 do
+        local n = pageShape()
+        local found, folder = nil, nil
+        for k = 0, n - 1 do
+            local c = songlist:GetSongNodeAtOffset(k)
+            if c ~= nil and c.IsSong and c.UniqueId == uid then found = k; break end
+            if folder == nil and c ~= nil and c.IsFolder and holds(c, uid) then folder = k end
+        end
+        if found ~= nil then
+            onBack = false
+            songlist:Move(found)
+            break
+        end
+        if folder == nil then break end
+        local f = songlist:GetSongNodeAtOffset(folder)
+        songlist:Move(folder)
+        if not songlist:OpenFolder() then break end
+        path[#path + 1] = f.Title
+        opened = true
+    end
+    if opened then
+        refresh(true)
+        startHop(snap, 1)
+    else
+        scroll = scroll - stepTo(cursorIndex())
+    end
+    return true
 end
 
 local function startEnter()
     state = "enter"
-    play("lift")
+    T = 0
     previewStop()
 end
 
 local function startLeave()
     state = "leave"
     confirm = nil
-    if onBack then onBack = false; refresh() end
+    if onBack then onBack = false; stepTo(cursorIndex()) end
     previewStop()
-    play("fall")
 end
 
-local function closeFolder()
-    if songlist == nil then return false end
-    local success = songlist:CloseFolder()
-    if success then depth = math.max(0, depth - 1) end
-    refresh()
-    return success
+-- a met condition unlocks (or buys) through confirm_dialog; else the panel shakes
+local function tryUnlock()
+    local info = chosen ~= nil and chosen.unlock or nil
+    if info ~= nil and info.met and UnlockInfo.unlock(act.confirm_dialog, chosen.node, info, 0) then
+        shared("Decide")
+        unlockPending = true
+    else
+        shared("Error")
+        refused = clock
+    end
 end
 
 -- ==== Player ====
@@ -1320,24 +1282,21 @@ end
 
 -- ==== Stage callbacks ====
 function draw()
-    if world == nil then return end
-    sceneUpdate()
-    render()
-
-    local modesShown = 1 - monoAt(T)
-    if modesShown > 0.001 then
-        drawPaper(1)
-        drawPaper(2)
-        drawModesBack(clamp01(1 - T / ENTER.monoliths[2]))
-    end
+    if tex.clouds == nil then return end
+    local list, org, cam, picked = view()
+    local rise = cameraRise() + hopRise()
+    drawWorld(list, org, cam, picked, rise)
+    drawModes(cameraRise())
     if state ~= "modes" and songlist == nil then
         text(fonts.notice, "Songlist is currently enumerating or unavailable.", Layout.notice[1], Layout.notice[2], "center", col.text)
     end
-    local a = boxAt(T)
-    drawTags(a)
+    local a = (state == "select") and 1 or (state == "modes" and 0 or boxAt(T))
+    local listA = a * (1 - 0.7 * hopRise() / HOP.rise)
+    drawList(list, org, cam, picked, listA)
+    drawCrumb(a)
+    drawPanel(a)
     drawPlayer()
     if confirm ~= nil then drawConfirm() end
-    drawInfo(a)
     if sc ~= nil and state == "select" then
         local SC = Layout.shortcuts
         if confirm == nil then sc:drawHelper(SC.helper[1], SC.helper[2], a) end
@@ -1402,24 +1361,37 @@ local function updateSelect(nav)
         if nav.cancel() then shared("Cancel"); startLeave() end
         return
     end
-    if nav.right() then
-        move(1)
-    elseif nav.left() then
-        move(-1)
+    if hop ~= nil then holdDir = 0; return end
+    -- held: the first repeat after hold_delay_s, then one every hold_repeat_s
+    if holdDir ~= 0 then
+        local still = (holdDir > 0 and (nav.rightPressing() or nav.downPressing())) or (holdDir < 0 and (nav.leftPressing() or nav.upPressing()))
+        if not still then
+            holdDir = 0
+        else
+            holdT = holdT - fps.deltaTime
+            if holdT <= 0 then holdT = holdT + Animation.hold_repeat_s; move(holdDir) end
+        end
+    end
+    if nav.right() or nav.down() then
+        move(1); holdDir, holdT = 1, Animation.hold_delay_s
+    elseif nav.left() or nav.up() then
+        move(-1); holdDir, holdT = -1, Animation.hold_delay_s
     elseif nav.decide() then
-        if onBack then
+        local e = entries[cur + 1]
+        if e == nil then return end
+        if e.toModes then
             shared("Cancel")
             startLeave()
-            return
+        elseif e.kind == "tower" then
+            if e.lock ~= nil then tryUnlock()
+            else openConfirm(); shared("Decide") end
+        elseif e.kind == "folder" then
+            shared(openFolder(e.node) and "Decide" or "Error")
+        elseif e.kind == "random" then
+            shared(goRandom(e.node) and "Decide" or "Error")
+        elseif e.kind == "back" then
+            shared(closeFolder() and "Cancel" or "Error")
         end
-        local node = songlist:GetSelectedSongNode()
-        if node ~= nil and (node.IsSong or node.IsRandom) then
-            openConfirm()
-            shared("Decide")
-            return
-        end
-        local success, entered = handleDecide()
-        shared(success and (entered and "Decide" or "Cancel") or "Error")
     elseif nav.cancel() then
         shared("Cancel")
         if not closeFolder() then startLeave() end
@@ -1430,42 +1402,43 @@ function update()
     local dt = fps.deltaTime
     clock = clock + dt
     if sc ~= nil then sc:tick() end
-    if world ~= nil then
-        cameraUpdate()
-        world:update(dt)
-    end
     scrollUpdate(dt)
-    if confirm ~= nil or state == "select" then previewFor(selectedNode()) end
+    if hop ~= nil then
+        hop.t = hop.t + dt
+        if not hop.swapped and hop.t >= HOP.seconds / 2 then hop.swapped = true end
+        if hop.t >= HOP.seconds then hop = nil end
+    end
+    if confirm ~= nil or state == "select" then
+        -- a grayed or blurred tower plays no preview
+        local node = (chosen ~= nil and not (chosen.lock ~= nil and chosen.lock > 0)) and chosen.node or nil
+        previewFor(node)
+    end
     previewUpdate(dt)
 
     local busy = false
     for _, d in pairs(act) do
         if d ~= nil and d.IsActive then d:Update(); busy = true end
     end
-    if busy then return end
+    if busy then holdDir = 0; return end
+    -- after an unlock or a purchase: the tower may be open now
+    if unlockPending then unlockPending = false; refresh() end
     if sc ~= nil and sc:update() then return end
 
     local nav = NavInput.p[1]
     if state == "enter" then
         local prev = T
         T = math.min(ENTER["end"], T + dt)
-        enterSounds(prev, T)
+        if prev < ENTER.box[1] and T >= ENTER.box[1] then play("box") end
         if nav.decide() then T = ENTER["end"] end
         if T >= ENTER["end"] then state = "select" end
         return
     elseif state == "leave" then
-        local prev = T
         T = math.max(0, T - dt * ENTER.leave_speed)
-        if prev > ENTER.monoliths[2] and T <= ENTER.monoliths[2] then play("fall") end
-        if T <= 0 then
-            state = "modes"
-            local s = snd.lands[(1 % math.max(1, #snd.lands)) + 1]
-            if s ~= nil then s:Play() end
-            landShake = clock
-        end
+        if T <= 0 then state = "modes" end
         return
     end
     if confirm ~= nil then
+        holdDir = 0
         if updateConfirm() == "play" then
             backFromPlay = true
             return Exit("play", nil)
@@ -1478,6 +1451,15 @@ end
 
 local function loadTextures()
     local function t(path) local x = TEXTURE:CreateTexture(path); tex[#tex + 1] = x; return x end
+    tex.skyBase = t("Textures/World/sky_base.png")
+    tex.clouds = t("Textures/World/clouds.png")
+    tex.trees = t("Textures/World/trees.png")
+    for _, x in ipairs({ tex.skyBase, tex.clouds, tex.trees }) do x:SetWrapMode("repeat") end
+    tex.marker = t("Textures/marker.png")
+    tex.hover = t("Textures/Box/tag_hover.png")
+    tex.ground = t("Textures/World/ground.png")
+    tex.ground:SetWrapMode("repeat")
+    tex.shadow = t("Textures/World/shadow.png")
     tex.paper = t("Textures/Modes/paper.png")
     tex.picture = t("Textures/Modes/picture.png")
     tex.infoBox = t("Textures/Box/info_box.png")
@@ -1492,7 +1474,8 @@ local function loadTextures()
     tex.ranks = t("Textures/Badges/ranks.png")
     tex.assisted = t("Textures/Badges/assisted.png")
     tex.disc = t("Textures/icon_disc.png")
-    tex.backIcon = t("Textures/icon_back.png")
+    tex.rainbow = t("Textures/icon_rainbow.png")
+    tex.icons = { back = t("Textures/icon_back.png"), folder = t("Textures/icon_folder.png"), random = t("Textures/icon_random.png") }
     tex.digits, tex.digitFills = {}, {}
     for i = 0, 9 do
         tex.digits[i] = t("Textures/Digits/bar_" .. i .. ".png")
@@ -1512,41 +1495,52 @@ local function loadTextures()
     for _, id in ipairs({ "back", "settings", "customize", "challenge" }) do
         tex.buttons[id] = t("Textures/Confirm/option_" .. id .. ".png")
     end
+    tex.padlock = { [0] = t("Textures/Unlock/padlock_0.png"), [1] = t("Textures/Unlock/padlock_1.png") }
 end
 
 local function loadFonts()
     local F = Layout.fonts
     for key, size in pairs({ title = F.title, subtitle = F.subtitle, charter = F.charter, label = F.label,
-        score = F.score, best = F.best, floorCount = F.floor_count, length = F.length, floorTotal = F.floor_total, percent = F.percent, tag = F.tag, tagSub = F.tag_sub,
+        score = F.score, best = F.best, floorCount = F.floor_count, length = F.length, floorTotal = F.floor_total, percent = F.percent, tag = F.tag,
+        row = F.row, rowName = F.row_name, rowSub = F.row_sub, crumb = F.crumb, crumbSub = F.crumb_sub,
+        panelName = F.panel_name, panelLabel = F.panel_label, panelLine = F.panel_line, panelLineSmall = F.panel_line_small,
+        panelStatus = F.panel_status, panelValue = F.panel_value,
         confirm = F.confirm, paperTitle = F.paper_title, paperText = F.paper_text, notice = F.notice }) do
         fonts[key] = TEXT:CreateGlyphCached(size)
     end
     local C = Layout.colors
+    local function rgb(r, g, b) return COLOR:CreateColorFromRGBA(math.floor(r + 0.5), math.floor(g + 0.5), math.floor(b + 0.5), 255) end
     col.clear = COLOR:CreateColorFromRGBA(0, 0, 0, 0)
     col.text = Config.color(C.text)
     col.grey = Config.color(C.grey)
     col.paperInk = Config.color(C.paper_ink)
     col.sign = Config.color(CONF.sign_color)
     col.signOutline = Config.color(CONF.sign_outline_color)
-    local k = MONO.unfocused_shade
-    col.paperInkDim = COLOR:CreateColorFromRGBA(math.floor(C.paper_ink[1] * k), math.floor(C.paper_ink[2] * k), math.floor(C.paper_ink[3] * k), 255)
+    col.readyInk = Config.color(C.ready_ink)
+    col.notMetInk = Config.color(C.not_met_ink)
+    local u, b = WORLD.unchosen_shade, UNL.tint_blurred
+    col.white = rgb(255, 255, 255)
+    col.unchosen = rgb(255 * u, 255 * u, 255 * u)
+    col.blurred = rgb(255 * b[1], 255 * b[2], 255 * b[3])
+    col.blurredUnchosen = rgb(255 * b[1] * u, 255 * b[2] * u, 255 * b[3] * u)
+    local k = MODES.unfocused_shade
+    col.paperInkDim = rgb(C.paper_ink[1] * k, C.paper_ink[2] * k, C.paper_ink[3] * k)
 end
 
 function activate()
     CONFIG.PlayerCount = 1
     if not backFromPlay then CONFIG.SongSpeed = 20 end   -- may be changed by other modes; kept after a tower play
 
-    clock, T, focus, state, refused, landShake = 0, 0, 1, "modes", -100, -100
+    clock, T, focus, state, refused = 0, 0, 1, "modes", -100
     if backFromPlay then state, T, backFromPlay = "select", ENTER["end"], false end
-    scroll, scrollV, lastReveal, confirm, onBack = 0, 0, -1, nil, false
+    scroll, scrollV, confirm, hop, base, vcur, holdDir = 0, 0, nil, nil, 0, 0, 0
     art = TowerArt.load()
     art:preload("Day")
+    towerFit = {}
     preloadTowers()
-    buildArc()
     loadTextures()
     loadFonts()
     loadSounds()
-    buildScene()
     grey = GRADIENT:Create(Config.plain(Layout.colors.grey_ramp), 1)
     chara = CHARACTER:GetPlayerCharacter(0)
     if chara ~= nil then
@@ -1559,11 +1553,13 @@ function activate()
     end
     act.customize_dialog = ACTIVITY:GetActivity("customize_dialog")
     act.mod_select_dialog = ACTIVITY:GetActivity("mod_select_dialog")
+    act.confirm_dialog = ACTIVITY:GetActivity("confirm_dialog")
+    unlockPending = false
     modicons = ROACTIVITY:GetROActivity("modicons")
     if modicons ~= nil then modicons:Activate() end
     sc = Shortcuts.new{ ids = { "help", "auto_p1", "speed_down", "speed_up" }, nav = NavInput.p[1],
         disabled = function(id) return id == "auto_p1" and EM.on() end }
-    refresh()
+    refresh(true)
 end
 
 function deactivate()
@@ -1582,20 +1578,14 @@ function deactivate()
     if art ~= nil then art:dispose(); art = nil end
     for _, t in ipairs(tex) do pcall(function() t:Dispose() end) end
     tex = {}
-    for _, list in ipairs({ snd.lands or {}, snd.planks or {} }) do
-        for _, s in ipairs(list) do s:Dispose() end
-    end
-    snd.lands, snd.planks = nil, nil
+    for _, s in ipairs(snd.planks or {}) do s:Dispose() end
+    snd.planks = nil
     for _, s in pairs(snd) do s:Dispose() end
     snd = {}
     for _, f in pairs(fonts) do f:Dispose() end
     fonts = {}
-    models = {}
-    if world ~= nil then world:dispose(); world = nil end
-    scene = nil
-    obj, slots, pieceSprites, nextSprite = {}, {}, {}, 32
     act = {}
-    confirm, chosen = nil, nil
+    confirm, chosen, hop = nil, nil, nil
 end
 
 function onStart()
@@ -1610,9 +1600,10 @@ function afterSongEnum()
     settings.FlattenOpenedFolders = false
     settings.AppendMainRandomBox = true
     songlist = RequestSongList(settings)
-    depth, onBack = 0, false
+    path, onBack = {}, false
+    folderFocus:clear()
     preloadTowers()
-    if scene ~= nil then refresh() end
+    if tex.clouds ~= nil then refresh(true) end
 end
 
 function onDestroy()

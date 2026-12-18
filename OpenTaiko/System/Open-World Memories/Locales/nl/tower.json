@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "Hoogste score",
         "TOWERSELECT_BEST_FLOOR": "Beste verdieping",
         "TOWERSELECT_TO_MODES": "Moduskeuze",
-        "TOWERSELECT_NOT_RECORDED": "Wordt niet opgeslagen"
+        "TOWERSELECT_NOT_RECORDED": "Wordt niet opgeslagen",
+        "TOWERSELECT_FOLDERS": "Mappen",
+        "TOWERSELECT_TOWER_COUNT": "{0} torens",
+        "TOWERSELECT_TOWER_COUNT_ONE": "{0} toren",
+        "TOWERSELECT_COUNT_TOWERS": "Torens",
+        "TOWERSELECT_COUNT_CLEARED": "Gehaald",
+        "TOWERSELECT_COUNT_LOCKED": "Vergrendeld",
+        "TOWERSELECT_RANDOM_ALL": "Alle mappen",
+        "TOWERSELECT_RANDOM_HERE": "Deze map",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "Zo ontgrendel je het",
+        "TOWERSELECT_UNLOCK_NOT_MET": "Nog niet behaald",
+        "TOWERSELECT_UNLOCK_READY": "Druk op [Bevestigen] om te ontgrendelen!",
+        "TOWERSELECT_UNLOCK_BUY": "[Bevestigen] om te kopen"
     }
 }

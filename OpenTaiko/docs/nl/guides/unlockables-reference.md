@@ -28,10 +28,15 @@ De `Unlock.json` van een nummer voegt eigen velden toe (`hidden_index`, `rarity`
 | `dp` | Charts van één moeilijkheid die een clearstatus hebben bereikt | `[difficulty, clear status, chart count]` | ongebruikt |
 | `lp` | Charts van één sterrenniveau die een clearstatus hebben bereikt | `[level, clear status, chart count]` | ongebruikt |
 | `sp` | Specifieke nummers die een clearstatus hebben bereikt | `[difficulty, clear status]` per nummer (`-1` = elke moeilijkheid) | één nummer-id per paar |
-| `sg` | Nummers binnen benoemde genres die een clearstatus hebben bereikt | `[song count, clear status]` per genre | één genrenaam per paar |
+| `sg` | Nummers binnen benoemde genres die een clearstatus hebben bereikt | `[song count, clear status]` per genre | één genrenaam per paar; de tekst toont de titel van de map waarvan de box.def dat GENRE heeft, anders de genrenaam |
 | `sc` | Charts van benoemde charters die een clearstatus hebben bereikt | `[chart count, clear status]` per charter | één charternaam per paar |
 | `gt` | Globale trigger (een benoemde aan/uit-vlag in het opslagbestand die scripts zetten) | `[1]` voor AAN, `[0]` voor UIT | `[trigger name]` |
 | `gc` | Globale teller (een benoemd getal in het opslagbestand dat scripts zetten) | `[value]`, vergeleken met `type` | `[counter name]` |
+| `dc` | Specifieke gehaalde dans (status: 0 gespeeld, 1 gehaald, 2 gehaald met een Volledige Combo, 3 gehaald met een Perfect; een geassisteerde pass telt alleen als gespeeld) | `[status, gold]` per dan (`gold` 1 = een gouden pass is vereist) | één dan-id per paar |
+| `dr` | Bereikte nummers in specifieke dans (een pass bereikt ze allemaal) | `[songs reached]` per dan | één dan-id per waarde |
+| `tb` | Behaalde badge op specifieke torens, of een betere (0 gespeeld, 1 Assisted Clear, 2 tot 5 de badges 10% tot 75%, 6 Clear!, 7 Full Combo!, 8 PERFECT!) | `[badge]` per toren | één toren-id per waarde |
+| `tf` | Bereikte verdieping op specifieke torens | `[floor]` per toren | één toren-id per waarde |
+| `tl` | Levens over bij het voltooien van specifieke torens (niet geassisteerd) | `[lives]` per toren | één toren-id per waarde |
 | `ig` | Onmogelijk te verkrijgen: ontgrendelt nooit | geen | geen |
 | `andcomb` | De speler moet aan alle kindvoorwaarden voldoen (zie de gecombineerde voorbeelden in de handleiding [Ontgrendelvoorwaarden voor charts](unlockables.md)) | `[]` | één kindvoorwaarde per item, als JSON-string |
 | `orcomb` | De speler moet aan minstens één kindvoorwaarde voldoen (zie de gecombineerde voorbeelden in de handleiding [Ontgrendelvoorwaarden voor charts](unlockables.md)) | `[]` | één kindvoorwaarde per item, als JSON-string |

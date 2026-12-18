@@ -295,6 +295,92 @@ local function drawBarleft(bl, xpos, ypos)
     end
 end
 
+-- folder lamp (navigation folderLamp): lowest lamp + count plate in the barleft slot, strip under the title
+local FL = List.folder_lamp
+local FOLDER_TITLE_LIFT = FL.title_lift
+local STRIP_CAP         = FL.strip_cap          -- slanted end columns of Strip.png
+local STRIP_TRACK       = Config.color(FL.track_color)
+-- strip colour per step: 1 failed, 2 assisted, 3 clear, 4 full combo (5 perfect: Perfect.png)
+local STRIP_COLORS = { Config.color(FL.failed_color), Config.color(FL.assist_color),
+                       Config.color(FL.clear_color), Config.color(FL.fc_color) }
+local PERFECT_STOPS    = FL.perfect_colors     -- Perfect.png colours, evenly spaced over one tile, cyclic
+local PERFECT_CYCLE_MS = FL.perfect_cycle_ms   -- ms per tile width of movement
+local LAMP_KEYS = { [0] = "clearstatus_none", "clearstatus_m1", "clearstatus_0",
+                    "clearstatus_1", "clearstatus_2", "clearstatus_3" }
+
+-- Perfect.png colour u px along its tile (period px wide), as 0-1 floats
+local function perfectColor(u, period)
+    local n = #PERFECT_STOPS
+    local p = (u % period) / period * n
+    local i = math.floor(p)
+    local t = p - i
+    local a, b = PERFECT_STOPS[i % n + 1], PERFECT_STOPS[(i + 1) % n + 1]
+    return (a[1] + (b[1] - a[1]) * t) / 255, (a[2] + (b[2] - a[2]) * t) / 255, (a[3] + (b[3] - a[3]) * t) / 255
+end
+
+-- perfect piece: the slanted tile repeats and scrolls right
+-- ends: Strip.png end columns tinted with the tile colour there
+local function drawPerfectPiece(strip, tile, x, y, w)
+    local H, P = strip.Height, tile.Width
+    local phase = (G.nowMs or 0) % PERFECT_CYCLE_MS / PERFECT_CYCLE_MS * P
+    if w > STRIP_CAP then
+        -- rect_x is an int: the quad takes the fraction
+        local src = STRIP_CAP - phase
+        local si = math.floor(src)
+        local f = src - si
+        tile:DrawRectAtAnchor(x + STRIP_CAP - f, y, si % P, 0, math.ceil(w - STRIP_CAP + f), H, "topleft")
+    end
+    strip:SetColor(perfectColor(1.5 - phase, P))
+    strip:DrawRectAtAnchor(x, y, 0, 0, STRIP_CAP, H, "topleft")
+    strip:SetColor(perfectColor(w - 1.5 - phase, P))
+    strip:DrawRectAtAnchor(x + w, y, strip.Width - STRIP_CAP, 0, STRIP_CAP, H, "topleft")
+end
+
+-- one slanted strip piece w px long from x: left end, middle stretched, right end
+local function drawStripPiece(tex, x, y, w)
+    local W, H = tex.Width, tex.Height
+    tex:DrawRectAtAnchor(x, y, 0, 0, STRIP_CAP, H, "topleft")
+    if w > STRIP_CAP then
+        tex:SetScale((w - STRIP_CAP) / (W - 2 * STRIP_CAP), 1)
+        tex:DrawRectAtAnchor(x + STRIP_CAP, y, STRIP_CAP, 0, W - 2 * STRIP_CAP, H, "topleft")
+        tex:SetScale(1, 1)
+    end
+    tex:DrawRectAtAnchor(x + w, y, W - STRIP_CAP, 0, STRIP_CAP, H, "topleft")
+end
+
+local function drawFolderLamp(lamp, xpos, ypos)
+    local lx = xpos - G.bars["bar"].Width / 2 + BARLEFT_X_OFFSET
+    local ly = ypos - G.bars["bar"].Height / 2
+    G.bars["barleft"]:Draw(lx, ly)
+    G.bars[LAMP_KEYS[lamp.step]]:Draw(lx, ly)
+    G.bars["folderlamp_count"]:Draw(lx, ly)
+    G.textSmall:Draw(lamp.text, lx + FL.count_x, ly + FL.count_y, nil, nil, 1, 1, FL.count_max_width, "center")
+
+    -- track, then perfect down to failed from the left; unplayed stays track
+    local strip, tile = G.bars["folderlamp_strip"], G.bars["folderlamp_perfect"]
+    local sx = xpos - G.bars["bar"].Width / 2 + FL.strip_x
+    local sy = ly + FL.strip_y
+    local len = strip.Width - STRIP_CAP
+    strip:SetColor(STRIP_TRACK)
+    strip:SetOpacity(FL.track_alpha)
+    strip:Draw(sx, sy)
+    strip:SetOpacity(1)
+    local x = sx
+    for s = 5, 1, -1 do
+        local w = len * lamp.share[s]
+        if w >= 1 then
+            if s == 5 then
+                drawPerfectPiece(strip, tile, x, sy, w)
+            else
+                strip:SetColor(STRIP_COLORS[s])
+                drawStripPiece(strip, x, sy, w)
+            end
+        end
+        x = x + w
+    end
+    strip:SetColor(COL_WHITE)
+end
+
 local function drawPreimage()
     local sel = G.selInfo
     if sel == nil or not sel.isSong then return end
@@ -390,9 +476,13 @@ local function drawBar(tx, xpos, ypos)
             G.genre_overlays[tx.genre]:DrawAtAnchor(xpos, ypos, "center")
             if tx.fav then drawFavIcon(xpos, ypos) end
             if tx.isSong then drawBarleft(tx.barleft, xpos, ypos) end
-            if tx.isFolder then drawSticker("folder", xpos, ypos) end
+            if tx.isFolder then
+                if tx.lamp then drawFolderLamp(tx.lamp, xpos, ypos) end
+                drawSticker("folder", xpos, ypos)
+            end
             drawLevelTag(tx.level, xpos + SONGBAR_LABEL_X_OFFSET, ypos)
-            drawBarTitle(tx, xpos + SONGLIST_TEXT_OFFSET_X, ypos + SONGLIST_TEXT_OFFSET_Y)
+            drawBarTitle(tx, xpos + SONGLIST_TEXT_OFFSET_X,
+                ypos + SONGLIST_TEXT_OFFSET_Y - (tx.lamp and FOLDER_TITLE_LIFT or 0))
         end
     elseif tx.isRandom or tx.isReturn then
         if tx.isRandom then
@@ -819,8 +909,8 @@ function M.drawPanel()
         local xlshift = ax * math.cos(ARROW_ANGLE)
         local ylshift = ax * math.sin(ARROW_ANGLE)
         local isUnlockedSong = sel ~= nil and sel.isSong and sel.isUnlockedSong
-        -- left arrow clears barleft on unlocked songs
-        local arrowLOffset = isUnlockedSong and BARLEFT_X_OFFSET or 0
+        -- left arrow clears barleft on unlocked songs and lamped folders
+        local arrowLOffset = (isUnlockedSong or (sel ~= nil and sel.hasLamp)) and BARLEFT_X_OFFSET or 0
         G.bars["selected-arrow-l"]:DrawAtAnchor(x0 - SONGLIST_SELECTED_ARROW_GAP/2 + xlshift + arrowLOffset, y0 - ylshift, "left")
         G.bars["selected-arrow-r"]:DrawAtAnchor(x0 + SONGLIST_SELECTED_ARROW_GAP/2 - xlshift, y0 + ylshift, "right")
     end
@@ -851,7 +941,6 @@ function M.drawPanel()
 
     -- unlock conditions (locked song highlighted)
     G.unlocks.drawCondsPanel()
-    G.unlocks.drawVaultCondsPanel()
 
     -- nameplates (online lobby draws its own)
     if G.activeConfig.songOnly then return end

@@ -23,6 +23,37 @@ internal class CSongDict {
 		return nodes.Where(_nd => _nd.Value.songGenre == genreName).Select(_nd => _nd.Key).ToArray();
 	}
 
+	// a genre's folder title: the first box.def with this GENRE, its TITLE in the current language;
+	// the genre itself when no folder has it
+	public static string tGetGenreTitle(string genreName) {
+		var sm = OpenTaiko.SongManager;
+		if (sm == null || string.IsNullOrEmpty(genreName)) return genreName;
+		try {
+			foreach (var root in new[] { sm.listSongRoot, sm.listSongRoot_Dan, sm.listSongRoot_Tower }) {
+				string? title = FindBoxTitle(root, genreName, 0);
+				if (!string.IsNullOrEmpty(title)) return title;
+			}
+		} catch (InvalidOperationException) {
+			// the list changed under the search (enumeration running)
+		}
+		return genreName;
+	}
+
+	// outer boxes first: a sub-folder can repeat its parent's genre
+	private static string? FindBoxTitle(List<CSongListNode>? list, string genreName, int depth) {
+		if (list == null || depth > 16) return null;
+		foreach (var node in list) {
+			if (node.nodeType != CSongListNode.ENodeType.BOX) continue;
+			if (node.songGenre == genreName) {
+				string title = node.ldTitle.GetString("");
+				if (!string.IsNullOrEmpty(title)) return title;
+			}
+			string? inner = FindBoxTitle(node.childrenList, genreName, depth + 1);
+			if (inner != null) return inner;
+		}
+		return null;
+	}
+
 	#region [General song dict methods]
 
 	public static CSongListNode? tGetNodeFromID(string id) {

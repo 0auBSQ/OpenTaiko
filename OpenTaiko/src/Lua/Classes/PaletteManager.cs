@@ -105,6 +105,7 @@ public static class PaletteManager {
 	/// </summary>
 	public static void RestoreFromSave(int player) {
 		if (player is < 0 or >= 5) return;
+		SetSlot(player, null);   // plain unless the saved palette has colours
 		var sf = OpenTaiko.SaveFileInstances?[player];
 		if (sf == null) return;
 

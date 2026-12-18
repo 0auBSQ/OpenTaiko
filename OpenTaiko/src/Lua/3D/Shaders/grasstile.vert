@@ -4,6 +4,17 @@ precision highp float;
 layout(location=0) in vec4 aI;        // x, z, r1, r2
 uniform vec3 uCam, uR, uU, uF;
 uniform float uSx, uSy, uA, uB, uTime;
+uniform vec3 uRoots;
+uniform bool uBounds;
+uniform vec4 uMargin[16];
+uniform float uPad;
+#ifdef ROOT_LIGHT
+flat out vec4 vFill;
+uniform float uFogStart;
+#endif
+out vec4 vSoil;
+out vec3 vPoint, vGroundNormal;
+uniform vec4 uVegetation;    // gusts, unused, held flutter, clusters
 uniform vec4 uTile;       // focus x, z, tile size, 1 / map size
 uniform vec4 uField;      // last column, last row, 1 / cell size, ground uv per unit
 uniform vec4 uSplatP;     // 1 / splat x, z, min weight, max slope
@@ -39,6 +50,7 @@ uniform highp sampler2D uHeight;
 uniform sampler2D uSplat, uGround, uTintMap, uMask;
 #ifdef SHADOWS
 uniform mat4 uLightVP;
+uniform vec3 uShadowF;
 out vec3 vSun;            // sun light, its shadow map taken per pixel
 out vec3 vShadowP;        // shadow map uv, biased depth
 #endif
@@ -72,6 +84,30 @@ float groundY(vec2 xz, out float slope, out vec3 n){
     n = normalize(vec3(-g.x, 1.0, -g.y));
     return t.y >= t.x ? h00 + (h11 - h01) * t.x + (h01 - h00) * t.y : h00 + (h10 - h00) * t.x + (h11 - h10) * t.y;
 }
+void skipCard(){
+    vSoil = vec4(0.0);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vUV = vec2(0.0); vCol = vec3(0.0); vLight = vec3(0.0); vMisc = vec4(0.0); vCamZ = 0.0; vFog = vec3(0.0);
+#ifdef SHADOWS
+    vSun = vec3(0.0); vShadowP = vec3(0.0);
+#endif
+}
+// style globals
+void styleCluster(float r1, float r2, float r3, float r4, inout vec2 xz){
+}
+void styleWind(vec2 xz, vec2 wd, float r2, float r3, float r4, out float gust, out float sway){
+        vec2 wq = xz - wd * (uTime * uP[4].x);
+        gust = vnoise(wq / max(uP[3].w, 1.0)) * 0.7 + vnoise(wq / max(uP[3].w * 0.37, 1.0) + 5.0) * 0.3;
+        sway = (gust - 0.35) * uP[3].z + sin(uTime * (2.2 + r3 * 1.6) + r2 * 40.0) * uP[4].y;
+}
+void styleDensity(vec2 xz, float dist, float gw, float pn, inout float dens){
+
+}
+void styleCardSun(vec3 wp, vec3 gn, float sh, inout float gust, inout float diffuse){
+    if (uRoots.x > .5) vCol = gn;
+#ifdef ROOT_LIGHT
+    vFill = vec4(0.);
+#endif
+}
 void main(){
     float S = uTile.z;
     vec2 xz = uTile.xy + mod(aI.xy - uTile.xy + 0.5 * S, S) - 0.5 * S;
@@ -79,23 +115,25 @@ void main(){
     float r3 = fract(r2 * 61.37), r4 = fract(r2 * 157.31), r5 = fract(r1 * 97.13 + r2 * 31.7);
     float dist = length(xz - uTile.xy);
     float thr = 1.0 - smoothstep(uP[1].x, uP[1].y, dist);
+    if (uBounds && uVegetation.w > .5 && thr <= r1){ skipCard(); return; }
     float slope; vec3 gn; float gy = groundY(xz, slope, gn);
     vec4 sw = textureLod(uSplat, xz * uSplatP.xy, 0.0);
     float gw = dot(sw, uP[10]) / max(sw.r + sw.g + sw.b + sw.a, 1e-4);   // layer densities
     vec4 mk = textureLod(uMask, xz * uTile.w, 0.0);
     vec3 mask = mk.rgb * 2.0;
     float present = smoothstep(uSplatP.z, min(uSplatP.z + 0.3, 1.0), gw) * (1.0 - smoothstep(uSplatP.w * 0.7, uSplatP.w, slope));
+    if (uBounds && (present <= 0.0 || mask.r <= 0.0)){ skipCard(); return; }
     float ps = max(uP[0].w, 1.0);
     float pn = vnoise(xz / ps) * 0.6 + vnoise(xz / (ps * 0.34) + 17.0) * 0.4;
     // density over 1 fills the sparse patches
     float dens = present * min(mask.r, 1.0) * mix(uP[0].z, 1.0, smoothstep(0.30, 0.62, pn)) * max(gw, 1.0);
+    styleDensity(xz,dist,gw,pn,dens);
     float k = clamp((thr * dens - r1) * 5.0, 0.0, 1.0);
-    if (k <= 0.0){
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vUV = vec2(0.0); vCol = vec3(0.0); vLight = vec3(0.0); vMisc = vec4(0.0); vCamZ = 0.0; vFog = vec3(0.0);
-#ifdef SHADOWS
-        vSun = vec3(0.0); vShadowP = vec3(0.0);
-#endif
-        return;
+    vSoil = vec4(0.0);
+    if (k <= 0.0){ skipCard(); return; }
+    if (uVegetation.w > .5){
+        styleCluster(r1,r2,r3,r4,xz);
+        gy = groundY(xz,slope,gn);
     }
     float fl = uP[5].x * mask.g * mk.a * (0.25 + 2.2 * smoothstep(0.50, 0.80, vnoise(xz / max(uP[5].y, 1.0) + 31.0)));
     bool flower = r3 < fl && uP[6].w > 0.5;
@@ -111,37 +149,67 @@ void main(){
     vec3 right = vec3(rh.x * cy - rh.y * sy, 0.0, rh.x * sy + rh.y * cy);
     vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), uU, uP[1].z));
     vec2 wd = uP[3].xy;
-    vec2 wq = xz - wd * (uTime * uP[4].x);
-    float gust = vnoise(wq / max(uP[3].w, 1.0)) * 0.7 + vnoise(wq / max(uP[3].w * 0.37, 1.0) + 5.0) * 0.3;
-    float sway = (gust - 0.35) * uP[3].z + sin(uTime * (2.2 + r3 * 1.6) + r2 * 40.0) * uP[4].y;
+    float gust, sway;
+    styleWind(xz,wd,r2,r3,r4,gust,sway);
+    if (uBounds){
+        // bounding sphere of the bent card, shared by all four corners
+        vec3 stem = (up + vec3(wd.x,0.0,wd.y)*sway)*h;
+        vec3 mid = vec3(xz.x,gy-.03,xz.y) + stem*.5 - uCam;
+        float radius = .5*(abs(w)+length(stem))+.01;
+        vec2 extent = (abs(vec2(dot(mid,uR),dot(mid,uU)))-radius)*abs(vec2(uSx,uSy));
+        if (max(extent.x,extent.y) > dot(mid,uF)+radius){ skipCard(); return; }
+    }
     float cx = float(gl_VertexID & 1), ct = float(gl_VertexID >> 1);
+    bool flip = fract(r5 * 3.3) > 0.5;
+    if (uPad > 0.0){
+        // leave room for the filtered mip at the far edge
+        float farZ = dot(vec3(xz.x, gy - 0.03, xz.y) - uCam,uF) + w + h * (1.0 + abs(sway));
+        vec4 margin = uMargin[int(cell)];
+        margin = max(vec4(0.),margin-(max(farZ,0.0)*uPad)/max(vec2(.001),vec2(w,h)).xyxy);
+        if (flip) margin.xz = margin.zx;
+        cx = mix(margin.x,1.0-margin.z,cx);
+        ct = mix(max(.05,margin.y),1.0-margin.w,ct);
+    }
     vec3 wp = vec3(xz.x, gy - 0.03, xz.y) + right * ((cx - 0.5) * w) + up * (ct * h) + vec3(wd.x, 0.0, wd.y) * (sway * h * ct);
     float cols = uP[6].x, rows = uP[6].y;
     float col = mod(cell, cols), row = floor(cell / cols);
-    float u = fract(r5 * 3.3) > 0.5 ? 1.0 - cx : cx;
+    float u = flip ? 1.0 - cx : cx;
     vUV = vec2((col + u) / cols, (row + 1.0 - ct) / rows);
-    vec2 luv = xz * uField.w;
-    vec3 g1 = textureLod(uGround, luv, 3.0).rgb;
-    vec3 g2 = textureLod(uGround, ROT * luv * uP[9].z, 1.0).rgb;
-    vec3 ground = g1 * mix(vec3(1.0), clamp(g2 / max(uAvgGround, vec3(0.04)), 0.65, 1.4), uP[9].w);
-    ground *= mix(vec3(1.0), textureLod(uTintMap, xz * uTile.w, 0.0).rgb * 2.0, uTerr[1].y);
-    float dry = smoothstep(0.55, 0.85, vnoise(xz / max(uP[5].z, 1.0) + 71.0)) * uP[5].w;
-    vCol = ground * mix(vec3(1.0), uP[8].rgb, dry) * (0.90 + 0.20 * r5);
+    vCol = vec3(0.0);
+    if (uP[8].w != 1.0 || uRoots.x > .5){
+        vec2 luv = xz * uField.w;
+        vec3 g1 = textureLod(uGround, luv, 3.0).rgb;
+        vec3 g2 = textureLod(uGround, ROT * luv * uP[9].z, 1.0).rgb;
+        vec3 ground = g1 * mix(vec3(1.0), clamp(g2 / max(uAvgGround, vec3(0.04)), 0.65, 1.4), uP[9].w);
+        ground *= mix(vec3(1.0), textureLod(uTintMap, xz * uTile.w, 0.0).rgb * 2.0, uTerr[1].y);
+        vSoil = vec4(ground,1.0);
+        if (!uBounds || uRoots.x <= .5){
+            float dry = smoothstep(0.55, 0.85, vnoise(xz / max(uP[5].z, 1.0) + 71.0)) * uP[5].w;
+            vCol = ground * mix(vec3(1.0), uP[8].rgb, dry) * (0.90 + 0.20 * r5);
+        }
+    }
     float sh = 1.0;
     if (uTerr[5].x > 0.0){
         vec2 cp = (xz + uTerr[5].zw * uTime) / max(uTerr[5].y, 1.0);
         float cn = vnoise(cp) * 0.65 + vnoise(cp * 2.3 + 7.1) * 0.35;
         sh *= 1.0 - uTerr[5].x * smoothstep(0.42, 0.72, cn);
     }
-    vec3 sun = max(uSunDir.y, 0.0) * uSunCol * sh;
+    float diffuse = max(uSunDir.y, 0.0);
+    styleCardSun(wp,gn,sh,gust,diffuse);
+    vSoil.w = sh;
+    vec3 sun = diffuse * uSunCol * sh;
 #ifdef SHADOWS
     // the ground's sample: normal offset and slope bias of terrain.frag, light space linear across the card
-    vec4 lp = uLightVP * vec4(wp + gn * 0.10, 1.0);
+    float facing = clamp(dot(gn,uSunDir),0.0,1.0);
+    float incline = sqrt(1.0-facing*facing);
+    float offset = uShadowF.z > 0.0 ? uShadowF.z*(.28+incline*(.86+.76*uShadowF.x)) : .10;
+    vec4 lp = uLightVP * vec4(wp + gn * offset, 1.0);
     vShadowP = lp.xyz / lp.w * 0.5 + 0.5;
-    vShadowP.z -= max(0.00012, 0.0006 * (1.0 - max(dot(gn, uSunDir), 0.0)));
+    vShadowP.z -= uShadowF.z > 0.0 ? uShadowF.z*(.19+.34*incline)/260.0 : max(0.00012, 0.0006 * (1.0 - max(dot(gn, uSunDir), 0.0)));
     vSun = sun; sun = vec3(0.0);
 #endif
     vec3 l = uAmb * uTerr[3].rgb + sun;
+    if (uRoots.x > .5) l = vec3(0.0);
     vec4 ga, gb; int ns = lightSlots(wp, ga, gb);
     for (int k = 0; k < ns; k++){
         int i = lightOf(k, ga, gb); if (i < 0) break;
@@ -154,10 +222,15 @@ void main(){
         } else l += uLightCol[i] * (0.6 / (d2 + 1.0));
     }
     vLight = l;
+    vPoint = wp; vGroundNormal = gn;
     vMisc = vec4(ct, gust, flower ? 1.0 : 0.0, 1.0 - mk.a);
     vec3 r = wp - uCam;
     float px = dot(r, uR), py = dot(r, uU), pz = dot(r, uF);
     vCamZ = pz;
+#ifdef ROOT_LIGHT
+    vFog = pz + abs(w) + h*(1.0+abs(sway)*length(wd)) + .01 < uFogStart ? vec3(0.0) : fogColor(wp);
+#else
     vFog = fogColor(wp);
+#endif
     gl_Position = vec4(px * uSx, py * uSy, uA * pz + uB, pz);
 }

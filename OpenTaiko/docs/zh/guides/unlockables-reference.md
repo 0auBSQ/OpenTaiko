@@ -28,10 +28,15 @@
 | `dp` | 某一难度下达到某过关状态的谱面数 | `[difficulty, clear status, chart count]` | 未使用 |
 | `lp` | 某一星级下达到某过关状态的谱面数 | `[level, clear status, chart count]` | 未使用 |
 | `sp` | 指定歌曲达到某过关状态 | 每首歌曲 `[difficulty, clear status]`（`-1` = 任意难度） | 每对值一个歌曲 id |
-| `sg` | 指定分类内的歌曲达到某过关状态 | 每个分类 `[song count, clear status]` | 每对值一个分类名称 |
+| `sg` | 指定分类内的歌曲达到某过关状态 | 每个分类 `[song count, clear status]` | 每对值一个分类名称；文本显示 box.def 中含有该 GENRE 的文件夹标题，没有时显示类型名 |
 | `sc` | 指定谱师的谱面达到某过关状态 | 每位谱师 `[chart count, clear status]` | 每对值一个谱师名称 |
 | `gt` | 全局触发器（存档中由脚本设置的具名开关标志） | `[1]` 表示 ON，`[0]` 表示 OFF | `[trigger name]` |
 | `gc` | 全局计数器（存档中由脚本设置的具名数值） | `[value]`，用 `type` 比较 | `[counter name]` |
+| `dc` | 通过指定段位(状态:0 游玩,1 通过,2 全连通过,3 全良通过;辅助通过只算游玩) | 每个段位 `[status, gold]`(`gold` 1 = 需要金合格) | 每对值一个段位 id |
+| `dr` | 在指定段位中到达的歌曲数(通过即全部到达) | 每个段位 `[songs reached]` | 每个值一个段位 id |
+| `tb` | 在指定塔获得的徽章或更好的(0 游玩,1 Assisted Clear,2 至 5 为 10% 至 75% 徽章,6 Clear!,7 Full Combo!,8 PERFECT!) | 每座塔 `[badge]` | 每个值一个塔 id |
+| `tf` | 在指定塔到达的层数 | 每座塔 `[floor]` | 每个值一个塔 id |
+| `tl` | 通关指定塔时剩余的生命(不含辅助) | 每座塔 `[lives]` | 每个值一个塔 id |
 | `ig` | 无法获得：永不解锁 | 无 | 无 |
 | `andcomb` | 玩家必须满足所有子条件（见[谱面解锁条件](unlockables.md)指南中组合条件的示例） | `[]` | 每个条目一个子条件，以 JSON 字符串表示 |
 | `orcomb` | 玩家必须满足至少一个子条件（见[谱面解锁条件](unlockables.md)指南中组合条件的示例） | `[]` | 每个条目一个子条件，以 JSON 字符串表示 |

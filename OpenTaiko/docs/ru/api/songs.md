@@ -240,6 +240,7 @@ GetChart(diff) узла песни возвращает чарт. Свойств
 | `dansong.Title  (string)` | Название песни. |
 | `dansong.SubTitle  (string)` | Подзаголовок песни. |
 | `dansong.Genre  (string)` | Жанр песни. |
+| `dansong.TitleHidden  (bool)` | True, пока эта песня показана как "???" (9-е поле #NEXTSONG). False, когда игрок 1 дошёл до песни или прошёл дан. |
 | `dansong.Level  (int)` | Уровень песни в звёздах. |
 | `dansong.LevelDecimal  (number)` | Уровень с дробной частью (например, 10.5); целый уровень, если дан её не задаёт. |
 | `dansong.Difficulty  (enum)` | Сложность как объект перечисления. |

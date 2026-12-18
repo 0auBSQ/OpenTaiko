@@ -173,6 +173,8 @@ internal class CChip : IComparable<CChip>, ICloneable {
 
 	public double dbAnimInterval;
 
+	public CTja.DanInterlude? danInterlude; // #NEXTSONG field 10
+
 	public int intFrame;
 
 	public EGameType? eGameType;

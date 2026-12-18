@@ -503,6 +503,18 @@
 		"UNLOCK_CONDITION_REQUIRE_FC_MORE": "Erreiche mindestens eine volle Combo bei",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT": "Erreiche ein Perfekt bei",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT_MORE": "Erreiche ein Perfekt bei",
+		"UNLOCK_CONDITION_DAN_PLAY": "Spiele {0}.", // dc, dr, tb, tf, tl
+		"UNLOCK_CONDITION_DAN_PASS": "Bestehe {0}.",
+		"UNLOCK_CONDITION_DAN_PASS_FC": "Bestehe {0} mit einer vollen Combo.",
+		"UNLOCK_CONDITION_DAN_PASS_PERFECT": "Bestehe {0} mit einem Perfekt.",
+		"UNLOCK_CONDITION_DAN_GOLD": "Bestehe {0} in Gold.",
+		"UNLOCK_CONDITION_DAN_GOLD_FC": "Bestehe {0} in Gold mit einer vollen Combo.",
+		"UNLOCK_CONDITION_DAN_GOLD_PERFECT": "Bestehe {0} in Gold mit einem Perfekt.",
+		"UNLOCK_CONDITION_DAN_REACHED": "Erreiche Song {1} von {0}.",
+		"UNLOCK_CONDITION_TOWER_PLAY": "Spiele {0}.",
+		"UNLOCK_CONDITION_TOWER_BADGE": "Hole das Abzeichen {1} oder besser in {0}.",
+		"UNLOCK_CONDITION_TOWER_FLOOR": "Erreiche Etage {1} von {0}.",
+		"UNLOCK_CONDITION_TOWER_LIVES": "Schließe {0} mit mindestens {1} verbleibenden Leben ab.",
 
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Pause",

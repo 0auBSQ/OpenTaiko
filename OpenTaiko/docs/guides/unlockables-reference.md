@@ -28,10 +28,15 @@ A song's `Unlock.json` adds its own fields (`hidden_index`, `rarity`, `custom_un
 | `dp` | Charts of one difficulty that reached a clear status | `[difficulty, clear status, chart count]` | unused |
 | `lp` | Charts of one star level that reached a clear status | `[level, clear status, chart count]` | unused |
 | `sp` | Specific songs that reached a clear status | `[difficulty, clear status]` per song (`-1` = any difficulty) | one song id per pair |
-| `sg` | Songs inside named genres that reached a clear status | `[song count, clear status]` per genre | one genre name per pair |
+| `sg` | Songs inside named genres that reached a clear status | `[song count, clear status]` per genre | one genre name per pair; the text shows the title of the folder whose box.def has that GENRE, the genre name when none does |
 | `sc` | Charts by named charters that reached a clear status | `[chart count, clear status]` per charter | one charter name per pair |
 | `gt` | Global trigger (a named on/off flag in the save file that scripts set) | `[1]` for ON, `[0]` for OFF | `[trigger name]` |
 | `gc` | Global counter (a named number in the save file that scripts set) | `[value]`, compared with `type` | `[counter name]` |
+| `dc` | Specific dans passed (status: 0 played, 1 pass, 2 pass with a Full Combo, 3 pass with a Perfect; an assisted pass only counts as played) | `[status, gold]` per dan (`gold` 1 = a gold pass is required) | one dan id per pair |
+| `dr` | Songs reached in specific dans (a pass reaches them all) | `[songs reached]` per dan | one dan id per value |
+| `tb` | Badge reached on specific towers, or a better one (0 played, 1 Assisted Clear, 2 to 5 the 10% to 75% badges, 6 Clear!, 7 Full Combo!, 8 PERFECT!) | `[badge]` per tower | one tower id per value |
+| `tf` | Floor reached on specific towers | `[floor]` per tower | one tower id per value |
+| `tl` | Lives left on a clear of specific towers (not an assisted one) | `[lives]` per tower | one tower id per value |
 | `ig` | Impossible to get: never unlocks | none | none |
 | `andcomb` | The player must meet all child conditions (see the combined examples of the [Chart unlockables](unlockables.md) guide) | `[]` | one child condition per entry, as a JSON string |
 | `orcomb` | The player must meet at least one child condition (see the combined examples of the [Chart unlockables](unlockables.md) guide) | `[]` | one child condition per entry, as a JSON string |

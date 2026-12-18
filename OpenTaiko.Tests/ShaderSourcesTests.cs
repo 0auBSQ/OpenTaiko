@@ -11,8 +11,8 @@ namespace OpenTaikoTests {
 	public class ShaderSourcesTests {
 		private static readonly string[] Files = {
 			"world.vert", "world.frag", "depth.vert", "depth.frag", "depth_sprite.vert", "depth_sprite.frag",
-			"particle.vert", "particle.frag", "fullscreen.vert", "sky.vert", "post.frag", "outline.frag", "diorama.frag",
-			"grass.vert", "grass.frag", "grasstile.vert", "grasstile.frag", "terrain.frag", "overlay2d.vert", "overlay2d.frag", "rt_present.vert", "rt_present.frag", "raytrace.comp",
+			"particle.vert", "particle.frag", "fullscreen.vert", "sky.vert", "post.frag", "outline.frag", "diorama.frag", "lighting.frag",
+			"grass.vert", "grass.frag", "grasstile.vert", "grasstile.frag", "terrain.frag", "terrain_cells.vert", "overlay2d.vert", "overlay2d.frag", "rt_present.vert", "rt_present.frag", "raytrace.comp",
 		};
 
 		[Fact]
@@ -22,10 +22,61 @@ namespace OpenTaikoTests {
 			Assert.Equal(Files.Select(f => ShaderSources.Prefix + f).OrderBy(n => n, StringComparer.Ordinal), embedded);
 			foreach (var f in Files) {
 				string src = ShaderSources.Get(f);
-				Assert.Contains("void main", src);
+				Assert.Contains(f == "lighting.frag" ? "vec3 shoulder" : "void main", src);
 				Assert.False(src.Any(c => c > 127), f + " holds a non-ASCII character");
 				Assert.Same(src, ShaderSources.Get(f));   // read once
 			}
+		}
+
+		[Fact]
+		public void PostPassOrderAndInputsAreSceneLocal() {
+			using var scene = new Lua3DScene();
+			Assert.Empty(scene._effects);
+			scene.SetPostShader("legacy");
+			scene.SetPostPass("a", "first", .5, "add", "opaque");
+			scene.SetPostPass("b", "second");
+			scene.EnablePostPass("a", false);
+			scene.SetPassUniform("a", "gain", .75);
+			scene.SetPassTexture("a", "paper", 7);
+			scene.MovePostPass("b", 1);
+			Assert.Equal("b", scene._effects[0].Name);
+			var a = scene._effects[1];
+			Assert.False(a.Enabled);
+			Assert.True(a.Opaque);
+			Assert.Equal(.5, a.Scale);
+			Assert.Equal("add", a.Blend);
+			Assert.Equal(1, a.Inputs.Values["gain"].Size);
+			Assert.Equal(.75f, a.Inputs.Values["gain"].X);
+			Assert.Equal(7, a.Inputs.Textures["paper"]);
+			scene.SetPostPass("a", "changed");
+			Assert.Same(a, scene._effects[1]);
+			scene.SetPassTexture("a", "paper", -1);
+			Assert.Empty(a.Inputs.Textures);
+			scene.RemovePostPass("b");
+			scene.SetPostPass("a", "");
+			Assert.Empty(scene._effects);
+			Assert.Equal("legacy", scene._postSrc);
+			Assert.Throws<ArgumentException>(() => scene.SetPostPass("a", "bad", double.NaN));
+		}
+
+		[Fact]
+		public void HookEditsLeaveOtherTargetsAndDefaultsIntact() {
+			using var scene = new Lua3DScene();
+			var world = ShaderSources.Get("world.frag");
+			var terrain = ShaderSources.Get("terrain.frag");
+			Assert.Same(world, ShaderSources.Compose(scene, "world", world));
+			scene.SetStyleHook("world", "globals", "uniform vec3 testTint;");
+			scene.SetStyleHook("world", "Finish", "if (uTag == 42) col *= testTint;");
+			int revision = scene._styleRevision;
+			scene.SetStyleUniform("testTint", 1, .5, .25);
+			Assert.Equal(3, scene._styleInputs.Values["testTint"].Size);
+			Assert.Equal(revision, scene._styleRevision);
+			Assert.Contains("col *= testTint;", ShaderSources.Compose(scene, "world", world));
+			Assert.Same(terrain, ShaderSources.Compose(scene, "terrain", terrain));
+			Assert.Throws<ArgumentException>(() => scene.SetStyleHook("world", "Missing", "return;"));
+			scene.SetStyleHook("world", "Finish", "");
+			scene.SetStyleHook("world", "globals", "");
+			Assert.Same(world, ShaderSources.Compose(scene, "world", world));
 		}
 
 		[Fact]

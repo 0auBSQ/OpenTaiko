@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "High score",
         "TOWERSELECT_BEST_FLOOR": "Best floor",
         "TOWERSELECT_TO_MODES": "Mode select",
-        "TOWERSELECT_NOT_RECORDED": "Not recorded"
+        "TOWERSELECT_NOT_RECORDED": "Not recorded",
+        "TOWERSELECT_FOLDERS": "Folders",
+        "TOWERSELECT_TOWER_COUNT": "{0} towers",
+        "TOWERSELECT_TOWER_COUNT_ONE": "{0} tower",
+        "TOWERSELECT_COUNT_TOWERS": "Towers",
+        "TOWERSELECT_COUNT_CLEARED": "Cleared",
+        "TOWERSELECT_COUNT_LOCKED": "Locked",
+        "TOWERSELECT_RANDOM_ALL": "All folders",
+        "TOWERSELECT_RANDOM_HERE": "This folder",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "How to unlock",
+        "TOWERSELECT_UNLOCK_NOT_MET": "Not met yet",
+        "TOWERSELECT_UNLOCK_READY": "Press [Decide] to unlock!",
+        "TOWERSELECT_UNLOCK_BUY": "[Decide] to buy"
     }
 }

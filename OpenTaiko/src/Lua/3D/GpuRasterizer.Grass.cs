@@ -46,18 +46,19 @@ namespace OpenTaiko {
 			double cs = GRASS_CELL, gwD, ghD;
 			while ((gwD = Math.Floor(((double)mxx - mnx) / cs) + 1) * (ghD = Math.Floor(((double)mxz - mnz) / cs) + 1) > GRASS_MAX_CELLS) cs *= 2;
 			int gw = (int)gwD, gh = (int)ghD, cells = gw * gh;
-			var start = new int[cells + 1];
-			var cellOf = new int[n];
+			var start = Scratch(ref _grassStart, cells + 1, GRASS_MAX_CELLS + 1);
+			Array.Clear(start, 0, cells + 1);
+			var cellOf = Scratch(ref _grassOrder, n, GRASS_RETAIN);
 			for (int i = 0; i < n; i++) {
 				int cx = Math.Clamp((int)Math.Floor((src[i * 6] - mnx) / cs), 0, gw - 1);
 				int cz = Math.Clamp((int)Math.Floor((src[i * 6 + 2] - mnz) / cs), 0, gh - 1);
 				int c = cz * gw + cx; cellOf[i] = c; start[c + 1]++;
 			}
 			for (int c = 0; c < cells; c++) start[c + 1] += start[c];
-			var next = new int[cells];
+			var next = Scratch(ref _grassNext, cells, GRASS_MAX_CELLS);
 			Array.Copy(start, next, cells);
 			int need = n * GRASS_STRIDE;
-			var inst = new float[need];
+			var inst = Scratch(ref _grassSorted, need, GRASS_RETAIN * GRASS_STRIDE);
 			for (int i = 0; i < n; i++) {
 				int k = i * 6;
 				float bx = src[k], by = src[k + 1], bz = src[k + 2];
@@ -86,7 +87,7 @@ namespace OpenTaiko {
 				_grassCells.Add(cell);
 			}
 			Gl.BindBuffer(BufferTargetARB.ArrayBuffer, _grassVbo);
-			Gl.BufferData<float>(BufferTargetARB.ArrayBuffer, new ReadOnlySpan<float>(inst, 0, need), BufferUsageARB.StaticDraw);
+			UploadBuffer<float>(BufferTargetARB.ArrayBuffer, new ReadOnlySpan<float>(inst, 0, need), BufferUsageARB.StaticDraw);
 		}
 
 		// this pass's grass: the cells holding a blade closer than the fade end and in view, adjacent cells joined into
@@ -111,7 +112,15 @@ namespace OpenTaiko {
 		private void DrawGrass(Lua3DScene s) {
 			if (_grassRuns.Count == 0) return;
 			uint gt = SpriteFor(s, s._grassSprite); if (gt == 0) return;
-			Gl.UseProgram(_progGrass);
+			if (_progGrass == 0) {
+				_progGrass = StyleProgram(s, "blade", Ascii(VSGRASS), Ascii(FSGRASS));
+				int G(string n) => Gl.GetUniformLocation(_progGrass, n);
+				_gFrame = FrameLoc.Of(Gl, _progGrass);
+				_gTime = G("uTime"); _gTex = G("uTex"); _gSun = G("uSunCol"); _gAmb = G("uAmb"); _gFade = G("uFade");
+			}
+			UseProgram(_progGrass);
+			BindStyle(s, _progGrass);
+			Gl.Uniform3(Location(_progGrass, "uSunDir"), (float)s._sunX, (float)s._sunY, (float)s._sunZ);
 			SetCamera(_gFrame, s);
 			Gl.Uniform1(_gTime, (float)s._shaderTime);
 			Gl.Uniform2(_gFade, (float)s._grassFadeStart, (float)s._grassFadeEnd);
@@ -119,15 +128,16 @@ namespace OpenTaiko {
 			Gl.Uniform3(_gAmb, (float)s._ambR, (float)s._ambG, (float)s._ambB);
 			SetFog(_gFrame, s);
 			Gl.Uniform1(_gTex, 0);
-			Gl.ActiveTexture(TextureUnit.Texture0); Gl.BindTexture(TextureTarget.Texture2D, gt);
+			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt);
 			Gl.BindVertexArray(_vaoGrass);
 			Gl.Disable(EnableCap.Blend); Gl.DepthMask(true);
 			foreach (var (start, count) in _grassRuns) {
 				Gl.BindVertexBuffer(0, _grassVbo, (nint)(start * GRASS_STRIDE * sizeof(float)), (uint)(GRASS_STRIDE * sizeof(float)));
+				CountDraw(ref _counts.Grass, count * 6);
 				Gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, 6, (uint)count);
 			}
 			// restore the world program's VAO for the passes that follow
-			Gl.UseProgram(WorldProg); Gl.BindVertexArray(_vao);
+			UseProgram(WorldProg); Gl.BindVertexArray(_vao);
 		}
 
 		private void ClearGrass() {

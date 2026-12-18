@@ -1,6 +1,9 @@
 
 // terrain with baked maps (#version and SHADOWS added by the engine)
 precision highp float;
+uniform float uWet;
+uniform int uTag;
+vec3 shoulder(vec3 col);   // supplied by engine
 in float vCamZ; in vec3 vWorld; in vec3 vNormal;
 uniform sampler2D uTex, uTex2, uTex3, uTex4, uSplat;
 uniform sampler2D uNormalMap, uTintMap;                // tint 0.5 = unchanged
@@ -43,20 +46,24 @@ int lightOf(int k, vec4 ga, vec4 gb){
     float v = j == 0 ? ga.x : j == 1 ? ga.y : j == 2 ? ga.z : j == 3 ? ga.w : j == 4 ? gb.x : j == 5 ? gb.y : j == 6 ? gb.z : gb.w;
     return int(v + 0.5) - 1;
 }
-uniform float uWet, uTime;
+uniform float uTime;
 uniform vec4 uClip;           // w <= -9e29 = off
 out vec4 frag;
 #ifdef SHADOWS
 uniform mat4 uLightVP; uniform highp sampler2DShadow uShadowCmp; uniform float uShadowTexel;
-uniform vec2 uShadowF;        // radius in texels, edge fade share
+uniform vec3 uShadowF;        // radius in texels, edge fade share
 float sunShadow(vec3 wp, vec3 N){
-    vec4 lp = uLightVP * vec4(wp + N * 0.10, 1.0);
+    float facing = clamp(dot(N,uSunDir),0.0,1.0);
+    float slope = sqrt(1.0-facing*facing);
+    float offset = uShadowF.z > 0.0 ? uShadowF.z*(.28+slope*(.86+.76*uShadowF.x)) : .10;
+    vec4 lp = uLightVP * vec4(wp + N * offset, 1.0);
     vec3 p = lp.xyz / lp.w * 0.5 + 0.5;
     vec2 e = abs(p.xy * 2.0 - 1.0);
     float edge = max(e.x, e.y);
     if (p.z > 1.0 || edge >= 1.0) return 1.0;
     float ndl = max(dot(N, uSunDir), 0.0);
-    float t = p.z - max(0.00012, 0.0006 * (1.0 - ndl));
+    float bias = uShadowF.z > 0.0 ? uShadowF.z*(.19+.34*slope)/260.0 : max(0.00012, 0.0006 * (1.0 - ndl));
+    float t = p.z - bias;
     float r = uShadowF.x * uShadowTexel;
     float sh = texture(uShadowCmp, vec3(p.xy + vec2(-0.75, -0.25) * r, t))
              + texture(uShadowCmp, vec3(p.xy + vec2( 0.25, -0.75) * r, t))
@@ -67,11 +74,6 @@ float sunShadow(vec3 wp, vec3 N){
     return mix(sh, 1.0, fade);
 }
 #endif
-uniform float uCel;
-float cel(float x){
-    float s = x * 3.0, f = floor(s);
-    return mix(x, (f + smoothstep(0.30, 0.70, s - f)) / 3.0, uCel);
-}
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){
@@ -91,14 +93,42 @@ vec3 sideCol(sampler2D t, vec3 p, vec3 dpx, vec3 dpy, vec3 an){
     vec3 a = textureGrad(t, p.zy, dpx.zy, dpy.zy).rgb * ax + textureGrad(t, p.xy, dpx.xy, dpy.xy).rgb * az;
     return a / max(ax + az, 1e-4);
 }
+// fractured beds across the top and side projections
+// style globals
+void styleWeights(vec2 muv, inout vec3 N, inout vec4 w, inout float detail){
+
+}
+void styleSlope(vec3 an, inout float steep){
+
+}
+void styleLayers(vec3 N, float steep, float detail, inout vec4 w, inout vec3 c1, inout vec3 c2, inout vec3 c3, inout vec3 c4, inout float sharp){
+
+}
+void styleGround(vec3 tint, vec4 w, vec3 c2, vec3 c3, vec3 c4, inout vec3 base, inout float relief){
+
+}
+void styleTerrainSun(vec3 base, vec3 N, vec3 sky, float ndl, float sh, inout vec3 l){
+
+}
+void styleTerrainLight(vec3 base, vec3 N, vec4 w, float detail, float steep, float sh, inout vec3 l){
+
+}
+void styleTerrainFinish(vec3 base, vec3 N, vec3 V, vec4 w, vec3 l, float sh, inout vec3 col){
+    col = shoulder(col);
+}
 void main(){
+#ifndef DRY_TERRAIN
     if (uClip.w > -8.9e29 && dot(vWorld, uClip.xyz) + uClip.w < 0.0) discard;
+#endif
     vec2 muv = vWorld.xz / uMapSize;
     vec3 N = normalize(mix(normalize(vNormal), texture(uNormalMap, muv).rgb * 2.0 - 1.0, uTerr[1].x));
     vec3 p = vWorld * uTexScale;
     vec3 dpx = dFdx(p), dpy = dFdy(p);
     vec4 w = texture(uSplat, vWorld.xz / uSplatSize);
     w /= max(w.r + w.g + w.b + w.a, 1e-4);
+    // filter the normal field across the foot and lip of the slope
+    float detail = 0.;
+    styleWeights(muv,N,w,detail);
     const float T = 0.004;
     vec3 c1 = vec3(0.0), c2 = vec3(0.0), c3 = vec3(0.0), c4 = vec3(0.0);
     if (w.r > T) c1 = layerCol(uTex, p.xz, dpx.xz, dpy.xz, uAvg[0]);
@@ -107,14 +137,15 @@ void main(){
     if (w.a > T) c4 = layerCol(uTex4, p.xz, dpx.xz, dpy.xz, uAvg[3]);
     vec3 an = abs(N);
     float steep = 1.0 - smoothstep(0.50, 0.78, an.y);
+    styleSlope(an,steep);
     if (steep > 0.0){
         if (w.r > T && uTerr[2].x > 0.5) c1 = mix(c1, sideCol(uTex, p, dpx, dpy, an), steep);
         if (w.g > T && uTerr[2].y > 0.5) c2 = mix(c2, sideCol(uTex2, p, dpx, dpy, an), steep);
         if (w.b > T && uTerr[2].z > 0.5) c3 = mix(c3, sideCol(uTex3, p, dpx, dpy, an), steep);
         if (w.a > T && uTerr[2].w > 0.5) c4 = mix(c4, sideCol(uTex4, p, dpx, dpy, an), steep);
     }
-    // brighter texel wins near layer borders
     float sharp = uTerr[0].w;
+    styleLayers(N,steep,detail,w,c1,c2,c3,c4,sharp);
     if (sharp > 0.0){
         vec4 on = step(vec4(T), w);
         vec4 b = (w + vec4(lum(c1), lum(c2), lum(c3), lum(c4)) * (0.6 * sharp)) * on - (1.0 - on);
@@ -123,17 +154,19 @@ void main(){
         w = b / max(b.x + b.y + b.z + b.w, 1e-4);
     }
     vec3 base = (c1 * w.r + c2 * w.g + c3 * w.b + c4 * w.a) * uTint;
-    base *= mix(vec3(1.0), texture(uTintMap, muv).rgb * 2.0, uTerr[1].y);
-    // relief from brightness
-    if (uTerr[0].z > 0.0){
+    vec3 tint = texture(uTintMap, muv).rgb;
+    base *= mix(vec3(1.0), tint * 2.0, uTerr[1].y);
+    float relief = uTerr[0].z;
+    styleGround(tint,w,c2,c3,c4,base,relief);
+    if (relief > 0.0){
         float hgt = lum(base);
         vec3 wx = dFdx(vWorld), wy = dFdy(vWorld);
         vec3 r1 = cross(wy, N), r2 = cross(N, wx);
         float det = dot(wx, r1);
         vec3 g = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
-        N = normalize(abs(det) * N - uTerr[0].z * g);
+        N = normalize(abs(det) * N - relief * g);
     }
-    float ndl = cel(max(dot(N, uSunDir), 0.0));
+    float ndl = max(dot(N, uSunDir), 0.0);
 #ifdef SHADOWS
     float sh = sunShadow(vWorld, N);
 #else
@@ -146,6 +179,7 @@ void main(){
     }
     vec3 sky = uAmb * uTerr[3].rgb;
     vec3 l = mix(uAmb * uTerr[4].rgb, sky, N.y * 0.5 + 0.5) + ndl * uSunCol * sh;
+    styleTerrainSun(base,N,sky,ndl,sh,l);
     vec4 ga, gb; int ns = lightSlots(vWorld, ga, gb);
     for (int k = 0; k < ns; k++){
         int i = lightOf(k, ga, gb); if (i < 0) break;
@@ -161,6 +195,7 @@ void main(){
         }
     }
     vec3 V = normalize(uCam - vWorld);
+    styleTerrainLight(base,N,w,detail,steep,sh,l);
     vec3 col = base * l;
     col += base * sky * (pow(1.0 - max(dot(N, V), 0.0), 3.0) * uTerr[1].z);
     if (uWet > 0.0){
@@ -168,8 +203,7 @@ void main(){
         vec3 H = normalize(V + uSunDir);
         col += uSunCol * (pow(max(dot(N, H), 0.0), 48.0) * 0.7 * uWet * sh);
     }
-    // shoulder, not a clip
-    col = min(col, vec3(0.8)) + 0.2 * (1.0 - exp(-max(col - 0.8, 0.0) * 5.0));
+    styleTerrainFinish(base,N,V,w,l,sh,col);
     if (uFog == 1){
         float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0);
         if (f > 0.0){

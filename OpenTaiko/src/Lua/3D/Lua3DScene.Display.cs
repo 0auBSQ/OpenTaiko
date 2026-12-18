@@ -153,14 +153,23 @@ namespace OpenTaiko {
 #if DEBUG
 		/// <summary>Last frame (after post, no 2D) to Capture_img/&lt;name&gt;.png; false if not written.
 		/// GPU readback: single shots only. Debug builds only.</summary>
-		public bool SavePng(string name) {
+		public bool SavePng(string name) => SaveFrame(name, false);
+
+		private WeakReference<byte[]>? _capturePixels;
+		/// <summary>Save a debug frame and reuse the readback buffer between shots until collection.</summary>
+		public bool SavePngBuffered(string name) => SaveFrame(name, true);
+
+		private bool SaveFrame(string name, bool reuse) {
 			if (_disposedValue || _canvas == null) return false;
 			string? path = LuaGraphicsFunc.CapturePath(name);
 			if (path == null) return false;
 			if (_gpuOwnsCanvas) _overlay2d?.End2D();   // flush open 2D first
 			var tex = _canvas._texture;
 			if (tex == null) return false;
-			byte[]? rgba = tex.ReadPixelsRGBA(out int w, out int h);
+			byte[]? buffer = null;
+			if (reuse) _capturePixels?.TryGetTarget(out buffer);
+			byte[]? rgba = tex.ReadPixelsIntoRGBA(buffer, out int w, out int h);
+			if (reuse && rgba != null && rgba != buffer) _capturePixels = new(rgba);
 			return rgba != null && LuaGraphicsFunc.WritePng(path, rgba, w, h);
 		}
 #endif

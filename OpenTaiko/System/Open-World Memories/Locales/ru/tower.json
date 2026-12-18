@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "Рекорд",
         "TOWERSELECT_BEST_FLOOR": "Лучший этаж",
         "TOWERSELECT_TO_MODES": "Выбор режима",
-        "TOWERSELECT_NOT_RECORDED": "Не сохраняется"
+        "TOWERSELECT_NOT_RECORDED": "Не сохраняется",
+        "TOWERSELECT_FOLDERS": "Папки",
+        "TOWERSELECT_TOWER_COUNT": "Башен: {0}",
+        "TOWERSELECT_TOWER_COUNT_ONE": "Башен: {0}",
+        "TOWERSELECT_COUNT_TOWERS": "Башни",
+        "TOWERSELECT_COUNT_CLEARED": "Пройдено",
+        "TOWERSELECT_COUNT_LOCKED": "Закрыто",
+        "TOWERSELECT_RANDOM_ALL": "Все папки",
+        "TOWERSELECT_RANDOM_HERE": "Эта папка",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "Как открыть",
+        "TOWERSELECT_UNLOCK_NOT_MET": "Ещё не выполнено",
+        "TOWERSELECT_UNLOCK_READY": "Нажмите [Подтвердить], чтобы открыть!",
+        "TOWERSELECT_UNLOCK_BUY": "[Подтвердить] для покупки"
     }
 }

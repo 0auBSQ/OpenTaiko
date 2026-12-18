@@ -18,11 +18,17 @@ namespace OpenTaiko {
 		public static ViewFrustum Of(double ex, double ey, double ez, double rx, double ry, double rz, double ux, double uy, double uz,
 			double fx, double fy, double fz, double scale, int w, int h) {
 			double kx = w * 0.5 / scale * SIDE_PAD, ky = h * 0.5 / scale * SIDE_PAD;   // the half-width and half-height at depth 1
+			return Window(ex, ey, ez, rx, ry, rz, ux, uy, uz, fx, fy, fz, kx, kx, ky, ky);
+		}
+
+		// slopes from the centre, positive along each outward axis
+		internal static ViewFrustum Window(double ex, double ey, double ez, double rx, double ry, double rz, double ux, double uy, double uz,
+			double fx, double fy, double fz, double right, double left, double top, double bottom) {
 			var v = new ViewFrustum { Ex = ex, Ey = ey, Ez = ez, Fx = fx, Fy = fy, Fz = fz };
-			Plane(rx, ry, rz, fx, fy, fz, kx, out v._rx, out v._ry, out v._rz);
-			Plane(-rx, -ry, -rz, fx, fy, fz, kx, out v._lx, out v._ly, out v._lz);
-			Plane(ux, uy, uz, fx, fy, fz, ky, out v._tx, out v._ty, out v._tz);
-			Plane(-ux, -uy, -uz, fx, fy, fz, ky, out v._bx, out v._by, out v._bz);
+			Plane(rx, ry, rz, fx, fy, fz, right, out v._rx, out v._ry, out v._rz);
+			Plane(-rx, -ry, -rz, fx, fy, fz, left, out v._lx, out v._ly, out v._lz);
+			Plane(ux, uy, uz, fx, fy, fz, top, out v._tx, out v._ty, out v._tz);
+			Plane(-ux, -uy, -uz, fx, fy, fz, bottom, out v._bx, out v._by, out v._bz);
 			return v;
 		}
 		// the side plane through the eye that contains the forward-going line at slope k along axis a

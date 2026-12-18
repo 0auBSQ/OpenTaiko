@@ -23,17 +23,17 @@ namespace OpenTaiko {
 		// shadow half-extent now lives on the scene (Lua3DScene._shadowHalf, SetShadowArea)
 		private readonly float[] _lightVP = new float[16];
 
-		// sun-facing silhouette casters for billboard characters, rebuilt per shadow frame: a camera-facing quad
-		// presents the wrong outline to the sun (and thins/warps as you orbit), so the depth pass instead draws a
-		// quad turned to face the sun's azimuth → a stable, correctly-shaped cast shadow on the ground.
-		private uint _casterVbo;
-		// the silhouettes' hash, the frame it last changed and whether they count as static (see _shadowSig); the hash of
-		// what _casterVbo holds
-		private ulong _casterSig, _casterVboSig; private int _casterAt = int.MinValue / 2;
-		private bool _casterSeen, _casterStatic, _casterVboSet;
-		private struct CBatch { public uint Tex; public int Sprite, Start, Count; }
-		private readonly List<float> _casterVerts = new(512);
-		private readonly List<CBatch> _casterBatches = new(16);
+		private sealed class SpriteCaster {
+			public uint Vbo;
+			public ulong Selection, Geometry, Source, Light;
+			public int ChangedAt = int.MinValue / 2;
+			public bool Ready, Dirty;
+			public readonly List<float> Vertices = new();
+			public readonly List<(uint tex, int start, int count)> Batches = new();
+		}
+		private readonly Dictionary<SceneObject, SpriteCaster> _spriteCasters = new();
+		private readonly List<SpriteCaster> _fixedCards = new(), _movingCards = new();
+		private readonly List<(int k, uint tex, double x, double y, double z)> _selectedCards = new();
 
 		// The shadow map is redrawn only when something it shows changed, told by two hashes. The static one covers the
 		// light matrix, the merge buckets, and the objects and sprite silhouettes whose cast has not changed for
@@ -72,7 +72,7 @@ namespace OpenTaiko {
 			tex = fbo = 0;
 			try {
 				tex = Gl.GenTexture();
-				Gl.BindTexture(TextureTarget.Texture2D, tex);
+				BindTexture(tex);
 				Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.DepthComponent24, SHADOW_SIZE, SHADOW_SIZE, 0, PixelFormat.DepthComponent, PixelType.UnsignedInt, (void*)0);
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
@@ -165,33 +165,79 @@ namespace OpenTaiko {
 			return true;
 		}
 
-		// Build SUN-FACING silhouette quads for the upright billboard sprites (characters/NPCs/props), used only
-		// as shadow-map casters. A standing billboard is camera-facing in the main pass, which would present an
-		// edge-on or skewed outline to the sun (a thin/warped, orbit-dependent shadow). Here each sprite becomes a
-		// vertical quad whose width axis is perpendicular to the sun's azimuth, so the sun sees its full outline
-		// and the cast shadow keeps the character's shape and stretches away from the light. Grouped by texture
-		// for the alpha-test discard in the depth-sprite program.
-		private void BuildCasters(Lua3DScene s) {
-			_casterVerts.Clear(); _casterBatches.Clear();
+		private void ClearSpriteCasters() {
+			foreach (var c in _spriteCasters.Values) if (c.Vbo != 0) Gl.DeleteBuffer(c.Vbo);
+			_spriteCasters.Clear(); _fixedCards.Clear(); _movingCards.Clear();
+			_shadowValid = _shadowStaticValid = false;
+		}
+
+		private void BuildCasters(Lua3DScene s, ulong light) {
+			_fixedCards.Clear(); _movingCards.Clear();
 			SunPerp(s, out double rx, out double rz);
+			ulong azimuth = Mix((ulong)BitConverter.DoubleToInt64Bits(rx), (ulong)BitConverter.DoubleToInt64Bits(rz));
 			foreach (var o in s._objects.Values) {
-				if (o.Kind != 3 || o.N <= 0 || !o.Visible || !o.CastShadow || o.AfterPost) continue;   // only billboard sprites (Kind 3); Kind 4 = flat decals; CastShadow=false skips UI markers/bubbles
-				var d = o.D; var t = o.Transform;
-				uint curTex = uint.MaxValue; int curSprite = -1, start = _casterVerts.Count / STRIDE;
-				void Flush() { int cnt = _casterVerts.Count / STRIDE - start; if (cnt > 0) _casterBatches.Add(new CBatch { Tex = curTex, Sprite = curSprite, Start = start, Count = cnt }); start = _casterVerts.Count / STRIDE; }
-				for (int i = 0; i < o.N; i++) {
-					int k = i * PrimLayout.SpriteStride; uint gt = SpriteFor(s, (int)d[k + PrimLayout.SpriteId]); if (gt == 0) continue;
-					int bb = (int)d[k + PrimLayout.SpriteBillboard]; if (bb != 1 && bb != 2) continue;   // only UPRIGHT billboards cast (skip ground-flat bb=3)
-					double w = d[k + PrimLayout.SpriteW], hgt = d[k + PrimLayout.SpriteH];
-					double cx, cy, cz;
-					if (t == null) { cx = d[k]; cy = d[k + 1]; cz = d[k + 2]; }
-					else { cx = t[0] * d[k] + t[1] * d[k + 1] + t[2] * d[k + 2] + t[3]; cy = t[4] * d[k] + t[5] * d[k + 1] + t[6] * d[k + 2] + t[7]; cz = t[8] * d[k] + t[9] * d[k + 1] + t[10] * d[k + 2] + t[11]; }
-					if (gt != curTex) { Flush(); curTex = gt; curSprite = (int)d[k + PrimLayout.SpriteId]; }
-					SpriteVerts(_casterVerts, cx, cy, cz, rx, 0, rz, 0, 1, 0, w, hgt, false, rx, rz);
+				if (o.Kind != 3 || o.N <= 0 || !o.Visible || !o.CastShadow || o.AfterPost) continue;
+				if (o.N > 1) {
+					double radius = (o.Cards ??= new()).Sphere(o, 1, out double x, out double y, out double z);
+					if (!SphereInLight(x, y, z, radius)) continue;
 				}
-				Flush();
+				if (!_spriteCasters.TryGetValue(o, out var c)) _spriteCasters[o] = c = new();
+				ulong source = Mix((uint)RuntimeHelpers.GetHashCode(o), (uint)o.GeomVersion);
+				if (o.Transform != null) foreach (double v in o.Transform) source = Mix(source, (ulong)BitConverter.DoubleToInt64Bits(v));
+				ulong selection = Mix(Mix(Mix(source, light), azimuth), (uint)s._spriteRevision);
+				if (!c.Ready || c.Selection != selection) {
+					SelectCasters(s, o, c, source, light, azimuth, rx, rz);
+					c.Selection = selection; c.Ready = true;
+				}
+				if (c.Batches.Count == 0) continue;
+				if (_frame - c.ChangedAt >= SHADOW_SETTLE) {
+					_fixedCards.Add(c); _sigStatic = Mix(_sigStatic, c.Geometry);
+				} else {
+					_movingCards.Add(c); _sigDyn = Mix(_sigDyn, c.Geometry);
+					var v = CollectionsMarshal.AsSpan(c.Vertices);
+					for (int k = 0; k < v.Length; k += 6 * STRIDE) {
+						double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
+						for (int i = k; i < k + 6 * STRIDE; i += STRIDE) LightBox(_lightVP, v[i], v[i + 1], v[i + 2], ref x0, ref y0, ref x1, ref y1);
+						if (TexelRect(x0, y0, x1, y1, out var r)) _dynRects.Add(r);
+					}
+				}
 			}
 		}
+
+		private void SelectCasters(Lua3DScene s, SceneObject o, SpriteCaster c, ulong source, ulong light, ulong azimuth, double rx, double rz) {
+			_selectedCards.Clear();
+			var d = o.D;
+			ulong geometry = Mix((uint)RuntimeHelpers.GetHashCode(o), azimuth);
+			for (int i = 0; i < o.N; i++) {
+				int k = i * PrimLayout.SpriteStride;
+				int bb = (int)d[k + PrimLayout.SpriteBillboard];
+				if (bb != 1 && bb != 2) continue;
+				XfPt(o.Transform, d[k], d[k + 1], d[k + 2], out double x, out double y, out double z);
+				double w = d[k + PrimLayout.SpriteW], h = d[k + PrimLayout.SpriteH];
+				if (!SphereInLight(x, y + h * 0.5, z, Math.Sqrt(w * w + h * h) * 0.5 + 0.001)) continue;
+				int id = (int)d[k + PrimLayout.SpriteId];
+				uint tex = SpriteFor(s, id);
+				if (tex == 0) continue;
+				_selectedCards.Add((k, tex, x, y, z));
+				geometry = Mix(Mix(geometry, tex), (uint)s._sprites[id].Rev);
+				geometry = Mix(Mix(geometry, (ulong)BitConverter.DoubleToInt64Bits(x)), (ulong)BitConverter.DoubleToInt64Bits(y));
+				geometry = Mix(Mix(geometry, (ulong)BitConverter.DoubleToInt64Bits(z)), (ulong)BitConverter.DoubleToInt64Bits(w));
+				geometry = Mix(geometry, (ulong)BitConverter.DoubleToInt64Bits(h));
+			}
+			// identical resubmissions keep the buffer, light motion alone is not object motion
+			bool changed = c.Source != source || c.Light == light;
+			c.Source = source; c.Light = light;
+			if (c.Ready && c.Geometry == geometry) return;
+			if (c.Ready && changed) c.ChangedAt = _frame;
+			c.Geometry = geometry; c.Dirty = true;
+			c.Vertices.Clear(); c.Batches.Clear();
+			foreach (var (k, tex, x, y, z) in _selectedCards) {
+				if (c.Batches.Count == 0 || c.Batches[^1].tex != tex) c.Batches.Add((tex, c.Vertices.Count / STRIDE, 0));
+				CollectionsMarshal.AsSpan(c.Batches)[^1].count += 6;
+				SpriteVerts(c.Vertices, x, y, z, rx, 0, rz, 0, 1, 0, d[k + PrimLayout.SpriteW], d[k + PrimLayout.SpriteH], false, rx, rz);
+			}
+		}
+
 		// horizontal unit vector across the sun: the width axis of the sprite casters
 		internal static void SunPerp(Lua3DScene s, out double rx, out double rz) {
 			double sdx = s._sunX, sdz = s._sunZ;
@@ -206,6 +252,7 @@ namespace OpenTaiko {
 			_shadowBuckets.Clear(); _shadowObjs.Clear(); _shadowDyn.Clear(); _dynRects.Clear();
 			ulong h = 14695981039346656037UL;
 			foreach (float f in _lightVP) h = Mix(h, (uint)BitConverter.SingleToInt32Bits(f));
+			ulong light = h;
 			// only the geometry inside the light box casts into the map → skip merge buckets whose vertex box
 			// misses it; the box is tested in light space, so tall casters upwind of a low sun stay.
 			foreach (var kv in _merge) {
@@ -225,27 +272,14 @@ namespace OpenTaiko {
 			// emissive or recoloured objects, flat quads) cast with their own model matrix, on screen or not. Unlit
 			// objects ignore the sun and cast nothing.
 			foreach (var o in _casters) {
-				if (o.WorldSphere(out double ocx, out double ocy, out double ocz, out double orr) && !SphereInLight(ocx, ocy, ocz, orr)) continue;
+				if (CullBounds(s, o, out double ocx, out double ocy, out double ocz, out double orr, out var box) && !SphereInLight(ocx, ocy, ocz, orr)) continue;
+				if (s._deferUploads && o.HasBounds && !o.BoundsSet && o.Kind == 2 && o.Pose is { Anim: -1 } && o.SwayAmp == 0) {
+					var (hx, hy, hz) = box?.Half ?? Extents(o);
+					if (!BoxInLight(ocx, ocy, ocz, hx, hy, hz)) continue;
+				}
 				AddCaster(s, o);
 			}
-			BuildCasters(s);   // sun-facing silhouette quads for the characters (camera-facing sprites cast wrong)
-			h = 14695981039346656037UL;
-			foreach (float f in _casterVerts) h = Mix(h, (uint)BitConverter.SingleToInt32Bits(f));
-			foreach (var bt in _casterBatches) {
-				int rev = s._sprites.TryGetValue(bt.Sprite, out var se) ? se.Rev : 0;
-				h = Mix(h, bt.Tex); h = Mix(h, (uint)bt.Count); h = Mix(h, (uint)rev);
-			}
-			if (!_casterSeen) { _casterSeen = true; _casterSig = h; }
-			else if (h != _casterSig) { _casterSig = h; _casterAt = _frame; }
-			_casterStatic = _frame - _casterAt >= SHADOW_SETTLE;
-			if (_casterStatic) { _sigStatic = Mix(_sigStatic, h); return; }
-			_sigDyn = Mix(_sigDyn, h);
-			var v = CollectionsMarshal.AsSpan(_casterVerts);
-			for (int k = 0; k + 6 * STRIDE <= v.Length; k += 6 * STRIDE) {   // each silhouette is six vertices
-				double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
-				for (int i = k; i < k + 6 * STRIDE; i += STRIDE) LightBox(_lightVP, v[i], v[i + 1], v[i + 2], ref x0, ref y0, ref x1, ref y1);
-				if (TexelRect(x0, y0, x1, y1, out var r)) _dynRects.Add(r);
-			}
+			BuildCasters(s, light);
 		}
 		private void AddCaster(Lua3DScene s, SceneObject o) {
 			var c = EnsureObj(o);
@@ -259,6 +293,7 @@ namespace OpenTaiko {
 				for (int i = 0; i < c.Batches.Count; i++) {
 					var bt = c.Batches[i];
 					if (bt.Mode == 0 || bt.Pal) continue;
+					if (SolidMaterial(s, bt.TexId)) continue;
 					if (!HasTex(s, bt.TexId)) { h = Mix(h, (uint)i + 1); solid = false; continue; }
 					if (s._tex.TryGetValue(bt.TexId, out var te)) h = Mix(h, (uint)te.Rev);
 					if (solid && !OpaqueTex(s, bt.TexId)) solid = false;
@@ -316,15 +351,18 @@ namespace OpenTaiko {
 		// Bring the map up to date (see _shadowSig): redrawn whole, mended where the dynamic casters were and are, or kept.
 		private void UpdateShadowMap(Lua3DScene s) {
 			bool whole = !_shadowValid || _sigStatic != _shadowSig;
-			if (!whole && _sigDyn == _shadowDynSig) return;
+			if (!whole && _sigDyn == _shadowDynSig) { _counts.Hits++; return; }
 			if (!whole && !EnsureShadowStatic()) whole = true;
 			if (whole) {
+				_counts.Redraws++;
 				GlPass.Target(Gl, _shadowFbo, SHADOW_SIZE, SHADOW_SIZE);
 				GlPass.ClearDepth(Gl);
 				DrawCasters(s, true, true);
 				_shadowSig = _sigStatic; _shadowValid = true;
 			} else {
+				_counts.Repairs++;
 				if (!_shadowStaticValid || _shadowStaticSig != _sigStatic) {
+					_counts.StaticMaps++;
 					GlPass.Target(Gl, _shadowStaticFbo, SHADOW_SIZE, SHADOW_SIZE);
 					GlPass.ClearDepth(Gl);
 					DrawCasters(s, true, false);
@@ -341,6 +379,8 @@ namespace OpenTaiko {
 				}
 				Gl.BindFramebuffer(FramebufferTarget.ReadFramebuffer, _shadowStaticFbo);
 				Gl.BindFramebuffer(FramebufferTarget.DrawFramebuffer, _shadowFbo);
+				_counts.Rects += _mend.Count;
+				foreach (var r in _mend) _counts.RepairArea += (r.X1 - r.X0) * (r.Y1 - r.Y0);
 				foreach (var r in _mend) Gl.BlitFramebuffer(r.X0, r.Y0, r.X1, r.Y1, r.X0, r.Y0, r.X1, r.Y1, (uint)ClearBufferMask.DepthBufferBit, GLEnum.Nearest);
 				GlPass.Target(Gl, _shadowFbo, SHADOW_SIZE, SHADOW_SIZE);
 				DrawCasters(s, false, true);
@@ -365,20 +405,20 @@ namespace OpenTaiko {
 		private void DrawCasters(Lua3DScene s, bool statics, bool dynamics) {
 			GlPass.DepthTested(Gl); Gl.DepthMask(true);
 			Gl.Disable(EnableCap.CullFace); Gl.Disable(EnableCap.Blend);
-			Gl.UseProgram(_progDepth); Gl.BindVertexArray(_vao);
+			UseProgram(_progDepth); Gl.BindVertexArray(_vao);
 			Gl.UniformMatrix4(_uDLightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
 			Gl.UniformMatrix4(_uDModel, 1, false, (ReadOnlySpan<float>)_ident);
 			bool textured = false;
 			if (statics) {
-				foreach (var mb in _shadowBuckets) DrawMerged(mb);
-				textured |= DepthSolid(_shadowObjs);
+				foreach (var mb in _shadowBuckets) DrawMerged(mb, true);
+				textured |= DepthSolid(s, _shadowObjs);
 			}
-			if (dynamics) textured |= DepthSolid(_shadowDyn);
-			bool sprites = _casterVerts.Count > 0 && (_casterStatic ? statics : dynamics);
+			if (dynamics) textured |= DepthSolid(s, _shadowDyn);
+			bool sprites = (statics && _fixedCards.Count > 0) || (dynamics && _movingCards.Count > 0);
 			if (!textured && !sprites) return;
 			// the alpha-tested casters: the objects' textured batches, whose cut-out texels the main pass discards, then
 			// the sprite silhouettes
-			Gl.UseProgram(_progDepthSpr); Gl.BindVertexArray(_vao);
+			UseProgram(_progDepthSpr); Gl.BindVertexArray(_vao);
 			Gl.UniformMatrix4(_uDSLightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
 			Gl.Uniform1(_uDSTex, 0); Gl.ActiveTexture(TextureUnit.Texture0);
 			if (textured) {
@@ -386,36 +426,49 @@ namespace OpenTaiko {
 				if (dynamics) DepthTextured(s, _shadowDyn);
 			}
 			if (sprites) {
-				if (_casterVbo == 0) { _casterVbo = Gl.GenBuffer(); _casterVboSet = false; }
-				if (!_casterVboSet || _casterVboSig != _casterSig) {   // a buffer the GPU may still read is only rewritten when the silhouettes changed
-					_casterVboSet = true; _casterVboSig = _casterSig;
-					Gl.BindBuffer(BufferTargetARB.ArrayBuffer, _casterVbo);
-					Gl.BufferData<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(_casterVerts), BufferUsageARB.StreamDraw);
-				}
-				Bind3D(_casterVbo);
 				Gl.UniformMatrix4(_uDSModel, 1, false, (ReadOnlySpan<float>)_ident);
-				foreach (var bt in _casterBatches) { Gl.BindTexture(TextureTarget.Texture2D, bt.Tex); Gl.DrawArrays(PrimitiveType.Triangles, bt.Start, (uint)bt.Count); }
+				if (statics) DrawSpriteCasters(_fixedCards, BufferUsageARB.StaticDraw);
+				if (dynamics) DrawSpriteCasters(_movingCards, BufferUsageARB.StreamDraw);
+			}
+		}
+		private void DrawSpriteCasters(List<SpriteCaster> cards, BufferUsageARB usage) {
+			foreach (var c in cards) {
+				if (c.Dirty) {
+					if (c.Vbo == 0) c.Vbo = Gl.GenBuffer();
+					Gl.BindBuffer(BufferTargetARB.ArrayBuffer, c.Vbo);
+					UploadBuffer<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(c.Vertices), usage);
+					_counts.CasterBytes += (long)c.Vertices.Count * sizeof(float);
+					c.Dirty = false;
+				}
+				Bind3D(c.Vbo);
+				foreach (var (tex, start, count) in c.Batches) {
+					BindTexture(tex);
+					_counts.ShadowSprites.Add(count);
+					Triangles(ref _counts.Shadows, start, count);
+				}
 			}
 		}
 		// the casters' depth in the plain depth program; true when textured batches are left for DepthTextured
-		private bool DepthSolid(List<(SceneObject o, ObjCache c, bool solid)> objs) {
+		internal static bool SolidMaterial(Lua3DScene s, int id) =>
+			s._decodes != null && s._tex.TryGetValue(id, out var entry) && entry is { Material: not null, Opaque: true };
+
+		private bool DepthSolid(Lua3DScene s, List<(SceneObject o, ObjCache c, bool solid)> objs) {
 			bool textured = false;
 			foreach (var (o, c, solid) in objs) {
 				Gl.UniformMatrix4(_uDModel, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
-				Bind3D(c.Vbo);
+				if (!c.Cells) Bind3D(c.Vbo);
 				if (solid && o.SplatSprite < 0) {
 					int all = 0; foreach (var bt in c.Batches) all += bt.Count;
-					Gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)all);
+					Triangles(ref _counts.Shadows, 0, all);
 					continue;
 				}
-				if (o.SplatSprite >= 0) {   // splat terrain: the whole object in one call, like its main-pass draw
-					int tot = 0; foreach (var bt in c.Batches) tot += bt.Count;
-					Gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)tot);
+				if (o.SplatSprite >= 0) {
+					DrawTerrainRanges(o, c, true);
 					continue;
 				}
 				foreach (var bt in c.Batches) {
-					if (bt.Mode != 0) { textured = true; continue; }   // drawn alpha-tested below
-					Gl.DrawArrays(PrimitiveType.Triangles, bt.Start, (uint)bt.Count);
+					if (bt.Mode != 0 && (bt.Pal || !SolidMaterial(s, bt.TexId))) { textured = true; continue; }   // drawn alpha-tested below
+					Triangles(ref _counts.Shadows, bt.Start, bt.Count);
 				}
 			}
 			return textured;
@@ -426,11 +479,11 @@ namespace OpenTaiko {
 				if (o.SplatSprite >= 0 || solid) continue;
 				bool bound = false;
 				foreach (var bt in c.Batches) {
-					if (bt.Mode == 0) continue;
+					if (bt.Mode == 0 || (!bt.Pal && SolidMaterial(s, bt.TexId))) continue;
 					uint gt = bt.Pal ? PaletteTex() : TexFor(s, bt.TexId); if (gt == 0) continue;   // the main pass skips it too
 					if (!bound) { bound = true; Gl.UniformMatrix4(_uDSModel, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform)); Bind3D(c.Vbo); }
-					Gl.BindTexture(TextureTarget.Texture2D, gt);
-					Gl.DrawArrays(PrimitiveType.Triangles, bt.Start, (uint)bt.Count);
+					BindTexture(gt);
+					Triangles(ref _counts.Shadows, bt.Start, bt.Count);
 				}
 			}
 		}

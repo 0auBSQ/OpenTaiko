@@ -305,8 +305,8 @@ info:GetDanSong が返す読み取り専用のオブジェクトです。
 
 | メソッド | 説明 |
 | --- | --- |
-| `song.Title  -> string` | 曲のタイトル。譜面が隠している曲では "???"。 |
-| `song.Subtitle  -> string` | 曲のサブタイトル。譜面が隠している曲では ""。 |
+| `song.Title  -> string` | 曲のタイトル。譜面が隠している曲では、到達するか段位に合格するまで "???"。 |
+| `song.Subtitle  -> string` | 曲のサブタイトル。譜面が隠している曲では、到達するか段位に合格するまで ""。 |
 | `song.Difficulty  -> number` | 0 かんたん から 4 裏鬼。 |
 | `song.Level  -> number` | 曲のレベル。 |
 | `song.LevelDecimal  -> number` | 小数を含むレベル（例: 10.5）。段位が小数を指定しないときは整数のレベル。 |

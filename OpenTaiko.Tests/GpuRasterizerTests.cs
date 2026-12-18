@@ -62,6 +62,18 @@ namespace OpenTaikoTests {
 			Assert.Equal(16, v.BoxDistSq(5, 0, 0, 1, 1, 1), 9);
 		}
 
+		[Fact]
+		public void UploadBoundsCoverTransformedCorners() {
+			var o = new SceneObject {
+				MinX = -2, MaxX = 6, MinY = 1, MaxY = 5, MinZ = -3, MaxZ = 3, HasBounds = true,
+				Transform = new double[] { 0, 0, -2, 11, 0, 1, 0, 9, 2, -1, 0, 8, 0, 0, 0, 1 }
+			};
+			o.SetSphere();
+			Assert.True(o.WorldSphere(out double x, out double y, out double z, out _));
+			Assert.Equal((11d, 12d, 9d), (x, y, z));
+			Assert.Equal((6d, 2d, 10d), GpuRasterizer.Extents(o));
+		}
+
 		private static SceneObject Quads() {
 			// two quads: texture 5 then texture 7, uMax 2, vMax 3, shade 0.5
 			var o = new SceneObject { Kind = 0, N = 2, D = new double[32] };
@@ -579,6 +591,167 @@ namespace OpenTaikoTests {
 				Near(x, (cast[0] + cast[9]) * 0.5); Near(z, (cast[2] + cast[9 + 2]) * 0.5);
 			}
 		}
+		[Fact]
+		public void TerrainRegionsPreserveAllVerticesAndBoundPartialRows() {
+			const int w = 67, h = 33;
+			var o = new SceneObject { Kind = 0, TerrainColumns = w, N = w * h, D = new double[w * h * 16] };
+			for (int i = 0; i < o.N; i++) {
+				int x = i % w, z = i / w;
+				double[] q = { x, 1, z, x, -z, z + 1, x + 1, i, z + 1, x + 1, -x, z, i % 4, 1, 1, 0.5 };
+				q.CopyTo(o.D, i * 16);
+			}
+			var full = new GpuRasterizer.Batcher { Dst = new(), Batches = new(), Mode = -1 };
+			var grid = new GpuRasterizer.Batcher { Dst = new(), Batches = new(), Mode = -1 };
+			GpuRasterizer.Walk(o, ref full);
+			var ranges = new List<GpuRasterizer.TerrainRegion>();
+			GpuRasterizer.BuildTerrainRegions(o, ref grid, ranges);
+			Assert.Equal(6, ranges.Count);
+			var cells = new List<float>();
+			var bounds = new List<GpuRasterizer.TerrainRegion>();
+			GpuRasterizer.BuildTerrainCells(o, cells, bounds);
+			Assert.Equal(ranges, bounds);
+			Assert.Equal(o.N * 15, cells.Count);
+			int[] order = { 0, 1, 2, 0, 2, 3 };
+			for (int v = 0; v < o.N * 6; v++) {
+				int cell = v / 6 * 15;
+				for (int axis = 0; axis < 3; axis++) {
+					Assert.Equal(grid.Dst[v * 9 + axis], cells[cell + order[v % 6] * 3 + axis]);
+					Assert.Equal(grid.Dst[v * 9 + 6 + axis], cells[cell + 12 + axis]);
+				}
+			}
+			var seen = new HashSet<int>();
+			int next = 0;
+			foreach (var range in ranges) {
+				Assert.Equal(next, range.First);
+				next += range.Count;
+				for (int k = range.First * 9; k < next * 9; k += 54) {
+					int i = (int)grid.Dst[k] + w * (int)grid.Dst[k + 2];
+					Assert.True(seen.Add(i));
+					Assert.Equal(full.Dst.GetRange(i * 54, 54), grid.Dst.GetRange(k, 54));
+					for (int p = k; p < k + 54; p += 9) {
+						Assert.True(Math.Abs(grid.Dst[p] - range.X) <= range.Hx);
+						Assert.True(Math.Abs(grid.Dst[p + 1] - range.Y) <= range.Hy);
+						Assert.True(Math.Abs(grid.Dst[p + 2] - range.Z) <= range.Hz);
+					}
+				}
+			}
+			Assert.Equal(o.N, seen.Count);
+			Assert.Equal(o.N * 6, next);
+		}
+
+		[Fact]
+		public void SpriteBoundsKeepWorldSizeUnderScalingAndStretch() {
+			var o = new SceneObject {
+				Kind = 3, N = 2, SwayAmp = 0.5f,
+				D = new double[] { 0, 0, 0, 4, 6, 1, 1, 1, 10, 0, 0, 2, 5, 2, 3, 1 },
+				Transform = new double[] { 0.1, 0, 0, 4, 0, 0.1, 0, 2, 0, 0, 0.1, 1 }
+			};
+			var bounds = new SpriteBounds();
+			double r = bounds.Sphere(o, 4, out double x, out double y, out double z);
+			Assert.Equal((4.5, 2.0, 1.0), (x, y, z));
+			Assert.True(r >= 20.5);
+			o.Transform[0] = -3;
+			o.D[4] = 100; o.GeomVersion++;
+			r = bounds.Sphere(o, 1, out x, out _, out _);
+			Assert.Equal(-11, x);
+			Assert.True(r >= 100.5);
+		}
+
+		[Fact]
+		public void EvictedPixelsReloadOnlyOnceAndKeepRegistration() {
+			int reads = 0;
+			var entry = new TexEntry { W = 2, H = 1, Rev = 7, Filter = 2, GpuOnly = true,
+				Reload = () => { reads++; return new[] { 0x123456, -1 }; } };
+			Assert.True(entry.Restore());
+			Assert.True(entry.Restore());
+			Assert.False(entry.GpuOnly);
+			Assert.Equal(1, reads);
+			Assert.Equal(new[] { 0x123456, -1 }, entry.Pix);
+			Assert.Equal((7, 2), (entry.Rev, entry.Filter));
+		}
+
+		[Fact]
+		public void MissingOrResizedSourcesNeedReregistration() {
+			var entry = new TexEntry { W = 2, H = 1, GpuOnly = true };
+			Assert.False(entry.Restore());
+			entry.Reload = () => new int[1];
+			Assert.False(entry.Restore());
+			entry.Reload = () => throw new System.IO.IOException();
+			Assert.False(entry.Restore());
+			Assert.Null(entry.Pix);
+			Assert.True(entry.GpuOnly);
+		}
+
+		[Fact]
+		public void AtlasDilationStaysInsideCellsAndStopsBeforeCoarseLevels() {
+			var image = new byte[8 * 4 * 4];
+			image[0] = image[3] = 255;
+			GpuRasterizer.SpreadColour(image, 8, 4, 2, 2);
+			for (int i = 0; i < 32; i++)
+				Assert.Equal(i % 8 < 4 && i / 8 < 2 ? 255 : 0, image[i * 4]);
+			Assert.True(GpuRasterizer.AtlasLevelFits(64, 48, 4, 3));
+			Assert.False(GpuRasterizer.AtlasLevelFits(32, 24, 4, 3));
+			Assert.False(GpuRasterizer.AtlasLevelFits(68, 48, 4, 3));
+		}
+
+		[Fact]
+		public void FilePixelReleaseRequiresARestoreSource() {
+			var entry = new TexEntry { W = 128, H = 128, Pix = new int[16384] };
+			Assert.False(entry.CanRelease(16384, true));
+			entry.Reload = () => new int[16384];
+			Assert.False(entry.CanRelease(0, true));
+			Assert.False(entry.CanRelease(262144, true));
+			Assert.True(entry.CanRelease(16384, true));
+			entry.ReleaseUploaded();
+			Assert.Null(entry.Pix);
+			Assert.True(entry.Restore());
+			Assert.Equal(16384, entry.Pix!.Length);
+			entry.SubRev = 1;
+			Assert.False(entry.CanRelease(16384, true));
+			entry.SubRev = 0;
+			entry.Reload = null;
+			entry.Material = ("model", 0);
+			Assert.True(entry.CanRelease(16384, true));
+		}
+
+		[Fact]
+		public void StaticModelBuffersFitAndLargeUploadsReleaseStorage() {
+			var obj = new SceneObject();
+			GltfModel.ReserveTriangles(obj, 513, true);
+			Assert.Equal(513 * 17, obj.D.Length);
+			Assert.Equal(513 * 12, obj.VN!.Length);
+			var vertices = new System.Collections.Generic.List<float>((1 << 20) + 1) { 1 };
+			GpuRasterizer.TrimVertices(vertices);
+			Assert.Empty(vertices);
+			Assert.Equal(4096, vertices.Capacity);
+		}
+
+		[Fact]
+		public void ScratchBuffersReuseSmallAllocationsAndReleaseOutliers() {
+			int[]? cache = null;
+			var a = GpuRasterizer.Scratch(ref cache, 16, 32);
+			Assert.Same(a, GpuRasterizer.Scratch(ref cache, 8, 32));
+			Assert.Equal(33, GpuRasterizer.Scratch(ref cache, 33, 32).Length);
+			Assert.Same(a, cache);
+		}
+
+		[Theory]
+		[InlineData("world.frag")]
+		[InlineData("terrain.frag")]
+		[InlineData("grasstile.frag")]
+		public void LitShadersResolveTheSharedShoulder(string file) {
+			string src = ShaderSources.Get(file);
+			Assert.Contains("vec3 shoulder(vec3 col);", src);
+			if (file == "world.frag") {
+				using var scene = new Lua3DScene();
+				Assert.DoesNotContain("col = shoulder(", src);
+				scene.SetStyleHook("world", "Wet", "col = shoulder(col);");
+				src = ShaderSources.Compose(scene, "world", src);
+			}
+			Assert.Contains("col = shoulder(", src);
+			Assert.Contains("vec3 shoulder(vec3 col){", src);
+		}
+
 		private static void Near(double want, double got) => Assert.True(Math.Abs(want - got) < 2e-3, "want " + want + ", got " + got);
 	}
 }

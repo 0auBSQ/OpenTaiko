@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "ハイスコア",
         "TOWERSELECT_BEST_FLOOR": "最高到達階",
         "TOWERSELECT_TO_MODES": "モード選択",
-        "TOWERSELECT_NOT_RECORDED": "記録されません"
+        "TOWERSELECT_NOT_RECORDED": "記録されません",
+        "TOWERSELECT_FOLDERS": "フォルダ",
+        "TOWERSELECT_TOWER_COUNT": "タワー {0}基",
+        "TOWERSELECT_TOWER_COUNT_ONE": "タワー {0}基",
+        "TOWERSELECT_COUNT_TOWERS": "タワー",
+        "TOWERSELECT_COUNT_CLEARED": "クリア",
+        "TOWERSELECT_COUNT_LOCKED": "ロック中",
+        "TOWERSELECT_RANDOM_ALL": "すべてのフォルダ",
+        "TOWERSELECT_RANDOM_HERE": "このフォルダ",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "解放条件",
+        "TOWERSELECT_UNLOCK_NOT_MET": "まだ達成していません",
+        "TOWERSELECT_UNLOCK_READY": "[決定]で解放！",
+        "TOWERSELECT_UNLOCK_BUY": "[決定]で購入"
     }
 }

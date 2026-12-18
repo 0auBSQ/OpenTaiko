@@ -76,6 +76,14 @@ namespace OpenTaiko {
 		public void AddLightRanged(double x, double y, double z, double r, double g, double b, double intensity, double range) {
 			_lights.Add(new SceneLight { X = x, Y = y, Z = z, R = r * intensity, G = g * intensity, B = b * intensity, Range = range }); RtEdit();
 		}
+		/// <summary>update one light by zero-based insertion index since the last clear.</summary>
+		public void SetLightColor(int index, double r, double g, double b, double intensity) {
+			if ((uint)index >= (uint)_lights.Count) return;
+			var light = _lights[index];
+			light.R = r * intensity; light.G = g * intensity; light.B = b * intensity;
+			_lights[index] = light;
+			RtEdit();
+		}
 		public void ClearLights() { _lights.Clear(); RtEdit(); }
 
 		// ── Primitives (analytic + SDF) ───────────────────────────────────────────────────

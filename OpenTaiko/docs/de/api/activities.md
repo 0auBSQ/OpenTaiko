@@ -305,8 +305,8 @@ Das Objekt, das info:GetDanSong zurückgibt, schreibgeschützt.
 
 | Methode | Beschreibung |
 | --- | --- |
-| `song.Title  -> string` | Der Titel des Songs; "???" für einen Song, den der Chart verborgen hält. |
-| `song.Subtitle  -> string` | Der Untertitel des Songs; "" für einen Song, den der Chart verborgen hält. |
+| `song.Title  -> string` | Der Titel des Songs; "???" für einen Song, den der Chart verborgen hält, bis er erreicht oder der Dan bestanden ist. |
+| `song.Subtitle  -> string` | Der Untertitel des Songs; "" für einen Song, den der Chart verborgen hält, bis er erreicht oder der Dan bestanden ist. |
 | `song.Difficulty  -> number` | 0 Easy bis 4 Extra. |
 | `song.Level  -> number` | Das Level des Songs. |
 | `song.LevelDecimal  -> number` | Das Level mit Nachkommastellen (z. B. 10.5); das ganze Level, wenn der Dan keine angibt. |

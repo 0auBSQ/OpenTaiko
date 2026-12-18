@@ -240,6 +240,7 @@ Elemente von chart.DanSongs. Alle Member sind schreibgeschützt.
 | `dansong.Title  (string)` | Der Titel des Songs. |
 | `dansong.SubTitle  (string)` | Der Untertitel des Songs. |
 | `dansong.Genre  (string)` | Das Genre des Songs. |
+| `dansong.TitleHidden  (bool)` | True, solange dieser Song als "???" erscheint (9. Feld von #NEXTSONG). False, sobald Spieler 1 den Song erreicht oder den Dan bestanden hat. |
 | `dansong.Level  (int)` | Das Sternelevel des Songs. |
 | `dansong.LevelDecimal  (number)` | Das Level mit Nachkommastellen (z. B. 10.5); das ganze Level, wenn der Dan keine angibt. |
 | `dansong.Difficulty  (enum)` | Der Schwierigkeitsgrad als Enum-Objekt. |

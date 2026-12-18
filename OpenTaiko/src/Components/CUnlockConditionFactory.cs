@@ -63,6 +63,11 @@ namespace OpenTaiko {
 		 * ig : "Impossible to Get", (not recommanded) used to be able to have content in database that is impossible to unlock, no values
 		 * gt : "Global trigger", 1 value : [0: OFF, 1: ON], 1 reference : [Global trigger name]
 		 * gc : "Global counter", 1 value : [Value to compare], 1 reference : [Global counter name]
+		 * dc : "Dan clear", 2 x n values : [Status (0 played, 1 pass, 2 full combo, 3 perfect), Gold (0/1)], n dan ids
+		 * dr : "Dan songs reached", n values : [Songs reached], n dan ids
+		 * tb : "Tower badge", n values : [Badge (0 played, 1 assisted, 2-5 10% to 75%, 6 clear, 7 full combo, 8 perfect)], n tower ids
+		 * tf : "Tower floor", n values : [Floor reached], n tower ids
+		 * tl : "Tower lives", n values : [Lives left on a clear], n tower ids
 		 *
 		 *
 		 * == Combined conditions (coming soon)
@@ -123,6 +128,21 @@ namespace OpenTaiko {
 					}
 				case "gc": {
 						return new CUnlockGC(rawJson);
+					}
+				case "dc": {
+						return new CUnlockDC(rawJson);
+					}
+				case "dr": {
+						return new CUnlockDR(rawJson);
+					}
+				case "tb": {
+						return new CUnlockTB(rawJson);
+					}
+				case "tf": {
+						return new CUnlockTF(rawJson);
+					}
+				case "tl": {
+						return new CUnlockTL(rawJson);
 					}
 				case "andcomb": {
 						return new CUnlockAndComb(rawJson);

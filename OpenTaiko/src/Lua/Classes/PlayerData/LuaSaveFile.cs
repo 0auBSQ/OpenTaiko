@@ -94,6 +94,7 @@ namespace OpenTaiko {
 			_sf.data.Character = newIdx;
 			_sf.tUpdateCharacterName(OpenTaiko.Tx.Characters[newIdx].dirName);
 			_sf.tApplyHeyaChanges();
+			PaletteManager.RestoreFromSave(_mounted);   // the new character's saved palette
 			return true;
 		}
 

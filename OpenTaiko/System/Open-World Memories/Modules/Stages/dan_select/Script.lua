@@ -6,6 +6,7 @@ local NavInput     = require("NavInput")
 local Easing       = require("Easing")
 local EM           = require("EventMode")
 local PagodaAvatar = require("PagodaAvatar")
+local MusicDuck    = require("MusicDuck")
 -- layout: Config/layout.json; timings: Config/animation.json
 local Config       = require("Core.Config")
 local Layout       = Config.load("Config/layout.json")
@@ -85,6 +86,7 @@ local to_pagoda  = false         -- doors closing onto the pagoda
 -- dojo BGM fade on the way out
 local exiting     = false
 local dan_bgm_vol = 100.0
+local bgm_duck = MusicDuck.new()   -- ducks the BGM during the unlock reward modal
 
 -- Event Mode: event_timer ROActivity; event_over = the allowed dan play is done
 local event_timer = nil
@@ -563,9 +565,14 @@ function draw()
 
     -- BGM fade in draw(): update() stops at Exit(), draw() runs through the fade-out
     -- bgm_fade_s = dan_doors close
+    local modal = ROACTIVITY:GetROActivity("modal")
+    local duck_before = bgm_duck.factor
+    local duck = bgm_duck:update(fps.deltaTime, modal ~= nil and modal.IsActive)
     if exiting and snd_bgm ~= nil then
         dan_bgm_vol = math.max(0, dan_bgm_vol - fps.deltaTime / Animation.bgm_fade_s * 100)
-        snd_bgm:SetVolumePercent(dan_bgm_vol)
+        snd_bgm:SetVolumePercent(dan_bgm_vol * duck)
+    elseif duck ~= duck_before and snd_bgm ~= nil then
+        snd_bgm:SetVolumePercent(dan_bgm_vol * duck)
     end
 
     -- ==== Loading ====

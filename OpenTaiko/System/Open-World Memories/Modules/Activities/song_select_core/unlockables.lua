@@ -37,7 +37,6 @@ local PRICE_COIN_SIZE  = U.price_coin_size
 local PRICE_TEXT_X     = U.price_text_x     -- price left edge
 local STRIP_MSG_RIGHT  = U.strip_msg_right  -- right-hand text margin
 local PRICE_MSG_W      = U.price_msg_w      -- message max width (longer ones squished)
-local VAULT_BOX, VAULT_TEXT = U.vault_box, U.vault_text
 local COIN_CONDS = { ch = true, cs = true, cm = true }
 local COL_PRICE       = Config.color(U.price_color)
 local COL_PRICE_SHORT = Config.color(U.price_short_color)
@@ -85,7 +84,6 @@ function M.loadTextures()
     G.bars["bar_1"]       = TEXTURE:CreateTexture("Textures/Unlockables/1/bar.png")
     G.bars["lock_1"]      = TEXTURE:CreateTexture("Textures/Unlockables/1/lock.png")
     G.bars["static_2"]    = TEXTURE:CreateTexture("Textures/Unlockables/2/static.png")
-    G.bars["condsbox"]    = TEXTURE:CreateTexture("Textures/Unlockables/condsbox.png")
     G.bars["unlock_card"] = TEXTURE:CreateTexture("Textures/Unlockables/card.png")
     pcall(function() G.unlockCoin = SHARED:GetSharedTexture("Coin") end)
     -- Secret Vault
@@ -197,12 +195,6 @@ end
 
 -- ==== Condition panels ====
 
--- no wrap: width squished to vault_text.max_width, height scaled by scale
-local function drawCondText(condText, scale)
-    if condText == nil or condText == "" then return end
-    G.text:Draw(condText, VAULT_TEXT.x, VAULT_TEXT.y, flashColor, nil, 1, 1, VAULT_TEXT.max_width, "topleft", scale or 1)
-end
-
 -- rebuilt when invalidated: per-frame draw makes no NLua property reads (each allocates)
 local function refreshCondCache()
     condCache = { mode = nil }
@@ -228,9 +220,9 @@ local function refreshCondCache()
         return
     end
     if M.isVaultLocked(ssn) then
-        condCache = { mode = "vault" }
+        condCache = { mode = "vault", text = G.skinText("SONGSELECT_VAULT_SONG", "Get this song in the Secret Vault menu") }
     elseif M.isVaultFolder(ssn) then
-        condCache = { mode = "vaultFolder" }
+        condCache = { mode = "vault", text = G.skinText("SONGSELECT_VAULT_FOLDER", "4 keys is what you need...") }
     end
 end
 
@@ -270,6 +262,13 @@ function M.drawCondsPanel()
             flashColor or (condCache.short and COL_PRICE_SHORT or COL_PRICE), nil, 1, 1, 0, "topleft")
         small:Draw(condCache.text, x + JACKET_W - STRIP_MSG_RIGHT + smallPad, cy - small.LineHeight / 2,
             flashColor, nil, 1, 1, PRICE_MSG_W, "topright")
+    elseif condCache.mode == "vault" then
+        -- vault song or folder: the message alone on the strip
+        local x, cy = JACKET_CX - JACKET_W / 2 - shift, STRIP_Y + STRIP_H / 2
+        drawFill(x, STRIP_Y, JACKET_W, STRIP_H)
+        local small = G.text
+        small:Draw(condCache.text, x + JACKET_W / 2, cy - small.LineHeight / 2,
+            flashColor, nil, 1, 1, JACKET_W - 2 * STRIP_MSG_RIGHT, "top")
     elseif condCache.mode == "locked" then
         local target = detailsOpen and 1 or 0
         if detailsT < target then detailsT = math.min(target, detailsT + dt / DETAILS_MS)
@@ -315,18 +314,6 @@ function M.clickDetails(mx, my)
     if node == nil then return false end
     M.onDecideLocked(G.highlightedPlayer or 0, node)
     return true
-end
-
--- condsbox.png and the vault message, for a locked vault song or folder
-function M.drawVaultCondsPanel()
-    if condCache == nil then refreshCondCache() end
-    if condCache.mode == "vault" then
-        G.bars["condsbox"]:DrawAtAnchor(VAULT_BOX.x, VAULT_BOX.y, "topleft")
-        drawCondText(G.skinText("SONGSELECT_VAULT_SONG", "Get this song in the Secret Vault menu"), 1)
-    elseif condCache.mode == "vaultFolder" then
-        G.bars["condsbox"]:DrawAtAnchor(VAULT_BOX.x, VAULT_BOX.y, "topleft")
-        drawCondText(G.skinText("SONGSELECT_VAULT_FOLDER", "4 keys is what you need..."), 1)
-    end
 end
 
 -- ==== Tick ====

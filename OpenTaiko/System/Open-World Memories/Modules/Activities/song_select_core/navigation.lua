@@ -3,6 +3,7 @@
 
 local Config    = require("Core.Config")
 local SongTitle = require("Songs.Title")
+local FolderFocus = require("Songs.FolderFocus")
 local Layout    = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 local List      = Layout.song_list
@@ -164,6 +165,8 @@ local function vaultLockKey(node)
     else return "vault_lock0" end
 end
 
+local folderLamp   -- defined below folderCounts
+
 local function buildSlot(node, isSelected)
     local slot = { text = SongTitle.of(node), gold = isSelected }
     slot.isSong, slot.isFolder = node.IsSong == true, node.IsFolder == true
@@ -180,6 +183,7 @@ local function buildSlot(node, isSelected)
             slot.lockedBarOverride = slot.hi >= 1                       -- GRAYED/BLURED use bar_1
             slot.lockKey = slot.hi >= 1 and "lock_1" or "lock_0"
         end
+        if slot.isFolder and not slot.vaultFolder then slot.lamp = folderLamp(node) end
         if slot.isSong then
             local saveId = GetSaveFile(G.highlightedPlayer).SaveId
             slot.fav = node.UniqueId ~= nil and G.favs ~= nil and G.favs.isFavorite(saveId, node.UniqueId) or false
@@ -196,11 +200,28 @@ local function buildSlot(node, isSelected)
     return slot
 end
 
--- song counts of a folder's whole tree: unlocked, and all but locked mythical ones
--- cached per folder node until the next activate
+-- cache key: title path (NLua userdata identity is not a reliable key)
+local function folderKey(node)
+    local key, n = "", node
+    while n ~= nil do
+        key = (n.Title or "") .. "\0" .. key
+        n = n.Parent
+    end
+    return key
+end
+
+local HI_HIDDEN = 3
+-- left out of folder totals: locked, Mythical and HIDDEN at once
+local function inTotal(ch, locked)
+    return not (locked and ch.Rarity == "Mythical" and ch.HiddenIndex == HI_HIDDEN)
+end
+
+-- song counts of a folder's whole tree: unlocked, and in total
+-- cached until the next activate
 local function folderCounts(node)
     G.folderCountCache = G.folderCountCache or {}
-    local c = G.folderCountCache[node]
+    local k = folderKey(node)
+    local c = G.folderCountCache[k]
     if c ~= nil then return c[1], c[2] end
     local open, total = 0, 0
     local function walk(n)
@@ -210,15 +231,65 @@ local function folderCounts(node)
             if ch.IsSong then
                 local locked = ch.IsLocked == true
                 if not locked then open = open + 1 end
-                if not (locked and ch.Rarity == "Mythical") then total = total + 1 end
+                if inTotal(ch, locked) then total = total + 1 end
             elseif ch.IsFolder then
                 walk(ch)
             end
         end
     end
     walk(node)
-    G.folderCountCache[node] = { open, total }
+    G.folderCountCache[k] = { open, total }
     return open, total
+end
+
+-- folder lamp: lowest step over the songs in total, on the chart each song's bar shows
+-- steps: 0 unplayed or locked, 1 failed, 2 assisted, 3 clear, 4 full combo, 5 perfect
+local FL = List.folder_lamp
+local COUNT_TAG = string.format("<c.#%02x%02x%02x.#%02x%02x%02x[%s]>",
+    FL.count_color[1], FL.count_color[2], FL.count_color[3],
+    FL.count_outline[1], FL.count_outline[2], FL.count_outline[3], tostring(FL.count_outline_px))
+function folderLamp(node)
+    local player = G.highlightedPlayer
+    local k = folderKey(node) .. player .. ":" .. math.min(4, CONFIG:GetDefaultCourse(0))
+    G.folderLampCache = G.folderLampCache or {}
+    local c = G.folderLampCache[k]
+    if c ~= nil then return c or nil end
+    local total, low = 0, 5
+    local perStep = { [0] = 0, 0, 0, 0, 0, 0 }   -- songs per step
+    local function walk(n)
+        local children = n.Children
+        for i = 0, children.Count - 1 do
+            local ch = children[i]
+            if ch.IsSong then
+                local locked = ch.IsLocked == true
+                if inTotal(ch, locked) then
+                    total = total + 1
+                    local step = 0
+                    local chart = not locked and focusChart(ch) or nil
+                    if chart ~= nil then
+                        local info = chart:GetPlayerBestScore(player)
+                        -- ClearStatus: 0 failed, 1 assisted, 2 clear, 3 FC, 4 perfect
+                        if info.HasBeenPlayed then step = info.ClearStatus + 1 end
+                    end
+                    if step < low then low = step end
+                    perStep[step] = perStep[step] + 1
+                end
+            elseif ch.IsFolder then
+                walk(ch)
+            end
+        end
+    end
+    walk(node)
+    -- false: cached "no lamp" (empty folder)
+    -- share: strip part per step, 1 failed .. 5 perfect
+    local lamp = false
+    if total > 0 then
+        local share = {}
+        for s = 1, 5 do share[s] = perStep[s] / total end
+        lamp = { step = low, text = COUNT_TAG .. (perStep[3] + perStep[4] + perStep[5]) .. "/" .. total, share = share }
+    end
+    G.folderLampCache[k] = lamp
+    return lamp or nil
 end
 
 -- selected-row band in a folder: folder colour, darkened if light, lightened if dark
@@ -264,6 +335,7 @@ local function buildSelInfo(node)
         for line in (node.BoxText or ""):gmatch("[^\n]+") do sel.folderLines[#sel.folderLines + 1] = line end
         local open, total = folderCounts(node)
         sel.folderCount = string.format("%d / %d", open, total)
+        sel.hasLamp = not sel.vaultFolder and folderLamp(node) ~= nil
     end
     if not sel.isSong then return sel end
     sel.hi = G.unlocks.effectiveHiddenIndex(node)
@@ -320,12 +392,8 @@ function M.refreshPage(skipMedia)
     end
 
     -- focused child per folder, restored on reopen
-    -- keyed by node (stable cached wrappers; boxes have no UniqueId); any node type, back box included
-    local sel = G.currentPage[0]
-    if sel ~= nil and sel.Parent ~= nil then
-        G.folderReopenMemory = G.folderReopenMemory or {}
-        G.folderReopenMemory[sel.Parent] = sel
-    end
+    G.folderFocus = G.folderFocus or FolderFocus.new()
+    G.folderFocus:remember(G.songList)
 
     if G.ctx["extreme_fade"] then G.ctx["extreme_fade"]:Start() end
 end
@@ -368,18 +436,9 @@ local function startPhase(dur, easing, onFinish)
     c:SetEasing(easing[1], easing[2])   -- listener receives the eased value
 end
 
--- after OpenFolder: back to the child focused at the last close (reference match)
--- no match (removed / re-enumerated): stays on the first child
+-- after OpenFolder: back to the child focused at the last close
 local function restoreFolderFocus(folder)
-    if G.folderReopenMemory == nil then return end
-    local target = G.folderReopenMemory[folder]
-    if target == nil then return end
-    local limit = (folder.ChildrenCount or 0) + 2   -- children + the Return/Random bars in the page
-    for k = 1, limit do
-        local n = G.songList:GetSongNodeAtOffset(k)
-        if n == nil then break end
-        if n == target then G.songList:Move(k); return end
-    end
+    if G.folderFocus ~= nil then G.folderFocus:restore(G.songList, folder) end
 end
 
 -- folder open: parent list out (folder bar kept), then contents in

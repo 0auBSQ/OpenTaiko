@@ -503,6 +503,18 @@
 		"UNLOCK_CONDITION_REQUIRE_FC_MORE": "Получайте по крайней мере Полное комбо на",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT": "Получайте Идеально на",
 		"UNLOCK_CONDITION_REQUIRE_PERFECT_MORE": "Получайте Идеально на",
+		"UNLOCK_CONDITION_DAN_PLAY": "Сыграйте {0}.", // dc, dr, tb, tf, tl
+		"UNLOCK_CONDITION_DAN_PASS": "Сдайте {0}.",
+		"UNLOCK_CONDITION_DAN_PASS_FC": "Сдайте {0} с Полным комбо.",
+		"UNLOCK_CONDITION_DAN_PASS_PERFECT": "Сдайте {0} на Идеально.",
+		"UNLOCK_CONDITION_DAN_GOLD": "Сдайте {0} на золото.",
+		"UNLOCK_CONDITION_DAN_GOLD_FC": "Сдайте {0} на золото с Полным комбо.",
+		"UNLOCK_CONDITION_DAN_GOLD_PERFECT": "Сдайте {0} на золото и Идеально.",
+		"UNLOCK_CONDITION_DAN_REACHED": "Дойдите до песни {1} в {0}.",
+		"UNLOCK_CONDITION_TOWER_PLAY": "Сыграйте {0}.",
+		"UNLOCK_CONDITION_TOWER_BADGE": "Получите значок {1} или лучше в {0}.",
+		"UNLOCK_CONDITION_TOWER_FLOOR": "Дойдите до этажа {1} в {0}.",
+		"UNLOCK_CONDITION_TOWER_LIVES": "Пройдите {0}, сохранив не менее {1} жизней.",
 
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Пауза",

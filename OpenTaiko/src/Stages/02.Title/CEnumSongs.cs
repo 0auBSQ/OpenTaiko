@@ -451,7 +451,7 @@ internal partial class CEnumSongs                   // #27060 2011.2.7 yyagi 曲
 	// names from loading with the renamed fields left at their defaults.
 	// Bump this when a serialization change is not visible in the type graph signature.
 	// Old caches then rebuild once.
-	private const string CacheFormatVersion = "3";
+	private const string CacheFormatVersion = "4";
 	private static string? _cacheSchemaSignature;
 	internal static string SongListCacheSchemaSignature
 		=> _cacheSchemaSignature ??= CacheFormatVersion + "-" + ComputeSchemaSignature(typeof(Dictionary<string, CSongListNode>));

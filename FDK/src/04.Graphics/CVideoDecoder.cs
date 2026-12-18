@@ -118,6 +118,42 @@ public unsafe class CVideoDecoder : IDisposable {
 
 	public CVideoDecoder(string filename) : this(filename, null) { }
 
+	// matroska alpha_mode=1 (vp8/vp9 alpha)
+	private static bool HasAlphaTag(AVStream* stream) {
+		AVDictionaryEntry* tag = ffmpeg.av_dict_get(stream->metadata, "alpha_mode", null, 0);
+		return tag != null && Marshal.PtrToStringUTF8((IntPtr)tag->value) == "1";
+	}
+
+	// seconds; container length without nb_frames
+	private static double StreamSeconds(AVFormatContext* format, AVStream* stream) {
+		double fps = stream->avg_frame_rate.den != 0 ? stream->avg_frame_rate.num / (double)stream->avg_frame_rate.den : 0;
+		if (stream->nb_frames > 0 && fps > 0)
+			return stream->nb_frames / fps;
+		if (format->duration > 0)
+			return format->duration / (double)ffmpeg.AV_TIME_BASE;
+		return 0;
+	}
+
+	/// <summary>Length in seconds of the first video stream of a file, 0 when it cannot be read.</summary>
+	public static double ProbeDuration(string filename) {
+		if (LibraryDisabled || !File.Exists(filename)) return 0;
+		AVFormatContext* format = null;
+		try {
+			if (ffmpeg.avformat_open_input(&format, filename, null, null) != 0) return 0;
+			if (ffmpeg.avformat_find_stream_info(format, null) < 0) return 0;
+			for (int i = 0; i < (int)format->nb_streams; i++) {
+				if (format->streams[i]->codecpar->codec_type == AVMediaType.AVMEDIA_TYPE_VIDEO)
+					return StreamSeconds(format, format->streams[i]);
+			}
+			return 0;
+		} catch (Exception e) {
+			Trace.TraceWarning($"Could not read the length of {filename}: {e.Message}");
+			return 0;
+		} finally {
+			if (format != null) ffmpeg.avformat_close_input(&format);
+		}
+	}
+
 	// set at startup when the ffmpeg libraries fail to load
 	public static bool LibraryDisabled;
 
@@ -145,8 +181,19 @@ public unsafe class CVideoDecoder : IDisposable {
 			if (video_stream == null)
 				throw new FileLoadException("No video stream ...\n");
 
-			// find decoder
-			AVCodec* codec = ffmpeg.avcodec_find_decoder(video_stream->codecpar->codec_id);
+			// find decoder; libvpx keeps alpha, native vp8/vp9 drop it
+			AVCodec* codec = null;
+			if (HasAlphaTag(video_stream)) {
+				string? alphaDecoder = video_stream->codecpar->codec_id switch {
+					AVCodecID.AV_CODEC_ID_VP9 => "libvpx-vp9",
+					AVCodecID.AV_CODEC_ID_VP8 => "libvpx",
+					_ => null,
+				};
+				if (alphaDecoder != null)
+					codec = ffmpeg.avcodec_find_decoder_by_name(alphaDecoder);
+			}
+			if (codec == null)
+				codec = ffmpeg.avcodec_find_decoder(video_stream->codecpar->codec_id);
 			if (codec == null)
 				throw new NotSupportedException("No supported decoder ...\n");
 
@@ -159,7 +206,7 @@ public unsafe class CVideoDecoder : IDisposable {
 				Trace.WriteLine("avcodec_open2 failed\n");
 
 			this.FrameSize = new Size(codec_context->width, codec_context->height);
-			this.Duration = video_stream->nb_frames / (video_stream->avg_frame_rate.num / (double)video_stream->avg_frame_rate.den);
+			this.Duration = StreamSeconds(format_context, video_stream);
 			this.Framerate = video_stream->avg_frame_rate;
 
 			frameconv = new CFrameConverter(FrameSize, codec_context->pix_fmt);

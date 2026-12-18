@@ -14,6 +14,13 @@
 
         // The standard dan list: the exam range labels
         "DANSELECT_EXAM_MORE": "или больше",
-        "DANSELECT_EXAM_LESS": "меньше"
+        "DANSELECT_EXAM_LESS": "меньше",
+
+        // Locked dans: the unlock plate
+        "DANSELECT_UNLOCK_TITLE": "Как открыть",
+        "DANSELECT_UNLOCK_NOT_MET": "Ещё не выполнено",
+        "DANSELECT_UNLOCK_READY": "Нажмите [Подтвердить], чтобы открыть!",
+        "DANSELECT_UNLOCK_BUY": "[Подтвердить] для покупки",
+        "DANSELECT_UNLOCK_BACK": "[Подтвердить] Назад к испытаниям"
     }
 }

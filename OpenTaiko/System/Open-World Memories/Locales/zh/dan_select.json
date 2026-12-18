@@ -14,6 +14,13 @@
 
         // The standard dan list: the exam range labels
         "DANSELECT_EXAM_MORE": "以上",
-        "DANSELECT_EXAM_LESS": "未满"
+        "DANSELECT_EXAM_LESS": "未满",
+
+        // Locked dans: the unlock plate
+        "DANSELECT_UNLOCK_TITLE": "解锁方法",
+        "DANSELECT_UNLOCK_NOT_MET": "尚未达成",
+        "DANSELECT_UNLOCK_READY": "按[确定]解锁！",
+        "DANSELECT_UNLOCK_BUY": "[确定]以购买",
+        "DANSELECT_UNLOCK_BACK": "[确定]返回考核条件"
     }
 }

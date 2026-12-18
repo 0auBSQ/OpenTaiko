@@ -111,6 +111,12 @@ namespace OpenTaiko {
 			}
 			double SampleY(int ix, int iz) => minY + hf.At(ix, iz) * range;
 			int blades = 0;
+			byte[]? layers = null;
+			if (scene._releaseGeometry && W > 0 && H > 0 && (long)W * H <= 1_000_000
+				&& scene._objects.TryGetValue(floorObj, out var surface) && surface.N == 0) {
+				layers = new byte[W * H];
+				surface.Data = new double[W * H * PrimLayout.TexQuadStride];
+			}
 			for (int iz = 0; iz < H; iz++) {
 				for (int ix = 0; ix < W; ix++) {
 					double x0 = ix * cs, z0 = iz * cs;
@@ -125,6 +131,7 @@ namespace OpenTaiko {
 						? splat.At((int)(ix * sxk), (int)(iz * szk))
 						: (slope > 0.9 ? 2 : 1);
 					if (li < 1 || li > 4) li = 1;
+					if (layers != null) layers[iz * W + ix] = (byte)(li - 1);
 					scene.ObjAddQuadTex(floorObj, x0, h00, z0, x0, h01, z1, x1, h11, z1, x1, h10, z0, tex[li - 1], 1, 1, 1.0);
 					phys.AddQuad(x0, h00, z0, x0, h01, z1, x1, h11, z1, x1, h10, z0);
 					// grass follows the GRASS WEIGHT smoothly (fades out along painted paths/pads
@@ -159,6 +166,21 @@ namespace OpenTaiko {
 					}
 				}
 			}
+			if (scene._objects.TryGetValue(floorObj, out var floor) && floor.Kind == 0 && floor.N == W * H) {
+				floor.TerrainColumns = W;
+				if (layers != null) floor.TerrainData = () => {
+					using var scratch = new Lua3DScene();
+					int id = scratch.NewObject();
+					scratch._objects[id].Data = new double[layers.Length * PrimLayout.TexQuadStride];
+					for (int iz = 0; iz < H; iz++) for (int ix = 0; ix < W; ix++) {
+						double x = ix * cs, z = iz * cs;
+						scratch.ObjAddQuadTex(id, x, SampleY(ix, iz), z, x, SampleY(ix, iz + 1), z + cs,
+							x + cs, SampleY(ix + 1, iz + 1), z + cs, x + cs, SampleY(ix + 1, iz), z,
+							tex[layers[iz * W + ix]], 1, 1, 1);
+					}
+					return scratch._objects[id].Data;
+				};
+			}
 			// invisible border walls — the map edge is a hard boundary
 			double bw = W * cs, bd = H * cs, lo = minY - 3, hi = maxY + 6;
 			phys.AddQuad(0, lo, 0, bw, lo, 0, bw, hi, 0, 0, hi, 0);
@@ -192,7 +214,7 @@ namespace OpenTaiko {
 						ch[o] = c.Red; ch[o + 1] = c.Green; ch[o + 2] = c.Blue; ch[o + 3] = a;
 					}
 				}
-				return new LuaSplatmap(d, ch, w, h);
+				return new LuaSplatmap(d, ch, w, h) { Reload = () => LoadSplat(relPath).Pixels() };
 			} catch (System.Exception e) {
 				System.Diagnostics.Trace.TraceWarning($"HEIGHTMAP: failed to load splat '{relPath}': {e.Message} — using layer 1");
 				return new LuaSplatmap(System.Array.Empty<byte>(), System.Array.Empty<byte>(), 0, 0);
@@ -241,13 +263,18 @@ namespace OpenTaiko {
 		/// shader can blend layers per pixel. R,G,B,A = layer 1..4 weight bytes.</summary>
 		public void RegisterSprite(Lua3DScene scene, int spriteId) {
 			if (scene == null || _w <= 0 || _ch.Length == 0) return;
+			scene.RegisterSprite(spriteId, Pixels(), _w, _h);
+			if (scene._sprites.TryGetValue(spriteId, out var entry)) entry.Reload = Reload;
+			scene.SetSpriteFilter(spriteId, "linear");
+		}
+		internal System.Func<int[]>? Reload;
+		internal int[] Pixels() {
 			var px = new int[_w * _h];
 			for (int i = 0; i < px.Length; i++) {
 				int o = i * 4;
 				px[i] = (_ch[o + 3] << 24) | (_ch[o] << 16) | (_ch[o + 1] << 8) | _ch[o + 2];
 			}
-			scene.RegisterSprite(spriteId, px, _w, _h);
-			scene.SetSpriteFilter(spriteId, "linear");
+			return px;
 		}
 	}
 }

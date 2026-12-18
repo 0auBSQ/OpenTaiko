@@ -143,13 +143,42 @@ function Phys:newCharacter(opts)
     return c
 end
 
+-- out parameters may follow a void result
+local function vector(body, get)
+    if not get then return false end
+    local ok, a, x, y, z = pcall(get, body)
+    if not ok or type(x) ~= "number" or type(y) ~= "number" then return false end
+    if type(z) == "number" then
+        return function(b)
+            local _, px, py, pz = get(b)
+            return px, py, pz
+        end
+    end
+    if type(a) == "number" then return get end
+    return false
+end
+
 -- feet position (body centre is one radius up)
 function Char:pos()
     local b = self.body
+    if self.phys.bodyVectors then
+        if self.xyz == nil then self.xyz = vector(b, b.GetPos) end
+        if self.xyz then
+            local x, y, z = self.xyz(b)
+            return x, y - self.radius, z
+        end
+    end
     return b:GetX(), b:GetY() - self.radius, b:GetZ()
 end
 function Char:setPos(x, yFeet, z) self.body:SetPos(x, yFeet + self.radius, z) end
-function Char:vel() return self.body:GetVx(), self.body:GetVy(), self.body:GetVz() end
+function Char:vel()
+    local b = self.body
+    if self.phys.bodyVectors then
+        if self.velocity == nil then self.velocity = vector(b, b.GetVelocity) end
+        if self.velocity then return self.velocity(b) end
+    end
+    return b:GetVx(), b:GetVy(), b:GetVz()
+end
 function Char:onFloor() return self.body:IsOnFloor() end
 function Char:hitWall() return self.body:HitWall() end
 
@@ -157,7 +186,7 @@ function Char:hitWall() return self.body:HitWall() end
 -- world Step() integrates and collides
 function Char:move(dt, wishX, wishZ, targetSpeed, wantJump)
     local b = self.body
-    local vx, vy, vz = b:GetVx(), b:GetVy(), b:GetVz()
+    local vx, vy, vz = self:vel()
     local mag = math.sqrt(wishX * wishX + wishZ * wishZ)
     local txv, tzv = 0, 0
     if mag > 1e-6 then

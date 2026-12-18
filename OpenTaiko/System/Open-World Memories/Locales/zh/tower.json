@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "最高分",
         "TOWERSELECT_BEST_FLOOR": "最高楼层",
         "TOWERSELECT_TO_MODES": "模式选择",
-        "TOWERSELECT_NOT_RECORDED": "不会记录成绩"
+        "TOWERSELECT_NOT_RECORDED": "不会记录成绩",
+        "TOWERSELECT_FOLDERS": "文件夹",
+        "TOWERSELECT_TOWER_COUNT": "{0} 座塔",
+        "TOWERSELECT_TOWER_COUNT_ONE": "{0} 座塔",
+        "TOWERSELECT_COUNT_TOWERS": "塔",
+        "TOWERSELECT_COUNT_CLEARED": "已通关",
+        "TOWERSELECT_COUNT_LOCKED": "未解锁",
+        "TOWERSELECT_RANDOM_ALL": "所有文件夹",
+        "TOWERSELECT_RANDOM_HERE": "此文件夹",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "解锁方法",
+        "TOWERSELECT_UNLOCK_NOT_MET": "尚未达成",
+        "TOWERSELECT_UNLOCK_READY": "按[确定]解锁！",
+        "TOWERSELECT_UNLOCK_BUY": "[确定]以购买"
     }
 }

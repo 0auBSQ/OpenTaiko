@@ -240,6 +240,7 @@ chart.DanSongs 的元素。所有成员均为只读。
 | `dansong.Title  (string)` | 歌曲的标题。 |
 | `dansong.SubTitle  (string)` | 歌曲的副标题。 |
 | `dansong.Genre  (string)` | 歌曲的分类。 |
+| `dansong.TitleHidden  (bool)` | 此歌曲显示为 "???" 时为 true（#NEXTSONG 的第 9 个字段）。玩家 1 到达该歌曲或通过段位后为 false。 |
 | `dansong.Level  (int)` | 歌曲的星级。 |
 | `dansong.LevelDecimal  (number)` | 带小数的等级（例如 10.5）；段位未给出小数时为整数等级。 |
 | `dansong.Difficulty  (enum)` | 以枚举对象表示的难度。 |

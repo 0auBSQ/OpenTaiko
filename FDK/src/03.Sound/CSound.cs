@@ -315,6 +315,15 @@ public class CSound : IDisposable {
 			return SoundInstances.ToArray();
 	}
 
+	/// <summary>queued audio, pinned source and decoded duration in bytes, excluding private decoder allocations.</summary>
+	public (long queued, long pinned, long decoded) StreamBytes() {
+		long queued = 0;
+		if (IsBassSound && hBassStream > 0 && (hMixer == NoMixerHandle || BassMix.ChannelGetMixer(hBassStream) != 0))
+			queued = UserStreamBufferedBytes;
+		long pinned = hGC.IsAllocated && hGC.Target is byte[] data ? data.LongLength : 0;
+		return (queued, pinned, nBytes > 0 && nBytes < long.MaxValue ? nBytes : 0);
+	}
+
 	public static void ShowAllCSoundFiles() {
 		int i = 0;
 		foreach (CSound cs in GetAllSoundsSnapshot()) {

@@ -156,9 +156,10 @@ public class TowerChartFromSongTests : IClassFixture<OpenTaikoTests.TjaFixture>,
 		Assert.Equal(-1, node.nLevel[(int)Difficulty.Oni]);
 		Assert.Equal("Source", node.ldTitle.GetString(""));
 		Assert.Equal(CTja.ESide.eEx, node.nSide);
-		// the song's assets stay reachable from the tower
+		// the song's audio stays reachable from the tower; its jacket and genre are not the tower's
 		Assert.Equal(song.score[(int)Difficulty.Oni]!.FileInfo.FolderAbsolutePath, tower.FileInfo.FolderAbsolutePath);
-		Assert.Equal("jacket.png", tower.ChartInfo.Preimage);
+		Assert.True(string.IsNullOrEmpty(tower.ChartInfo.Preimage));
+		Assert.Equal("", node.songGenre);
 		Assert.NotEqual(song.uniqueId.data.id, node.uniqueId.data.id);
 	}
 

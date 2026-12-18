@@ -31,6 +31,20 @@
         "TOWERSELECT_HIGH_SCORE": "최고 점수",
         "TOWERSELECT_BEST_FLOOR": "최고 층",
         "TOWERSELECT_TO_MODES": "모드 선택",
-        "TOWERSELECT_NOT_RECORDED": "기록되지 않음"
+        "TOWERSELECT_NOT_RECORDED": "기록되지 않음",
+        "TOWERSELECT_FOLDERS": "폴더",
+        "TOWERSELECT_TOWER_COUNT": "타워 {0}개",
+        "TOWERSELECT_TOWER_COUNT_ONE": "타워 {0}개",
+        "TOWERSELECT_COUNT_TOWERS": "타워",
+        "TOWERSELECT_COUNT_CLEARED": "클리어",
+        "TOWERSELECT_COUNT_LOCKED": "잠김",
+        "TOWERSELECT_RANDOM_ALL": "모든 폴더",
+        "TOWERSELECT_RANDOM_HERE": "이 폴더",
+
+        // Locked towers: the unlock panel
+        "TOWERSELECT_UNLOCK_TITLE": "해금 방법",
+        "TOWERSELECT_UNLOCK_NOT_MET": "아직 달성하지 않았습니다",
+        "TOWERSELECT_UNLOCK_READY": "[결정]을 눌러 해금!",
+        "TOWERSELECT_UNLOCK_BUY": "[결정]으로 구매"
     }
 }

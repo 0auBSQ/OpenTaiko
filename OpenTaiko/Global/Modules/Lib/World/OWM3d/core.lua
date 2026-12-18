@@ -73,7 +73,7 @@ function World.new(o)
     self.roofObj   = obj(true)               -- separate: interiors hide roofs
     self.prop3dObj = obj(false)
     self._boxTarget = self.prop3dObj
-    self.doorObj   = obj(true)               -- door panels (rebuilt per frame)
+    self.doorObj   = obj(true)
     self.gridObj   = obj(false); scene:ObjSetPass(self.gridObj, 1, 255, 255, 255, 42)
     self.ghostObj  = obj(false); scene:ObjSetPass(self.ghostObj, 1, 0, 0, 0, 150)
     self.hiliteObj = obj(false); scene:ObjSetPass(self.hiliteObj, 1, 80, 220, 120, 120)
@@ -153,7 +153,24 @@ function World:facingFromWorld(wx, wz, prev)
 end
 
 -- ==== Shadow light ====
+-- optional cache for stages owning scene settings
+function World:setting(key, method, ...)
+    local cache = self.settings
+    if cache then
+        local args = cache[key]
+        if not args then args = {}; cache[key] = args end
+        local changed = false
+        for i = 1, select("#", ...) do
+            local value = select(i, ...)
+            if args[i] ~= value then args[i], changed = value, true end
+        end
+        if not changed then return end
+    end
+    method(self.scene, ...)
+end
+
 function World:setLight(yawDeg, pitchDeg)
+    if self.settings then self.settings.sun, self.settings.ground = nil, nil end
     local yr = (yawDeg or self.cam.canonYaw) * pi / 180
     self.lightDx, self.lightDz = sin(yr), cos(yr)
     local el = (-(pitchDeg or self.cam.pitch)) * pi / 180
@@ -184,8 +201,8 @@ function World:setShadowFilter(soft, fade)
 end
 -- k: 0..1 (0 = smooth)
 function World:setCelShade(k)
-    if self.scene.SetCelShade == nil then return false end
-    self.scene:SetCelShade(k or 0)
+    if self.scene.SetStyleHook == nil then return false end
+    require("World.OWM3d.cel").apply(self.scene, k)
     return true
 end
 -- post shader passthroughs (no-op without engine support)
@@ -246,28 +263,35 @@ function World:update(dt, px, py, pz)
     self.phys:step(dt)
     if px ~= nil then self.triggers:update(dt, px, py or 0, pz or 0) end
     if self.maps.current and self.maps.current.updateDoors then self.maps.current:updateDoors(dt, px, pz) end
+    if self.settings then self.weather:update(dt, px, py, pz) end
     if self.lit then self.daynight:update(dt) end
-    self.weather:update(dt, px, py, pz)
+    if not self.settings then self.weather:update(dt, px, py, pz) end
     self.particles:update(dt)
     self.cam:update(dt)
-    self.water:update(dt)   -- after cam: reflections use the final eye
+    if self.deferWater then self.waterDt = (self.waterDt or 0) + dt
+    else self.water:update(dt) end
 end
 
 -- solid sky colour; nil restores the day sky
 function World:setSolidSky(r, g, b)
     if r == nil then
         if self.solidSky ~= nil and self.daynight then self.daynight._skyInstalled = false end
+        if self.blackSky then self.scene:SetBlackSky(false); self.blackSky = nil end
         self.solidSky = nil
         return
     end
     self.solidSky = { r, g, b }
-    if self.scene.SetSkyShader then pcall(function() self.scene:SetSkyShader("") end) end
+    if self.scene.SetSkyShader then
+        self.blackSky = self.gpuBlackSky and r == 0 and g == 0 and b == 0 and self.scene.SetBlackSky ~= nil
+        if self.blackSky then self.scene:SetBlackSky(true)
+        else pcall(function() self.scene:SetSkyShader("") end) end
+    end
 end
 
 -- transparent clear: the scene draws over what the stage drew before blit()
 -- falls back to black without ClearTransparent
 function World:setTransparentSky()
-    self.solidSky = "none"
+    self.solidSky, self.blackSky = "none", nil
     if self.scene.SetSkyShader then pcall(function() self.scene:SetSkyShader("") end) end
 end
 
@@ -281,6 +305,7 @@ function World:drawSky()
     if self.solidSky then
         local c = self.solidSky
         self.curSky = { top = c, hor = c }
+        if self.blackSky and self.scene:SkyShaderActive() then return end
         self.scene:FillRect(0, 0, self.RW, self.RH, floor(c[1]), floor(c[2]), floor(c[3]), 255)
         return
     end
@@ -288,19 +313,16 @@ function World:drawSky()
     if not hour then local t = os.date("*t"); hour = t.hour + t.min / 60 end
     local top, hor = skyAt(hour)
     self.curSky = { top = top, hor = hor }          -- fog and reflections read this on both paths
+    local dn = self.daynight
+    local pal = dn and dn.paletteHour == hour and dn.palette or require("World.OWM3d.sky").paletteAt(hour)
     if self.scene.SetSkyColors then
-        local pal = require("World.OWM3d.sky").paletteAt(hour)
-        self.scene:SetSkyColors(pal.hor[1], pal.hor[2], pal.hor[3], pal.zen[1], pal.zen[2], pal.zen[3])
+        self:setting("sky", self.scene.SetSkyColors, pal.hor[1], pal.hor[2], pal.hor[3], pal.zen[1], pal.zen[2], pal.zen[3])
     end
     -- GPU sky shader: skip the 2D bands
     if self.scene.SkyShaderActive and self.scene:SkyShaderActive() and self.daynight and self.daynight.sunX then
-        local dn = self.daynight
-        local cover = 0
-        if self.weather and self.weather.isRaining and self.weather:isRaining() then
-            cover = 0.45 * self.weather.intensity   -- rain cloud cover
-        end
+        local cover = 0.45 * (self.weather and self.weather.rain or 0)
         require("World.OWM3d.sky").update(self.scene, self.cam.fov, self.RW, self.RH,
-            dn.sunX, dn.sunY, dn.sunZ, dn.dayF or 1, dn.nightF or 0, hour, cover)
+            dn.sunX, dn.sunY, dn.sunZ, dn.dayF or 1, dn.nightF or 0, hour, cover, pal)
         return
     end
     local bands = 18; local bh = self.RH / bands
@@ -313,18 +335,26 @@ end
 
 function World:render()
     self:drawSky()
+    if self.deferWater then
+        if self.lastActorCount ~= self.actorCount then
+            self.lastActorCount = self.actorCount
+            self.actorRevision = (self.actorRevision or 0) + 1
+        end
+        self.water:update(self.waterDt or 0)
+        self.waterDt = 0
+    end
     local d = self.cam.dist or 0
     if self.fogOn and self.curSky then
         local h = self.curSky.hor
         local wf = self.weatherFogScale or 1   -- rain fog scale
-        self.scene:SetFog(true, h[1], h[2], h[3], d + (self.fogNear or 24) * wf, d + (self.fogFar or 60) * wf)
+        self:setting("SetFog", self.scene.SetFog, true, h[1], h[2], h[3], d + (self.fogNear or 24) * wf, d + (self.fogFar or 60) * wf)
     else
-        self.scene:SetFog(false, 0, 0, 0, 0, 0)
+        self:setting("SetFog", self.scene.SetFog, false, 0, 0, 0, 0, 0)
     end
     if self.scene.SetDiorama then
         local g = self.diorama
-        if g then self.scene:SetDiorama(true, g.tilt, g.sat, g.vig, g.bloom)
-        else self.scene:SetDiorama(false, 0, 1, 0, 0) end
+        if g then self:setting("SetDiorama", self.scene.SetDiorama, true, g.tilt, g.sat, g.vig, g.bloom)
+        else self:setting("SetDiorama", self.scene.SetDiorama, false, 0, 1, 0, 0) end
     end
     if self._grassTile and self.scene.GrassTileFocus then self.scene:GrassTileFocus(self.cam.tx, self.cam.tz) end
     if self.scene.SetShadowFocus then

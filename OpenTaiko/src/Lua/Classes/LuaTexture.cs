@@ -12,11 +12,12 @@ namespace OpenTaiko {
 		// use this so a repeated paste/stamp does not hammer glReadPixels every call.
 		private byte[]? _pixCache;
 		private int _pcW, _pcH;
-		internal byte[]? GetCachedPixels(out int w, out int h) {
+		internal byte[]? GetCachedPixels(out int w, out int h, bool retain = true) {
 			if (_pixCache != null) { w = _pcW; h = _pcH; return _pixCache; }
-			_pixCache = _texture?.ReadImageRGBA(out _pcW, out _pcH);   // from the file when it has one: no need to wait for the upload
+			var pixels = _texture?.ReadImageRGBA(out _pcW, out _pcH);   // from the file when it has one: no need to wait for the upload
 			w = _pcW; h = _pcH;
-			return _pixCache;
+			if (retain) _pixCache = pixels;
+			return pixels;
 		}
 
 		public LuaTexture() {
@@ -32,6 +33,37 @@ namespace OpenTaiko {
 		// Coordinates are doubles so callers can draw at sub-pixel positions — the engine's t2DDraw/
 		// t2DScaledDraw take floats and never floor, so a smoothly-moving/rotating sprite doesn't snap
 		// pixel-to-pixel (which reads as jitter). Integer args from existing callers behave unchanged.
+		/// <summary>Draw a tinted image at the top left in pixels or around its centre at a relative scale.</summary>
+		public void DrawPiece(double x, double y, double w, double h, bool centre, float angle, float opacity, float r, float g, float b) {
+			if (!Loaded || _texture.UploadPending || Width <= 0 || Height <= 0) return;
+			SetColor(r, g, b);
+			SetOpacity(opacity);
+			SetRotation(angle);
+			SetScale((float)(centre ? w : w / Width), (float)(centre ? h : h / Height));
+			try {
+				DrawAtAnchor(x, y, centre ? "center" : "topleft");
+			} finally {
+				if (angle != 0) SetRotation(0);
+				SetScale(1, 1);
+			}
+		}
+
+		/// <summary>Draw a rotated source rectangle at its centre and reset opacity, rotation and scale.</summary>
+		public void DrawCropAtCenter(double x, double y, int sx, int sy, int w, int h, float kx, float ky, float angle, float opacity) {
+			if (!Ready || w <= 0 || h <= 0) return;
+			SetColor(1, 1, 1);
+			SetOpacity(opacity);
+			SetScale(kx, ky);
+			SetRotation(angle);
+			try {
+				DrawRectAtAnchor(x, y, sx, sy, w, h, "center");
+			} finally {
+				SetRotation(0);
+				SetScale(1, 1);
+				SetOpacity(1);
+			}
+		}
+
 		public void Draw(double x, double y) {
 			_texture?.t2DDraw((float)x, (float)y);
 		}
@@ -158,6 +190,7 @@ namespace OpenTaiko {
 		protected bool _disposedValue;
 		protected virtual void Dispose(bool disposing) {
 			if (!_disposedValue) {
+				_pixCache = null;
 				OpenTaiko.tDisposeSafely(ref _texture);
 				_disposeList?.Remove(this);
 				_disposedValue = true;
@@ -205,6 +238,13 @@ namespace OpenTaiko {
 			CTexture.AsyncLoad = true;
 			try { return CreateTexture(path, autoDispose: true, tParseMaxSize(options)); }
 			finally { CTexture.AsyncLoad = prev; }
+		}
+
+		/// <summary>decode a stage image directly into a scene, with an optional long-side pixel limit.</summary>
+		public (bool ok, int width, int height) RegisterSceneImage(Lua3DScene scene, int id, string path, bool sprite, bool outdoor, int maxSize) {
+			bool ok = scene.RegisterFileImage(Path.Combine(DirPath, path.Replace('/', Path.DirectorySeparatorChar)),
+				id, sprite, outdoor, maxSize, out int w, out int h);
+			return (ok, w, h);
 		}
 
 		// Load synchronously (decode + GL upload inline), even during a load phase. Use when the pixels/size are

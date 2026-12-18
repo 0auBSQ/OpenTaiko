@@ -22,6 +22,7 @@ namespace OpenTaiko {
 		private void SetFrameUniforms(Lua3DScene s) {
 			SetCamera(_uFrame, s); Gl.Uniform1(_uTex, 0);
 			Gl.Uniform1(_uRsh, s._rttShift);   // mirror screen-tex sampling shift
+			BindStyle(s, WorldProg);
 			Gl.Uniform1(_uWet, (float)s._wetness);
 			Gl.Uniform1(_uTimeW, (float)s._shaderTime);
 			UEmissive(0f, 0f, 0f);       // per-object; DrawObj overrides
@@ -40,6 +41,7 @@ namespace OpenTaiko {
 			var lights = LightsInView(s);
 			int nl = PickLights(lights, s._camX, s._camY, s._camZ, MAXL, _lightPick, ref _lightKey, ref _lightIdx);
 			_passLights = nl;
+			if (!s._rttPass) _counts.LightCount = nl;
 			for (int i = 0; i < nl; i++) {
 				var L = lights[_lightPick[i]];
 				_lpos[i * 4] = (float)L.X; _lpos[i * 4 + 1] = (float)L.Y; _lpos[i * 4 + 2] = (float)L.Z; _lpos[i * 4 + 3] = (float)L.Range;
@@ -49,8 +51,16 @@ namespace OpenTaiko {
 			Gl.Uniform1(_uNumLights, nl);
 			if (nl > 0) { Gl.Uniform4(_uLightPosR, (uint)nl, new ReadOnlySpan<float>(_lpos, 0, nl * 4)); Gl.Uniform3(_uLightCol, (uint)nl, new ReadOnlySpan<float>(_lcol, 0, nl * 3)); }
 			if (_worldExt) SendLightGrid(WorldProg, true);
-			// (the shadow map + light matrix are bound by the main pass only when the shadow variant is active;
-			// the default variant has no shadow uniforms at all, so there's nothing to reset here.)
+			if (_worldShadow) {
+				Gl.UniformMatrix4(_uLightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
+				Gl.Uniform1(_uShadowTexel, 1.0f / SHADOW_SIZE);
+				Gl.ActiveTexture(TextureUnit.Texture1); BindTexture(_shadowTex); Gl.Uniform1(_uShadow, 1);
+				Gl.ActiveTexture(TextureUnit.Texture0);
+				if (_worldExt) {
+					BindShadowCmp();
+					Gl.Uniform1(_uShadowCmp, UNIT_SHADOW_CMP); Gl.Uniform3(_uShadowF, s._shadowSoft, s._shadowFade, s.ShadowStep);
+				}
+			}
 		}
 
 		private int _passLights;

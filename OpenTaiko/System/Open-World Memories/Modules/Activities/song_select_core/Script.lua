@@ -355,6 +355,10 @@ function onStart()
     for i = 0, 3 do
         G.bars["clearstatus_" .. i] = TEXTURE:CreateTexture("Textures/ClearStatus/" .. i .. ".png")
     end
+    -- folder lamp: count plate (barleft frame), strip, perfect tile (repeats along the strip)
+    G.bars["folderlamp_count"]   = TEXTURE:CreateTexture("Textures/FolderLamp/Count.png")
+    G.bars["folderlamp_strip"]   = TEXTURE:CreateTexture("Textures/FolderLamp/Strip.png")
+    G.bars["folderlamp_perfect"] = TEXTURE:CreateTexture("Textures/FolderLamp/Perfect.png")
 
     G.favoriteicon  = TEXTURE:CreateTexture("Textures/fav.png")
     G.genre_overlays = {}
@@ -370,6 +374,7 @@ end
 -- backgroundMode: nil = per-genre sets; "shared" = SHARED "background" texture, set after this call
 function activate(allowPlayerCount, lockedPlayerCount, mountAISlotToP2, songOnly, backgroundMode)
     G.folderCountCache = nil   -- unlocks may have changed since the last visit
+    G.folderLampCache = nil    -- and best plays
     G.activeConfig = {
         allowPlayerCount  = allowPlayerCount,
         lockedPlayerCount = lockedPlayerCount,

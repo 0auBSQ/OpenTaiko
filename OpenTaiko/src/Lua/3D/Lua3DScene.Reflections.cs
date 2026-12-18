@@ -9,6 +9,12 @@ namespace OpenTaiko {
 		// scene), so a quad can display that view (mirrors, portals, security monitors, …). Mirror
 		// and overlay objects are skipped inside the render so reflections don't recurse on themselves.
 		internal bool _rttPass;
+		internal (double left, double top, double right, double bottom)? _reflectionWindow;
+		/// <summary>Bound a GPU mirror to a normalized top-left rectangle. Full screen disables it.</summary>
+		public void SetReflectionWindow(double left, double top, double right, double bottom) {
+			_reflectionWindow = left >= 0 && left < right && right <= 1 && top >= 0 && top < bottom && bottom <= 1 &&
+				(left > 0 || top > 0 || right < 1 || bottom < 1) ? (left, top, right, bottom) : null;
+		}
 		private readonly Dictionary<int, LuaCanvas> _rttCanvases = new();   // per-texId (two live portals share nothing)
 		private readonly Dictionary<int, float[]> _rttDepths = new();
 		private LuaCanvas? _rttCanvas; private float[]? _rttDepth;
@@ -244,15 +250,26 @@ namespace OpenTaiko {
 
 		// ── reflections on the GPU ───────────────────────────────────────────────────────────────
 		internal bool _reflectGpu;
+		private bool _reflectGpuFailed;
 		/// <summary>Route <see cref="RenderView"/> re-renders through the GPU off-screen pass instead of
 		/// the CPU rasterizer (much faster; each texId gets its own FBO). Off by default — existing
 		/// stages keep the proven CPU path; the OWM3d water opts in.</summary>
-		public void SetReflectionGpu(bool on) { _reflectGpu = on; }
+		public void SetReflectionGpu(bool on) {
+			if (_reflectGpu == on) return;
+			_reflectGpu = on;
+			if (!on) RestoreGeometry();
+		}
 		/// <summary>Whether view renders go through the GPU off-screen pass now: SetReflectionGpu is on and the active
 		/// renderer has that pass. False again after a failed GPU pass, which turns SetReflectionGpu off.</summary>
 		public bool GetReflectionGpu() => _reflectGpu && _renderer is IRenderTargets;
-		private void ReflectGpuFailed(Exception e) {
-			_reflectGpu = false;
+		internal void ReflectGpuFailed(Exception e) {
+			SetReflectionGpu(false);
+			if (!_reflectGpuFailed) {
+				_reflectGpuFailed = true;
+				_gpuOnlyMin = 0;
+				RestorePixels(_tex, "texture");
+				RestorePixels(_sprites, "sprite");
+			}
 			System.Diagnostics.Trace.TraceError("Lua3DScene: GPU reflection pass failed, reflections use the CPU capture from now on.\n" + e);
 		}
 	}
