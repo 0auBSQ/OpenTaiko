@@ -695,10 +695,14 @@ internal class OpenTaiko : Game {
 			// Instant hit sounds start from the input threads, so they wait for it; an export mutes the device
 			// itself and keeps it.
 			if (SoundManager.IsDeviceChangeDue && !VideoExporter.Active) {
+				bool hadFallenBack = FDK.SoundManager.PipeWireFellBack;
 				lock (HitSoundOnArrival.Gate)
 					SoundManager.tCheckDeviceChange();
 				ShowWindowTitle();   // the title names the device, which may have changed or fallen back
+				if (!hadFallenBack) NotifyIfPipeWireFellBack();
 			}
+			// PipeWire measures its delay once it plays
+			if (titleDelayPending && SoundManager.GetSoundDelay() >= 0) ShowWindowTitle();
 			Timer?.Update();
 			SoundManager.PlayTimer?.Update();
 			FPS?.Update();
@@ -1158,6 +1162,7 @@ internal class OpenTaiko : Game {
 
 				// オーバレイを描画する(テクスチャの生成されていない起動ステージは例外
 
+				ShowPipeWireNotice();
 				// Display log cards
 				VisualLogManager?.Display();
 
@@ -1656,7 +1661,8 @@ internal class OpenTaiko : Game {
 			Trace.Indent();
 			try {
 				ESoundDeviceType soundDeviceType;
-				switch (OpenTaiko.ConfigIni.nSoundDeviceType) {
+				if (UsesPipeWire) soundDeviceType = ESoundDeviceType.PipeWire;
+				else switch (OpenTaiko.ConfigIni.nSoundDeviceType) {
 					case 0:
 						soundDeviceType = ESoundDeviceType.Bass;
 						break;
@@ -1680,8 +1686,13 @@ internal class OpenTaiko : Game {
 					// CDTXMania.ConfigIni.nASIOBufferSizeMs,
 					0,
 					OpenTaiko.ConfigIni.nASIODevice,
-					OpenTaiko.ConfigIni.bUseOSTimer
+					OpenTaiko.ConfigIni.bUseOSTimer,
+					OpenTaiko.ConfigIni.nPipeWireSampleRate,
+					OpenTaiko.ConfigIni.nPipeWireQuantum,
+					OpenTaiko.ConfigIni.sPipeWireTarget,
+					OpenTaiko.ConfigIni.bPipeWireForceGraphRate
 				);
+				NotifyIfPipeWireFellBack();
 				//Sound管理 = FDK.CSound管理.Instance;
 				//Sound管理.t初期化( soundDeviceType, 0, 0, CDTXMania.ConfigIni.nASIODevice, base.Window.Handle );
 
@@ -1839,10 +1850,29 @@ internal class OpenTaiko : Game {
 		Trace.TraceInformation("■ Startup");
 	}
 
+	// asked for, and possible in this build: a Config.ini from another one plays through BASS
+	internal static bool UsesPipeWire => ConfigIni.bUsePipeWire && FDK.SoundManager.IsPipeWireAvailable;
+
+	internal static void NotifyIfPipeWireFellBack() => pipeWireNoticePending = FDK.SoundManager.PipeWireFellBack;
+	private static bool pipeWireNoticePending;
+
+	// once loading is over, as the notification is gone after a few seconds; in English, as its font is ASCII only
+	private static void ShowPipeWireNotice() {
+		if (!pipeWireNoticePending || rCurrentStage?.eStageID is null or CStage.EStage.None or CStage.EStage.StartUp or CStage.EStage.Transition) return;
+		pipeWireNoticePending = false;
+		LogNotification.PopWarning(FDK.SoundManager.PipeWireFrozen
+			? "PipeWire does not respond, so there is no sound. Restart PipeWire, then the game."
+			: "PipeWire could not be opened. Playing through BASS instead.");
+	}
+
+	private bool titleDelayPending;
+
 	public void ShowWindowTitle() {
 		string delay = "";
 		if (SoundManager.GetCurrentSoundDeviceType() != "DirectSound") {
-			delay = "(" + SoundManager.GetSoundDelay() + "ms)";
+			long ms = SoundManager.GetSoundDelay();
+			titleDelayPending = ms < 0;
+			if (ms >= 0) delay = "(" + ms + "ms)";
 		}
 		AssemblyName asmApp = Assembly.GetExecutingAssembly().GetName();
 		base.Text = asmApp.Name + " Ver." + VERSION + " - (" + GraphicsDeviceType_ + ") - (" + SoundManager.GetCurrentSoundDeviceType() + delay + ")";
