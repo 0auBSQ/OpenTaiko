@@ -5,6 +5,7 @@ using ManagedBass.Mix;
 namespace FDK;
 
 public partial class CSoundDeviceBASS : ISoundDevice {
+	private MasterOutputLimiter? _outputLimiter;
 	// Properties
 
 	public ESoundDeviceType SoundDeviceType {
@@ -136,9 +137,10 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 			freq = deviceInfo.SampleRate;
 
 		this.STREAMPROC = new StreamProcedure(StreamProc);
-		this.MainStreamHandle = Bass.CreateStream(freq, 2, BassFlags.Default, this.STREAMPROC, IntPtr.Zero);
+		this.MainStreamHandle = Bass.CreateStream(freq, 2, BassFlags.Float, this.STREAMPROC, IntPtr.Zero);
 
-		var flag = BassFlags.MixerNonStop | BassFlags.Decode;   // デコードのみ＝発声しない。
+		// float: 16-bit mixers cut the sum of loud sounds off before the master volume turns it down
+		var flag = BassFlags.MixerNonStop | BassFlags.Decode | BassFlags.Float;   // デコードのみ＝発声しない。
 		this.MixerHandle = BassMix.CreateMixerStream(freq, 2, flag);
 
 		if (this.MixerHandle == 0) {
@@ -153,7 +155,7 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 		this.IsBASSSoundFree = false;
 
 		var mixerInfo = Bass.ChannelGetInfo(this.MixerHandle);
-		int bytesPerSample = 2;
+		int bytesPerSample = sizeof(float);
 		long mixer_BlockAlign = mixerInfo.Channels * bytesPerSample;
 		this.Mixer_BytesPerSec = mixer_BlockAlign * mixerInfo.Frequency;
 
@@ -178,6 +180,7 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 				throw new Exception(string.Format("BASSミキサ(最終段とmixing)の接続に失敗しました。[{0}]", errcode));
 			};
 		}
+		this._outputLimiter = new MasterOutputLimiter(this.Mixer_DeviceOut);
 
 		this.SoundDeviceType = ESoundDeviceType.Bass;
 
@@ -215,6 +218,8 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 	}
 	protected void Dispose(bool bManagedDispose) {
 		this.SoundDeviceType = ESoundDeviceType.Unknown;      // まず出力停止する(Dispose中にクラス内にアクセスされることを防ぐ)
+		_outputLimiter?.Dispose();
+		_outputLimiter = null;
 		if (MainStreamHandle != -1) {
 			Bass.StreamFree(this.MainStreamHandle);
 		}

@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "곡 재생 여부를 설정합니다.",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL 옵션 적용하기",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tja 파일에 있는 SONGVOL 옵션을 적용합니다.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "출력 리미터",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "큰 소리가 동시에 많이 날 때 왜곡될 수 있는 짧은 피크를 줄입니다.\n마스터 볼륨이 100%에 가까울 때, 그리고 여러 명이 플레이할 때는 더 낮은 볼륨에서도 영향이 있습니다. 음표가 밀집되면 음악이 약간 작아질 수 있습니다. 지연은 늘어나지 않습니다.",
 		"SETTINGS_SYSTEM_MASTERVOL": "마스터 볼륨",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "프로그램의 전체 볼륨을 조정합니다.",
 		"SETTINGS_SYSTEM_SEVOL": "효과음 볼륨",

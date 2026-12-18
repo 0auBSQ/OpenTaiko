@@ -128,6 +128,8 @@
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Shakelt muziek aan/uit.",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL Metadata Toewijzen",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Dit is een deels overbodige optie die kiest of SONGVOL metadata wel/niet gebruikt wordt. Waardes tussen 0-100 verlagen liedvolume, maar waardes boven 100 doen niets.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "Uitvoerlimiter",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "Verlaagt korte pieken die zouden vervormen als veel harde geluiden tegelijk spelen.\nVan belang bij een hoofdvolume rond 100%, en met meerdere spelers ook bij een lager volume. De muziek kan bij veel noten iets zachter worden. Voegt geen vertraging toe.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Hoofdvolume",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Past het algemene volume van het programma aan.",
 		"SETTINGS_SYSTEM_SEVOL": "Geluidseffect Volume",
