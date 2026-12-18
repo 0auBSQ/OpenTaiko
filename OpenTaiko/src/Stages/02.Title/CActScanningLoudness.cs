@@ -34,6 +34,8 @@ internal class CActScanningLoudness : CActivity {
 		if (bIsActivelyScanning && OpenTaiko.Tx.Scanning_Loudness != null) {
 			OpenTaiko.Tx.Scanning_Loudness.Opacity = (int)(176.0 + 80.0 * Math.Sin((double)(2 * Math.PI * this.ctNowScanningLoudness.CurrentValue / 100.0)));
 			OpenTaiko.Tx.Scanning_Loudness.t2DDraw(18 + 89 + 18, 7); // 2018-09-03 twopointzero: display right of Enum_Song, using its width and margin
+			int remaining = LoudnessMetadataScanner.Remaining;
+			if (remaining > 1) OpenTaiko.actTextConsole?.Print(18 + 89 + 18 + OpenTaiko.Tx.Scanning_Loudness.szTextureSize.Width + 8, 12, CTextConsole.EFontType.White, remaining.ToString());
 		}
 
 		return 0;

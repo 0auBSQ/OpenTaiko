@@ -126,6 +126,12 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "譜面のBGMを再生",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "譜面自身が指定するBGM（音源）を再生します。全体音量ではなく譜面のBGMタグです。",
+		"SETTINGS_SYSTEM_SONGLOUDNESS": "曲の音量",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_DESC": "オフ：各曲をそのままの音量で再生します。\n測定済みの曲のみ：測定はせず、測定済みの曲だけそろえます。\n全曲を同じ音量に：曲を測定し、すべてを大きめの一定音量（-7.4 LUFS）にします。\n手持ちの曲に合わせる：ライブラリを測定し、太鼓が目立つよう音楽を小さくします。",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_OFF": "オフ",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MEASURED": "測定済みの曲のみ",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_FIXED": "全曲を同じ音量に",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MATCH": "手持ちの曲に合わせる",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL使用",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tjaファイルのSONGVOLヘッダを音源の音量に適用します。設定による音量調整を使用する場合はこの設定をOFFにしてください。",
 		"SETTINGS_SYSTEM_MASTERVOL": "マスター音量",

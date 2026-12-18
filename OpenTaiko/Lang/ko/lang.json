@@ -126,6 +126,12 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "곡 재생",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "곡 재생 여부를 설정합니다.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS": "곡 음량",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_DESC": "끄기: 각 곡을 원래 음량으로 재생합니다.\n측정된 곡만: 측정하지 않고, 이미 측정한 곡만 맞춥니다.\n모든 곡을 같은 음량으로: 곡을 측정해 모두 큰 고정 음량(-7.4 LUFS)으로 맞춥니다.\n내 곡들에 맞추기: 라이브러리를 측정하고, 북 소리가 잘 들리도록 음악을 작게 합니다.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_OFF": "끄기",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MEASURED": "측정된 곡만",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_FIXED": "모든 곡을 같은 음량으로",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MATCH": "내 곡들에 맞추기",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL 옵션 적용하기",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": ".tja 파일에 있는 SONGVOL 옵션을 적용합니다.",
 		"SETTINGS_SYSTEM_MASTERVOL": "마스터 볼륨",
