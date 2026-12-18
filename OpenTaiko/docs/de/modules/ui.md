@@ -85,7 +85,7 @@ Jedes Widget nimmt `x`, `y`, `w` und `h` sowie `enabled`, `visible`, `focusable`
 | `ui:button(o)` | `text` oder `icon` (`"play"`, `"pause"`, `"stop"`, `"back"`, `"close"`, `"lock"`, `"repeat"`, ...), `accent`, `onClick(b)`. Seine Größe passt sich der Beschriftung an, wenn `w`/`h` fehlen. `setText`, `setIcon`. |
 | `ui:label(o)` | `text`, `size` (`"title"`, `"label"`, `"small"` oder eine Zahl), `color`, `align`, `chip` (ein abgerundeter Hintergrund). Nicht fokussierbar. `setText`. |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`, `value`, `onChange(v)`. `setValue(v, silent)`. |
-| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `onChange(v)`. Ziehen, oder Links/Rechts bei Fokus. `setValue(v, silent)`. |
+| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `valueRight` (mit `valueW`: die Zahl endet am rechten Rand von `w`, sodass eine Spalte von Schiebereglern bündig ist), `onChange(v)`. Ziehen, oder Links/Rechts bei Fokus. `setValue(v, silent)`. |
 | `ui:textbox(o)` | `value`, `placeholder`, `maxLen`, `onChange`, `onSubmit`. Klicken oder Decide, um zu tippen. |
 | `ui:panel(o)` | `title`. Ein Container, der hinter den nach ihm erzeugten Widgets gezeichnet wird; `panel:content()` liefert sein inneres Rechteck. Nicht fokussierbar. |
 | `ui:bubble(o)` | `text`, `tail` (`"bottom"`, `"top"`, `"left"`, `"right"`), `tailPos`, `typewriter`, `onDone`. `setText`, `setTail`, `setSize`. |

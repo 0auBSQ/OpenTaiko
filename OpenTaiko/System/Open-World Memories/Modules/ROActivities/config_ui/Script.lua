@@ -4,6 +4,7 @@
 
 local PopUI = require("PopUI")
 local NavInput = require("NavInput")
+local Shape = require("PopUI.shape")
 
 -- positions, sizes and colours: Config/layout.json; timings: Config/animation.json
 local Config = require("Core.Config")
@@ -18,6 +19,8 @@ local CONTROLS = Layout.controls
 local SCROLLBAR = Layout.scrollbar
 local PREVIEW = Layout.preview
 local BACKGROUND = Layout.background
+local CARD = Layout.card
+local CARD_W = PANE.w - PANE.gutter   -- the scrollbar runs in the gutter right of the cards
 local TAB_Y, TAB_H = Layout.tabs.y, Layout.tabs.h
 local VX, VY       = PANE.x, PANE.y     -- left pane viewport top-left
 local VW, VH       = PANE.w, SH - PANE.y - PANE.bottom_margin -- left pane size
@@ -25,7 +28,7 @@ local PX, PW       = PREVIEW.x, PREVIEW.w   -- right preview pane
 local NAME_X       = VX + PANE.name_x   -- setting-name column x
 local HEADER_X     = VX + PANE.header_x -- section header x
 local CTRL_RIGHT   = VX + VW - PANE.control_right_inset   -- every control right-aligns to this edge
-local ROW_H, HEADER_H, ROW_GAP = PANE.row_h, PANE.header_h, PANE.row_gap
+local ROW_H, HEADER_H = PANE.row_h, PANE.header_h
 local W_SLIDER, VALUE_W, W_CHOOSER = CONTROLS.slider_w, CONTROLS.value_w, CONTROLS.chooser_w   -- value_w: slider number room, clear of the scrollbar
 local SB_X, SB_W = VX + VW - SCROLLBAR.x_inset, SCROLLBAR.w   -- scrollbar gutter
 local NAME_MAXW    = PANE.name_max_w
@@ -38,6 +41,7 @@ local BG_TOP, BG_BOTTOM = BACKGROUND.top_color, BACKGROUND.bottom_color
 
 -- ==== Theme ====
 local THEME = Config.plain(Layout.theme)
+local CARD_SHAPE = Config.plain(CARD)   -- part of a bake key
 
 -- ==== Module state ====
 ui   = nil   -- PopUI manager
@@ -137,7 +141,8 @@ local function makeControl(opt)
         return w, false
     elseif kind == "Int" then
         local custom = (opt:Display() ~= tostring(opt.Value))
-        local w = ui:slider{ w = W_SLIDER, h = CONTROLS.slider_h, min = opt.Min, max = opt.Max, step = opt.Step,
+        local valueW = VALUE_W - 25   -- glyph box padding: the number ends on the controls' right edge
+        local w = ui:slider{ w = W_SLIDER + valueW, valueW = valueW, valueRight = true, h = CONTROLS.slider_h, min = opt.Min, max = opt.Max, step = opt.Step,
             value = opt.Value, showValue = not custom or function () return opt:Display() end,
             onChange = function(v) opt:SetValue(floor(v + 0.5)) end }
         return w, custom
@@ -191,15 +196,25 @@ end
 -- ==== Page building ====
 local function layoutPage(page)
     local y = 0
+    local card, header
+    page.cards = {}
     for _, e in ipairs(page.entries) do
-        if e.kind == "header" then e.h = HEADER_H; e.baseY = y; y = y + HEADER_H
-        else e.h = ROW_H; e.baseY = y; y = y + ROW_H + ROW_GAP end
+        if e.kind == "header" then
+            if card then y = y + PANE.section_gap end
+            card, header = nil, e
+            e.h = HEADER_H; e.baseY = y; y = y + HEADER_H
+        else
+            if not card then card = { y = y, rows = 0 }; page.cards[#page.cards + 1] = card end
+            e.topY = card.rows == 0 and header and header.baseY or y   -- the first row brings its header into view
+            card.rows = card.rows + 1
+            e.h = ROW_H; e.baseY = y; y = y + ROW_H
+        end
     end
     page.contentH = y + PANE.bottom_padding   -- last row clears the pane edge
 end
 
 local function addHeader(page, text)
-    local lbl = ui:label{ text = text, x = HEADER_X, size = "label", color = THEME.colors.accent2, maxWidth = VW }
+    local lbl = ui:label{ text = text, x = HEADER_X, size = PANE.header_font_size, color = THEME.colors.accent2, maxWidth = VW }
     lbl:setVisible(false)
     page.widgets[#page.widgets + 1] = lbl
     page.entries[#page.entries + 1] = { kind = "header", label = lbl }
@@ -364,8 +379,8 @@ local function ensureFocusedVisible()
     local fw = ui.focusables[ui.focusIdx]
     if not (fw and fw._entry) then return end
     local e = fw._entry
-    if e.baseY < scrollTarget then scrollTarget = e.baseY end
-    local bottom = e.baseY + e.h
+    if (e.topY or e.baseY) < scrollTarget then scrollTarget = e.topY or e.baseY end
+    local bottom = e.baseY + e.h + PANE.bottom_padding
     if bottom > scrollTarget + VH then scrollTarget = bottom - VH end
 end
 
@@ -379,11 +394,11 @@ local function reposition(dt)
         -- rows scroll past the pane edges (masked in draw); cull only when fully off
         local onscreen = (sy + e.h >= 0) and (sy <= VY + VH)
         if e.kind == "header" then
-            e.label.y = onscreen and floor(sy + (HEADER_H - e.label.h) * 0.5) or -10000
+            e.label.y = onscreen and floor(sy + (HEADER_H - e.label.h) * 0.5) + ui:textNudge(PANE.header_font_size) or -10000
         else
             local rowCenter = sy + ROW_H * 0.5
             if onscreen then
-                e.nameLabel.y = floor(rowCenter - e.nameLabel.h * 0.5)
+                e.nameLabel.y = floor(rowCenter - e.nameLabel.h * 0.5) + ui:textNudge(ui.theme.font.label)
                 e.ctrl.y = floor(rowCenter - e.ctrl.h * 0.5)
             else
                 e.nameLabel.y = -10000; e.ctrl.y = -10000
@@ -455,6 +470,90 @@ local function drawGradient()
     bgCanvas:Draw(0, 0)
 end
 
+-- ==== Section cards ====
+local cardPieces = {}   -- baked shapes of this screen: name -> { canvas, key }
+
+local function releaseCards()
+    for _, p in pairs(cardPieces) do ui.releaseBaked(p.key) end
+    cardPieces = {}
+end
+
+-- a rounded box of any height: its baked top and bottom with plain rows between
+local function drawBox(name, x, y, w, h, color, border)
+    local r, b = CARD.radius, border and CARD.border_w or 0
+    local p = cardPieces[name]
+    if not p then
+        p = { key = ui.keyOf("config.box", name, w, CARD_SHAPE) }
+        p.canvas = ui:bakedCanvas(p.key, w, 2 * r, function(cv)
+            Shape.panel(cv, 0, 0, w, 2 * r, { radius = r, outline = border and { col = border, width = b } or nil, top = color })
+        end)
+        cardPieces[name] = p
+    end
+    local cv = p.canvas
+    cv:DrawRect(x, y, 0, 0, w, r)
+    if h > 2 * r then
+        if border then ui:rect(x, y + r, w, h - 2 * r, border[1], border[2], border[3], border[4]) end
+        ui:rect(x + b, y + r, w - 2 * b, h - 2 * r, color[1], color[2], color[3], color[4])
+    end
+    cv:DrawRect(x, y + h - r, 0, r, w, r)
+end
+
+-- the cards under the rows, the lines between rows, and the mark on the focused row
+local function drawCards()
+    local page = pages.current
+    if not page then return end
+    for _, card in ipairs(page.cards) do
+        local y, h = floor(VY + card.y - scrollCur), card.rows * ROW_H
+        if y < VY + VH and y + h > VY then
+            drawBox("card", VX, y, CARD_W, h, CARD.color, CARD.border_color)
+            local c = CARD.line_color
+            for i = 1, card.rows - 1 do
+                ui:rect(VX + CARD.line_inset, y + i * ROW_H - 1, CARD_W - 2 * CARD.line_inset, 2, c[1], c[2], c[3], c[4])
+            end
+        end
+    end
+    local fw = ui:focused()
+    local e = fw and fw._entry
+    if e and e.baseY then
+        local y, inset = floor(VY + e.baseY - scrollCur), CARD.row_inset
+        drawBox("focus", VX + inset, y + inset, CARD_W - 2 * inset, ROW_H - 2 * inset, CARD.focus_color)
+        local c = CARD.bar_color
+        ui:rect(VX + CARD.bar_inset, y + CARD.bar_inset + 4, CARD.bar_w, ROW_H - 2 * CARD.bar_inset - 8, c[1], c[2], c[3], c[4])
+    end
+end
+
+-- where a setting is found: "Audio › Volume"
+local function placeOf(opt)
+    if opt.Kind == "KeyConfig" then return tr("SETTINGS_UI_KEYS", "Input") end
+    local label = ""
+    for i = 0, M.Categories.Count - 1 do if M.Categories[i] == opt.Category then label = M.CategoryLabels[i] end end
+    if opt.Section == "" or opt.Section == label then return label end
+    return label .. " › " .. opt.Section
+end
+
+-- a list with a dot per line, the current one marked; nothing when it would not fit above bottom
+local function drawItems(items, current, x, y, w, bottom)
+    local h = PREVIEW.choice_h
+    if #items == 0 or y + #items * h > bottom then return y end
+    for i, text in ipairs(items) do
+        local on = i == current
+        if on then drawBox("choice", x, y, w, h, CARD.focus_color) end
+        local c = on and CARD.bar_color or PREVIEW.line_color
+        ui:rect(x + 18, y + floor(h / 2) - 4, 8, 8, c[1], c[2], c[3], c[4])
+        ui:drawText(descFont, text, x + 17, y + floor((h - ui:textHeight(descFont)) / 2) + ui:textNudge(descFont),
+            on and THEME.colors.primary2 or PREVIEW.choice_color, 1, 1, w - 42)
+        y = y + h
+    end
+    return y
+end
+
+-- the sections of a tab
+local function sectionsOf(page)
+    local names = {}
+    for _, e in ipairs(page and page.entries or {}) do if e.kind == "header" then names[#names + 1] = e.label.text end end
+    return names
+end
+
 -- ==== Preview pane ====
 local function currentTitleDesc()
     local opt = focusedOpt()
@@ -490,15 +589,28 @@ local function drawPreview()
     local title, desc, opt = currentTitleDesc()
     -- glyph text: title squished to the pane width; description word-wrapped, its height places the thumbnail
     local y = innerY
+    local place = opt and opt.Kind and placeOf(opt)
+    if place and place ~= "" then
+        ui:drawText(PREVIEW.place_font_size, place, innerX, y - 8, PREVIEW.place_color, 1, 1, innerW)
+        y = y + ui:textHeight(PREVIEW.place_font_size) - 8
+    end
+    local boxX, boxW = innerX + 25, innerW - 50   -- the glyph box pads text by 25 px a side
     if title and title ~= "" then
         ui:drawText(nameFont, title, innerX, y, THEME.colors.primary2, 1, 1, innerW)
         y = y + ui:textHeight(nameFont) + PREVIEW.name_gap
+        local c = PREVIEW.line_color
+        ui:rect(boxX, y, boxW, 2, c[1], c[2], c[3], c[4])
+        y = y + PREVIEW.line_gap
     end
     if desc and desc ~= "" then
         -- wrap width less desc_wrap_inset (glyph box padding): right margin equals the left
         y = y + ui:drawWrapped(descFont, desc, innerX, y, innerW - PREVIEW.desc_wrap_inset, DESC_COLOR) + PREVIEW.desc_gap
     end
-    if opt and opt.Thumbnails ~= nil then drawThumb(opt, innerX, y, innerW, PREVIEW.thumb_h) end
+    local bottom = VY + VH - pad
+    if opt and opt.Thumbnails ~= nil and opt.Thumbnails.Length > 0 then drawThumb(opt, innerX, y, innerW, PREVIEW.thumb_h)
+    elseif opt and opt.Kind == "Choice" then drawItems(copyChoices(opt), opt.Index + 1, boxX, y, boxW, bottom)
+    elseif not opt and mode == "main" then drawItems(sectionsOf(pages.current), 0, boxX, y, boxW, bottom)
+    end
     -- multi-bind hint while configuring keys
     if mode == "bind" then
         ui:drawText(PREVIEW.hint_font_size, tr("SETTINGS_UI_KEYS_MULTIBIND_HINT", "Enter: add a key    Delete: remove the last"), innerX, VY + VH - PREVIEW.hint_y, PREVIEW.hint_color)
@@ -583,7 +695,7 @@ function reload(model)
     local keepCapturing = ui and ui.focusables[ui.focusIdx] and ui.focusables[ui.focusIdx].capturing or false
     local keepST, keepSC = scrollTarget, scrollCur
     local keepPageKeys = pages.current and pages.current.keys
-    if ui then ui:disposeWidgets(); ui:clear() end
+    if ui then releaseCards(); ui:disposeWidgets(); ui:clear() end
     activate(model)
     if keepTab > 1 and keepTab <= tabs.n then switchTab(keepTab) end
     if keepTabFocus ~= keepTab and keepTabFocus > 1 and keepTabFocus <= tabs.n then focusTab(keepTab, silence) end
@@ -674,6 +786,7 @@ end
 function draw()
     if M == nil then return end
     drawGradient()
+    drawCards()
     ui:draw()             -- tabs (bottom z) + rows (top z) + preview panel
 
     -- header mask above the pane top; colour = gradient at y = VY
@@ -705,7 +818,7 @@ function draw()
 end
 
 function deactivate()
-    if ui then ui:disposeWidgets(); ui:clear() end
+    if ui then releaseCards(); ui:disposeWidgets(); ui:clear() end
     if bgCanvas then bgCanvas:Dispose(); bgCanvas = nil end
     if SHARED ~= nil then SHARED:ClearSharedTexture("config_skin_thumb") end
 end
