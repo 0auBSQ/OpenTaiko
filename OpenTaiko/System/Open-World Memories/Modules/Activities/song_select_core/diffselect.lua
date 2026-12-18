@@ -353,7 +353,7 @@ end
 
 -- diffIndex under the mouse (options 0..2, difficulties 3+) or nil; later-drawn bars win
 local function mouseTarget()
-    if nCosA == nil or not INPUT:IsMouseInside() then return nil end
+    if not INPUT:IsMouseActive() or nCosA == nil or not INPUT:IsMouseInside() then return nil end
     local mx, my = INPUT:GetMouseXY()
     local lx, ly = unmap(mx, my)
     for s = #G.diffBars - 1, 0, -1 do

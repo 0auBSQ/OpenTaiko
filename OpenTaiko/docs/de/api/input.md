@@ -48,6 +48,7 @@ Tastennamen: left, right, middle, button4, button5 oder ein numerischer Index (G
 | `INPUT:GetMouseY()  -> number` | Maus-y in Spieloberflächen-Koordinaten. |
 | `INPUT:GetMouseXY()  -> number, number` | Maus-x und -y als zwei Rückgabewerte. |
 | `INPUT:IsMouseInside()  -> bool` | True, wenn sich die Maus über der gerenderten Fläche befindet, und false, wenn sie über einem Letterbox-Rand ist. |
+| `INPUT:IsMouseActive()  -> bool` | True nach echter Mausbewegung, Mausradaktivität oder einem Maustastendruck. Ein Druck auf Tastatur, Gamepad, Joystick oder MIDI holt den Fokus zurück; danach muss sich der Zeiger mindestens 8 Pixel von seiner Position entfernen (oder klicken oder scrollen), um wieder aktiv zu werden. Kommen Maus- und andere Eingaben in derselben Abfrage vor, gewinnt die andere Eingabe. Der Zustand gilt für alle Menüs und Skripte und bleibt bis zur nächsten Eingabe bestehen; solange Eingaben blockiert sind, gibt diese Methode false zurück. |
 | `INPUT:GetSurfaceWidth()  -> int` | Breite der Spieloberfläche (der Koordinatenraum, in dem Skripte zeichnen). |
 | `INPUT:GetSurfaceHeight()  -> int` | Höhe der Spieloberfläche. |
 | `INPUT:MousePressed(button)  -> bool` | True im Frame, in dem die Taste gedrückt wird. |
