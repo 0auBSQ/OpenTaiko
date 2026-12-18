@@ -368,6 +368,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "Drum toets: Een toets toewijzen om naar de eerste maat van het nummer te springen.",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "Naar Laatste Maat Springen",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "Drum toets: Een toets toewijzen om naar de laatste maat van het nummer te springen.",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "Terug naar Oefenpunt",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "Drum toets: Een toets toewijzen om terug te gaan naar het oefenpunt (begin van de lus, of waar het spelen het laatst begon).",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "Begin van Lus Instellen (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "Drum toets: Een toets toewijzen om het begin van de lus op de huidige positie in te stellen, of tijdens het spelen aan het begin van de huidige maat. Druk nogmaals op dezelfde positie om het te wissen.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "Einde van Lus Instellen (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "Drum toets: Een toets toewijzen om het einde van de lus op de huidige positie in te stellen, of tijdens het spelen aan het einde van de huidige maat. Druk nogmaals op dezelfde positie om het te wissen.",
 
 		// Song Select
 		// {0}: Folder path

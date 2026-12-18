@@ -370,6 +370,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "드럼 키 설정: 첫번째 마디로 이동하는 데 사용할 키를 설정합니다.",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "마지막 마디로 가기",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "드럼 키 설정: 마지막 마디로 이동하는 데 사용할 키를 설정합니다.",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "연습 지점으로 돌아가기",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "드럼 키 설정: 연습 지점(반복 시작점 또는 마지막으로 연주를 시작한 위치)으로 돌아가는 데 사용할 키를 설정합니다.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "반복 시작점 설정 (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "드럼 키 설정: 현재 위치(연주 중에는 현재 마디의 시작)를 반복 시작점으로 설정하는 데 사용할 키를 설정합니다. 같은 위치에서 다시 누르면 해제됩니다.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "반복 끝점 설정 (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "드럼 키 설정: 현재 위치(연주 중에는 현재 마디의 끝)를 반복 끝점으로 설정하는 데 사용할 키를 설정합니다. 같은 위치에서 다시 누르면 해제됩니다.",
 
 		// Song Select
 		// {0}: Folder path
