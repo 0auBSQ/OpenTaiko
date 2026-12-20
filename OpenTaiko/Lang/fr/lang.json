@@ -370,6 +370,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "Assignation des touches du tambour : Assigner une touche pour aller à la première mesure.",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "Aller à la dernière mesure",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "Assignation des touches du tambour : Assigner une touche pour aller à la dernière mesure.",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "Revenir au point d'entraînement",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "Assignation des touches du tambour : Assigner une touche pour revenir au point d'entraînement (début de la boucle, ou dernier endroit où la lecture a commencé).",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "Définir le début de la boucle (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "Assignation des touches du tambour : Assigner une touche pour définir le début de la boucle à la position actuelle ou, en jouant, au début de la mesure actuelle. Appuyer à nouveau à la même position pour l'effacer.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "Définir la fin de la boucle (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "Assignation des touches du tambour : Assigner une touche pour définir la fin de la boucle à la position actuelle ou, en jouant, à la fin de la mesure actuelle. Appuyer à nouveau à la même position pour l'effacer.",
 
 		// Song Select
 		// {0}: Folder path

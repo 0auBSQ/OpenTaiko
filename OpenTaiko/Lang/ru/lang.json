@@ -368,6 +368,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "Назначение клавиши барабанов: Назначать любую кнопку для прыжка к первому такту.",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "Прыжок к последнему такту",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "Назначение клавиши барабанов: Назначать любую кнопку для прыжка к последнему такту.",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "Возврат к точке тренировки",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "Назначение клавиши барабанов: Назначать любую кнопку для возврата к точке тренировки (начало цикла или место, откуда в последний раз началась игра).",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "Начало цикла (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "Назначение клавиши барабанов: Назначать любую кнопку для установки начала цикла на текущей позиции, а во время игры — в начале текущего такта. Нажмите ещё раз на той же позиции, чтобы убрать.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "Конец цикла (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "Назначение клавиши барабанов: Назначать любую кнопку для установки конца цикла на текущей позиции, а во время игры — в конце текущего такта. Нажмите ещё раз на той же позиции, чтобы убрать.",
 
 		// Song Select
 		// {0}: Folder path

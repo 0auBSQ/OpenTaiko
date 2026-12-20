@@ -176,6 +176,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			public STKEYASSIGN[] TrainingJumpToFirstMeasure => pads[(int)EKeyConfigPad.TrainingJumpToFirstMeasure];
 
 			public STKEYASSIGN[] TrainingJumpToLastMeasure => pads[(int)EKeyConfigPad.TrainingJumpToLastMeasure];
+			public STKEYASSIGN[] TrainingReturnToPracticePoint => pads[(int)EKeyConfigPad.TrainingReturnToPracticePoint];
+			public STKEYASSIGN[] TrainingSetLoopStart => pads[(int)EKeyConfigPad.TrainingSetLoopStart];
+			public STKEYASSIGN[] TrainingSetLoopEnd => pads[(int)EKeyConfigPad.TrainingSetLoopEnd];
 		}
 
 		public bool KeyIsPressed(STKEYASSIGN[] pads) => pads.IsPressed();
@@ -1950,6 +1953,15 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.Write("TrainingJumpToLastMeasure=");
 		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingJumpToLastMeasure);
 		sw.WriteLine();
+		sw.Write("TrainingReturnToPracticePoint=");
+		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingReturnToPracticePoint);
+		sw.WriteLine();
+		sw.Write("TrainingSetLoopStart=");
+		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingSetLoopStart);
+		sw.WriteLine();
+		sw.Write("TrainingSetLoopEnd=");
+		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingSetLoopEnd);
+		sw.WriteLine();
 		sw.WriteLine();
 
 		#endregion
@@ -2951,6 +2963,18 @@ internal class CConfigIni : INotifyPropertyChanged {
 					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingJumpToLastMeasure);
 					break;
 				}
+			case "TrainingReturnToPracticePoint": {
+					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingReturnToPracticePoint);
+					break;
+				}
+			case "TrainingSetLoopStart": {
+					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingSetLoopStart);
+					break;
+				}
+			case "TrainingSetLoopEnd": {
+					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingSetLoopEnd);
+					break;
+				}
 		}
 	}
 
@@ -3170,6 +3194,9 @@ TrainingSkipForwardMeasure=K0109
 TrainingSkipBackMeasure=K0108
 TrainingJumpToFirstMeasure=K070
 TrainingJumpToLastMeasure=K051
+TrainingReturnToPracticePoint=K027
+TrainingSetLoopStart=K026
+TrainingSetLoopEnd=K032
 ";
 		LoadFromString(strDefaultKeyAssign);
 	}

@@ -368,6 +368,12 @@
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST_DESC": "Asignación de tecla de tambor: Asigna cualquier tecla para saltar al primer compás.",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST": "Saltar a Último Compás",
 		"SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST_DESC": "Asignación de tecla de tambor: Asigna cualquier tecla para saltar a la última compás.",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT": "Volver al Punto de Práctica",
+		"SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT_DESC": "Asignación de tecla de tambor: Asigna cualquier tecla para volver al punto de práctica (inicio del bucle o donde se empezó a tocar por última vez).",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART": "Fijar Inicio del Bucle (A)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPSTART_DESC": "Asignación de tecla de tambor: Asigna cualquier tecla para fijar el inicio del bucle en la posición actual o, al tocar, al inicio del compás actual. Púlsala de nuevo en la misma posición para quitarlo.",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND": "Fijar Fin del Bucle (B)",
+		"SETTINGS_KEYASSIGN_TRAINING_LOOPEND_DESC": "Asignación de tecla de tambor: Asigna cualquier tecla para fijar el fin del bucle en la posición actual o, al tocar, al final del compás actual. Púlsala de nuevo en la misma posición para quitarlo.",
 
 		// Song Select
 		// {0}: Folder path
