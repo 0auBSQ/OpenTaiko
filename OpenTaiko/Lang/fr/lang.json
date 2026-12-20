@@ -126,8 +126,9 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Activer la musique en jeu",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Activer ou non la musique en jeu.",
-		"SETTINGS_SYSTEM_USESONGVOL": "Activer l'option SONGVOL",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Active l'option SONGVOL dans les fichiers .tja. Permet de faire varier le volume des notes.",
+
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "Limiteur de sortie",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "Réduit les pics brefs qui satureraient quand beaucoup de sons forts sont joués en même temps.\nA un effet près de 100 % du volume maître et, avec plusieurs joueurs, aussi à des volumes plus bas. La musique peut baisser légèrement sur les notes denses. N'ajoute aucun délai.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volume maître",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Ajuste le volume global du programme.",
 		"SETTINGS_SYSTEM_SEVOL": "Volume des effets sonores",
@@ -146,11 +147,16 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "Interface Asio",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Choisir une inderface pour ASIO.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Taille du buffer Wasapi",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Change la taille du buffer WASAPI. A définir au plus bas possible sans causer de problèmes de son comme des freezes ou un timing incorrect. Le definir à 0 pour une estimation automatique, ou chercher la valeur la plus appropriée en en essayant plusieurs.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Quantité de son préparée à l'avance pour WASAPI, de 0 à 500 ms. À 0, une taille adaptée est choisie. Prenez la plus petite valeur qui joue sans grésillements ni problèmes de rythme.\nPrend effet en quittant les paramètres.",
+		"SETTINGS_SYSTEM_ASIORATE": "Fréquence d'échantillonnage ASIO",
+		"SETTINGS_SYSTEM_ASIORATE_DESC": "La fréquence du pilote ASIO. Seules celles acceptées par le pilote sont proposées.",
+		"SETTINGS_SYSTEM_ASIOBUFFER": "Buffer ASIO",
+		"SETTINGS_SYSTEM_ASIOBUFFER_DESC": "Quantité de son que le pilote ASIO demande à la fois (frames entre parenthèses). Plus petit est plus rapide mais peut grésiller. Seules les tailles acceptées par le pilote sont proposées ; certains pilotes les règlent dans leur propre panneau.",
+		"SETTINGS_SYSTEM_ASIODRIVERSETTING": "Pilote",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Taille du buffer Bass",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Taille du buffer avec Bass : entre 0 et 99999 ms. Avec 0, le système d'exploitation choisit automatiquement la taille. Plus la valeur est petite, plus la latence audio est faible, mais le son peut devenir anormal ou grésiller.\n※ NOTE : quittez le menu de configuration pour que les paramètres prennent effet.",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Quantité de son préparée à l'avance, de 0 à 500 ms. À 0, le système choisit. Les petites valeurs réagissent plus vite mais peuvent grésiller.\nPrend effet en quittant les paramètres.",
 		"SETTINGS_SYSTEM_OSTIMER": "Utiliser le timer de l'OS",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "Permet un défilement plus fluide des notes, mais peut augmenter les latences sonores. Le désactiver peut rendre le défilement plus sacadé, mais assure la présence d'aucun lag sonore. Seulement disponible avec WASAPI ou ASIO.",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "Activé (par défaut) : les notes avancent selon l'horloge de l'ordinateur. Elles défilent en douceur, mais peuvent se décaler un peu de la musique.\nDésactivé : les notes suivent le son joué. Elles restent en rythme avec la musique, mais peuvent saccader avec une grande mémoire tampon.\nNe le désactivez que si les notes et la musique se décalent.",
 		// Please revise the text above from English.
 
 		// Settings - System - Misc.
@@ -228,8 +234,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "Mode Time Stretch",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Non utilisé, ancienne option de DTXMania.",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "Garder la hauteur aux autres vitesses",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Quand une chanson joue plus vite ou plus lentement, par exemple en entraînement : activé garde la hauteur de la musique, désactivé la change, comme une cassette accélérée.\nActivé utilise plus de CPU et peut sonner rugueux sous 0,9x.",
 		"SETTINGS_SYSTEM_FASTRENDER": "Affichage rapide",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "Activer ou non le rendu des images avant le chargement des musiques.",
 		"SETTINGS_GAME_BRANCHGUIDE": "Guide des branches",

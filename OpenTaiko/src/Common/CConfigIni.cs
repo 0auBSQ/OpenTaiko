@@ -295,6 +295,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		set => SetProperty(ref _applyLoudnessMetadata, value, nameof(ApplyLoudnessMetadata));
 	}
 
+	/// <summary>Turn down peaks of the whole mix that would distort (<see cref="MasterOutputLimiter"/>).</summary>
+	public bool OutputLimiter;
+
 	private double _targetLoudness;
 
 	public double TargetLoudness {
@@ -561,6 +564,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 
 	//		public int nASIOBufferSizeMs;				// #24820 2012.12.28 yyagi ASIOのバッファサイズ
 	public int nASIODevice; // #24820 2013.1.17 yyagi ASIOデバイス
+	public int nASIOSampleRate; // Hz; 0 keeps the rate set in the ASIO driver
+	public int nASIOBufferFrames; // frames; 0 keeps the buffer set in the ASIO driver
 	public bool bUseOSTimer; // #33689 2014.6.6 yyagi 演奏タイマーの種類
 	public bool bDynamicBassMixerManagement; // #24820
 	public bool bTimeStretch; // #23664 2013.2.24 yyagi ピッチ変更無しで再生速度を変更するかどうか
@@ -994,6 +999,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 		nBassBufferSizeMs = 1;
 		this.nWASAPIBufferSizeMs = 50; // #24820 2013.1.15 yyagi 初期値は50(0で自動設定)
 		this.nASIODevice = 0; // #24820 2013.1.17 yyagi
+		this.nASIOSampleRate = 0;
+		this.nASIOBufferFrames = 0;
 							  //			this.nASIOBufferSizeMs = 0;					// #24820 2012.12.25 yyagi 初期値は0(自動設定)
 
 		#endregion
@@ -1323,6 +1330,12 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("ASIODevice={0}", (int)this.nASIODevice);
 		sw.WriteLine();
 
+		sw.WriteLine("; ASIO sample rate in Hz (0=the rate set in the driver).");
+		sw.WriteLine("ASIOSampleRate={0}", this.nASIOSampleRate);
+		sw.WriteLine("; ASIO buffer in frames (0=the buffer set in the driver).");
+		sw.WriteLine("ASIOBufferFrames={0}", this.nASIOBufferFrames);
+		sw.WriteLine();
+
 		//sw.WriteLine( "; ASIO使用時のサウンドバッファサイズ" );
 		//sw.WriteLine( "; (0=デバイスに設定されている値を使用, 1～9999=バッファサイズ(単位:ms)の手動指定" );
 		//sw.WriteLine( "; ASIO Sound Buffer Size." );
@@ -1413,6 +1426,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine(
 			$"; Loudness Target in dB (decibels) relative to full scale (0). ({CSound.MinimumLufs}-{CSound.MaximumLufs})");
 		sw.WriteLine("{0}={1}", nameof(TargetLoudness), TargetLoudness);
+		sw.WriteLine();
+		sw.WriteLine("; Turn down peaks that would distort when many loud sounds play at once (0=off, 1=on).");
+		sw.WriteLine("{0}={1}", nameof(OutputLimiter), this.OutputLimiter ? 1 : 0);
 		sw.WriteLine();
 		sw.WriteLine("; .tjaファイルのSONGVOLヘッダを音源の音量に適用する (0:OFF, 1:ON)");
 		sw.WriteLine("; Apply SONGVOL (0:OFF, 1:ON)");
@@ -2180,6 +2196,12 @@ internal class CConfigIni : INotifyPropertyChanged {
 			case "WASAPIBufferSizeMs":
 				this.nWASAPIBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nWASAPIBufferSizeMs);
 				break;
+			case "ASIOSampleRate":
+				this.nASIOSampleRate = CConversion.ParseIntInRange(value, 0, 768000, this.nASIOSampleRate);
+				break;
+			case "ASIOBufferFrames":
+				this.nASIOBufferFrames = CConversion.ParseIntInRange(value, 0, 65536, this.nASIOBufferFrames);
+				break;
 			case "ASIODevice": {
 					if (OperatingSystem.IsWindows()) {
 						string[] asiodev = CEnumerateAllAsioDevices.GetAllASIODevices();
@@ -2255,6 +2277,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			case nameof(this.TargetLoudness):
 				this.TargetLoudness = CConversion.ParseDoubleInRange(value, CSound.MinimumLufs.ToDouble(),
 					CSound.MaximumLufs.ToDouble(), this.TargetLoudness);
+				break;
+			case nameof(this.OutputLimiter):
+				this.OutputLimiter = CConversion.bONorOFF(value[0]);
 				break;
 			case nameof(this.ApplySongVol):
 				this.ApplySongVol = CConversion.bONorOFF(value[0]);

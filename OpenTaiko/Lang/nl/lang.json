@@ -126,8 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Muziek Afspelen",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Shakelt muziek aan/uit.",
-		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL Metadata Toewijzen",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Dit is een deels overbodige optie die kiest of SONGVOL metadata wel/niet gebruikt wordt. Waardes tussen 0-100 verlagen liedvolume, maar waardes boven 100 doen niets.",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "Uitvoerlimiter",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "Verlaagt korte pieken die zouden vervormen als veel harde geluiden tegelijk spelen.\nVan belang bij een hoofdvolume rond 100%, en met meerdere spelers ook bij een lager volume. De muziek kan bij veel noten iets zachter worden. Voegt geen vertraging toe.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Hoofdvolume",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "Past het algemene volume van het programma aan.",
 		"SETTINGS_SYSTEM_SEVOL": "Geluidseffect Volume",
@@ -146,11 +146,16 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO Afspeelapparaat",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "Kies een apparaat om ASIO audio mee af te spelen.\nOpmerking: Verlaat de instellingen om deze configuratie op te slaan.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "Wasapi Buffer Grootte",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Verander de buffer voor het afspelen van geluid met WASAPI. Stel het getal zo laag mogelijk in zonder dat er geluidsproblemen ontstaan zoals onjuiste timing of bevriezing. Zet dit op 0 om een ingeschatte waarde te gebruiken, of wijzig dit handmatig tot u een juiste waarde vindt.\nOpmerking: Verlaat de instellingen om deze wijzigingen op te slaan.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "Hoeveel geluid vooraf wordt klaargezet voor WASAPI, van 0 tot 500 ms. Bij 0 wordt een passende grootte gekozen. Neem de kleinste waarde die zonder kraken of timingproblemen speelt.\nWerkt zodra je de instellingen verlaat.",
+		"SETTINGS_SYSTEM_ASIORATE": "ASIO Samplefrequentie",
+		"SETTINGS_SYSTEM_ASIORATE_DESC": "De frequentie waarop de ASIO-driver draait. Alleen de frequenties die de driver aankan staan erbij.",
+		"SETTINGS_SYSTEM_ASIOBUFFER": "ASIO Buffer",
+		"SETTINGS_SYSTEM_ASIOBUFFER_DESC": "Hoeveel geluid de ASIO-driver per keer vraagt (frames tussen haakjes). Kleiner is sneller maar kan kraken. Alleen de groottes die de driver aankan staan erbij; sommige drivers stellen ze in hun eigen configuratiescherm in.",
+		"SETTINGS_SYSTEM_ASIODRIVERSETTING": "Driver",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Bass Buffer Grootte",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Buffer grootte wanneer BASS wordt gebruikt. Kan tussen 0~99999ms ingesteld worden. Op 0 stelt het OS automatisch de buffer grootte in. Hoe kleiner de waarde, hoe kleiner de vertraging voor geluid, maar het kan voor krakende/vervormde audio zorgen.\nOpmerking: Verlaat de instellingen om deze wijzigingen op te slaan.",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "Hoeveel geluid vooraf wordt klaargezet, van 0 tot 500 ms. Bij 0 kiest het systeem. Kleinere waarden reageren sneller, maar kunnen kraken.\nWerkt zodra je de instellingen verlaat.",
 		"SETTINGS_SYSTEM_OSTIMER": "OS-timer gebruiken",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "Met deze optie aan scrollen noten soepeler, maar er kan geluidsvertraging ontstaan. Met deze optie uit scrollen noten onstabieler, zonder extra geluidsvertraging.\n\nOp UIT, gebruikt OpenTaiko de originele timer en de effecten zijn vice versa.",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "Aan (standaard): de noten bewegen op de klok van de computer. Ze scrollen soepel, maar kunnen iets van de muziek afwijken.\nUit: de noten volgen het geluid dat speelt. Ze blijven in de maat met de muziek, maar kunnen haperen bij een grote buffer.\nZet het alleen uit als noten en muziek uit elkaar lopen.",
 
 		// Settings - System - Misc.
 		"SETTINGS_SYSTEM_LOG": "Logbestanden Creëren",
@@ -226,8 +231,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "Tijd Rekking Modus",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Onzeker wat deze optie doet. Het gebruikt meer CPU kracht, en zorgt mogelijk voor problemen onder 0.9x snelheid.",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "Toonhoogte houden bij ander tempo",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "Als een nummer sneller of langzamer speelt, bijvoorbeeld in training: aan houdt de toonhoogte van de muziek, uit verandert die zoals een sneller afgespeelde band.\nAan gebruikt meer CPU en kan onder 0,9x ruw klinken.",
 		"SETTINGS_SYSTEM_FASTRENDER": "Snel Renderen",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "Kiest of de weergave wordt gerenderd voordat het nummer laadt.",
 		"SETTINGS_GAME_BRANCHGUIDE": "Tak Begeleiding",
