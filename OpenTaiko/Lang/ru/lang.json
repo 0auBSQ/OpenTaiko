@@ -126,6 +126,12 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Переключение воспроизведения песни",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Определяет, будет ли воспроизводиться музыка.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS": "Громкость песен",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_DESC": "Выкл.: каждая песня звучит со своей громкостью.\nТолько измеренные песни: без измерения; выравниваются уже измеренные.\nОдна громкость для всех: измеряет песни и делает их одинаково громкими (-7,4 LUFS).\nПо вашим песням: измеряет коллекцию и делает музыку тише, чтобы был слышен барабан.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_OFF": "Выкл.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MEASURED": "Только измеренные песни",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_FIXED": "Одна громкость для всех",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MATCH": "По вашим песням",
 		"SETTINGS_SYSTEM_USESONGVOL": "Применить метаданные SONGVOL",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Это – частично избыточная настройка, который определяет, будут ли использоваться метаданные SONGVOL.\nЗначения от 0 до 100 снижают громкость песни, но любые значения выше 100 ничего не делают.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Основная громкость",

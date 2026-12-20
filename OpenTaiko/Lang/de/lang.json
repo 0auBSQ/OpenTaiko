@@ -126,6 +126,12 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Musikwiedergabe umschalten",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Bestimmt, ob Musik abgespielt wird.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS": "Songlautstärke",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_DESC": "Aus: Jeder Song spielt in seiner eigenen Lautstärke.\nNur gemessene Songs: Es wird nicht gemessen; schon gemessene Songs werden angeglichen.\nAlle Songs gleich laut: misst die Songs und macht sie gleich laut (-7,4 LUFS).\nAn deine Songs anpassen: misst deine Sammlung und macht die Musik leiser, damit die Trommeln hervortreten.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_OFF": "Aus",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MEASURED": "Nur gemessene Songs",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_FIXED": "Alle Songs gleich laut",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MATCH": "An deine Songs anpassen",
 		"SETTINGS_SYSTEM_USESONGVOL": "SONGVOL-Metadaten anwenden",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Dies ist eine teilweise redundante Einstellung, die festlegt, ob SONGVOL-Metadaten verwendet werden. Werte zwischen 0 und 100 verringern die Lautstärke des Songs, aber Werte über 100 bewirken nichts.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Gesamtlautstärke",

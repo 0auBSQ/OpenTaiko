@@ -126,6 +126,12 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Activer la musique en jeu",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Activer ou non la musique en jeu.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS": "Volume des chansons",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_DESC": "Désactivé : chaque chanson joue à son propre volume.\nChansons déjà mesurées : rien n'est mesuré ; les chansons déjà mesurées sont égalisées.\nMême niveau pour toutes : mesure les chansons et les met au même niveau fort (-7,4 LUFS).\nSelon vos chansons : mesure votre collection et baisse la musique pour que le tambour ressorte.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_OFF": "Désactivé",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MEASURED": "Chansons déjà mesurées",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_FIXED": "Même niveau pour toutes",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MATCH": "Selon vos chansons",
 		"SETTINGS_SYSTEM_USESONGVOL": "Activer l'option SONGVOL",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "Active l'option SONGVOL dans les fichiers .tja. Permet de faire varier le volume des notes.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Volume maître",

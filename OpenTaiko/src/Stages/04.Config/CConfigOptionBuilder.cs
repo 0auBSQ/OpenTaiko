@@ -187,6 +187,18 @@ public static class CConfigOptionBuilder {
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
+		if (FfmpegLoudnessAnalyzer.IsAvailable()) {
+			// one choice for three Config.ini switches: correct the loudness at all, measure the songs, and use the library's typical loudness
+			O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_SONGLOUDNESS"), L("SETTINGS_SYSTEM_SONGLOUDNESS_DESC"),
+				new[] { L("SETTINGS_SYSTEM_SONGLOUDNESS_OFF"), L("SETTINGS_SYSTEM_SONGLOUDNESS_MEASURED"), L("SETTINGS_SYSTEM_SONGLOUDNESS_FIXED"), L("SETTINGS_SYSTEM_SONGLOUDNESS_MATCH") },
+				cfg.AutoLoudnessTarget ? 3 : !cfg.ApplyLoudnessMetadata ? 0 : cfg.ScanSongLoudness ? 2 : 1,
+				idx => {
+					cfg.ApplyLoudnessMetadata = idx != 0;
+					cfg.ScanSongLoudness = idx == 2;
+					cfg.AutoLoudnessTarget = idx == 3;
+					SongLibraryLoudness.ApplySettings(cfg);
+				}));
+		}
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
 			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
 
