@@ -559,6 +559,12 @@ internal class CConfigIni : INotifyPropertyChanged {
 		nSoundDeviceType; // #24820 2012.12.23 yyagi 出力サウンドデバイス(0=ACM(にしたいが設計がきつそうならDirectShow), 1=ASIO, 2=WASAPI)
 
 	public int nBassBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
+	public bool bUsePipeWire;
+	public bool bPipeWireForceGraphRate;
+	public int nPipeWireSampleRate = 48000;
+	public int nPipeWireQuantum = SoundManager.PipeWireDefaultFrames;
+	public string sPipeWireTarget = "";
+	public string sPipeWireTargetPort = "";   // PipeWireOutput.Port of the target, when it was chosen in the settings
 
 	public int nWASAPIBufferSizeMs; // #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 

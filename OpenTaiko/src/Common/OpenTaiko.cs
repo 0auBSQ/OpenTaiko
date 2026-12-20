@@ -694,7 +694,9 @@ internal class OpenTaiko : Game {
 			// an output device came or went (headphones unplugged): the sound device follows the default one.
 			// Instant hit sounds start from the input threads, so they wait for it; an export mutes the device
 			// itself and keeps it.
+			SoundManager.tPollPipeWire(songPlays: rCurrentStage?.eStageID == CStage.EStage.Game);
 			if (SoundManager.IsDeviceChangeDue && !VideoExporter.Active) {
+				bool hadFallenBack = FDK.SoundManager.PipeWireFellBack;
 				lock (HitSoundOnArrival.Gate)
 					SoundManager.tCheckDeviceChange();
 				ShowWindowTitle();   // the title names the device, which may have changed or fallen back
@@ -1158,6 +1160,7 @@ internal class OpenTaiko : Game {
 
 				// オーバレイを描画する(テクスチャの生成されていない起動ステージは例外
 
+				ShowPipeWireNotice();
 				// Display log cards
 				VisualLogManager?.Display();
 
@@ -1658,7 +1661,8 @@ internal class OpenTaiko : Game {
 				FDK.SoundManager.ASIOSampleRate = OpenTaiko.ConfigIni.nASIOSampleRate;   // ASIO's rate and buffer, when it opens
 				FDK.SoundManager.ASIOBufferFrames = OpenTaiko.ConfigIni.nASIOBufferFrames;
 				ESoundDeviceType soundDeviceType;
-				switch (OpenTaiko.ConfigIni.nSoundDeviceType) {
+				if (UsesPipeWire) soundDeviceType = ESoundDeviceType.PipeWire;
+				else switch (OpenTaiko.ConfigIni.nSoundDeviceType) {
 					case 0:
 						soundDeviceType = ESoundDeviceType.Bass;
 						break;
@@ -1683,7 +1687,11 @@ internal class OpenTaiko : Game {
 					// CDTXMania.ConfigIni.nASIOBufferSizeMs,
 					0,
 					OpenTaiko.ConfigIni.nASIODevice,
-					OpenTaiko.ConfigIni.bUseOSTimer
+					OpenTaiko.ConfigIni.bUseOSTimer,
+					OpenTaiko.ConfigIni.nPipeWireSampleRate,
+					OpenTaiko.ConfigIni.nPipeWireQuantum,
+					OpenTaiko.ConfigIni.sPipeWireTarget,
+					OpenTaiko.ConfigIni.bPipeWireForceGraphRate
 				);
 				//Sound管理 = FDK.CSound管理.Instance;
 				//Sound管理.t初期化( soundDeviceType, 0, 0, CDTXMania.ConfigIni.nASIODevice, base.Window.Handle );
@@ -1840,6 +1848,31 @@ internal class OpenTaiko : Game {
 		ChangeStage(stageStartup, "Startup");
 		Trace.TraceInformation("----------------------");
 		Trace.TraceInformation("■ Startup");
+	}
+
+	// asked for, and possible in this build: a Config.ini from another one plays through BASS
+	internal static bool UsesPipeWire => ConfigIni.bUsePipeWire && FDK.SoundManager.IsPipeWireAvailable;
+
+	/// <summary>Opens the sound device as set in the settings; sounds that play go on.</summary>
+	internal static void OpenLinuxSoundDevice() {
+		lock (HitSoundOnArrival.Gate)
+			SoundManager.tInitialize(UsesPipeWire ? ESoundDeviceType.PipeWire : ESoundDeviceType.Bass, ConfigIni.nBassBufferSizeMs, 0, 0, 0, ConfigIni.bUseOSTimer,
+				ConfigIni.nPipeWireSampleRate, ConfigIni.nPipeWireQuantum, ConfigIni.sPipeWireTarget, ConfigIni.bPipeWireForceGraphRate);
+		app.ShowWindowTitle();
+		NotifyIfPipeWireFellBack();
+	}
+
+	internal static void NotifyIfPipeWireFellBack() => pipeWireNoticePending = FDK.SoundManager.PipeWireFellBack;
+	private long titleDelayShown = long.MinValue;   // what the title showed, so that it follows PipeWire's measured delay
+	private static bool pipeWireNoticePending;
+
+	// once loading is over, as the notification is gone after a few seconds; in English, as its font is ASCII only
+	private static void ShowPipeWireNotice() {
+		if (!pipeWireNoticePending || rCurrentStage?.eStageID is null or CStage.EStage.None or CStage.EStage.StartUp or CStage.EStage.Transition) return;
+		pipeWireNoticePending = false;
+		LogNotification.PopWarning(FDK.SoundManager.PipeWireFrozen
+			? "PipeWire does not respond, so there is no sound. It comes back by itself when PipeWire does."
+			: "PipeWire could not be opened. Playing through BASS instead.");
 	}
 
 	public void ShowWindowTitle() {
