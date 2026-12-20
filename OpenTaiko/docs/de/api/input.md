@@ -117,6 +117,9 @@ Rufen Sie Update einmal pro Frame auf, solange das Feld aktiv ist, und zeichnen 
 | `textInput:Update()  -> bool` | Verarbeitet die Tastatureingaben dieses Frames. Gibt in dem Frame, in dem der Spieler Enter drückt, true zurück. |
 | `textInput.Text  -> string` | Der aktuelle Text. Lesbar und zuweisbar (nil wird zu einem leeren String). |
 | `textInput.DisplayText  -> string` | Der aktuelle Text mit einem blinkenden Cursor an der Cursorposition, zum Zeichnen. |
+| `textInput.HasSelection  -> bool` | True, solange ein Teil des Textes markiert ist. |
+| `textInput.SelectedText  -> string` | Der markierte Text; leer ohne Markierung. |
+| `textInput.BeforeSelection  -> string` | Der Text vor der Markierung, zum Beispiel um zu messen, wo eine Markierungshervorhebung beginnt. |
 
 ```lua
 local field, font

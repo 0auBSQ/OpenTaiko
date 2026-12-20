@@ -117,6 +117,9 @@ end
 | `textInput:Update()  -> bool` | 이 프레임의 입력을 처리합니다. 플레이어가 Enter를 누르는 프레임에 true를 반환합니다. |
 | `textInput.Text  -> string` | 현재 텍스트. 읽고 대입할 수 있습니다(nil은 빈 문자열이 됨). |
 | `textInput.DisplayText  -> string` | 그리기용으로, 커서 위치에 깜빡이는 캐럿이 삽입된 현재 텍스트. |
+| `textInput.HasSelection  -> bool` | 텍스트 일부가 선택되어 있는 동안 true입니다. |
+| `textInput.SelectedText  -> string` | 선택된 텍스트. 선택이 없으면 비어 있습니다. |
+| `textInput.BeforeSelection  -> string` | 선택 영역 앞의 텍스트. 예를 들어 선택 강조 표시가 시작되는 위치를 잴 때 씁니다. |
 
 ```lua
 local field, font

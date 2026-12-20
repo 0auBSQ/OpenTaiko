@@ -93,6 +93,7 @@ local node = list:GetSelectedSongNode()
 | `list:OpenFolder()  -> bool` | 打开光标所在的文件夹并把光标移到其第一个子节点；光标不在已关闭的非空文件夹上时返回 false。 |
 | `list:CloseFolder()  -> bool` | 关闭包含光标的文件夹并把光标移到该文件夹；没有可关闭的内容时返回 false。离开虚拟文件夹时恢复 OpenVirtualFolder 保存的光标。 |
 | `list:OpenVirtualFolder(baseFolder, songs, title)  -> bool` | 打开一个名为 `title` 的临时文件夹，包含 Lua 表 `songs`（键 1..n）中的歌曲节点，带有生成的返回项和末尾的随机选曲项，并把光标移入其中。`baseFolder` 成为虚拟文件夹的父节点。表中没有歌曲节点时返回 false。 |
+| `list:OpenSearchResults(baseFolder, title)  -> bool` | 像 OpenVirtualFolder 一样，把已完成的 SONGSEARCH 搜索结果作为名为 `title` 的虚拟文件夹打开，并重置搜索。`baseFolder` 必须是传给 `SONGSEARCH:Begin` 的文件夹；否则或没有结果时，不打开任何内容并返回 false。在只读模块中返回 false。 |
 | `list:InsertVirtualFolder(baseFolder, index, songs, title, genre)  -> songNode` | 在 `baseFolder` 的子项第 `index` 位（0 = 第一个）插入一个名为 `title` 的持久虚拟盒子，包含 Lua 表 `songs`（键 1..n）中的歌曲节点，并自动生成返回盒子和末尾的随机盒子；在列表重建之前，它像普通文件夹一样打开和关闭。`genre`（可选）是该盒子的流派，用于按流派的美术。光标不会移动。返回该盒子；若表中没有歌曲节点则返回 nil。 |
 | `list:GetSongByUniqueId(id)  -> song node` | 返回唯一 id 匹配的第一首歌曲，或 nil。 |
 | `list:GetRandomNodeInFolder(node, recursive, predicate)  -> song node` | 在 `node` 的同级节点（包含它的那一页）中随机挑选一首歌曲。`recursive`（默认 true）时，挑选范围也涵盖同级文件夹内的歌曲。除非设置了 IgnoreUnlockables，否则它跳过锁定的歌曲。`predicate` 是可选的。没有符合条件的歌曲时返回 nil。 |
@@ -108,6 +109,23 @@ for i = 0, results.Count - 1 do
     local node = results[i]
 end
 ```
+
+### SONGSEARCH
+
+在工作线程上运行的歌曲搜索，输入时从不需要等待它。在非只读模块中注册为全局 SONGSEARCH（在 ROActivities 和背景中为 nil）。模块把一个文件夹的歌曲每帧复制几首到快照中，发起搜索，轮询直到完成，再用 `list:OpenSearchResults` 打开结果。
+
+| 方法 | 说明 |
+| --- | --- |
+| `SONGSEARCH:Begin(baseFolder)  -> void` | 开始 `baseFolder` 中歌曲的新快照，并丢弃之前的快照、搜索和结果。 |
+| `SONGSEARCH:AddSong(node, title, subtitle)  -> void` | 把一个歌曲节点连同用于匹配的标题和副标题（例如本地化后的）加入快照。其谱面的等级和谱师在此时读取。FinishSnapshot 之后调用会被忽略。 |
+| `SONGSEARCH:BeginSlice()  -> void` | 开始本帧 AddSong 调用的时间预算。 |
+| `SONGSEARCH:HasSliceTime()  -> bool` | 在 BeginSlice 之后的第一毫秒内为 true；返回 false 后，本帧就不要再加入歌曲。 |
+| `SONGSEARCH:FinishSnapshot()  -> void` | 结束快照；之前发起的搜索此时开始。 |
+| `SONGSEARCH:Request(difficulty, levelFrom, levelTo, title, subtitle, charter)  -> void` | 开始一次搜索并取消正在进行的搜索。`difficulty` 是难度索引，-1 表示任意，34 表示 Extreme 或 Extra Extreme；`levelFrom` 和 `levelTo` 为 -1 时不设限制。文本匹配忽略大小写（A–Z）、标点和空白；`title` 中的词也会在副标题和谱师中查找；空字符串匹配全部。 |
+| `SONGSEARCH:Poll()  -> bool` | 所请求的搜索完成后返回 true。搜索失败时抛出其错误。 |
+| `SONGSEARCH.Count  -> int` | 已完成搜索的结果数；完成前为 0。 |
+| `SONGSEARCH:Result(index)  -> song node` | 从 0 开始的索引处的结果，按快照顺序；超出范围为 nil。 |
+| `SONGSEARCH:Reset()  -> void` | 取消搜索并丢弃快照和结果。 |
 
 ## 节点、谱面与成绩
 

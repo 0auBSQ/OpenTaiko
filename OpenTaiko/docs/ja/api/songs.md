@@ -93,6 +93,7 @@ RequestSongList が返す、カーソル、フォルダ移動、検索を備え�
 | `list:OpenFolder()  -> bool` | カーソル下のフォルダを開き、カーソルをその最初の子に移動します。カーソルが閉じた空でないフォルダ上にない場合は false を返します。 |
 | `list:CloseFolder()  -> bool` | カーソルを含むフォルダを閉じ、カーソルをそのフォルダに移動します。閉じるものがなければ false を返します。仮想フォルダを離れると OpenVirtualFolder が保存したカーソルが復元されます。 |
 | `list:OpenVirtualFolder(baseFolder, songs, title)  -> bool` | Lua テーブル `songs` (キー 1..n) の楽曲ノードを含む `title` という名前の一時フォルダを、生成された戻るボックスと末尾のランダムボックス付きで開き、カーソルをその中に移動します。`baseFolder` が仮想フォルダの親になります。テーブルに楽曲ノードがなければ false を返します。 |
+| `list:OpenSearchResults(baseFolder, title)  -> bool` | 完了した SONGSEARCH の結果を、OpenVirtualFolder と同じように `title` という名前の仮想フォルダとして開き、検索をリセットします。`baseFolder` は `SONGSEARCH:Begin` に渡したフォルダでなければなりません。そうでない場合や結果がない場合は何も開かず false を返します。読み取り専用モジュールでは false を返します。 |
 | `list:InsertVirtualFolder(baseFolder, index, songs, title, genre)  -> songNode` | `baseFolder` の子の `index` 番目 (0 = 先頭) に、`title` という名前の恒久的な仮想ボックスを挿入します。Lua テーブル `songs` (キー 1..n) の楽曲ノードを、生成された戻るボックスと末尾のランダムボックス付きで含み、リストが再構築されるまで通常のフォルダと同じように開閉できます。`genre` (省略可) はジャンル別アート用のボックスのジャンルです。カーソルは移動しません。ボックスを返し、テーブルに楽曲ノードがなければ nil を返します。 |
 | `list:GetSongByUniqueId(id)  -> song node` | 固有 id が一致する最初の楽曲を返します。なければ nil。 |
 | `list:GetRandomNodeInFolder(node, recursive, predicate)  -> song node` | `node` の兄弟 (それを含むページ) の中からランダムに楽曲を選びます。`recursive` (既定 true) のとき、兄弟フォルダ内の楽曲も選択の対象になります。IgnoreUnlockables が設定されていない限りロックされた楽曲はスキップします。`predicate` は任意です。該当がなければ nil を返します。 |
@@ -108,6 +109,23 @@ for i = 0, results.Count - 1 do
     local node = results[i]
 end
 ```
+
+### SONGSEARCH
+
+ワーカースレッドで動く楽曲検索で、入力が検索を待つことはありません。読み取り専用でないモジュールで SONGSEARCH グローバルとして登録されます (ROActivities と背景では nil)。モジュールはフォルダの楽曲を 1 フレームに数曲ずつスナップショットへ写し、検索を要求し、完了するまでポーリングして、`list:OpenSearchResults` で結果を開きます。
+
+| メソッド | 説明 |
+| --- | --- |
+| `SONGSEARCH:Begin(baseFolder)  -> void` | `baseFolder` の楽曲の新しいスナップショットを始め、以前のスナップショット、検索、結果を破棄します。 |
+| `SONGSEARCH:AddSong(node, title, subtitle)  -> void` | 照合するタイトルとサブタイトル (たとえばローカライズされたもの) とともに、楽曲ノードをスナップショットに追加します。その譜面のレベルと譜面作者はこの時点で読み取られます。FinishSnapshot の後は無視されます。 |
+| `SONGSEARCH:BeginSlice()  -> void` | このフレームの AddSong 呼び出しの時間枠を開始します。 |
+| `SONGSEARCH:HasSliceTime()  -> bool` | BeginSlice から最初の 1 ミリ秒の間 true です。false を返したら、このフレームではそれ以上楽曲を追加しないでください。 |
+| `SONGSEARCH:FinishSnapshot()  -> void` | スナップショットを終えます。先に要求された検索はここで始まります。 |
+| `SONGSEARCH:Request(difficulty, levelFrom, levelTo, title, subtitle, charter)  -> void` | 検索を開始し、実行中の検索をキャンセルします。`difficulty` は難易度インデックスで、-1 はすべて、34 は Extreme または Extra Extreme です。`levelFrom` と `levelTo` は -1 で制限なしです。テキストの照合では大文字小文字 (A–Z)、句読点、空白を無視します。`title` の単語はサブタイトルと譜面作者からも探されます。空文字列はすべてに一致します。 |
+| `SONGSEARCH:Poll()  -> bool` | 要求した検索が完了すると true を返します。検索が失敗した場合はそのエラーを発生させます。 |
+| `SONGSEARCH.Count  -> int` | 完了した検索の結果数。完了前は 0 です。 |
+| `SONGSEARCH:Result(index)  -> song node` | 0 始まりのインデックスの結果 (スナップショットの順)。範囲外では nil です。 |
+| `SONGSEARCH:Reset()  -> void` | 検索をキャンセルし、スナップショットと結果を破棄します。 |
 
 ## ノード、譜面、スコア
 

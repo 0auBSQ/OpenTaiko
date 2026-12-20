@@ -117,6 +117,9 @@ Appelez Update une fois par frame tant que le champ est actif et dessinez Displa
 | `textInput:Update()  -> bool` | Traite la saisie de cette frame. Renvoie true sur la frame où le joueur presse Entrée. |
 | `textInput.Text  -> string` | Le texte courant. Lisible et assignable (nil devient une chaîne vide). |
 | `textInput.DisplayText  -> string` | Le texte courant avec un curseur clignotant inséré à la position du curseur, pour le dessin. |
+| `textInput.HasSelection  -> bool` | True tant qu'une partie du texte est sélectionnée. |
+| `textInput.SelectedText  -> string` | Le texte sélectionné ; vide sans sélection. |
+| `textInput.BeforeSelection  -> string` | Le texte situé avant la sélection, par exemple pour mesurer où commence la mise en évidence de la sélection. |
 
 ```lua
 local field, font

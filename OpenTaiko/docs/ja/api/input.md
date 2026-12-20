@@ -117,6 +117,9 @@ end
 | `textInput:Update()  -> bool` | このフレームの入力を処理します。プレイヤーが Enter を押したフレームに true を返します。 |
 | `textInput.Text  -> string` | 現在のテキスト。読み取りと代入が可能です (nil は空文字列になります)。 |
 | `textInput.DisplayText  -> string` | 描画用に、カーソル位置に点滅するキャレットを挿入した現在のテキスト。 |
+| `textInput.HasSelection  -> bool` | テキストの一部が選択されている間 true です。 |
+| `textInput.SelectedText  -> string` | 選択されているテキスト。選択がなければ空です。 |
+| `textInput.BeforeSelection  -> string` | 選択範囲より前のテキスト。たとえば選択のハイライトが始まる位置を測るのに使います。 |
 
 ```lua
 local field, font
