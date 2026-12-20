@@ -28,6 +28,7 @@ local previewDuck = MusicDuck.new()   -- ducks the preview during the unlock rew
 local Search  = require("search")
 local Unlocks = require("unlockables")
 local Favs    = require("favorites")
+local Recent  = require("recent")
 local BG      = require("backgrounds")   -- per-genre background sets
 local SC      = require("shortcuts")     -- keyboard shortcuts (theme "key" settings), help panel
 local Featured = require("featured")     -- curated boxes at the top of the root list
@@ -217,6 +218,7 @@ DrawSS.init(G)
 Search.init(G)
 Unlocks.init(G)
 Favs.init(G)
+Recent.init(G)
 BG.init(G)
 G.backgrounds = BG
 SC.init(G)
@@ -365,6 +367,9 @@ function onStart()
 
     Favs.loadDB()
     G.favs = Favs
+    Recent.loadDB()
+    G.recent = Recent
+    G.leaveVirtualFolders = Recent.leaveVirtualFolders
 end
 
 -- allowPlayerCount: L key cycles the player count (default true)
@@ -597,6 +602,7 @@ function draw(mode)
         if at.IsActive then at:Draw() end
     end
     SC.draw()
+    if G.recent ~= nil then G.recent.drawConfirm() end
     if G.eventTimer ~= nil and G.eventTimer.IsActive then G.eventTimer:Draw() end
 end
 
@@ -717,6 +723,9 @@ function update(ts)
 
     -- shortcuts panel takes the input while open
     if SC.isOpen() then SC.update(ts); return nil end
+
+    -- the recently played Delete confirmation takes the input until answered
+    if G.recent ~= nil and G.recent.isAsking() then G.recent.updateConfirm(ts); return nil end
 
     if G.activeScreen == "songselect" then
         return Nav.handleSongSelectInput(Sort, Diff)

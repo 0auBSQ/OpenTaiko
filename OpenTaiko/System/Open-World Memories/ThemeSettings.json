@@ -377,39 +377,6 @@
       "default": "Space"
     },
     {
-      "id": "songselect_key_search",
-      "type": "key",
-      "scope": "global",
-      "section": "inputs",
-      "label": {
-        "strings": {
-          "default": "Song select: search",
-          "ja": "選曲: 検索",
-          "fr": "Sélection : rechercher",
-          "de": "Songauswahl: Suchen",
-          "es": "Selección: buscar",
-          "ko": "곡 선택: 검색",
-          "zh": "选曲：搜索",
-          "nl": "Nummerkeuze: zoeken",
-          "ru": "Выбор песни: поиск"
-        }
-      },
-      "description": {
-        "strings": {
-          "default": "Opens the search dialog for the current folder.",
-          "ja": "現在のフォルダを対象に検索ダイアログを開きます。",
-          "fr": "Ouvre la recherche dans le dossier actuel.",
-          "de": "Öffnet die Suche im aktuellen Ordner.",
-          "es": "Abre la búsqueda en la carpeta actual.",
-          "ko": "현재 폴더에서 검색 대화 상자를 엽니다.",
-          "zh": "在当前文件夹中打开搜索对话框。",
-          "nl": "Opent het zoekvenster voor de huidige map.",
-          "ru": "Открывает окно поиска в текущей папке."
-        }
-      },
-      "default": "F1"
-    },
-    {
       "id": "songselect_key_favorite",
       "type": "key",
       "scope": "global",
@@ -441,6 +408,39 @@
         }
       },
       "default": "LeftControl"
+    },
+    {
+      "id": "songselect_key_search",
+      "type": "key",
+      "scope": "global",
+      "section": "inputs",
+      "label": {
+        "strings": {
+          "default": "Song select: search",
+          "ja": "選曲: 検索",
+          "fr": "Sélection : rechercher",
+          "de": "Songauswahl: Suchen",
+          "es": "Selección: buscar",
+          "ko": "곡 선택: 검색",
+          "zh": "选曲：搜索",
+          "nl": "Nummerkeuze: zoeken",
+          "ru": "Выбор песни: поиск"
+        }
+      },
+      "description": {
+        "strings": {
+          "default": "Opens the search dialog for the current folder.",
+          "ja": "現在のフォルダを対象に検索ダイアログを開きます。",
+          "fr": "Ouvre la recherche dans le dossier actuel.",
+          "de": "Öffnet die Suche im aktuellen Ordner.",
+          "es": "Abre la búsqueda en la carpeta actual.",
+          "ko": "현재 폴더에서 검색 대화 상자를 엽니다.",
+          "zh": "在当前文件夹中打开搜索对话框。",
+          "nl": "Opent het zoekvenster voor de huidige map.",
+          "ru": "Открывает окно поиска в текущей папке."
+        }
+      },
+      "default": "F1"
     },
     {
       "id": "songselect_key_favorites_folder",
@@ -639,6 +639,72 @@
         }
       },
       "default": "F7"
+    },
+    {
+      "id": "songselect_key_recent_folder",
+      "type": "key",
+      "scope": "global",
+      "section": "inputs",
+      "label": {
+        "strings": {
+          "default": "Song select: open recently played",
+          "ja": "選曲: 最近遊んだ曲を開く",
+          "fr": "Sélection : ouvrir les morceaux joués récemment",
+          "de": "Songauswahl: zuletzt gespielte öffnen",
+          "es": "Selección: abrir jugadas recientemente",
+          "ko": "곡 선택: 최근 플레이한 곡 열기",
+          "zh": "选曲：打开最近游玩",
+          "nl": "Nummerkeuze: recent gespeeld openen",
+          "ru": "Выбор песни: открыть недавно сыгранные"
+        }
+      },
+      "description": {
+        "strings": {
+          "default": "Opens the songs you played last as a folder, newest first. The \"Recently played songs\" box opens it too.",
+          "ja": "最近遊んだ曲を新しい順にフォルダとして開きます。「最近遊んだ曲」のボックスからも開けます。",
+          "fr": "Ouvre les derniers morceaux joués sous forme de dossier, du plus récent au plus ancien. La boîte « Recently played songs » l'ouvre aussi.",
+          "de": "Öffnet die zuletzt gespielten Songs als Ordner, die neuesten zuerst. Die Box „Recently played songs“ öffnet ihn ebenfalls.",
+          "es": "Abre las últimas canciones jugadas como una carpeta, de la más reciente a la más antigua. La caja «Canciones jugadas recientemente» también la abre.",
+          "ko": "최근에 플레이한 곡을 최신순으로 폴더로 엽니다. 'Recently played songs' 박스로도 열 수 있습니다.",
+          "zh": "以文件夹形式按从新到旧打开最近游玩的歌曲。“最近游玩歌曲”箱子也能打开它。",
+          "nl": "Opent de laatst gespeelde nummers als map, nieuwste eerst. De box ‘Recently played songs’ opent hem ook.",
+          "ru": "Открывает последние сыгранные песни как папку, сначала самые новые. Её также открывает папка «Недавно сыгранные песни»."
+        }
+      },
+      "default": "F8"
+    },
+    {
+      "id": "songselect_key_recent_remove",
+      "type": "key",
+      "scope": "global",
+      "section": "inputs",
+      "label": {
+        "strings": {
+          "default": "Song select: remove from recently played",
+          "ja": "選曲: 最近遊んだ曲から外す",
+          "fr": "Sélection : retirer des morceaux joués récemment",
+          "de": "Songauswahl: aus zuletzt gespielten entfernen",
+          "es": "Selección: quitar de jugadas recientemente",
+          "ko": "곡 선택: 최근 플레이한 곡에서 빼기",
+          "zh": "选曲：从最近游玩中移除",
+          "nl": "Nummerkeuze: uit recent gespeeld halen",
+          "ru": "Выбор песни: убрать из недавно сыгранных"
+        }
+      },
+      "description": {
+        "strings": {
+          "default": "In the recently played folder, takes the selected song off the list.",
+          "ja": "最近遊んだ曲のフォルダで、選んだ曲をリストから外します。",
+          "fr": "Dans le dossier des morceaux joués récemment, retire le morceau sélectionné de la liste.",
+          "de": "Nimmt im Ordner der zuletzt gespielten Songs den gewählten Song aus der Liste.",
+          "es": "En la carpeta de canciones jugadas recientemente, quita la canción seleccionada de la lista.",
+          "ko": "최근 플레이한 곡 폴더에서 선택한 곡을 목록에서 뺍니다.",
+          "zh": "在最近游玩的文件夹中，将选中的歌曲移出列表。",
+          "nl": "Haalt in de map met recent gespeelde nummers het gekozen nummer van de lijst.",
+          "ru": "В папке недавно сыгранных песен убирает выбранную песню из списка."
+        }
+      },
+      "default": "Delete"
     },
     {
       "id": "songselect_key_speed_down",

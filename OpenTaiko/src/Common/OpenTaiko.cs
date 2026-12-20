@@ -190,11 +190,6 @@ internal class OpenTaiko : Game {
 		private set;
 	} = null!;
 
-	public static RecentlyPlayedSongs RecentlyPlayedSongs {
-		get;
-		private set;
-	} = null!;
-
 	public static Databases Databases {
 		get;
 		private set;
@@ -1464,9 +1459,6 @@ internal class OpenTaiko : Game {
 
 			Favorites = new Favorites();
 			Favorites.tFavorites();
-
-			RecentlyPlayedSongs = new RecentlyPlayedSongs();
-			RecentlyPlayedSongs.tRecentlyPlayedSongs();
 
 			Databases = new Databases();
 			Databases.tDatabases();
