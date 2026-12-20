@@ -19,6 +19,12 @@ internal class CStageShutdown : CStage {
 		Trace.TraceInformation("終了ステージを活性化します。");
 		Trace.Indent();
 		try {
+			if (MenuTransitions.On) {
+				base.Activate();
+				base.IsFirstDraw = false;
+				return;
+			}
+
 			this.ctTimeStall = new CCounter();
 
 			if (Screen == null) Trace.TraceWarning("No exit_screen ROActivity in this skin; the closing screen stays empty.");
@@ -62,6 +68,8 @@ internal class CStageShutdown : CStage {
 		base.ReleaseManagedResource();
 	}
 	public override int Draw() {
+		if (MenuTransitions.On) return 1;
+
 		/*
         if( !TJAPlayer3.ConfigIni.bEndingAnime ) //2017.01.27 DD
         {

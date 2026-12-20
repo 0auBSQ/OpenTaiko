@@ -176,7 +176,9 @@
 			this.eFadeOutReturnValue = _StringToReturnValue(target, moduleName);
 
 			var tr = LuaTransitionWrapper.Get(transitionName, IsGlobal);
-			if (tr != null) {
+			if (MenuTransitions.On) {
+				_exitImmediate = true;
+			} else if (tr != null) {
 				// Hand off this frame so CStageTransition plays the fade-out/loading/fade-in (skip the legacy fade).
 				CStageTransition.SetPendingScript(this, tr);
 				_exitImmediate = true;
