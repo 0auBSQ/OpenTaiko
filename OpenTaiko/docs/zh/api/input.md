@@ -117,6 +117,9 @@ end
 | `textInput:Update()  -> bool` | 处理本帧的键入。玩家按下回车的那一帧返回 true。 |
 | `textInput.Text  -> string` | 当前文本。可读可赋值（nil 变为空字符串）。 |
 | `textInput.DisplayText  -> string` | 在光标位置插入了闪烁光标的当前文本，用于绘制。 |
+| `textInput.HasSelection  -> bool` | 有部分文本被选中时为 true。 |
+| `textInput.SelectedText  -> string` | 选中的文本；没有选中时为空。 |
+| `textInput.BeforeSelection  -> string` | 选区之前的文本，例如用于测量选区高亮从何处开始。 |
 
 ```lua
 local field, font

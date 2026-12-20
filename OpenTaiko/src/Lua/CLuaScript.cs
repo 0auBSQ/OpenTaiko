@@ -483,6 +483,7 @@ end
 				LuaScript["GetSaveFile"] = (Func<int, LuaROSaveFile?>)GetLuaROSaveFile;
 			LuaScript["RequestSongList"] = (Delegate)RequestSongList;
 			LuaScript["GenerateSongListSettings"] = (Delegate)LuaSongListSettings.Generate;
+			LuaScript["SONGSEARCH"] = writable ? LuaSongSearchSession.Shared : null;
 			LuaScript["IsSongsEnumerating"] = (Func<bool>)(() => OpenTaiko.EnumSongs?.IsEnumerating ?? false);
 			// positive "enumeration fully done" flag (IsSongsEnumerating is also false BEFORE the scan starts)
 			LuaScript["IsSongsEnumDone"] = (Func<bool>)(() => OpenTaiko.EnumSongs?.IsSongListEnumCompletelyDone ?? false);

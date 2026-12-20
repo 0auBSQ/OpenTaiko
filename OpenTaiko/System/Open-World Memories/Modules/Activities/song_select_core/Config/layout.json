@@ -262,6 +262,13 @@
         }
     },
 
+    "recent_remove": {
+        "_note": "the Delete confirmation in the recently played folder, centred on the screen; colours from shortcuts.theme",
+        "w": 720, "h": 320, "dim_opacity": 0.55,
+        "button_w": 230, "button_h": 62, "button_bottom": 92, "remove_dx": -250, "cancel_dx": 20,
+        "song_y": 120, "song_font": 24, "song_margin": 120, "song_outline_color": [255, 255, 255, 160]
+    },
+
     "background": { "_note": "decoded background sets kept (the least recently used go)", "cache_sets": 6 },
 
     "colors": {

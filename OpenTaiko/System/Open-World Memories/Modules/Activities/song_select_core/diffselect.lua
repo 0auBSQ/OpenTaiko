@@ -782,6 +782,7 @@ function M.handleUpdate(ts)
         )
         if success then
             G.sounds.SongDecide:Play()
+            if G.recent ~= nil then G.recent.addPlayed(G.selectedSongNode) end
             G.lastSignal = "play"; return "play"
         else
             G.sounds.Error:Play()

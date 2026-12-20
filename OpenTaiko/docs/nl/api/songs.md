@@ -93,6 +93,7 @@ Zoekmethoden nemen een Lua-functie die een nummerknoop ontvangt en een boolean t
 | `list:OpenFolder()  -> bool` | Opent de map onder de cursor en zet de cursor op het eerste kind; geeft false terug als de cursor niet op een gesloten, niet-lege map staat. |
 | `list:CloseFolder()  -> bool` | Sluit de map die de cursor bevat en zet de cursor op die map; geeft false terug als er niets te sluiten valt. Bij het verlaten van een virtuele map wordt de door OpenVirtualFolder bewaarde cursor hersteld. |
 | `list:OpenVirtualFolder(baseFolder, songs, title)  -> bool` | Opent een tijdelijke map met de naam `title` die de nummerknopen uit de Lua-tabel `songs` (sleutels 1..n) bevat, met gegenereerde terugboxen en een randombox aan het einde, en zet de cursor erin. `baseFolder` wordt de bovenliggende map van de virtuele map. Geeft false terug als de tabel geen nummerknopen bevat. |
+| `list:OpenSearchResults(baseFolder, title)  -> bool` | Opent de resultaten van de afgeronde SONGSEARCH-zoekopdracht als virtuele map met de naam `title`, net als OpenVirtualFolder, en zet de zoekopdracht terug. `baseFolder` moet de map zijn die aan `SONGSEARCH:Begin` is meegegeven; anders, of zonder resultaten, opent het niets en geeft het false terug. Geeft false terug in een alleen-lezen module. |
 | `list:InsertVirtualFolder(baseFolder, index, songs, title, genre)  -> songNode` | Voegt een blijvende virtuele box met de naam `title` in bij de kinderen van `baseFolder` op positie `index` (0 = eerste), met de songnodes uit de Lua-tabel `songs` (sleutels 1..n), gegenereerde terugboxen en een willekeurige box aan het einde; hij opent en sluit als elke map totdat de lijst opnieuw wordt opgebouwd. `genre` (optioneel) is het genre van de box voor genre-specifieke art. De cursor beweegt niet. Geeft de box terug, of nil als de tabel geen songnodes bevat. |
 | `list:GetSongByUniqueId(id)  -> song node` | Geeft het eerste nummer terug waarvan het unieke id overeenkomt, of nil. |
 | `list:GetRandomNodeInFolder(node, recursive, predicate)  -> song node` | Kiest een willekeurig nummer onder de broers en zussen van `node` (de pagina die het bevat). Met `recursive` (standaard true) omvat de keuze ook nummers binnen naburige mappen. Het slaat vergrendelde nummers over tenzij IgnoreUnlockables is gezet. `predicate` is optioneel. Geeft nil terug wanneer niets in aanmerking komt. |
@@ -108,6 +109,23 @@ for i = 0, results.Count - 1 do
     local node = results[i]
 end
 ```
+
+### SONGSEARCH
+
+Een zoekopdracht naar nummers die op een werkthread draait, zodat typen er nooit op wacht. Geregistreerd als de globale SONGSEARCH in modules die niet alleen-lezen zijn (nil in ROActivities en achtergronden). De module kopieert de nummers van een map in een momentopname, een paar per frame, vraagt een zoekopdracht aan, vraagt de status op tot die klaar is en opent de resultaten met `list:OpenSearchResults`.
+
+| Methode | Beschrijving |
+| --- | --- |
+| `SONGSEARCH:Begin(baseFolder)  -> void` | Begint een nieuwe momentopname van de nummers in `baseFolder` en gooit de vorige momentopname, zoekopdracht en resultaten weg. |
+| `SONGSEARCH:AddSong(node, title, subtitle)  -> void` | Voegt een nummerknoop toe aan de momentopname, met de titel en ondertitel om op te zoeken (bijvoorbeeld de gelokaliseerde). De niveaus en charters van zijn charts worden nu gelezen. Genegeerd na FinishSnapshot. |
+| `SONGSEARCH:BeginSlice()  -> void` | Start het tijdsbudget voor de AddSong-aanroepen van dit frame. |
+| `SONGSEARCH:HasSliceTime()  -> bool` | True tijdens de eerste milliseconde na BeginSlice; stop met nummers toevoegen voor dit frame zodra het false teruggeeft. |
+| `SONGSEARCH:FinishSnapshot()  -> void` | Rondt de momentopname af; een eerder aangevraagde zoekopdracht start nu. |
+| `SONGSEARCH:Request(difficulty, levelFrom, levelTo, title, subtitle, charter)  -> void` | Start een zoekopdracht en annuleert de lopende. `difficulty` is een moeilijkheidsindex, -1 voor elke, of 34 voor Extreme of Extra Extreme; `levelFrom` en `levelTo` zijn -1 voor geen grens. Tekstvergelijkingen negeren hoofdletters (A–Z), leestekens en witruimte; de woorden van `title` worden ook in de ondertitel en bij de charters gezocht; een lege string past op alles. |
+| `SONGSEARCH:Poll()  -> bool` | True zodra de aangevraagde zoekopdracht klaar is. Geeft de fout van de zoekopdracht door als die mislukt is. |
+| `SONGSEARCH.Count  -> int` | Het aantal resultaten van de afgeronde zoekopdracht; daarvoor 0. |
+| `SONGSEARCH:Result(index)  -> song node` | Het resultaat op een index vanaf 0, in de volgorde van de momentopname; nil buiten bereik. |
+| `SONGSEARCH:Reset()  -> void` | Annuleert de zoekopdracht en gooit de momentopname en resultaten weg. |
 
 ## Knopen, charts en scores
 

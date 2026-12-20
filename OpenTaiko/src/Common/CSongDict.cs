@@ -222,27 +222,6 @@ internal class CSongDict {
 		return childList;
 	}
 
-	// Generate recently played songs folder
-	public static List<CSongListNode> tFetchRecentlyPlayedSongsFolder(CSongListNode parent) {
-		List<CSongListNode> childList = new List<CSongListNode>();
-
-		foreach (string id in OpenTaiko.RecentlyPlayedSongs.data.recentlyplayedsongs[0].Reverse()) {
-			var node = tReadaptChildNote(parent, tGetNodeFromID(id));
-			if (node != null) {
-				childList.Add(node);
-			}
-
-		}
-
-		// Generate back buttons
-
-		string favPath = "./" + parent.ldTitle.GetString("") + "/";
-
-		tReinsertBackButtons(parent, childList, favPath);
-
-		return childList;
-	}
-
 	// 13 includes any higher difficulty
 	private static bool tLevelMatches(int check, int level) {
 		if (level == 13)

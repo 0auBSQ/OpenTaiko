@@ -117,6 +117,9 @@ Llama a Update una vez por fotograma mientras el campo esté activo y dibuja Dis
 | `textInput:Update()  -> bool` | Procesa lo escrito en este fotograma. Devuelve true en el fotograma en que el jugador pulsa Intro. |
 | `textInput.Text  -> string` | El texto actual. Legible y asignable (nil se convierte en una cadena vacía). |
 | `textInput.DisplayText  -> string` | El texto actual con un cursor parpadeante insertado en la posición del cursor, para dibujarlo. |
+| `textInput.HasSelection  -> bool` | True mientras hay parte del texto seleccionada. |
+| `textInput.SelectedText  -> string` | El texto seleccionado; vacío sin selección. |
+| `textInput.BeforeSelection  -> string` | El texto delante de la selección, por ejemplo para medir dónde empieza el resaltado de la selección. |
 
 ```lua
 local field, font

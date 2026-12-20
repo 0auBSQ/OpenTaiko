@@ -117,6 +117,9 @@ end
 | `textInput:Update()  -> bool` | Обрабатывает ввод этого кадра. Возвращает true в кадре, когда игрок нажимает Enter. |
 | `textInput.Text  -> string` | Текущий текст. Доступен для чтения и присваивания (nil становится пустой строкой). |
 | `textInput.DisplayText  -> string` | Текущий текст с мигающей кареткой в позиции курсора, для отрисовки. |
+| `textInput.HasSelection  -> bool` | True, пока часть текста выделена. |
+| `textInput.SelectedText  -> string` | Выделенный текст; пустой без выделения. |
+| `textInput.BeforeSelection  -> string` | Текст перед выделением, например чтобы измерить, где начинается подсветка выделения. |
 
 ```lua
 local field, font
