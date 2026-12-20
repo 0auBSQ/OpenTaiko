@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "各画面で流れるボイス、コンボボイスの音量を調節します。",
 		"SETTINGS_SYSTEM_SONGVOL": "音源音量",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "ゲーム中の音源の音量を調節します。",
+		"SETTINGS_SYSTEM_MENUMUSIC": "メニューBGM",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "メニュー、ショップ、リザルト画面でBGMを再生します。楽曲と楽曲プレビューには影響しません。",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "プレビュー音量",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "プレビュー時の音源の音量を調節します。",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "キーボード音量調整",

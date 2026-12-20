@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "Отрегулирует громкость звуков, связанных с голосом персонажа.",
 		"SETTINGS_SYSTEM_SONGVOL": "Громкость воспроизведения песни",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "Отрегулирует громкость воспроизведения песни.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "Музыка в меню",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "Воспроизводить фоновую музыку в меню, магазинах и на экранах результатов. На песни и их предпросмотр не влияет.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "Громкость предварительного просмотра песни",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "Отрегулирует громкость предварительного просмотра песни.",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "Увеличение громкости клавиатуры",

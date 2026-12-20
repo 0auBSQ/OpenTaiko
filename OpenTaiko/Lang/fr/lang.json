@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "Ajuste le volume des voix.",
 		"SETTINGS_SYSTEM_SONGVOL": "Volume de la musique",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "Ajuste le volume de la musique.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "Musique des menus",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "Joue la musique de fond dans les menus, les boutiques et les écrans de résultats. Les chansons et leurs extraits ne sont pas concernés.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "Volume de la prévisualisation de la musique",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "Ajuste le volume de la prévisualisation de la musique.",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "Volume du clavier",

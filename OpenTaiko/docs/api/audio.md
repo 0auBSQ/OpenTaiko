@@ -16,11 +16,11 @@ Relative paths resolve against the script's directory; the FromAbsolutePath vari
 | --- | --- |
 | `SOUND:CreateSFX(path)  -> sound` | Loads a sound effect. |
 | `SOUND:CreateVoice(path)  -> sound` | Loads a voice clip. |
-| `SOUND:CreateBGM(path)  -> sound` | Loads background music (song playback group). While a transition brings a stage in (except the load into gameplay), the music that stage starts waits for the end of the fade-in; IsPlaying already reports true. |
+| `SOUND:CreateBGM(path)  -> sound` | Loads background music (song playback volume; silent while the player has Menu Music turned off). While a transition brings a stage in (except the load into gameplay), the music that stage starts waits for the end of the fade-in; IsPlaying already reports true. |
 | `SOUND:CreatePreview(path)  -> sound` | Loads a song preview clip (song preview group). |
 | `SOUND:CreateSFXFromAbsolutePath(path)  -> sound` | Loads a sound effect from a full path. |
 | `SOUND:CreateVoiceFromAbsolutePath(path)  -> sound` | Loads a voice clip from a full path. |
-| `SOUND:CreateBGMFromAbsolutePath(path)  -> sound` | Loads background music from a full path. |
+| `SOUND:CreateBGMFromAbsolutePath(path)  -> sound` | Loads music from a full path (song playback group; not affected by the Menu Music setting). |
 | `SOUND:CreatePreviewFromAbsolutePath(path)  -> sound` | Loads a song preview clip from a full path. |
 
 ```lua

@@ -10,11 +10,14 @@ namespace OpenTaiko;
 /// See those classes properties, methods, and events for more details.
 /// </summary>
 internal static class ConfigIniToSoundGroupLevelControllerBinder {
+	private static int MenuMusicLevel(CConfigIni configIni) => configIni.MenuMusic ? configIni.SongPlaybackLevel : 0;
+
 	internal static void Bind(CConfigIni configIni, SoundGroupLevelController soundGroupLevelController) {
 		soundGroupLevelController.SetLevel(ESoundGroup.SoundEffect, configIni.SoundEffectLevel);
 		soundGroupLevelController.SetLevel(ESoundGroup.Voice, configIni.VoiceLevel);
 		soundGroupLevelController.SetLevel(ESoundGroup.SongPreview, configIni.SongPreviewLevel);
 		soundGroupLevelController.SetLevel(ESoundGroup.SongPlayback, configIni.SongPlaybackLevel);
+		soundGroupLevelController.SetLevel(ESoundGroup.MenuMusic, MenuMusicLevel(configIni));
 		soundGroupLevelController.SetLevel(ESoundGroup.Master, configIni.MasterLevel);
 		soundGroupLevelController.SetKeyboardSoundLevelIncrement(configIni.KeyboardSoundLevelIncrement);
 
@@ -31,6 +34,10 @@ internal static class ConfigIniToSoundGroupLevelControllerBinder {
 					break;
 				case nameof(CConfigIni.SongPlaybackLevel):
 					soundGroupLevelController.SetLevel(ESoundGroup.SongPlayback, configIni.SongPlaybackLevel);
+					soundGroupLevelController.SetLevel(ESoundGroup.MenuMusic, MenuMusicLevel(configIni));
+					break;
+				case nameof(CConfigIni.MenuMusic):
+					soundGroupLevelController.SetLevel(ESoundGroup.MenuMusic, MenuMusicLevel(configIni));
 					break;
 				case nameof(CConfigIni.MasterLevel):
 					soundGroupLevelController.SetLevel(ESoundGroup.Master, configIni.MasterLevel);
@@ -54,6 +61,8 @@ internal static class ConfigIniToSoundGroupLevelControllerBinder {
 					break;
 				case ESoundGroup.SongPlayback:
 					configIni.SongPlaybackLevel = args.Level;
+					break;
+				case ESoundGroup.MenuMusic:   // derived from the config, nothing to store
 					break;
 				case ESoundGroup.Master:
 					configIni.MasterLevel = args.Level;
