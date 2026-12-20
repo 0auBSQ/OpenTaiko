@@ -612,6 +612,7 @@ internal class OpenTaiko : Game {
 		} else {
 			ConfigIsNew = true;
 		}
+		PreferWayland = ConfigIni.bUseWayland;
 
 		// Config.ini に GraphicsDeviceType が無い場合は、CConfigIni のコンストラクタが設定した
 		// OSごとの推奨値がそのまま使われる。

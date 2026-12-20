@@ -34,6 +34,7 @@ Songs, Skins and different assets are now on different repositories and only the
 
 ### Linux graphics
 
+- **Wayland**: the game runs through XWayland by default. For a native Wayland window, set **Window System** to Wayland in the System settings, or start the game with `-w wayland` (`-w sdl` goes back to XWayland for one start). This needs SDL2 2.30.1 or newer with its Wayland driver, and `libwayland-egl.so.1` (`libwayland-egl1` on Debian-based systems); the SDL bundled with the game has no Wayland driver. Without them the game uses X11.
 - **No working Vulkan or ANGLE** (some virtual machines): the game starts with the system's own OpenGL ES 3.1 instead. No option is needed.
 ### Using this software on streams and videos
 

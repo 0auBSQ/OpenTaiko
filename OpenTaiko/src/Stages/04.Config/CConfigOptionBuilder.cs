@@ -114,6 +114,9 @@ public static class CConfigOptionBuilder {
 		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_GRAPHICSAPI"), L("SETTINGS_SYSTEM_GRAPHICSAPI_DESC"),
 			graphics, Math.Max(0, Array.IndexOf(graphics, GraphicsName(cfg.nGraphicsDeviceType))),
 			idx => cfg.nGraphicsDeviceType = GraphicsInt(graphics[idx])));
+		if (OpenTaiko.IsWaylandSession)
+			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay, L("SETTINGS_SYSTEM_WINDOWSYSTEM"), L("SETTINGS_SYSTEM_WINDOWSYSTEM_DESC"),
+				new[] { "XWayland", "Wayland" }, cfg.bUseWayland ? 1 : 0, index => cfg.bUseWayland = index == 1));
 		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_WINDOWMODE"), L("SETTINGS_SYSTEM_WINDOWMODE_DESC"),
 			new[] { L("SETTINGS_SYSTEM_WINDOWMODE_WINDOWED"), L("SETTINGS_SYSTEM_WINDOWMODE_FULLSCREEN"), L("SETTINGS_SYSTEM_WINDOWMODE_BORDERLESS") },
 			cfg.nWindowMode, idx => { cfg.nWindowMode = idx; OpenTaiko.app.bSwitchFullScreenAtNextFrame = true; }));
