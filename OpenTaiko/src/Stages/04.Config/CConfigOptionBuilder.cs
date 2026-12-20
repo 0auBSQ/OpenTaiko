@@ -187,8 +187,9 @@ public static class CConfigOptionBuilder {
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
-			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid()))   // played without a mixer there
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio, L("SETTINGS_SYSTEM_OUTPUTLIMITER"), L("SETTINGS_SYSTEM_OUTPUTLIMITER_DESC"),
+				cfg.OutputLimiter, v => MasterOutputLimiter.Enabled = cfg.OutputLimiter = v));
 
 		// Volume
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),

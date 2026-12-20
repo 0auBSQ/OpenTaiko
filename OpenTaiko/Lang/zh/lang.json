@@ -126,8 +126,8 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "播放歌曲",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "切换是否播放音乐。",
-		"SETTINGS_SYSTEM_USESONGVOL": "应用音量（SONGVOL）元信息",
-		"SETTINGS_SYSTEM_USESONGVOL_DESC": "切换是否使用 SONGVOL 元数据的部分无效选项。\n— 0—99：降低音量\n— 100+：没有任何作用",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER": "输出限制器",
+		"SETTINGS_SYSTEM_OUTPUTLIMITER_DESC": "在许多响亮的声音同时播放时，压低会造成失真的短暂峰值。\n在主音量接近 100% 时有影响，多人游戏时在较低音量下也有影响。音符密集处音乐可能会略微变小。不会增加延迟。",
 		"SETTINGS_SYSTEM_MASTERVOL": "主音量",
 		"SETTINGS_SYSTEM_MASTERVOL_DESC": "调整程序的的整体音量。",
 		"SETTINGS_SYSTEM_SEVOL": "音效音量",
@@ -148,9 +148,9 @@
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPI 缓冲区大小",
 		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "调整声音播放模式为 WASAPI 时的声音缓冲。没有出现如歌曲冻结或时间错误的声音问题时，该项设置越小越好。建议设为 0 以使用估计值或通过不断尝试进行调整。退出设置界面以使此选项生效。",
 		"SETTINGS_SYSTEM_BASSBUFFER": "Bass 模式缓冲区大小",
-		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "当使用 Bass 模式时的缓冲区大小：\n— 范围： 0-99999 ms\n— 0：系统决定该值的大小该值越小，音频卡顿/延迟会更小，但或导致声音异常或爆音。退出设置界面以使此选项生效。",
+		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "预先准备的声音量，0 到 500 毫秒。0 表示由系统决定。数值越小反应越快，但可能出现爆音。\n退出设置后生效。",
 		"SETTINGS_SYSTEM_OSTIMER": "使用系统计时器",
-		"SETTINGS_SYSTEM_OSTIMER_DESC": "开启后，音符卷动会更加流畅，但可能导致谱面与歌曲不同步。关闭会确保谱面与歌曲同步，但音符卷动会较为不流畅。",
+		"SETTINGS_SYSTEM_OSTIMER_DESC": "开启（默认）：音符按电脑时钟移动，滚动流畅，但可能与音乐略有偏差。\n关闭：音符跟随正在播放的声音，与音乐保持同步，但缓冲较大时可能卡顿。\n仅在音符与音乐出现偏差时关闭。",
 
 		// Settings - System - Misc.
 		"SETTINGS_SYSTEM_LOG": "创建日志文件",
@@ -226,8 +226,8 @@
 
 		// Settings - Broken/Unused/Might Deprecate/Might Update
 		// Translate these anyways, even if their future is uncertain.
-		"SETTINGS_SYSTEM_TIMESTRETCH": "时间拉伸模式",
-		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "此选项作用不明。增加 CPU 占用，且当歌曲播放速度低于 0.9 倍时可能会出现问题。",
+		"SETTINGS_SYSTEM_TIMESTRETCH": "变速时保持音高",
+		"SETTINGS_SYSTEM_TIMESTRETCH_DESC": "歌曲加快或放慢播放时（例如训练模式），开启会保持音乐的音高，关闭则会像快放磁带一样改变音高。\n开启会占用更多 CPU，低于 0.9 倍时声音可能变粗糙。",
 		"SETTINGS_SYSTEM_FASTRENDER": "快速渲染",
 		"SETTINGS_SYSTEM_FASTRENDER_DESC": "选择是否在加载歌曲时就开始渲染图像。",
 		"SETTINGS_GAME_BRANCHGUIDE": "谱面分歧导引",
