@@ -181,6 +181,10 @@ public class SoundManager   // : CSound
 	public void SetSoundDelayASIO(int value) {
 		SoundDelayASIO = value;
 	}
+	/// <summary>The sample rate ASIO opens the driver at, in Hz; 0 keeps the rate set in the driver. Read when ASIO opens.</summary>
+	public static int ASIOSampleRate = 0;
+	/// <summary>The buffer ASIO asks the driver for, in frames; 0 keeps the length set in the driver. Read when ASIO opens.</summary>
+	public static int ASIOBufferFrames = 0;
 	public static int ASIODevice = 0;
 	public int GetASIODevice() {
 		return ASIODevice;
@@ -361,7 +365,7 @@ public class SoundManager   // : CSound
 				break;
 
 			case ESoundDeviceType.ASIO:
-				SoundDevice = new CSoundDeviceASIO(SoundDelayASIO, ASIODevice);
+				SoundDevice = new CSoundDeviceASIO(SoundDelayASIO, ASIODevice, ASIOSampleRate, ASIOBufferFrames);
 				break;
 
 			default:

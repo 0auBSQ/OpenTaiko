@@ -146,7 +146,12 @@
 		"SETTINGS_SYSTEM_ASIOPLAYBACK": "ASIO 재생 디바이스",
 		"SETTINGS_SYSTEM_ASIOPLAYBACK_DESC": "올바른 ASIO 재생 디바이스를 고르세요. 메인 메뉴로 돌아가시면 적용됩니다.",
 		"SETTINGS_SYSTEM_WASAPIBUFFER": "WASAPI 버퍼 사이즈",
-		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "WASAPI 버퍼를 변경할 수 있습니다. 0으로 설정하시면 자동으로 적절한 값으로 조정합니다. 엄청 낮으면 소리 찢김 현상이 일어날 수도 있습니다. 메인 메뉴로 돌아가시면 적용됩니다.",
+		"SETTINGS_SYSTEM_WASAPIBUFFER_DESC": "WASAPI에서 미리 준비해 두는 소리의 양입니다(0~500 ms). 0이면 알맞은 크기를 고릅니다. 소리가 깨지거나 타이밍이 어긋나지 않는 가장 작은 값을 쓰세요.\n설정을 나가면 적용됩니다.",
+		"SETTINGS_SYSTEM_ASIORATE": "ASIO 샘플 레이트",
+		"SETTINGS_SYSTEM_ASIORATE_DESC": "ASIO 드라이버가 동작하는 레이트입니다. 드라이버가 지원하는 레이트만 표시됩니다.",
+		"SETTINGS_SYSTEM_ASIOBUFFER": "ASIO 버퍼",
+		"SETTINGS_SYSTEM_ASIOBUFFER_DESC": "ASIO 드라이버가 한 번에 요청하는 소리의 양입니다(괄호 안은 프레임 수). 작을수록 빠르지만 소리가 깨질 수 있습니다. 드라이버가 지원하는 크기만 표시되며, 드라이버 자체 제어판에서 정하는 경우도 있습니다.",
+		"SETTINGS_SYSTEM_ASIODRIVERSETTING": "드라이버",
 		"SETTINGS_SYSTEM_BASSBUFFER": "BASS 버퍼 사이즈",
 		"SETTINGS_SYSTEM_BASSBUFFER_DESC": "미리 준비해 두는 소리의 양입니다(0~500 ms). 0이면 시스템이 정합니다. 작을수록 반응이 빠르지만 소리가 깨질 수 있습니다.\n설정을 나가면 적용됩니다.",
 		"SETTINGS_SYSTEM_OSTIMER": "OS 타이머 모드", // Update the text of "Use OS Timer".

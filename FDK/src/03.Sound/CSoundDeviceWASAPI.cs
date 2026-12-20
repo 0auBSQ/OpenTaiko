@@ -264,6 +264,8 @@ internal class CSoundDeviceWASAPI : ISoundDevice {
 				}
 				int n1SecondByteCount = n1SampleByteCount * wasapiInfo.Frequency;
 				this.BufferSize = (long)(wasapiInfo.BufferLength * 1000.0f / n1SecondByteCount);
+				this.SampleRate = wasapiInfo.Frequency;
+				this.BufferFrames = wasapiInfo.BufferLength / n1SampleByteCount;
 				Trace.TraceInformation("使用デバイス: #" + nDevNo + " : " + deviceInfo.Name);
 				Trace.TraceInformation("BASS を初期化しました。(WASAPI排他モード, {0}Hz, {1}ch, フォーマット:{2}, バッファ{3}bytes [{4}ms(希望{5}ms)], 更新間隔{6}ms)",
 					wasapiInfo.Frequency,
@@ -296,6 +298,8 @@ internal class CSoundDeviceWASAPI : ISoundDevice {
 				}
 				int n1SecondByteCount = n1SampleByteCount * wasapiInfo.Frequency;
 				this.BufferSize = (long)(wasapiInfo.BufferLength * 1000.0f / n1SecondByteCount);
+				this.SampleRate = wasapiInfo.Frequency;
+				this.BufferFrames = wasapiInfo.BufferLength / n1SampleByteCount;
 
 				Trace.TraceInformation("BASS を初期化しました。(WASAPI共有モード, {0}ms, 更新間隔{1}ms)", bufferSize, devInfo.DefaultUpdatePeriod * 1000.0f);
 				this.bIsBASSFree = false;

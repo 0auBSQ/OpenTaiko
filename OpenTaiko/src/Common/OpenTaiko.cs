@@ -1655,6 +1655,8 @@ internal class OpenTaiko : Game {
 			Trace.TraceInformation("Initializing sound device...");
 			Trace.Indent();
 			try {
+				FDK.SoundManager.ASIOSampleRate = OpenTaiko.ConfigIni.nASIOSampleRate;   // ASIO's rate and buffer, when it opens
+				FDK.SoundManager.ASIOBufferFrames = OpenTaiko.ConfigIni.nASIOBufferFrames;
 				ESoundDeviceType soundDeviceType;
 				switch (OpenTaiko.ConfigIni.nSoundDeviceType) {
 					case 0:
@@ -1841,12 +1843,9 @@ internal class OpenTaiko : Game {
 	}
 
 	public void ShowWindowTitle() {
-		string delay = "";
-		if (SoundManager.GetCurrentSoundDeviceType() != "DirectSound") {
-			delay = "(" + SoundManager.GetSoundDelay() + "ms)";
-		}
+		// "OpenTaiko 0.7.0.26 - OpenGL - ASIO 48 kHz, 32 frames, 3.5 ms", the same on every system
 		AssemblyName asmApp = Assembly.GetExecutingAssembly().GetName();
-		base.Text = asmApp.Name + " Ver." + VERSION + " - (" + GraphicsDeviceType_ + ") - (" + SoundManager.GetCurrentSoundDeviceType() + delay + ")";
+		base.Text = asmApp.Name + " " + VERSION + " - " + GraphicsDeviceType_ + " - " + SoundManager.GetSoundTitle();
 	}
 
 	private void tExitProcess() {
