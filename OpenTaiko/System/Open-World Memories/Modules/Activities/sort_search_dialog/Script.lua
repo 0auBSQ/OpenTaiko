@@ -94,6 +94,8 @@ local function buildSort()
         end
     end
     refreshSortButtons()
+    local m, d = readSort()
+    if sortButtons[m] ~= nil then ui:focus(sortButtons[m][d]) end   -- keys start at the current choice
 end
 
 -- ==== Search ====

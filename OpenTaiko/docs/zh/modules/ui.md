@@ -85,7 +85,7 @@ function deactivate() ui:disposeWidgets() end
 | `ui:button(o)` | `text` 或 `icon`（`"play"`、`"pause"`、`"stop"`、`"back"`、`"close"`、`"lock"`、`"repeat"`……）、`accent`、`onClick(b)`。省略 `w`/`h` 时大小贴合标签。`setText`、`setIcon`。 |
 | `ui:label(o)` | `text`、`size`（`"title"`、`"label"`、`"small"` 或数字）、`color`、`align`、`chip`（圆角背景）。不可获得焦点。`setText`。 |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`、`value`、`onChange(v)`。`setValue(v, silent)`。 |
-| `ui:slider(o)` | `min`、`max`、`step`、`value`、`showValue`、`valueW`、`onChange(v)`。拖动，或在获得焦点时按左/右键。`setValue(v, silent)`。 |
+| `ui:slider(o)` | `min`、`max`、`step`、`value`、`showValue`、`valueW`、`valueRight`（与 `valueW` 一起使用：数字在 `w` 的右边缘结束，使一列滑块对齐）、`onChange(v)`。拖动，或在获得焦点时按左/右键。`setValue(v, silent)`。 |
 | `ui:textbox(o)` | `value`、`placeholder`、`maxLen`、`onChange`、`onSubmit`。点击或按 Decide 开始输入。 |
 | `ui:panel(o)` | `title`。绘制在之后创建的控件后面的容器；`panel:content()` 给出它的内部矩形。不可获得焦点。 |
 | `ui:bubble(o)` | `text`、`tail`（`"bottom"`、`"top"`、`"left"`、`"right"`）、`tailPos`、`typewriter`、`onDone`。`setText`、`setTail`、`setSize`。 |

@@ -85,7 +85,7 @@ function deactivate() ui:disposeWidgets() end
 | `ui:button(o)` | `text` или `icon` (`"play"`, `"pause"`, `"stop"`, `"back"`, `"close"`, `"lock"`, `"repeat"`, ...), `accent`, `onClick(b)`. Если `w`/`h` не заданы, размер подгоняется под надпись. `setText`, `setIcon`. |
 | `ui:label(o)` | `text`, `size` (`"title"`, `"label"`, `"small"` или число), `color`, `align`, `chip` (скруглённый фон). Не получает фокус. `setText`. |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`, `value`, `onChange(v)`. `setValue(v, silent)`. |
-| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `onChange(v)`. Перетаскивание или «влево»/«вправо» при фокусе. `setValue(v, silent)`. |
+| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `valueRight` (вместе с `valueW`: число заканчивается у правого края `w`, так что столбец ползунков выравнивается), `onChange(v)`. Перетаскивание или «влево»/«вправо» при фокусе. `setValue(v, silent)`. |
 | `ui:textbox(o)` | `value`, `placeholder`, `maxLen`, `onChange`, `onSubmit`. Щелчок или Decide начинает ввод. |
 | `ui:panel(o)` | `title`. Контейнер, рисуемый позади виджетов, созданных после него; `panel:content()` даёт его внутренний прямоугольник. Не получает фокус. |
 | `ui:bubble(o)` | `text`, `tail` (`"bottom"`, `"top"`, `"left"`, `"right"`), `tailPos`, `typewriter`, `onDone`. `setText`, `setTail`, `setSize`. |

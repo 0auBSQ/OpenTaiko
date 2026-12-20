@@ -14,9 +14,13 @@ public sealed class CLuaConfigModel {
 	public CLuaKeyConfigService Keys { get; init; } = null!;
 
 	// Lists (not arrays) so Lua reads them uniformly with Options: 0-based [i] + .Count
-	public List<string> Categories { get; init; } = new();        // "System","Game","Theme"
+	public List<string> Categories { get; init; } = new();        // "System","Video","Audio","Game","Theme"
 	public List<string> CategoryLabels { get; init; } = new();    // localized
 	public List<string> CategoryDescs { get; init; } = new();     // localized
+
+	/// <summary>The options that match <paramref name="query"/> by name, section or choice, in menu order; with
+	/// <paramref name="inDescriptions"/> those that only match by their description.</summary>
+	public List<CLuaConfigOption> Search(string query, bool inDescriptions) => SettingsSearch.Find(Options, query, inDescriptions);
 
 	/// <summary>Lua calls this when the user backs out at the top level → stage starts its fade-out + save.</summary>
 	public Action RequestExit { get; init; } = () => { };

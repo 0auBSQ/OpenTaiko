@@ -95,12 +95,12 @@ function Chooser:update(ctx)
     end
     self._wasHovered = self.hovered
     self._hoverThird = hoverThird
+    -- a click steps or just focuses; it ends the edit mode (only Decide enters it)
     if ctx.mPressed then
-        capturing = self.pressed
+        capturing = false
+        silence = silence or self.hovered
         if self._hoverThird and self._hoverThird == self._pressThird then
-            if self._hoverThird == "left" then capturing = true; self:setIndex(self.index - 1); silence = true
-            else capturing = true; self:setIndex(self.index + 1); silence = true
-            end
+            self:setIndex(self.index + (self._hoverThird == "left" and -1 or 1))
         end
     end
     self:setCapturing(capturing, silence)

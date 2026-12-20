@@ -33,6 +33,10 @@
 		// Settings
 		"SETTINGS_SYSTEM": "Система",
 		"SETTINGS_SYSTEM_DESC": "Настройки для общих системы.",
+		"SETTINGS_VIDEO": "Видео",
+		"SETTINGS_VIDEO_DESC": "Экран, производительность и то, что видно во время песни.",
+		"SETTINGS_AUDIO": "Звук",
+		"SETTINGS_AUDIO_DESC": "Громкость, вывод звука и воспроизведение песен.",
 		"SETTINGS_GAME": "Геймплей",
 		"SETTINGS_GAME_DESC": "Настройки для игры на барабанах.",
 		"SETTINGS_THEME": "Тема",

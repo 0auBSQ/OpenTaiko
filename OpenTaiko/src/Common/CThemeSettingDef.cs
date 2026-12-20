@@ -40,6 +40,13 @@ internal class CThemeSettingDef {
 	[JsonProperty("section")]
 	public string Section { get; set; } = "";
 
+	/// <summary>
+	/// Optional tab of the settings menu the setting is listed on: "system", "game" or "input" (below the
+	/// key settings). Empty or unknown = the Theme tab.
+	/// </summary>
+	[JsonProperty("tab")]
+	public string Tab { get; set; } = "";
+
 	/// <summary>Default value serialized as a string (parsed according to Type).</summary>
 	[JsonProperty("default")]
 	public string Default { get; set; } = "";

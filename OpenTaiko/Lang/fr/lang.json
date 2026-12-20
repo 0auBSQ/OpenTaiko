@@ -33,6 +33,10 @@
 		// Settings
 		"SETTINGS_SYSTEM": "Système",
 		"SETTINGS_SYSTEM_DESC": "Paramètres généraux du système.",
+		"SETTINGS_VIDEO": "Vidéo",
+		"SETTINGS_VIDEO_DESC": "Affichage, performances et éléments visibles pendant une chanson.",
+		"SETTINGS_AUDIO": "Audio",
+		"SETTINGS_AUDIO_DESC": "Volumes, sortie audio et lecture des chansons.",
 		"SETTINGS_GAME": "Jeu",
 		"SETTINGS_GAME_DESC": "Paramètres pour jouer du tambour.",
 		"SETTINGS_THEME": "Thème",
