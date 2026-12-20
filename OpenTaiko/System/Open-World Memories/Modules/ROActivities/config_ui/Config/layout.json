@@ -32,6 +32,7 @@
     },
     "tabs": { "y": 44, "h": 64, "gap": 16 },
     "keys_title": { "gap": 40, "y": 18 },
+    "search": { "_note": "The search box on top of the pane; the list starts gap below it.", "h": 60, "gap": 18 },
     "pane": {
         "_note": "The left pane of settings: x, y is its top left; it ends bottom_margin above the screen's bottom. Rows: names at name_x, section headers at header_x (both from the pane's left); every control right-aligns control_right_inset from the pane's right edge.",
         "x": 70,

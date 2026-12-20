@@ -1,5 +1,6 @@
 ---@diagnostic disable: undefined-global, lowercase-global, need-check-nil, undefined-field
 -- Settings menu in PopUI: tab row over a settings pane and a preview pane.
+-- The search box on top of the settings pane lists the matching settings of every tab in their place.
 -- C# CStageConfig builds the model (CLuaConfigModel), owns the config and saving; activate(model) renders it.
 
 local PopUI = require("PopUI")
@@ -19,9 +20,10 @@ local SCROLLBAR = Layout.scrollbar
 local PREVIEW = Layout.preview
 local BACKGROUND = Layout.background
 local TAB_Y, TAB_H = Layout.tabs.y, Layout.tabs.h
-local VX, VY       = PANE.x, PANE.y     -- left pane viewport top-left
-local VW, VH       = PANE.w, SH - PANE.y - PANE.bottom_margin -- left pane size
-local PX, PW       = PREVIEW.x, PREVIEW.w   -- right preview pane
+local VX, VW       = PANE.x, PANE.w     -- left pane viewport
+local VY, VH                            -- set by setListTop: the search box takes its room from the list
+local PX, PY, PW   = PREVIEW.x, PANE.y, PREVIEW.w   -- right preview pane
+local PH           = SH - PANE.y - PANE.bottom_margin
 local NAME_X       = VX + PANE.name_x   -- setting-name column x
 local HEADER_X     = VX + PANE.header_x -- section header x
 local CTRL_RIGHT   = VX + VW - PANE.control_right_inset   -- every control right-aligns to this edge
@@ -35,6 +37,10 @@ local TRANSP       = PREVIEW.prompt_back_color   -- transparent text backcolor
 local DESC_COLOR   = PREVIEW.desc_color
 local BUTTON_H     = CONTROLS.button_h
 local BG_TOP, BG_BOTTOM = BACKGROUND.top_color, BACKGROUND.bottom_color
+
+local function setListTop(y) VY, VH = y, SH - y - PANE.bottom_margin end
+local LIST_TOP = PANE.y + Layout.search.h + Layout.search.gap
+setListTop(LIST_TOP)
 
 -- ==== Theme ====
 local THEME = Config.plain(Layout.theme)
@@ -52,8 +58,12 @@ local pages
 -- pages.cats         -- pages.cats[catId]  = page
 -- pages.keysTab      -- the keys tab page (lists the key-config rows)
 -- pages.binds        -- pages.binds[group] = the key-binding page for a group
+-- pages.search       -- the search results
 -- pages.current      -- shown page
-local previewPanel
+local rows             -- rows[option] = its entry, shared by its tab and the search results so both show its value
+local headers          -- headers[text] = label, shared the same way
+local searchBox
+local search = { query = "", dirty = false }   -- query ~= "": the results show instead of a tab
 local keysBack, keysTitle
 local bgCanvas
 local scrollTarget, scrollCur = 0, 0
@@ -183,9 +193,9 @@ local function placeControl(ctrl, kind, entry, opt)
     ctrl._entry = entry
     ctrl._opt = opt
     clipToPane(ctrl)
-    -- up from the first row: active tab (main mode); bind mode falls through to focusPrev (back button)
+    -- up from the first row: search box (main mode); bind mode falls through to focusPrev (back button)
     ctrl.onNavUpOrPadLeft = function(self)
-        if mode == "main" and pages.current and self == pages.current.firstCtrl then setFocusTo(activeTab()); return true end
+        if mode == "main" and pages.current and self == pages.current.firstCtrl then setFocusTo(searchBox); return true end
         return false
     end
     -- down from the last row wraps to the tab strip
@@ -206,25 +216,38 @@ local function layoutPage(page)
 end
 
 local function addHeader(page, text)
-    local lbl = ui:label{ text = text, x = HEADER_X, size = "label", color = THEME.colors.accent2, maxWidth = VW }
-    lbl:setVisible(false)
+    page.headerUses = page.headerUses or {}
+    local use = (page.headerUses[text] or 0) + 1
+    page.headerUses[text] = use
+    local key = use .. text
+    local lbl = headers[key]
+    if not lbl then
+        lbl = ui:label{ text = text, x = HEADER_X, size = PANE.header_font_size, color = THEME.colors.accent2, maxWidth = VW }
+        lbl:setVisible(false)
+        headers[key] = lbl
+    end
     page.widgets[#page.widgets + 1] = lbl
     page.entries[#page.entries + 1] = { kind = "header", label = lbl }
 end
 
-local function addOptionRow(page, opt, nameOverride)
-    local nameLbl = ui:label{ text = nameOverride or opt.Name, x = NAME_X, size = "label",
-        color = THEME.colors.text, maxWidth = NAME_MAXW }
+local function makeRow(opt)
+    local nameLbl = ui:label{ text = opt.Name, x = NAME_X, size = "label", color = THEME.colors.text, maxWidth = NAME_MAXW }
     nameLbl:setVisible(false)
     local ctrl, custom = makeControl(opt)
     ctrl:setVisible(false)
     local entry = { kind = "option", nameLabel = nameLbl, ctrl = ctrl, opt = opt, customDisplay = custom }
     placeControl(ctrl, opt.Kind, entry, opt)
-    page.widgets[#page.widgets + 1] = nameLbl
-    page.widgets[#page.widgets + 1] = ctrl
+    return entry
+end
+
+local function addOptionRow(page, opt)
+    if not rows[opt] then rows[opt] = makeRow(opt) end
+    local entry = rows[opt]
+    page.widgets[#page.widgets + 1] = entry.nameLabel
+    page.widgets[#page.widgets + 1] = entry.ctrl
     page.entries[#page.entries + 1] = entry
-    if not page.firstCtrl then page.firstCtrl = ctrl end
-    page.lastCtrl = ctrl
+    if not page.firstCtrl then page.firstCtrl = entry.ctrl end
+    page.lastCtrl = entry.ctrl
 end
 
 local function newPage(keys)
@@ -243,7 +266,6 @@ local function buildCatPage(catId)
             addOptionRow(page, opt)
         end
     end
-    layoutPage(page)
     return page
 end
 
@@ -255,6 +277,31 @@ local function buildKeysTabPage()
         if opt.Kind == "KeyConfig" then addOptionRow(page, opt) end
     end
     layoutPage(page)
+    return page
+end
+
+-- where a setting is found without the search: "Audio › Volume"
+local function placeOf(opt)
+    if opt.Kind == "KeyConfig" then return tr("SETTINGS_UI_KEYS", "Input") end
+    local label = ""
+    for i = 0, M.Categories.Count - 1 do if M.Categories[i] == opt.Category then label = M.CategoryLabels[i] end end
+    if opt.Section == "" or opt.Section == label then return label end
+    return label .. " › " .. opt.Section
+end
+
+local function buildSearchPage(query)
+    local page = newPage{ "search" }
+    local found = M:Search(query, false)
+    local place = nil
+    for i = 0, found.Count - 1 do
+        local at = placeOf(found[i])
+        if at ~= place then addHeader(page, at); place = at end
+        addOptionRow(page, found[i])
+    end
+    found = M:Search(query, true)
+    if found.Count > 0 then addHeader(page, tr("SETTINGS_UI_SEARCH_DESCRIPTIONS", "Mentioned in the description")) end
+    for i = 0, found.Count - 1 do addOptionRow(page, found[i]) end
+    if #page.entries == 0 then addHeader(page, tr("SETTINGS_UI_SEARCH_NONE", "No settings found")) end
     return page
 end
 
@@ -298,20 +345,26 @@ local function buildBindPage(group)
         if act.Group ~= "" and act.Group ~= lastGroup then addHeader(page, act.Group); lastGroup = act.Group end
         addBindRow(page, act)
     end
-    layoutPage(page)
     return page
 end
 
 -- ==== Page show / tab switching ====
-local function hideAllPages()
-    for _, p in pairs(pages.cats) do for _, w in ipairs(p.widgets) do w:setVisible(false) end end
-    if pages.keysTab then for _, w in ipairs(pages.keysTab.widgets) do w:setVisible(false) end end
-    for _, p in pairs(pages.binds) do for _, w in ipairs(p.widgets) do w:setVisible(false) end end
-end
-
 local function showPage(page)
-    hideAllPages()
-    for _, w in ipairs(page.widgets) do w:setVisible(true) end
+    layoutPage(page)   -- every time: the search results share rows with the tabs
+    -- the keys walk the widgets in this order: tabs, search box, then the rows as the page lists them
+    local onPage, order = {}, {}
+    for _, w in ipairs(page.widgets) do onPage[w] = true end
+    for _, w in ipairs(ui.widgets) do
+        if not onPage[w] then
+            if w._pageWidget then w.visible = false end
+            order[#order + 1] = w
+        end
+    end
+    for _, w in ipairs(page.widgets) do
+        w._pageWidget, w.visible = true, true
+        order[#order + 1] = w
+    end
+    ui.widgets = order
     pages.current = page
     scrollTarget, scrollCur = 0, 0
     lastFocusIdx = -1   -- force one ensureFocusedVisible after the page changes
@@ -323,17 +376,24 @@ local function setTabsVisible(b) for _, t in ipairs(tabs) do t:setVisible(b) end
 
 local function restyleTabs()
     for i, t in ipairs(tabs) do
-        local want = (i == tabs.idxActive)
+        local want = (i == tabs.idxActive) and search.query == ""
         if t.accent ~= want then t.accent = want; t:restyle() end
     end
+end
+
+local function enterMainMode()
+    mode = "main"
+    setListTop(LIST_TOP)
+    keysBack:setVisible(false); keysTitle:setVisible(false)
+    setTabsVisible(true)
+    searchBox:setVisible(true)
 end
 
 function switchTab(i)
     if tabs[i] and tabs[i]._exit then requestExit(); return end   -- never switch to the exit tab; it just leaves
     tabs.idxActive = i
-    mode = "main"
-    keysBack:setVisible(false); keysTitle:setVisible(false)
-    setTabsVisible(true)
+    search.query, search.dirty, searchBox.value = "", false, ""
+    enterMainMode()
     -- build the page lazily on first view (see the note in activate)
     if tabs[i]._catId then
         local catId = tabs[i]._catId
@@ -347,10 +407,39 @@ function switchTab(i)
     setFocusTo(tabs[i])
 end
 
+-- shows the results for the query; an empty one goes back to the tab
+local function applySearch(query)
+    local focus = ui:focused()
+    if query:match("^%s*$") then
+        switchTab(tabs.idxActive)
+        searchBox.value = query
+    else
+        search.query, search.dirty = query, false
+        enterMainMode()
+        pages.search = buildSearchPage(query)
+        showPage(pages.search)
+        restyleTabs()
+    end
+    setFocusTo(focus)
+end
+
+local function closeSearch()
+    switchTab(tabs.idxActive)
+    SHARED:GetSharedSound("Cancel"):Play()
+end
+
+local function typeInSearch()
+    setFocusTo(searchBox)
+    searchBox:onActivate()
+end
+
 function enterKeys(group)
     if not pages.binds[group] then pages.binds[group] = buildBindPage(group) end
     mode = "bind"
+    setListTop(PANE.y)
+    pages.bindsFrom = ui:focused()
     setTabsVisible(false)
+    searchBox:setVisible(false)
     keysBack:setVisible(true)
     keysTitle:setVisible(true); keysTitle:setText(groupTitle(group))
     showPage(pages.binds[group])
@@ -358,8 +447,12 @@ function enterKeys(group)
 end
 
 local function backToKeysTab()
-    keysBack:setVisible(false); keysTitle:setVisible(false)
-    switchTab(tabs.idxKeysTab)   -- back to the keys tab, not the exit tab
+    if search.query ~= "" then
+        applySearch(search.query)   -- back to the results it was opened from
+        setFocusTo(pages.bindsFrom)
+    else
+        switchTab(tabs.idxKeysTab)   -- back to the keys tab, not the exit tab
+    end
     SHARED:GetSharedSound("Cancel"):Play()
 end
 
@@ -494,6 +587,9 @@ local function currentTitleDesc()
     local opt = pointed.opt or focusedOpt()
     if opt then return opt.Name, opt.Desc, opt end
     if mode == "bind" then return keysTitle.text, tr("SETTINGS_UI_KEYS_BIND_DESC", "Pick an action. Each can hold several keys: Enter adds one, Delete removes the most recent."), nil end
+    if ui:focused() == searchBox or search.query ~= "" then
+        return tr("SETTINGS_UI_SEARCH", "Search"), tr("SETTINGS_UI_SEARCH_DESC", "Type a word to find settings in every tab, by their name, section, choices or description."), nil
+    end
     if tabs.idxActive and tabs.idxActive < tabs.idxKeysTab then
         return M.CategoryLabels[tabs.idxActive - 1], M.CategoryDescs[tabs.idxActive - 1], nil
     end
@@ -520,7 +616,7 @@ end
 
 local function drawPreview()
     local pad = PREVIEW.padding
-    local innerX, innerY, innerW = PX + pad, VY + pad, PW - 2 * pad
+    local innerX, innerY, innerW = PX + pad, PY + pad, PW - 2 * pad
     local title, desc, opt = currentTitleDesc()
     -- glyph text: title squished to the pane width; description word-wrapped, its height places the thumbnail
     local y = innerY
@@ -535,7 +631,7 @@ local function drawPreview()
     if opt and opt.Thumbnails ~= nil then drawThumb(opt, innerX, y, innerW, PREVIEW.thumb_h) end
     -- multi-bind hint while configuring keys
     if mode == "bind" then
-        ui:drawText(PREVIEW.hint_font_size, tr("SETTINGS_UI_KEYS_MULTIBIND_HINT", "Enter: add a key    Delete: remove the last"), innerX, VY + VH - PREVIEW.hint_y, PREVIEW.hint_color)
+        ui:drawText(PREVIEW.hint_font_size, tr("SETTINGS_UI_KEYS_MULTIBIND_HINT", "Enter: add a key    Delete: remove the last"), innerX, PY + PH - PREVIEW.hint_y, PREVIEW.hint_color)
     end
 end
 
@@ -552,6 +648,8 @@ function activate(model)
     wasCapturing = false; captureBtn = nil; lastThumbIdx, lastThumbOpt = nil, nil
     thumbWantIdx, thumbWantOpt, thumbWantSince = nil, nil, 0
     pages = { cats = {}, keysTab = nil, binds = {}, current = nil }; tabs = {}
+    rows, headers = {}, {}
+    search.query, search.dirty = "", false
 
     ui = PopUI.new{ theme = THEME, bg = false }
     bakeGradient()
@@ -561,15 +659,21 @@ function activate(model)
     for i = 0, M.CategoryLabels.Count - 1 do tabLabels[#tabLabels + 1] = M.CategoryLabels[i] end
     tabLabels[#tabLabels + 1] = tr("SETTINGS_UI_KEYS", "Input")
     local tx = VX
-    local function tabDecide(self) self:keyActivate(); return self:onNavDown() end
+    -- decide goes straight to the settings; down passes the search box
+    local function tabDecide(self)
+        self:keyActivate()
+        if not (pages.current and pages.current.firstCtrl) then return false end
+        setFocusTo(pages.current.firstCtrl)
+        return true
+    end
     -- a tab focused by the mouse isn't open yet: the keys enter its own page
     local function openHovered(self)
         if not self._exit and self._tab ~= tabs.idxActive then switchTab(self._tab) end
     end
     local function tabNavDown(self)
         openHovered(self)
-        if mode == "main" and pages.current and pages.current.firstCtrl then setFocusTo(pages.current.firstCtrl); return true end
-        return false
+        setFocusTo(searchBox)
+        return true
     end
     local function tabNavUp(self)
         openHovered(self)
@@ -600,6 +704,16 @@ function activate(model)
         tabs[i] = t
     end
     tabs.n = #tabs
+    -- long names: the tabs give up their inner margins to stay above the two panes
+    local over = tx - Layout.tabs.gap - (PX + PW)
+    if over > 0 then
+        tx = VX
+        for _, t in ipairs(tabs) do
+            t.padX = max(0, t.padX - math.ceil(over / (2 * tabs.n)))
+            t:restyle()
+            t.x = floor(tx); tx = tx + t.w + Layout.tabs.gap
+        end
+    end
 
     -- bind mode chrome
     keysBack = ui:button{ text = tr("SETTINGS_UI_BACK", "< Back"), x = VX, y = TAB_Y, h = TAB_H, onClick = backToKeysTab, sfx = { click = "" } }
@@ -607,8 +721,16 @@ function activate(model)
     keysTitle = ui:label{ text = "", x = floor(keysBack.x + keysBack.w + Layout.keys_title.gap), y = TAB_Y + Layout.keys_title.y, size = "title", color = THEME.colors.text }
     keysTitle:setVisible(false)
 
+    searchBox = ui:textbox{ x = VX, y = PANE.y, w = VW, h = Layout.search.h, placeholder = tr("SETTINGS_UI_SEARCH_BOX", "Search all settings (Ctrl+F)"),
+        onChange = function(text) search.typed, search.dirty = text, true end }   -- shown after ui:update, which walks the widgets
+    searchBox.onNavUpOrPadLeft = function() setFocusTo(activeTab()); return true end
+    searchBox.onNavDownOrPadRight = function()
+        setFocusTo(pages.current.firstCtrl or activeTab())
+        return true
+    end
+
     -- right preview pane
-    previewPanel = ui:panel{ x = PX, y = VY, w = PW, h = VH }
+    previewPanel = ui:panel{ x = PX, y = PY, w = PW, h = PH }
 
     -- pages are built on first view (switchTab: category/keys page, enterKeys: bind page)
     switchTab(1)   -- builds and shows the first category
@@ -619,18 +741,32 @@ function reload(model)
     PopUI.flushSharedFonts()
     local keepTab   = tabs.idxActive or 1
     local keepFocus = ui and ui.focusIdx or 1
-    local keepCapturing = ui and ui.focusables[ui.focusIdx] and ui.focusables[ui.focusIdx].capturing or false
+    local keepWidget = ui and ui:focused()
+    local keepCapturing = keepWidget and keepWidget.capturing or false
+    local keepName = keepWidget and keepWidget._opt and keepWidget._opt.Name
+    local keepQuery = search.dirty and search.typed or search.query
     local keepST, keepSC = scrollTarget, scrollCur
     local keepPageKeys = pages.current and pages.current.keys
     if ui then ui:disposeWidgets(); ui:clear() end
     activate(model)
     if keepTab > 1 and keepTab <= tabs.n then switchTab(keepTab) end
+    if keepQuery ~= "" then searchBox.value = keepQuery; applySearch(keepQuery) end
     if keepPageKeys and keepPageKeys[1] == "binds" then enterKeys(keepPageKeys[2]) end
     scrollTarget, scrollCur = keepST, keepSC
     ui.focusIdx = clamp(keepFocus, 1, math.max(1, #ui.focusables))
+    local sameWidget = ui.focusIdx == keepFocus
+    if keepPageKeys and keepPageKeys[1] == "search" and keepName then
+        -- the results may have changed with the setting: stay on it
+        for i, w in ipairs(ui.focusables) do
+            if w._opt and w._opt.Name == keepName then ui.focusIdx, sameWidget = i, true; break end
+        end
+    end
     lastFocusIdx = ui.focusIdx   -- keep the restored scroll: no focus-follow snap on the next update
     local fw = ui.focusables[ui.focusIdx]
-    if ui.focusIdx == keepFocus and fw then fw:setCapturing(keepCapturing) end
+    if sameWidget and fw then
+        if keepCapturing and (fw == searchBox or fw._isTextInput) then fw:onActivate(true)
+        else fw:setCapturing(keepCapturing) end
+    end
 end
 
 function update(ts)
@@ -652,7 +788,10 @@ function update(ts)
     if dt < 0 then dt = 0 elseif dt > 0.1 then dt = 0.1 end
 
     -- no config-level input while a textbox has the keyboard
-    local typing = ui:isCapturing()
+    -- the search box keeps the mouse working: its results are scrolled while typing
+    if mode == "main" and not ui:isCapturing() and INPUT:KeyboardPressed("F")
+        and (INPUT:KeyboardPressing("LeftControl") or INPUT:KeyboardPressing("RightControl")) then typeInSearch() end
+    local typing = ui:isCapturing() and not searchBox.capturing
 
     if not typing then
         -- mouse wheel: read before ui:update (it drains the scroll accumulator)
@@ -667,6 +806,7 @@ function update(ts)
     end
 
     local r = ui:update(ts)
+    if search.dirty then applySearch(search.typed) end
 
     if not typing then
         clickRow()
@@ -706,6 +846,7 @@ function update(ts)
 
     if r == "cancel" then
         if mode == "bind" then backToKeysTab()
+        elseif search.query ~= "" then closeSearch()
         else
             if M.RequestExit then M.RequestExit() end
             SHARED:GetSharedSound("Cancel"):Play()
@@ -719,9 +860,13 @@ function draw()
     drawGradient()
     ui:draw()             -- tabs (bottom z) + rows (top z) + preview panel
 
-    -- header mask above the pane top; colour = gradient at y = VY
-    local mt = VY / SH
-    ui:rect(0, 0, SW, VY, lerp(BG_TOP[1], BG_BOTTOM[1], mt), lerp(BG_TOP[2], BG_BOTTOM[2], mt), lerp(BG_TOP[3], BG_BOTTOM[3], mt), 255)
+    -- header masks, the search box's own only over the list; colour = gradient at their lower edge
+    local function mask(y, w, h)
+        local t = (y + h) / SH
+        ui:rect(0, y, w, h, lerp(BG_TOP[1], BG_BOTTOM[1], t), lerp(BG_TOP[2], BG_BOTTOM[2], t), lerp(BG_TOP[3], BG_BOTTOM[3], t), 255)
+    end
+    mask(0, SW, PY)
+    if VY > PY then mask(PY, VX + VW, VY - PY) end
     -- footer mask, left pane x-range only (keeps the preview shadow)
     local mb = (VY + VH) / SH
     ui:rect(0, VY + VH, VX + VW, SH - (VY + VH), lerp(BG_TOP[1], BG_BOTTOM[1], mb), lerp(BG_TOP[2], BG_BOTTOM[2], mb), lerp(BG_TOP[3], BG_BOTTOM[3], mb), 255)
@@ -729,6 +874,7 @@ function draw()
     for _, t in ipairs(tabs) do if t.visible then t:draw() end end
     if keysBack.visible then keysBack:draw() end
     if keysTitle.visible then keysTitle:draw() end
+    if searchBox.visible then searchBox:draw() end
 
     -- scrollbar (track + thumb) in the right gutter
     local maxS, thumbY, thumbH = scrollMetrics()
@@ -743,7 +889,7 @@ function draw()
     if M.Keys ~= nil and M.Keys.IsCapturing then
         local pad = PREVIEW.padding
         local tex = ui:renderText(PREVIEW.prompt_font_size, tr("SETTINGS_UI_KEYS_CAPTURE_PROMPT", "Press a key...  (Esc to cancel)"), PREVIEW.prompt_color, TRANSP, false, PW - 2 * pad)
-        tex:Draw(PX + pad, VY + VH - PREVIEW.prompt_y)
+        tex:Draw(PX + pad, PY + PH - PREVIEW.prompt_y)
     end
 end
 

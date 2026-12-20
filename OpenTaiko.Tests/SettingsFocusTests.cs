@@ -67,7 +67,7 @@ public class SettingsFocusTests {
 		    MouseReleased = function() return mouse.released end,
 		    KeyboardPressed = function(_, key) return keys[key] == true end,
 		    KeyboardPressing = function(_, key) return keys[key] == true end,
-		    CreateTextInput = function(_, text) return { Text = text, DisplayText = text, Update = function() return keys.Return == true end } end,
+		    CreateTextInput = function(_, text) input = { Text = text, DisplayText = text, Update = function() return keys.Return == true end }; return input end,
 		}
 
 		local now, signal = 0, nil
@@ -103,8 +103,17 @@ public class SettingsFocusTests {
 		end
 		function open(options, preview)
 		    dofile(scriptPath)
-		    activate{ Options = list(options), Categories = list{ 'one', 'two', 'three' }, CategoryLabels = list{ 'one', 'two', 'three' },
-		        CategoryDescs = list{ '', '', '' }, Keys = { IsCapturing = false }, DrumPreview = preview }
+		    model = { Options = list(options), Categories = list{ 'one', 'two', 'three' }, CategoryLabels = list{ 'one', 'two', 'three' },
+		        CategoryDescs = list{ '', '', '' }, Keys = { IsCapturing = false }, DrumPreview = preview,
+		        Search = function(_, query, inDescriptions)
+		            local found = {}
+		            for _, o in ipairs(options) do
+		                local named = o.Name:find(query, 1, true) ~= nil
+		                if named ~= inDescriptions and (named or o.Desc:find(query, 1, true)) then found[#found + 1] = o end
+		            end
+		            return list(found)
+		        end }
+		    activate(model)
 		    frame(2)
 		end
 		function control(opt) for _, w in ipairs(ui.widgets) do if w._opt == opt then return w end end end
@@ -182,7 +191,7 @@ public class SettingsFocusTests {
 		key('RightArrow')
 		assert(focused() == tab(3), 'went to tab ' .. tostring(focused()._tab))
 		over(tab(2)); click()
-		key('DownArrow')
+		key('DownArrow'); key('DownArrow')   -- past the search box
 		assert(focused()._opt and focused()._opt.Name == 'b', 'did not enter the page of the clicked tab')
 		""");
 
@@ -229,7 +238,7 @@ public class SettingsFocusTests {
 	public void DecideStillTogglesEditModeForPads() => Run("""
 		local song = choice('one', 'song')
 		open{ song }
-		key('DownArrow'); key('Return')
+		key('Return'); key('Return')
 		assert(control(song).capturing)
 		key('Escape')
 		assert(not control(song).capturing and not exited())
@@ -290,5 +299,64 @@ public class SettingsFocusTests {
 		assert(not shows('about-other') and not shows('about-song') and not shows('about-play'), 'text of the old page')
 		point(game)
 		assert(shows('about-game'), 'no description on the next page')
+		""");
+
+	private const string SearchSetup = """
+		local volume, vsync, music, other = number('three', 'volume'), toggle('two', 'vsync'), toggle('three', 'volume of music'), toggle('one', 'other')
+		other.Desc = 'the volume button'
+		open{ other, vsync, volume, music }
+		local function shown(opt) local w = control(opt); return w ~= nil and w.visible and w.y >= layout.pane.y end
+		local pressing = INPUT.KeyboardPressing
+		local function hold(name, what) INPUT.KeyboardPressing = function(_, k) return k == name end; key(what); INPUT.KeyboardPressing = pressing end
+		local function search(text) hold('LeftControl', 'F'); assert(ui:isCapturing(), 'Ctrl+F did not open the search'); input.Text = text; frame(2) end
+
+		""";
+
+	[Fact]
+	public void SearchListsTheSettingsOfEveryTab() => Run(SearchSetup + """
+		search('volume')
+		assert(shown(volume) and shown(music) and not shown(vsync), 'wrong results')
+		assert(control(other).y > control(music).y, 'a setting that only mentions the word comes last')
+		assert(ui:isCapturing(), 'the results ended the typing')
+		key('DownArrow'); assert(focused() == control(volume), 'down did not enter the results')
+		key('DownArrow'); assert(focused() == control(music))
+		key('Return'); assert(music.On, 'a result cannot be changed')
+		local w = control(music)
+		key('Escape'); assert(not exited(), 'Escape left the settings instead of the search')
+		assert(shown(other) and not shown(volume) and focused() == tab(1), 'not back on the tab')
+		over(tab(3)); click()
+		assert(control(music) == w and w.value == true, 'the tab shows another value than the results')
+		local function middle(w) return math.floor(w.y + w.h / 2) end
+		search('music'); local alone = control(music).y
+		key('Escape'); key('Escape')
+		assert(shown(volume) and control(music).y > alone, 'the rows stayed where the results had them')
+		""");
+
+	[Fact]
+	public void SearchFollowsTheTypingAndATabEndsIt() => Run(SearchSetup + """
+		search('v'); assert(shown(vsync) and shown(volume))
+		input.Text = 'vs'; frame(2); assert(shown(vsync) and not shown(volume))
+		input.Text = 'vsx'; texts = {}; frame(2)
+		assert(not shown(vsync), 'old results stay')
+		local told = false; for _, t in ipairs(texts) do told = told or t == 'No settings found' end
+		assert(told, 'nothing says that there are no results')
+		input.Text = ''; frame(2); assert(shown(other) and ui:isCapturing(), 'an empty search shows the tab')
+		input.Text = 'volume'; frame(2); assert(shown(volume))
+		over(tab(2)); click()
+		assert(shown(vsync) and not shown(volume) and not ui:isCapturing(), 'the tab did not open')
+		key('Escape'); assert(exited(), 'the search is still there')
+		""");
+
+	[Fact]
+	public void ReloadKeepsTheSearchAndTheTyping() => Run(SearchSetup + """
+		search('volume')
+		reload(model); frame(2)
+		assert(shown(volume) and not shown(vsync) and ui:isCapturing() and input.Text == 'volume', 'the search is gone')
+		key('DownArrow'); key('DownArrow')
+		reload(model); frame(2)
+		assert(focused() == control(music), 'the focus moved')
+		over(control(volume)); click(); assert(ui:isCapturing())
+		reload(model); frame(2)
+		assert(ui:isCapturing() and focused() == control(volume), 'the number box lost the typing')
 		""");
 }
