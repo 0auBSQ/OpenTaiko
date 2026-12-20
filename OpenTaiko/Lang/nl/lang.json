@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "Thema",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Kies een skin uit de systeemfolder om te gebruiken.",
+		"SETTINGS_SYSTEM_RELOADSKIN": "Huidige skin herladen",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "De huidige skin wordt herladen wanneer je de instellingen verlaat.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Renderresolutie",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Rendert het spel op een fractie van de skinresolutie, opgeschaald naar het venster. Lagere waarden draaien sneller (minder scherp). Wijzigen herlaadt de skin.",
 
