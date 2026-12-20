@@ -222,7 +222,7 @@ El motor busca algunas ROActivities por nombre de carpeta fijo y las dirige él 
 | Nombre | Qué llama el motor |
 | --- | --- |
 | `nameplate` | `activate(player, name, title, dan, data)` cuando cambia la placa de un jugador; `update()` una vez por fotograma; `draw(mode, ...)` con mode 0 = placa completa `(x, y, opacity, player, side)`, 1 = placa de dan `(x, y, opacity, danGrade, textTexture)`, 2 = placa de título `(x, y, opacity, type, textTexture, rarity, nameplateId)`. |
-| `modal` | `activate(player, rarity, modalType, ...)` por cada modal de desbloqueo en cola, luego `update()` y `draw()` cada fotograma. El script llama a DEACTIVATE() para cerrar el modal; el motor activa entonces el siguiente. |
+| `modal` | `activate(player, rarity, modalType, ...)` por cada modal de desbloqueo en cola, luego `update()` y `draw()` cada fotograma. El script llama a DEACTIVATE() para cerrar el modal; el motor activa entonces el siguiente. Salir de los resultados con Escape llama a `deactivate()` y descarta los que quedan en cola. |
 | `modicons` | `activate()` una vez, luego `draw(x, y, player, layout, alpha)` con layout "menu" o "game". La global MODICONS envuelve esto. |
 | `danplate` | `draw(x, y, opacity, danTick, r, g, b, titleText)` en la pantalla de resultados y en los cursos dan. |
 | `results_tower` | `activate(info)` al abrirse el resultado de la torre, con la partida como LuaResultInfo (getters de solo lectura como `ReachedFloor`, `TotalFloors`, `Lives`, `TowerRank`, `IsNewBestFloor`, `GetScore(player)`); `update()` y `draw()` en cada fotograma; `skip()` mediante Call al confirmar, que devuelve true mientras sigue animándose (esa confirmación solo salta la animación); `deactivate()`. |

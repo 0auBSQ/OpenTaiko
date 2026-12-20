@@ -222,7 +222,7 @@ Le moteur recherche certaines ROActivities par un nom de dossier fixe et les pil
 | Nom | Ce que le moteur appelle |
 | --- | --- |
 | `nameplate` | `activate(player, name, title, dan, data)` quand la plaque d'un joueur change ; `update()` une fois par frame ; `draw(mode, ...)` avec mode 0 = plaque complète `(x, y, opacity, player, side)`, 1 = plaque de dan `(x, y, opacity, danGrade, textTexture)`, 2 = plaque de titre `(x, y, opacity, type, textTexture, rarity, nameplateId)`. |
-| `modal` | `activate(player, rarity, modalType, ...)` pour chaque fenêtre modale de déblocage en file, puis `update()` et `draw()` à chaque frame. Le script appelle DEACTIVATE() pour fermer la fenêtre ; le moteur active ensuite la suivante. |
+| `modal` | `activate(player, rarity, modalType, ...)` pour chaque fenêtre modale de déblocage en file, puis `update()` et `draw()` à chaque frame. Le script appelle DEACTIVATE() pour fermer la fenêtre ; le moteur active ensuite la suivante. Quitter les résultats avec Échap appelle `deactivate()` et abandonne celles en file. |
 | `modicons` | `activate()` une fois, puis `draw(x, y, player, layout, alpha)` avec layout "menu" ou "game". La globale MODICONS l'enveloppe. |
 | `danplate` | `draw(x, y, opacity, danTick, r, g, b, titleText)` sur l'écran de résultats et dans les parcours dan. |
 | `results_tower` | `activate(info)` à l'ouverture du résultat de la tour, avec la partie sous forme de LuaResultInfo (des accesseurs en lecture seule comme `ReachedFloor`, `TotalFloors`, `Lives`, `TowerRank`, `IsNewBestFloor`, `GetScore(player)`) ; `update()` et `draw()` à chaque image ; `skip()` via Call à la validation, qui renvoie true tant que l'écran s'anime (cette validation ne fait alors que passer l'animation) ; `deactivate()`. |

@@ -222,7 +222,7 @@ end
 | 名称 | 引擎调用的内容 |
 | --- | --- |
 | `nameplate` | 玩家的名牌变更时调用 `activate(player, name, title, dan, data)`；每帧调用一次 `update()`；调用 `draw(mode, ...)`，其中 mode 0 = 完整名牌 `(x, y, opacity, player, side)`，1 = 段位牌 `(x, y, opacity, danGrade, textTexture)`，2 = 称号牌 `(x, y, opacity, type, textTexture, rarity, nameplateId)`。 |
-| `modal` | 对每个排队的解锁弹窗调用 `activate(player, rarity, modalType, ...)`，然后每帧调用 `update()` 和 `draw()`。脚本调用 DEACTIVATE() 关闭弹窗；引擎随后激活下一个。 |
+| `modal` | 对每个排队的解锁弹窗调用 `activate(player, rarity, modalType, ...)`，然后每帧调用 `update()` 和 `draw()`。脚本调用 DEACTIVATE() 关闭弹窗；引擎随后激活下一个。用 Escape 离开结算画面时会调用 `deactivate()`，并丢弃队列中剩余的弹窗。 |
 | `modicons` | 调用一次 `activate()`，然后调用 `draw(x, y, player, layout, alpha)`，layout 为 "menu" 或 "game"。MODICONS 全局对象封装了它。 |
 | `danplate` | 在结算界面和段位课程中调用 `draw(x, y, opacity, danTick, r, g, b, titleText)`。 |
 | `results_tower` | 打开塔结算画面时以 LuaResultInfo 传入本次游玩并调用 `activate(info)`（只读的 getter，如 `ReachedFloor`、`TotalFloors`、`Lives`、`TowerRank`、`IsNewBestFloor`、`GetScore(player)`）；每帧 `update()` 和 `draw()`；确认时通过 Call 调用 `skip()`，仍在播放动画时返回 true（这次确认只会跳过动画）；`deactivate()`。 |

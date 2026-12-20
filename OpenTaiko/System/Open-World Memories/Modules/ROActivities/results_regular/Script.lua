@@ -2,6 +2,8 @@
 -- results_regular ROActivity: the result screen of a play, an AI battle's included.
 
 local Config = require("Core.Config")
+local SkipHint = require("SkipHint")
+local skipHint = nil   -- "Esc: skip"
 local SongTitle = require("Songs.Title")
 local Background = require("regular_background")
 local Layout = Config.load("Config/layout.json")
@@ -668,6 +670,7 @@ end
 -- ==== Lifecycle ====
 
 function onStart()
+    skipHint = SkipHint.new()
     W = THEME:GetResolution().X
     fonts.title = TEXT:CreateGlyphCached(Layout.music_name.font_size)
     fonts.speech = TEXT:CreateGlyphCached(Layout.speech_bubble_v2.text_size)
@@ -739,6 +742,7 @@ end
 -- result stage calls activate(result) with a LuaResultInfo, update() and draw() per frame, skip() on decide,
 -- then deactivate()
 function activate(result)
+    skipHint:reset()
     deactivate()
     info = result
     title = SongTitle.alternative(SONGMOUNT:ChosenSongNode()) or info.Title
@@ -852,11 +856,15 @@ function draw()
     local M = Layout.music_name
     fonts.title:Draw(title, M.x, M.y, col.title, col.titleOutline, 1, 1, M.max_width, "top")
     drawPlayers()
+    skipHint:drawOnResults()
 end
 
 function afterSongEnum() end
 
+function reloadLanguage() skipHint:reload() end
+
 function onDestroy()
+    skipHint:dispose()
     deactivate()
     for _, f in pairs(fonts) do pcall(function() f:Dispose() end) end
     fonts = {}

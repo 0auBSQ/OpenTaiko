@@ -222,7 +222,7 @@ end
 | Имя | Что вызывает движок |
 | --- | --- |
 | `nameplate` | `activate(player, name, title, dan, data)` при изменении таблички игрока; `update()` раз в кадр; `draw(mode, ...)`, где mode 0 = полная табличка `(x, y, opacity, player, side)`, 1 = табличка дана `(x, y, opacity, danGrade, textTexture)`, 2 = табличка титула `(x, y, opacity, type, textTexture, rarity, nameplateId)`. |
-| `modal` | `activate(player, rarity, modalType, ...)` для каждого модального окна разблокировки в очереди, затем `update()` и `draw()` каждый кадр. Скрипт вызывает DEACTIVATE(), чтобы закрыть окно; затем движок активирует следующее. |
+| `modal` | `activate(player, rarity, modalType, ...)` для каждого модального окна разблокировки в очереди, затем `update()` и `draw()` каждый кадр. Скрипт вызывает DEACTIVATE(), чтобы закрыть окно; затем движок активирует следующее. Выход из результатов по Escape вызывает `deactivate()` и отбрасывает окна, оставшиеся в очереди. |
 | `modicons` | `activate()` один раз, затем `draw(x, y, player, layout, alpha)` с layout "menu" или "game". Глобальный объект MODICONS оборачивает эту ROActivity. |
 | `danplate` | `draw(x, y, opacity, danTick, r, g, b, titleText)` на экране результатов и в дан-курсах. |
 | `results_tower` | `activate(info)` при открытии результата башни, с игрой в виде LuaResultInfo (геттеры только для чтения, например `ReachedFloor`, `TotalFloors`, `Lives`, `TowerRank`, `IsNewBestFloor`, `GetScore(player)`); `update()` и `draw()` каждый кадр; `skip()` через Call при подтверждении, возвращает true, пока идёт анимация (такое подтверждение только пропускает её); `deactivate()`. |

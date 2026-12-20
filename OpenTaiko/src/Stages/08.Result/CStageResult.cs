@@ -951,6 +951,7 @@ internal class CStageResult : CStage {
 					#region [ Return to song select screen (Faster method) ]
 
 					OpenTaiko.Skin.soundDecideSFX.tPlay();
+					OpenTaiko.ModalManager.DropModals();
 					actFO.tFadeOutStart();
 
 					tPostprocessing();
