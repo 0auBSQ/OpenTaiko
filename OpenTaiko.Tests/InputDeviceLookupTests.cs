@@ -15,6 +15,60 @@ public class InputAllocationCollection { }
 
 [Collection("input allocation")]
 public class InputDeviceLookupTests {
+	public class MouseProxy : DispatchProxy {
+		public Vector2 Position;
+		protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch {
+			"get_Name" => "test mouse",
+			"get_Position" => Position,
+			_ => null,
+		};
+	}
+
+	[Fact]
+	public void OnlyActualMovementOrScrollRestoresMouseOwnership() {
+		var device = DispatchProxy.Create<IMouse, MouseProxy>();
+		var proxy = (MouseProxy)device;
+		using var mouse = new CInputMouse(device);
+		var keyboard = new TestDevice(InputDeviceType.Keyboard, 0, "keyboard");
+		using var manager = new CInputManager(new IInputDevice[] { keyboard, mouse });
+		var move = typeof(CInputMouse).GetMethod("Mouse_MouseMove", BindingFlags.Instance | BindingFlags.NonPublic)!;
+		var scroll = typeof(CInputMouse).GetMethod("Mouse_Scroll", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+		proxy.Position = new Vector2(50, 50);
+		move.Invoke(mouse, new object[] { device, proxy.Position });
+		manager.Polling();
+		Assert.False(manager.MouseActive);
+		proxy.Position = new Vector2(60, 50);
+		move.Invoke(mouse, new object[] { device, proxy.Position });
+		manager.Polling();
+		Assert.True(manager.MouseActive);
+		keyboard.InputEvents.Add(new STInputEvent { Pressed = true });
+		manager.Polling();
+		keyboard.InputEvents.Clear();
+		move.Invoke(mouse, new object[] { device, proxy.Position });
+		manager.Polling();
+		Assert.False(manager.MouseActive);
+		foreach (float x in new[] { 61, 63, 60, 57 }) {   // a nudge leaves the focus to the keys
+			proxy.Position = new Vector2(x, 50);
+			move.Invoke(mouse, new object[] { device, proxy.Position });
+			manager.Polling();
+			Assert.False(manager.MouseActive);
+		}
+		proxy.Position = new Vector2(68, 50);
+		move.Invoke(mouse, new object[] { device, proxy.Position });
+		manager.Polling();
+		Assert.True(manager.MouseActive);
+		keyboard.InputEvents.Add(new STInputEvent { Pressed = true });
+		manager.Polling();
+		keyboard.InputEvents.Clear();
+		Assert.False(manager.MouseActive);
+		scroll.Invoke(mouse, new object[] { device, new ScrollWheel(0, 1) });
+		manager.Polling();
+		Assert.True(manager.MouseActive);
+		Assert.Equal((0.0, 1.0), mouse.TakeScroll());
+		Assert.Equal((0.0, 0.0), mouse.TakeScroll());
+	}
+
 	private sealed class TestDevice(InputDeviceType type, int id, string guid) : IInputDevice {
 		public InputDeviceType CurrentType => type;
 		public string GUID => guid;
@@ -36,6 +90,29 @@ public class InputDeviceLookupTests {
 		long before = GC.GetAllocatedBytesForCurrentThread();
 		for (int index = 0; index < 10000; index++) action();
 		Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+	}
+
+	[Fact]
+	public void MouseOwnershipPersistsUntilAnotherDeviceIsUsed() {
+		var mouse = new TestDevice(InputDeviceType.Mouse, 0, "mouse");
+		var keyboard = new TestDevice(InputDeviceType.Keyboard, 0, "keyboard");
+		using var manager = new CInputManager(new IInputDevice[] { keyboard, mouse });
+
+		Assert.False(manager.MouseActive);
+		mouse.InputEvents.Add(new STInputEvent { Pressed = true });
+		manager.Polling();
+		Assert.True(manager.MouseActive);
+		mouse.InputEvents.Clear();
+		keyboard.InputEvents.Add(new STInputEvent { Pressed = true });
+		manager.Polling();
+		Assert.False(manager.MouseActive);
+		keyboard.InputEvents.Clear();
+		manager.Polling();
+		manager.Polling();
+		Assert.False(manager.MouseActive);
+		mouse.InputEvents.Add(new STInputEvent { Pressed = true });
+		manager.Polling();
+		Assert.True(manager.MouseActive);
 	}
 
 	[Fact]

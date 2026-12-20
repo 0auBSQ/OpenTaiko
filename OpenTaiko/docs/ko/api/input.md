@@ -48,6 +48,7 @@
 | `INPUT:GetMouseY()  -> number` | 게임 표면 좌표의 마우스 y. |
 | `INPUT:GetMouseXY()  -> number, number` | 마우스 x와 y를 두 반환값으로. |
 | `INPUT:IsMouseInside()  -> bool` | 마우스가 렌더링된 표면 위에 있으면 true, 레터박스 테두리 위에 있으면 false. |
+| `INPUT:IsMouseActive()  -> bool` | 실제 마우스 이동, 휠 조작, 마우스 버튼 누름 뒤에 true입니다. 키보드, 게임패드, 조이스틱, MIDI를 누르면 포커스가 돌아가며, 그 뒤 포인터가 원래 위치에서 8픽셀 이상 움직여야(또는 클릭하거나 스크롤해야) 다시 활성화됩니다. 한 번의 폴링에서 마우스와 다른 입력이 함께 있으면 다른 입력이 우선합니다. 상태는 메뉴와 스크립트 사이에 공유되며 더 새로운 입력이 있을 때까지 유지됩니다. 입력이 차단된 동안에는 false를 반환합니다. |
 | `INPUT:GetSurfaceWidth()  -> int` | 게임 표면(스크립트가 그리는 좌표 공간)의 너비. |
 | `INPUT:GetSurfaceHeight()  -> int` | 게임 표면의 높이. |
 | `INPUT:MousePressed(button)  -> bool` | 버튼이 눌리는 프레임에 true. |
