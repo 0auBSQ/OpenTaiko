@@ -126,6 +126,12 @@
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Play Chart BGM",
 		"SETTINGS_SYSTEM_SONGPLAYBACK_DESC": "Play the music (BGM) track defined by the chart itself. This is the chart's BGM tag, not the master/song volume.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS": "Song Loudness",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_DESC": "Off: every song plays at its own volume.\nOnly Measured Songs: no measuring; songs measured before are evened out.\nSame Level for All Songs: measures songs and brings all to one loud level (-7.4 LUFS).\nMatch Your Songs: measures your library and makes the music quieter, so the drums stand out.",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_OFF": "Off",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MEASURED": "Only Measured Songs",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_FIXED": "Same Level for All Songs",
+		"SETTINGS_SYSTEM_SONGLOUDNESS_MATCH": "Match Your Songs",
 		"SETTINGS_SYSTEM_USESONGVOL": "Apply SONGVOL Metadata",
 		"SETTINGS_SYSTEM_USESONGVOL_DESC": "This is a partially redundant setting that toggles whether SONGVOL metadata is used. Values between 0 and 100 will lower song volume, but any values over 100 do nothing.",
 		"SETTINGS_SYSTEM_MASTERVOL": "Master Volume",
