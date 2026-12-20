@@ -1044,6 +1044,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 		this.bHispeedRandom = false;
 		this.nRecentlyPlayedMax = 5;
 		this.TokkunMashInterval = 750;
+		this.TokkunSkipMeasures = 5;
 		this.bEndingAnime = false;
 		this.nPlayerCount = 1; //2017.08.18 kairera0467 マルチプレイ対応
 		ShinuchiMode = true; // Enable gen-4 score by default
@@ -2687,8 +2688,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 					CConversion.ParseIntInRange(value, 0, 9999, this.nRecentlyPlayedMax);
 				break;
 			case "TokkunSkipMeasures":
-				this.TokkunSkipMeasures =
-					CConversion.ParseIntInRange(value, 0, 9999, this.TokkunSkipMeasures);
+				this.TokkunSkipMeasures = // 0 (never set in older configs) would make skipping do nothing
+					CConversion.ParseIntInRange(value, 1, 9999, this.TokkunSkipMeasures);
 				break;
 			case nameof(this.TokkunMashInterval):
 				this.TokkunMashInterval =
