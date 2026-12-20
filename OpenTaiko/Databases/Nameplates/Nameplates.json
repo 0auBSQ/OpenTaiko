@@ -734,7 +734,7 @@
 			"title": "Never too fast",
 			"type": 33,
 			"rarity": "Rare",
-			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["g5g9LONlUIpjDQWp4sTjx0xjkkkHVZQZtLePUlwsjWVtJmcJ9GjxTfLOFfMJKWXt"] }
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["g5g9LONlUIpjDQWp4sTjx0xjkkkHVZQZtLePUlwsjWVtJmcJ9GjxTfLOFfMJKWXt"] }
 		},
 		{
 			"key": "105",
@@ -867,7 +867,7 @@
 			"title": "Faster than light",
 			"type": 34,
 			"rarity": "Epic",
-			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["g5g9LONlUIpjDQWp4sTjx0xjkkkHVZQZtLePUlwsjWVtJmcJ9GjxTfLOFfMJKWXt"] }
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["g5g9LONlUIpjDQWp4sTjx0xjkkkHVZQZtLePUlwsjWVtJmcJ9GjxTfLOFfMJKWXt"] }
 		},
 		{
 			"key": "124",
@@ -979,21 +979,21 @@
 			"title": "Chapter IV Lover",
 			"type": 32,
 			"rarity": "Uncommon",
-			"unlock": { "condition": "sg", "values": [39, 2], "type": "me", "references": ["OpenTaiko Chapter IV"] }
+			"unlock": { "condition": "sg", "values": [36, 2], "type": "me", "references": ["OpenTaiko Chapter IV"] }
 		},
 		{
 			"key": "140",
 			"title": "Chapter IV Professional",
 			"type": 32,
 			"rarity": "Rare",
-			"unlock": { "condition": "sg", "values": [39, 3], "type": "me", "references": ["OpenTaiko Chapter IV"] }
+			"unlock": { "condition": "sg", "values": [36, 3], "type": "me", "references": ["OpenTaiko Chapter IV"] }
 		},
 		{
 			"key": "141",
 			"title": "Chapter IV Completionist",
 			"type": 32,
 			"rarity": "Epic",
-			"unlock": { "condition": "sg", "values": [39, 4], "type": "me", "references": ["OpenTaiko Chapter IV"] }
+			"unlock": { "condition": "sg", "values": [36, 4], "type": "me", "references": ["OpenTaiko Chapter IV"] }
 		},
 		{
 			"key": "142",
@@ -1070,7 +1070,7 @@
 			"title": "At 2025 BPM",
 			"type": 35,
 			"rarity": "Legendary",
-			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["g5g9LONlUIpjDQWp4sTjx0xjkkkHVZQZtLePUlwsjWVtJmcJ9GjxTfLOFfMJKWXt"] }
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["g5g9LONlUIpjDQWp4sTjx0xjkkkHVZQZtLePUlwsjWVtJmcJ9GjxTfLOFfMJKWXt"] }
 		},
 		{
 			"key": "153",
@@ -2302,21 +2302,21 @@
 			"title": "<c.#FFFFFF.#000000>Chapter VI Lover</c>",
 			"type": 44,
 			"rarity": "Uncommon",
-			"unlock": { "condition": "sg", "values": [999, 2], "type": "me", "references": ["OpenTaiko Chapter VI"] }
+			"unlock": { "condition": "sg", "values": [46, 2], "type": "me", "references": ["OpenTaiko Chapter VI"] }
 		},
 		{
 			"key": "329",
 			"title": "<c.#FFFFFF.#000000>Chapter VI Professional</c>",
 			"type": 44,
 			"rarity": "Rare",
-			"unlock": { "condition": "sg", "values": [999, 3], "type": "me", "references": ["OpenTaiko Chapter VI"] }
+			"unlock": { "condition": "sg", "values": [46, 3], "type": "me", "references": ["OpenTaiko Chapter VI"] }
 		},
 		{
 			"key": "330",
 			"title": "<c.#FFFFFF.#000000>Chapter VI Completionist</c>",
 			"type": 44,
 			"rarity": "Epic",
-			"unlock": { "condition": "sg", "values": [999, 4], "type": "me", "references": ["OpenTaiko Chapter VI"] }
+			"unlock": { "condition": "sg", "values": [46, 4], "type": "me", "references": ["OpenTaiko Chapter VI"] }
 		},
 		{
 			"key": "331",
@@ -2919,6 +2919,692 @@
 			"type": 62,
 			"rarity": "Legendary",
 			"unlock": { "condition": "ig", "values": [], "type": "me", "references": [] }
+		},
+		{
+			"key": "417",
+			"title": "Forgotten Glory",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["mIM3zf55TatXUIzE8tK3s6XFbPXEgbNKw0Kmmhu8vg3dcNRbplhAjA5P8UhTCeKK"] }
+		},
+		{
+			"key": "418",
+			"title": "Preserved Glory",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["mIM3zf55TatXUIzE8tK3s6XFbPXEgbNKw0Kmmhu8vg3dcNRbplhAjA5P8UhTCeKK"] }
+		},
+		{
+			"key": "419",
+			"title": "RESTORED GLORY",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["mIM3zf55TatXUIzE8tK3s6XFbPXEgbNKw0Kmmhu8vg3dcNRbplhAjA5P8UhTCeKK"] }
+		},
+		{
+			"key": "420",
+			"title": "Miracle☆Visitor",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["MirACLeCAStlEPIRENDorAROR"] }
+		},
+		{
+			"key": "421",
+			"title": "Miracle☆Resident",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["MirACLeCAStlEPIRENDorAROR"] }
+		},
+		{
+			"key": "422",
+			"title": "Miracle☆Monarch",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["MirACLeCAStlEPIRENDorAROR"] }
+		},
+		{
+			"key": "423",
+			"title": "Søulbound",
+			"type": 33,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["CLlAPsEoFTHeSULH888h5dAsHYDeSU"] }
+		},
+		{
+			"key": "424",
+			"title": "Cøllapsing Eternity",
+			"type": 34,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["CLlAPsEoFTHeSULH888h5dAsHYDeSU"] }
+		},
+		{
+			"key": "425",
+			"title": "Cøllapsing Singularity",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["CLlAPsEoFTHeSULH888h5dAsHYDeSU"] }
+		},
+		{
+			"key": "426",
+			"title": "Yellow Rizz",
+			"type": 33,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["yellowrizz"] }
+		},
+		{
+			"key": "427",
+			"title": "Has enough Rizz",
+			"type": 34,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["yellowrizz"] }
+		},
+		{
+			"key": "428",
+			"title": "Ultimate Rizzlord",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["yellowrizz"] }
+		},
+		{
+			"key": "429",
+			"title": "Fear.",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["CoLlaPSEPaNDEMOniUm"] }
+		},
+		{
+			"key": "430",
+			"title": "Terror.",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["CoLlaPSEPaNDEMOniUm"] }
+		},
+		{
+			"key": "431",
+			"title": "Hell.",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["CoLlaPSEPaNDEMOniUm"] }
+		},
+		{
+			"key": "432",
+			"title": "Faced the Dragon",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["aGaiNsTThEdrAgonAsPidcAt"] }
+		},
+		{
+			"key": "433",
+			"title": "Outlasted the Dragon",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["aGaiNsTThEdrAgonAsPidcAt"] }
+		},
+		{
+			"key": "434",
+			"title": "Slayed the Dragon",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["aGaiNsTThEdrAgonAsPidcAt"] }
+		},
+		{
+			"key": "435",
+			"title": "RE:TRY",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["REiTeRATIoNblAsTixIONE"] }
+		},
+		{
+			"key": "436",
+			"title": "RE:PEAT",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["REiTeRATIoNblAsTixIONE"] }
+		},
+		{
+			"key": "437",
+			"title": "RE:ITERATE",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["REiTeRATIoNblAsTixIONE"] }
+		},
+		{
+			"key": "438",
+			"title": "Tuned in",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["MOONLigHTfReqUeNCykAIZUtmp"] }
+		},
+		{
+			"key": "439",
+			"title": "Clear signal",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["MOONLigHTfReqUeNCykAIZUtmp"] }
+		},
+		{
+			"key": "440",
+			"title": "Full moon broadcast",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["MOONLigHTfReqUeNCykAIZUtmp"] }
+		},
+		{
+			"key": "441",
+			"title": "survived the queen",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["quEenOFDESTRUcTIONZqR"] }
+		},
+		{
+			"key": "442",
+			"title": "challenged the queen",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["quEenOFDESTRUcTIONZqR"] }
+		},
+		{
+			"key": "443",
+			"title": "dethroned the queen",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["quEenOFDESTRUcTIONZqR"] }
+		},
+		{
+			"key": "444",
+			"title": "Opening motif",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["GRANDFanTaSyAftERmOtIFSFroMtHEopEretTALaparTiTAstEvenWAN"] }
+		},
+		{
+			"key": "445",
+			"title": "Grand variation",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["GRANDFanTaSyAftERmOtIFSFroMtHEopEretTALaparTiTAstEvenWAN"] }
+		},
+		{
+			"key": "446",
+			"title": "Op. 26 virtuoso",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["GRANDFanTaSyAftERmOtIFSFroMtHEopEretTALaparTiTAstEvenWAN"] }
+		},
+		{
+			"key": "447",
+			"title": "Clear, Even",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["FuLlcOMboALlPERFecTevEntatsUOTO"] }
+		},
+		{
+			"key": "448",
+			"title": "Full Combo, Even",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["FuLlcOMboALlPERFecTevEntatsUOTO"] }
+		},
+		{
+			"key": "449",
+			"title": "All Perfect, Even",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["FuLlcOMboALlPERFecTevEntatsUOTO"] }
+		},
+		{
+			"key": "450",
+			"title": "Coal alert!",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["100CaRatsmoKEpoiNTbiLLiUmmOto"] }
+		},
+		{
+			"key": "451",
+			"title": "Gem alert!",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["100CaRatsmoKEpoiNTbiLLiUmmOto"] }
+		},
+		{
+			"key": "452",
+			"title": "Gone, reduced to atoms!",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["100CaRatsmoKEpoiNTbiLLiUmmOto"] }
+		},
+		{
+			"key": "453",
+			"title": "Two blades drawn",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["touhou18"] }
+		},
+		{
+			"key": "454",
+			"title": "Twin blade master",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["touhou18"] }
+		},
+		{
+			"key": "455",
+			"title": "Unbroken edge",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["touhou18"] }
+		},
+		{
+			"key": "456",
+			"title": "Super cute",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["exfa05"] }
+		},
+		{
+			"key": "457",
+			"title": "Ultra-Hyper cute",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["exfa05"] }
+		},
+		{
+			"key": "458",
+			"title": "OVER-OVER-Cute",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["exfa05"] }
+		},
+		{
+			"key": "459",
+			"title": "NEP05 - Front Door - ★☆☆",
+			"type": 33,
+			"rarity": "Common",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["optkhq05mysterious"] }
+		},
+		{
+			"key": "460",
+			"title": "NEP05 - Front Door - ★★☆",
+			"type": 34,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["optkhq05mysterious"] }
+		},
+		{
+			"key": "461",
+			"title": "NEP05 - Front Door - ★★★",
+			"type": 35,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["optkhq05mysterious"] }
+		},
+		{
+			"key": "462",
+			"title": "NEP05 - Back Door - ★☆☆",
+			"type": 33,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["optkhq05mysterious"] }
+		},
+		{
+			"key": "463",
+			"title": "NEP05 - Back Door - ★★☆",
+			"type": 34,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["optkhq05mysterious"] }
+		},
+		{
+			"key": "464",
+			"title": "NEP05 - Back Door - ★★★",
+			"type": 35,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["optkhq05mysterious"] }
+		},
+		{
+			"key": "465",
+			"title": "NEP08 - Front Door - ★☆☆",
+			"type": 33,
+			"rarity": "Common",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["optkhq08boosttheboogie"] }
+		},
+		{
+			"key": "466",
+			"title": "NEP08 - Front Door - ★★☆",
+			"type": 34,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["optkhq08boosttheboogie"] }
+		},
+		{
+			"key": "467",
+			"title": "NEP08 - Front Door - ★★★",
+			"type": 35,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["optkhq08boosttheboogie"] }
+		},
+		{
+			"key": "468",
+			"title": "NEP08 - Back Door - ★☆☆",
+			"type": 33,
+			"rarity": "Common",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["optkhq08boosttheboogie"] }
+		},
+		{
+			"key": "469",
+			"title": "NEP08 - Back Door - ★★☆",
+			"type": 34,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["optkhq08boosttheboogie"] }
+		},
+		{
+			"key": "470",
+			"title": "NEP08 - Back Door - ★★★",
+			"type": 35,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["optkhq08boosttheboogie"] }
+		},
+		{
+			"key": "471",
+			"title": "NEP09 - Front Door - ★☆☆",
+			"type": 33,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["optkhq09statesofdistortion"] }
+		},
+		{
+			"key": "472",
+			"title": "NEP09 - Front Door - ★★☆",
+			"type": 34,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["optkhq09statesofdistortion"] }
+		},
+		{
+			"key": "473",
+			"title": "NEP09 - Front Door - ★★★",
+			"type": 35,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["optkhq09statesofdistortion"] }
+		},
+		{
+			"key": "474",
+			"title": "NEP09 - Back Door - ★☆☆",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["optkhq09statesofdistortion"] }
+		},
+		{
+			"key": "475",
+			"title": "NEP09 - Back Door - ★★☆",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["optkhq09statesofdistortion"] }
+		},
+		{
+			"key": "476",
+			"title": "NEP09 - Back Door - ★★★",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["optkhq09statesofdistortion"] }
+		},
+		{
+			"key": "477",
+			"title": "NEP010 - Front Door - ★☆☆",
+			"type": 33,
+			"rarity": "Common",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["optkhq10disruptivebrocante"] }
+		},
+		{
+			"key": "478",
+			"title": "NEP010 - Front Door - ★★☆",
+			"type": 34,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["optkhq10disruptivebrocante"] }
+		},
+		{
+			"key": "479",
+			"title": "NEP010 - Front Door - ★★★",
+			"type": 35,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["optkhq10disruptivebrocante"] }
+		},
+		{
+			"key": "480",
+			"title": "NEP010 - Back Door - ★☆☆",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["optkhq10disruptivebrocante"] }
+		},
+		{
+			"key": "481",
+			"title": "NEP010 - Back Door - ★★☆",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["optkhq10disruptivebrocante"] }
+		},
+		{
+			"key": "482",
+			"title": "NEP010 - Back Door - ★★★",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["optkhq10disruptivebrocante"] }
+		},
+		{
+			"key": "483",
+			"title": "NEP012 - Front Door - ★☆☆",
+			"type": 33,
+			"rarity": "Common",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["optkhq12anubisroulette"] }
+		},
+		{
+			"key": "484",
+			"title": "NEP012 - Front Door - ★★☆",
+			"type": 34,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["optkhq12anubisroulette"] }
+		},
+		{
+			"key": "485",
+			"title": "NEP012 - Front Door - ★★★",
+			"type": 35,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["optkhq12anubisroulette"] }
+		},
+		{
+			"key": "486",
+			"title": "NEP012 - Back Door - ★☆☆",
+			"type": 33,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["optkhq12anubisroulette"] }
+		},
+		{
+			"key": "487",
+			"title": "NEP012 - Back Door - ★★☆",
+			"type": 34,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["optkhq12anubisroulette"] }
+		},
+		{
+			"key": "488",
+			"title": "NEP012 - Back Door - ★★★",
+			"type": 35,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["optkhq12anubisroulette"] }
+		},
+		{
+			"key": "489",
+			"title": "NEP014 - Front Door - ★☆☆",
+			"type": 33,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["optkhq14terminaldialartemis"] }
+		},
+		{
+			"key": "490",
+			"title": "NEP014 - Front Door - ★★☆",
+			"type": 34,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["optkhq14terminaldialartemis"] }
+		},
+		{
+			"key": "491",
+			"title": "NEP014 - Front Door - ★★★",
+			"type": 35,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["optkhq14terminaldialartemis"] }
+		},
+		{
+			"key": "492",
+			"title": "NEP014 - Back Door - ★☆☆",
+			"type": 33,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["optkhq14terminaldialartemis"] }
+		},
+		{
+			"key": "493",
+			"title": "NEP014 - Back Door - ★★☆",
+			"type": 34,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["optkhq14terminaldialartemis"] }
+		},
+		{
+			"key": "494",
+			"title": "NEP014 - Back Door - ★★★",
+			"type": 35,
+			"rarity": "Legendary",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["optkhq14terminaldialartemis"] }
+		},
+		{
+			"key": "495",
+			"title": "<c.#FFFFFF.#000000>Chapter VII Enjoyer</c>",
+			"type": 63,
+			"rarity": "Common",
+			"unlock": { "condition": "sg", "values": [5, 2], "type": "me", "references": ["OpenTaiko Chapter VII"] }
+		},
+		{
+			"key": "496",
+			"title": "<c.#FFFFFF.#000000>Chapter VII Enthusiast</c>",
+			"type": 63,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sg", "values": [15, 2], "type": "me", "references": ["OpenTaiko Chapter VII"] }
+		},
+		{
+			"key": "497",
+			"title": "<c.#FFFFFF.#000000>Chapter VII Lover</c>",
+			"type": 63,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sg", "values": [46, 2], "type": "me", "references": ["OpenTaiko Chapter VII"] }
+		},
+		{
+			"key": "498",
+			"title": "<c.#FFFFFF.#000000>Chapter VII Professional</c>",
+			"type": 63,
+			"rarity": "Rare",
+			"unlock": { "condition": "sg", "values": [46, 3], "type": "me", "references": ["OpenTaiko Chapter VII"] }
+		},
+		{
+			"key": "499",
+			"title": "<c.#FFFFFF.#000000>Chapter VII Completionist</c>",
+			"type": 63,
+			"rarity": "Epic",
+			"unlock": { "condition": "sg", "values": [46, 4], "type": "me", "references": ["OpenTaiko Chapter VII"] }
+		},
+		{
+			"key": "500",
+			"title": "<c.#FFFFFF.#000000>Chapter VIII Enjoyer</c>",
+			"type": 64,
+			"rarity": "Common",
+			"unlock": { "condition": "sg", "values": [5, 2], "type": "me", "references": ["OpenTaiko Chapter VIII"] }
+		},
+		{
+			"key": "501",
+			"title": "<c.#FFFFFF.#000000>Chapter VIII Enthusiast</c>",
+			"type": 64,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sg", "values": [15, 2], "type": "me", "references": ["OpenTaiko Chapter VIII"] }
+		},
+		{
+			"key": "502",
+			"title": "<c.#FFFFFF.#000000>Chapter VIII Lover</c>",
+			"type": 64,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sg", "values": [53, 2], "type": "me", "references": ["OpenTaiko Chapter VIII"] }
+		},
+		{
+			"key": "503",
+			"title": "<c.#FFFFFF.#000000>Chapter VIII Professional</c>",
+			"type": 64,
+			"rarity": "Rare",
+			"unlock": { "condition": "sg", "values": [53, 3], "type": "me", "references": ["OpenTaiko Chapter VIII"] }
+		},
+		{
+			"key": "504",
+			"title": "<c.#FFFFFF.#000000>Chapter VIII Completionist</c>",
+			"type": 64,
+			"rarity": "Epic",
+			"unlock": { "condition": "sg", "values": [53, 4], "type": "me", "references": ["OpenTaiko Chapter VIII"] }
+		},
+		{
+			"key": "505",
+			"title": "<c.#FFFFFF.#000000>#1 Chapter VI Lover</c>",
+			"type": 44,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [3, 2], "type": "me", "references": ["andsOArThROUghthEUnIVErSEDAsHY"] }
+		},
+		{
+			"key": "506",
+			"title": "<c.#FFFFFF.#000000>Soaring</c>",
+			"type": 44,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [3, 3], "type": "me", "references": ["andsOArThROUghthEUnIVErSEDAsHY"] }
+		},
+		{
+			"key": "507",
+			"title": "<c.#FFFFFF.#000000>Through the universe</c>",
+			"type": 44,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [3, 4], "type": "me", "references": ["andsOArThROUghthEUnIVErSEDAsHY"] }
+		},
+		{
+			"key": "508",
+			"title": "<c.#FFFFFF.#000000>#1 Chapter VII Lover</c>",
+			"type": 63,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sp", "values": [4, 2], "type": "me", "references": ["optkch7secret02"] }
+		},
+		{
+			"key": "509",
+			"title": "<c.#FFFFFF.#000000>between only us</c>",
+			"type": 63,
+			"rarity": "Rare",
+			"unlock": { "condition": "sp", "values": [4, 3], "type": "me", "references": ["optkch7secret02"] }
+		},
+		{
+			"key": "510",
+			"title": "<c.#FFFFFF.#000000>to say farewell</c>",
+			"type": 63,
+			"rarity": "Epic",
+			"unlock": { "condition": "sp", "values": [4, 4], "type": "me", "references": ["optkch7secret02"] }
+		},
+		{
+			"key": "511",
+			"title": "diamond and the fish",
+			"type": 16,
+			"rarity": "Rare",
+			"unlock": { "condition": "sc", "values": [50, 2], "type": "me", "references": ["DiamondN1nja"] }
+		},
+		{
+			"key": "512",
+			"title": "Heart of the Sea",
+			"type": 18,
+			"rarity": "Common",
+			"unlock": { "condition": "sc", "values": [3, 2], "type": "me", "references": ["YSTAR-T"] }
+		},
+		{
+			"key": "513",
+			"title": "Purity and Vitality",
+			"type": 18,
+			"rarity": "Uncommon",
+			"unlock": { "condition": "sc", "values": [10, 2], "type": "me", "references": ["YSTAR-T"] }
+		},
+		{
+			"key": "514",
+			"title": "True Guardians",
+			"type": 18,
+			"rarity": "Rare",
+			"unlock": { "condition": "sc", "values": [50, 2], "type": "me", "references": ["YSTAR-T"] }
 		}
 	]
 }

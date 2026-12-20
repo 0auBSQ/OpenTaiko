@@ -51,7 +51,7 @@ local FLASH_BIG = FLASH.big_star
 local config_titletypes = { "0", "1" }
 local config_titleplate_effects = { }
 
-local nameplate_count = 63
+local nameplate_count = 65
 
 local base = nil
 local dan_gradation = { }
@@ -85,7 +85,7 @@ local STAR_GLINT_OFFSETS = RARITY.glint_offsets
 local STAR_TIME_WRAP = GLITTER.time_wrap_ms        -- a multiple of both periods
 
 local title_badge_of_achievement = nil
-local nameplates_achievement = {"134","135","136","78","66","71","44","11","215","218","220","225","229","234","239","246","251","256","260","292"}
+local nameplates_achievement = {"134","135","136","78","66","71","44","11","215","218","220","225","229","234","239","246","251","256","260","292","505","506","507","508","509","510"}
 local title_badge_of_team_member = nil
 local nameplates_team_member = {"291"}
 
