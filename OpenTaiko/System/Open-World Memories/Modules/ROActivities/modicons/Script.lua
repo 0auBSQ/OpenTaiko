@@ -92,21 +92,22 @@ function draw(x, y, player, layout, alpha)
     -- slot 2: Doron / Stealth / Hidden / Flashlight
     local stealth = CONFIG:GetStealthMod(player)
     local STEALTH = CONFIG.STEALTH
-    for _, v in ipairs{ { STEALTH.Doron, "Doron" }, { STEALTH.Stealth, "Stealth" },
-        { STEALTH.Hidden or -1, "Hidden" }, { STEALTH.Flashlight or -1, "Flashlight" }, { stealth, "None" } } do
-        local mod, key = table.unpack(v)
-        if stealth == mod then drawIcon(tx[key], x + ox[2], y + oy[2], alpha); break end
-    end
+    local stealthKey = "None"
+    if stealth == STEALTH.Doron then stealthKey = "Doron"
+    elseif stealth == STEALTH.Stealth then stealthKey = "Stealth"
+    elseif stealth == (STEALTH.Hidden or -1) then stealthKey = "Hidden"
+    elseif stealth == (STEALTH.Flashlight or -1) then stealthKey = "Flashlight" end
+    drawIcon(tx[stealthKey], x + ox[2], y + oy[2], alpha)
 
     -- slot 3: Random / Mirror / Super / Hyper
     local random = CONFIG:GetRandomMod(player)
     local RANDOM = CONFIG.RANDOM
-    for _, v in ipairs{ { RANDOM.Random, "Random" }, { RANDOM.Mirror, "Mirror" },
-        { RANDOM.SuperRandom, "Super" }, { RANDOM.MirrorRandom, "Hyper" }, { random, "None" },
-        } do
-        local mod, key = table.unpack(v)
-        if random == mod then drawIcon(tx[key], x + ox[3], y + oy[3], alpha); break end
-    end
+    local randomKey = "None"
+    if random == RANDOM.Random then randomKey = "Random"
+    elseif random == RANDOM.Mirror then randomKey = "Mirror"
+    elseif random == RANDOM.SuperRandom then randomKey = "Super"
+    elseif random == RANDOM.MirrorRandom then randomKey = "Hyper" end
+    drawIcon(tx[randomKey], x + ox[3], y + oy[3], alpha)
 
     -- slot 4: Fun Mod
     local fun = CONFIG:GetFunMod(player)
@@ -117,10 +118,10 @@ function draw(x, y, player, layout, alpha)
     -- slot 5: Just / Safe
     local just = CONFIG:GetJusticeMod(player)
     local JUST = CONFIG.JUSTICE
-    for _, v in ipairs{ { JUST.Just, "Just" }, { JUST.Safe, "Safe" }, { just, "None" } } do
-        local mod, key = table.unpack(v)
-        if just == mod then drawIcon(tx[key], x + ox[5], y + oy[5], alpha); break end
-    end
+    local justKey = "None"
+    if just == JUST.Just then justKey = "Just"
+    elseif just == JUST.Safe then justKey = "Safe" end
+    drawIcon(tx[justKey], x + ox[5], y + oy[5], alpha)
 
     -- slot 6: timing zone (2 = Normal: no icon)
     local timing = CONFIG:GetTimingZone(player)

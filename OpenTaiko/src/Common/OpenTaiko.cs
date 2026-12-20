@@ -682,6 +682,16 @@ internal class OpenTaiko : Game {
 		base.OnEvents();
 		FPSInput?.Update();
 	}
+	// Screens that wait for the player. Songs (auto plays and replays too), loads, cutscenes and exports keep full speed.
+	protected override bool CanIdle => !StartHidden && !VideoExporter.Active && rCurrentStage?.eStageID switch {
+		CStage.EStage.CUSTOM or CStage.EStage.Config or CStage.EStage.Results or CStage.EStage.OnlineLounge => true,
+		CStage.EStage.Game => stageGameScreen.bPAUSE,
+		_ => false,
+	};
+	protected override long IdleTimeoutMs => ConfigIni.nIdleTimeoutMinutes * 60_000L;
+	// not on the play screen, paused or not: training mode is paused to scroll through the chart
+	protected override int MenuFrameRateLimit => rCurrentStage?.eStageID == CStage.EStage.Game ? 0 : ConfigIni.nMenuFrameRateLimit;
+
 	protected override void Update() {
 		InputManager?.Polling();
 	}
@@ -1169,6 +1179,9 @@ internal class OpenTaiko : Game {
 					&& !(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())) {
 					OpenTaiko.Tx.Overlay.t2DDraw(0, 0);
 				}
+
+				if (IdlePowerSaver.IsIdle)
+					HBlackBackdrop.Draw(180);
 			}
 
 			if (OpenTaiko.ConfigIni.KeyAssign.System.Capture.IsPressed()) {

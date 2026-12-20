@@ -773,10 +773,11 @@ public abstract partial class Game : IDisposable {
 				}
 				// a hidden run stays hidden whatever the windowing backend applied
 				if (StartHidden && Window_.IsVisible) Window_.IsVisible = false;
+				int pollMs = IdlePowerSaver.IsIdle ? IdlePowerSaver.IdleWindowPollMs : 1;
 				if (_usingGlfw)
-					GlfwProvider.GLFW.Value.WaitEventsTimeout(0.001);
+					GlfwProvider.GLFW.Value.WaitEventsTimeout(pollMs / 1000.0);
 				else
-					Thread.Sleep(1);
+					Thread.Sleep(pollMs);
 				this.OnEvents();
 				if (Window_.IsClosing)
 					this._quitRequested = true;
@@ -792,6 +793,8 @@ public abstract partial class Game : IDisposable {
 	}
 
 	// game thread: owns the GL context and runs Update and Draw until a quit is requested, then shuts the game down
+	public static Action<double, double, long>? BenchmarkFrameCompleted;
+	public static bool BenchmarkSynchronizeGpu;
 	private void GameThreadMain() {
 		Thread.CurrentThread.CurrentCulture = _gameCulture!;
 		Thread.CurrentThread.CurrentUICulture = _gameUICulture!;
@@ -802,16 +805,32 @@ public abstract partial class Game : IDisposable {
 			this.LoadContent();
 			var clock = Stopwatch.StartNew();
 			double last = 0;
+			var frameLimiter = new FrameLimiter();
 			while (!this._quitRequested) {
+				var benchmarkCallback = BenchmarkFrameCompleted;
+				long benchmarkStart = benchmarkCallback != null ? Stopwatch.GetTimestamp() : 0;
+				long benchmarkAllocated = benchmarkCallback != null ? GC.GetAllocatedBytesForCurrentThread() : 0;
 				CFrameProfiler.FrameBegin();
 				double now = clock.Elapsed.TotalSeconds;
 				double delta = Math.Max(now - last, 1e-6);
 				last = now;
 				this.ApplyPendingResize();
+				bool canSlowDown = this.CanIdle && AsyncActions.IsEmpty;
+				IdlePowerSaver.Update(canSlowDown, this.IdleTimeoutMs, Environment.TickCount64);
 				this.Window_Update(delta);
 				if (this._quitRequested)
 					break;
 				this.Window_Render(delta);
+				if (benchmarkCallback != null) {
+					double frameMs = Stopwatch.GetElapsedTime(benchmarkStart).TotalMilliseconds;
+					if (BenchmarkSynchronizeGpu) Gl.Finish();
+					benchmarkCallback(frameMs, Stopwatch.GetElapsedTime(benchmarkStart).TotalMilliseconds,
+						GC.GetAllocatedBytesForCurrentThread() - benchmarkAllocated);
+				}
+				if (IdlePowerSaver.IsIdle)
+					IdlePowerSaver.WaitForNextFrame((clock.Elapsed.TotalSeconds - now) * 1000);
+				else
+					frameLimiter.Wait(canSlowDown ? this.MenuFrameRateLimit : 0);
 			}
 		} catch (Exception e) {
 			this._gameThreadException = ExceptionDispatchInfo.Capture(e);
@@ -877,6 +896,13 @@ public abstract partial class Game : IDisposable {
 			System.Diagnostics.Trace.TraceWarning($"Window event pump threw (ignored): {e}");
 		}
 	}
+
+	/// <summary>Whether the current screen may run slowly while nobody uses the game (see <see cref="IdlePowerSaver"/>).</summary>
+	protected virtual bool CanIdle => false;
+	/// <summary>Time without input before the game idles; 0 = never.</summary>
+	protected virtual long IdleTimeoutMs => 0;
+	/// <summary>Frame rate cap of the screens where <see cref="CanIdle"/> holds; 0 = none.</summary>
+	protected virtual int MenuFrameRateLimit => 0;
 
 	protected virtual void Update() {
 
