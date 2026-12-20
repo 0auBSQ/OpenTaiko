@@ -1,4 +1,6 @@
 local NavInput = require("NavInput")
+local KeyRepeat = require("KeyRepeat")
+local keyRepeat = KeyRepeat.new()
 
 -- positions, sizes and colours: Config/layout.json; timings: Config/animation.json
 local Config = require("Core.Config")
@@ -433,14 +435,15 @@ function update()
     if reactive == false then return end
 
     local navPn = NavInput.p[player+1]
+    local step = keyRepeat:poll(navPn, "right", "left")
 
     if editingOption == false then
         -- ==== Step 1: list navigation ====
-        if navPn.right() then
+        if step == 1 then
             sounds.Skip:Play()
             selectedIndex = (selectedIndex + 1) % TOTAL_ITEMS
 
-        elseif navPn.left() then
+        elseif step == -1 then
             sounds.Skip:Play()
             selectedIndex = (selectedIndex - 1 + TOTAL_ITEMS) % TOTAL_ITEMS
 
@@ -495,13 +498,10 @@ function update()
 
         if opt.type == "scroll" then
             -- Left/right move value by 1, clamped to [min, max]
-            if navPn.right() then
-                sounds.Skip:Play()
-                opt.value = math.min(opt.max, opt.value + 1)
-
-            elseif navPn.left() then
-                sounds.Skip:Play()
-                opt.value = math.max(opt.min, opt.value - 1)
+            if step ~= 0 then
+                local value = math.max(opt.min, math.min(opt.max, opt.value + step))
+                if value ~= opt.value then sounds.Skip:Play() end
+                opt.value = value
 
             elseif navPn.decide() then
                 sounds.Decide:Play()
@@ -516,11 +516,11 @@ function update()
             -- Left/right cycle through choices (modulo)
             local choiceCount = #opt.choices
 
-            if navPn.right() then
+            if step == 1 then
                 sounds.Skip:Play()
                 opt.value = (opt.value + 1) % choiceCount
 
-            elseif navPn.left() then
+            elseif step == -1 then
                 sounds.Skip:Play()
                 opt.value = (opt.value - 1 + choiceCount) % choiceCount
 

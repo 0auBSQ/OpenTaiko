@@ -4,6 +4,8 @@
 -- changes staged until OK; Cancel discards them
 
 local NavInput = require("NavInput")
+local KeyRepeat = require("KeyRepeat")
+local keyRepeat = KeyRepeat.new()
 
 -- layout: Config/layout.json; timings: Config/animation.json
 local Config = require("Core.Config")
@@ -804,11 +806,14 @@ function update()
         end
     end
 
+    local step = 0
+    if currentScreen ~= "player_name" then step = keyRepeat:poll(navPn, "right", "left") end
+
     if currentScreen == "main" then
-        if navPn.downOrPadRight() then
+        if step == 1 then
             sounds.Skip:Play()
             mainIdx = (mainIdx % MAIN_COUNT) + 1
-        elseif navPn.upOrPadLeft() then
+        elseif step == -1 then
             sounds.Skip:Play()
             mainIdx = ((mainIdx - 2 + MAIN_COUNT) % MAIN_COUNT) + 1
         elseif navPn.decide() then
@@ -832,12 +837,12 @@ function update()
         end
 
     elseif currentScreen == "character" then
-        if navPn.right() and #characterList > 0 then
+        if step == 1 and #characterList > 0 then
             sounds.Skip:Play()
             local newIdx = modWrap(charSubIdx + 1, #characterList)
             swapPreviewCharacter(characterList[newIdx + 1])
             charSubIdx = newIdx
-        elseif navPn.left() and #characterList > 0 then
+        elseif step == -1 and #characterList > 0 then
             sounds.Skip:Play()
             local newIdx = modWrap(charSubIdx - 1, #characterList)
             swapPreviewCharacter(characterList[newIdx + 1])
@@ -852,11 +857,11 @@ function update()
         end
 
     elseif currentScreen == "palette" then
-        if navPn.downOrPadRight() and #paletteList > 0 then
+        if step == 1 and #paletteList > 0 then
             sounds.Skip:Play()
             paletteSubIdx = modWrap(paletteSubIdx + 1, #paletteList)
             applyPreviewPalette()
-        elseif navPn.upOrPadLeft() and #paletteList > 0 then
+        elseif step == -1 and #paletteList > 0 then
             sounds.Skip:Play()
             paletteSubIdx = modWrap(paletteSubIdx - 1, #paletteList)
             applyPreviewPalette()
@@ -880,9 +885,9 @@ function update()
         end
 
     elseif currentScreen == "puchichara" then
-        if navPn.right() and #puchiList > 0 then
+        if step == 1 and #puchiList > 0 then
             sounds.Skip:Play() ; puchiSubIdx = modWrap(puchiSubIdx + 1, #puchiList)
-        elseif navPn.left() and #puchiList > 0 then
+        elseif step == -1 and #puchiList > 0 then
             sounds.Skip:Play() ; puchiSubIdx = modWrap(puchiSubIdx - 1, #puchiList)
         elseif navPn.decide() then
             sounds.Decide:Play() ; currentScreen = "main"
@@ -891,9 +896,9 @@ function update()
         end
 
     elseif currentScreen == "nameplate_title" then
-        if navPn.downOrPadRight() and #nameplateList > 0 then
+        if step == 1 and #nameplateList > 0 then
             sounds.Skip:Play() ; npSubIdx = modWrap(npSubIdx + 1, #nameplateList)
-        elseif navPn.upOrPadLeft() and #nameplateList > 0 then
+        elseif step == -1 and #nameplateList > 0 then
             sounds.Skip:Play() ; npSubIdx = modWrap(npSubIdx - 1, #nameplateList)
         elseif navPn.decide() then
             sounds.Decide:Play() ; currentScreen = "main"
@@ -902,9 +907,9 @@ function update()
         end
 
     elseif currentScreen == "dan_title" then
-        if navPn.downOrPadRight() and #danList > 0 then
+        if step == 1 and #danList > 0 then
             sounds.Skip:Play() ; danSubIdx = modWrap(danSubIdx + 1, #danList)
-        elseif navPn.upOrPadLeft() and #danList > 0 then
+        elseif step == -1 and #danList > 0 then
             sounds.Skip:Play() ; danSubIdx = modWrap(danSubIdx - 1, #danList)
         elseif navPn.decide() then
             sounds.Decide:Play() ; currentScreen = "main"
@@ -929,9 +934,9 @@ function update()
         end
 
     elseif currentScreen == "hitsounds" then
-        if navPn.downOrPadRight() and #hitsoundList > 0 then
+        if step == 1 and #hitsoundList > 0 then
             sounds.Skip:Play() ; hsSubIdx = modWrap(hsSubIdx + 1, #hitsoundList) ; playHitsoundPreview()
-        elseif navPn.upOrPadLeft() and #hitsoundList > 0 then
+        elseif step == -1 and #hitsoundList > 0 then
             sounds.Skip:Play() ; hsSubIdx = modWrap(hsSubIdx - 1, #hitsoundList) ; playHitsoundPreview()
         elseif navPn.decide() then
             sounds.Decide:Play() ; currentScreen = "main"
