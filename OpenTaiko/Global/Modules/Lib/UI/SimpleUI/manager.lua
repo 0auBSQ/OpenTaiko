@@ -82,7 +82,6 @@ function M.new(opts, lib)
     self._rep = {}
     self._lastTs = 0
     self._ctx = {}
-    self._mouseLead = false
     self.cancelRequested = false
     if self.drawBg then
         self._bg = CANVAS:CreateCanvas(2, 2); self._bg:Clear(255, 255, 255, 255); self._bg:Upload()
@@ -513,8 +512,14 @@ function M:update(ts)
         self._suppressMouse = false
     end
     -- drop a capture whose widget was hidden or disabled
-    if self._captureWidget and (not self._captureWidget.visible or not self._captureWidget.enabled) then
-        self._captureWidget = nil
+    local typing = self._captureWidget
+    if typing and (not typing.visible or not typing.enabled) then
+        self._captureWidget, typing = nil, nil
+    end
+    -- a click elsewhere or Up/Down leaves the textbox and acts in the same frame
+    if typing and typing.endTyping and ((c.mPressed and not typing:hitTest(c.mx, c.my))
+        or INPUT:KeyboardPressed("UpArrow") or INPUT:KeyboardPressed("DownArrow")) then
+        typing:endTyping(true)
     end
     local captured = self._captureWidget ~= nil
     local navPn = NavInput.getPn(self.navPlayer)
@@ -538,7 +543,7 @@ function M:update(ts)
 
     self.cancelRequested = false
 
-    local justHoveredIdx
+    local justClickedIdx
     if not captured then
         -- mouse hover: topmost visible+enabled hit
         local hoverW = nil
@@ -552,8 +557,10 @@ function M:update(ts)
             if self._hoverW then self._hoverW:setHover(false) end
             if hoverW then hoverW:setHover(true) end
             self._hoverW = hoverW
-            -- hover moves focus
-            for i, w in ipairs(self.focusables) do if w == hoverW then self.focusIdx = i; justHoveredIdx = i; break end end
+        end
+        -- a click moves the focus, hovering does not
+        if c.mPressed and hoverW and not hoverW.mouseOnly then
+            for i, w in ipairs(self.focusables) do if w == hoverW then self.focusIdx = i; justClickedIdx = i; break end end
         end
         self:_navigate(c)
     end
@@ -561,14 +568,9 @@ function M:update(ts)
     -- apply focus flags from focusIdx
     local focusW = self.focusables[self.focusIdx]
     if focusW ~= self._focusW then
-        if self._focusW then self._focusW:setFocus(false, justHoveredIdx == self.focusIdx) end
-        if focusW then focusW:setFocus(true, not self._focusW or justHoveredIdx == self.focusIdx) end
+        if self._focusW then self._focusW:setFocus(false, justClickedIdx == self.focusIdx) end
+        if focusW then focusW:setFocus(true, not self._focusW or justClickedIdx == self.focusIdx) end
         self._focusW = focusW
-    end
-    -- while the mouse leads, only the hovered widget is highlighted; focus stays for the keys
-    if self._mouseLead ~= lastInputMouse then
-        self._mouseLead = lastInputMouse
-        if self._focusW then self._focusW:_refreshHighlight() end
     end
 
     if not captured then

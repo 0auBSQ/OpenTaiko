@@ -76,7 +76,6 @@ local song_enum_done = false
 local menu_sel   = 1
 local menu_hi    = { 0, 0, 0 }   -- per-entry glow, eased to 1 when selected
 local menu_t     = 0.0           -- ring pulse clock
-local mouse_over = nil           -- hovered entry (last mouse move)
 local anim_t     = 0.0           -- s into the current flight
 local anim_dir   = "in"          -- "in" | "out"
 local anim_delay = 0.0           -- fly-in delay (doors opening)
@@ -228,7 +227,6 @@ end
 local function flyIn(delay)
     anim_dir, anim_t, anim_delay = "in", 0, delay or 0
     menu_hi = { 0, 0, 0 }
-    mouse_over = nil
     menu_sel = math.min(menu_sel, #entries)
 end
 
@@ -480,13 +478,9 @@ function update()
         if navPn.upOrPadLeft() or navPn.leftKeyboard() then selectEntry(menu_sel - 1)
         elseif navPn.downOrPadRight() or navPn.rightKeyboard() then selectEntry(menu_sel + 1) end
 
-        -- mouse move hovers, click decides
-        local mdx, mdy = INPUT:GetMouseDelta()
-        if (mdx ~= 0 or mdy ~= 0) and INPUT:IsMouseInside() then
-            mouse_over = entryAt(INPUT:GetMouseXY())
-            if mouse_over ~= nil then selectEntry(mouse_over) end
-        end
-        local clicked = INPUT:MousePressed("Left") and mouse_over ~= nil and entryAt(INPUT:GetMouseXY()) == menu_sel
+        -- mouse: a click selects and decides, hovering does nothing
+        local clicked = INPUT:IsMouseActive() and INPUT:IsMouseInside() and INPUT:MousePressed("Left") and entryAt(INPUT:GetMouseXY()) or nil
+        if clicked ~= nil then selectEntry(clicked) end
 
         if navPn.decide() or clicked then return decide() end
         return

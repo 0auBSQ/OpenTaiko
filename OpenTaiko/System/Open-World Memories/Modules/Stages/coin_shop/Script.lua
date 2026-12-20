@@ -417,18 +417,12 @@ function update(ts)
 			return decideOn(selected)
 		end
 
-		-- mouse: hover focuses, click decides
+		-- mouse: a click focuses and decides, hovering does nothing
 		local mx, my = INPUT:GetMouseXY()
 		local mdx, mdy = INPUT:GetMouseDelta()
 		if INPUT:IsMouseActive() and INPUT:IsMouseInside() then
 			local hit = Magazine.hit(mx, my)
-			if mdx ~= 0 or mdy ~= 0 then
-				acted = true
-				if hit ~= nil and hit ~= selected then
-					sounds.Skip:Play()
-					focus(hit)
-				end
-			end
+			if mdx ~= 0 or mdy ~= 0 then acted = true end
 			if hit ~= nil and INPUT:MousePressed("Left") then
 				focus(hit)
 				return decideOn(hit)

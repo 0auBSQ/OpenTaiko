@@ -1,5 +1,6 @@
 ---@diagnostic disable: undefined-global, lowercase-global, need-check-nil
 -- SimpleUI textbox: click, or focus + Decide, to type; uses INPUT:CreateTextInput
+-- Enter, Escape, Up/Down or a click elsewhere ends the typing (the manager calls endTyping for the last two)
 --   ui:textbox{ x=, y=, w=, value="", placeholder="name...", maxLen=24, onChange=fn, onSubmit=fn }
 
 local Widget = require("UI.SimpleUI.widget")
@@ -48,6 +49,13 @@ function TextBox:onActivate()
     self.mgr:captureKeys(self)
 end
 
+-- keeps the typed text and gives the keys back
+function TextBox:endTyping(silence)
+    if not self.capturing then return end
+    self.value = self._ti.Text or ""
+    self:setCapturing(false, silence)
+end
+
 function TextBox:update(ctx)
     Widget.update(self, ctx)   -- tweens
     if self.capturing then
@@ -63,9 +71,7 @@ function TextBox:update(ctx)
                 self:playSfx("decide")
             end
         elseif INPUT:KeyboardPressed("Escape") then
-            self.value = t; self:setCapturing(false)
-        elseif ctx.mPressed and not self:hitTest(ctx.mx, ctx.my) then
-            self.value = t; self:setCapturing(false)
+            self:endTyping()
         end
     end
 end

@@ -727,12 +727,12 @@ function M.handleUpdate(ts)
                 CONFIG.AILevel = CONFIG.AILevel + 1; G.sounds.Skip:Play()
             end
         elseif G.diffSelected[i] == false then
-            -- P1 mouse: hover selects, click decides
+            -- P1 mouse: a click selects and decides, hovering does nothing
             local click = false
             if i == 1 and G.mouseAllowed() then
                 local target = mouseTarget()
-                if target ~= nil and target ~= G.diffIndex[1] then G.sounds.Skip:Play(); G.diffIndex[1] = target end
                 click = target ~= nil and INPUT:MousePressed("Left")
+                if click then G.diffIndex[1] = target end
             end
             if navPn.right(i == uniNavPlayer) then
                 G.sounds.Skip:Play()

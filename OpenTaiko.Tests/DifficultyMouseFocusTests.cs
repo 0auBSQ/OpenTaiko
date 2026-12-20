@@ -89,25 +89,23 @@ public class DifficultyMouseFocusTests {
 			game.diffSelected[1] = false
 			left = true; frame(); left = false
 			assert(game.diffIndex[1] == 3, "left arrow should also move the selection")
-
 			mouseActive = true
 			frame()
-			assert(game.diffIndex[1] == 5, "a used mouse should select what it hovers")
+			assert(game.diffIndex[1] == 3, "hovering must not move the selection")
 			inside = false
 			pointAt(4)
 			frame()
-			assert(game.diffIndex[1] == 5, "a pointer outside the window selects nothing")
 			inside = true
 			frame()
-			assert(game.diffIndex[1] == 4, "mouse re-entry should update hover selection")
+			assert(game.diffIndex[1] == 3, "mouse re-entry must not move the selection")
 
 			mouseActive = false
-			left = true; frame(); left = false
-			frame()
-			assert(game.diffIndex[1] == 3, "arrow should move away from the hovered target")
+			right = true; frame(); right = false
+			assert(game.diffIndex[1] == 4, "arrow should continue from the keyboard selection")
+			pointAt(5)
 			mouseActive, clicked = true, true
-			assert(frame() == "play", "click should confirm the hovered difficulty")
-			assert(decided == 1, "stationary click should select the hovered difficulty, not the keyboard selection")
+			assert(frame() == "play", "click should confirm the clicked difficulty")
+			assert(decided == 2, "stationary click should select the clicked difficulty, not the keyboard selection")
 			""");
 	}
 }

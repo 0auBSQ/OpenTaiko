@@ -78,7 +78,7 @@ public class MenuInputOwnershipTests {
 			local moves = 0
 			local nav = setmetatable({}, { __index = function() return function() return false end end })
 			local state = {
-			    diffIndex = { 3 }, diffSelected = { false },
+			    diffIndex = { 3, 0, 0, 0, 0 }, diffSelected = { false },
 			    diffBars = { { difficulty = 0 }, { difficulty = 1 }, { difficulty = 2 }, { difficulty = 3 } },
 			    activeConfig = {}, mouseAllowed = function() return true end,
 			    NavInput = { p = { nav }, cancel = function() return false end },
@@ -91,7 +91,12 @@ public class MenuInputOwnershipTests {
 			mouseActive = true
 			mx = mx + 1
 			module.handleUpdate(200)
-			assert(state.diffIndex[1] == 5 and moves == 1)
+			assert(state.diffIndex[1] == 3 and moves == 0)   -- hovering does not select, a click does
+			INPUT.MousePressed = function() return true end
+			state.selectedSongNode = { Mount = function() return false end }
+			state.sounds.Error = state.sounds.Skip
+			module.handleUpdate(300)
+			assert(state.diffIndex[1] == 5)
 			return true
 			""");
 		Assert.Equal(true, result[0]);
@@ -103,13 +108,14 @@ public class MenuInputOwnershipTests {
 		lua["moduleRoot"] = Path.Combine(AppContext.BaseDirectory, "Global", "Modules", "Lib").Replace('\\', '/');
 		var result = lua.DoString("""
 			package.path = moduleRoot .. '/?.lua;' .. package.path
-			local mouseActive = false
+			local mouseActive, pressed = false, false
 			INPUT = setmetatable({
 			    IsMouseActive = function() return mouseActive end,
 			    GetMouseXY = function() return 50, 50 end,
 			    GetMouseDelta = function() return 20, 10 end,
 			    IsMouseInside = function() return true end,
 			    GetScrollDelta = function() return 0, 0 end,
+			    MousePressed = function() return pressed end,
 			}, { __index = function() return function() return false end end })
 			local Manager = require('UI.SimpleUI.manager')
 			local function menu()
@@ -119,7 +125,7 @@ public class MenuInputOwnershipTests {
 			            visible = true, enabled = true, focusable = true,
 			            hitTest = function() return hit end,
 			            setHover = function() end, setFocus = function() end,
-			            _refreshHighlight = function() end, update = function() end,
+			            press = function() end, _refreshHighlight = function() end, update = function() end,
 			        }
 			    end
 			    ui.widgets = { widget(false), widget(true) }
@@ -130,6 +136,10 @@ public class MenuInputOwnershipTests {
 			local previous = menu()
 			mouseActive = true
 			previous:update(100)
+			assert(previous.focusIdx == 1)   -- hovering does not move the focus, a click does
+			pressed = true
+			previous:update(116)
+			pressed = false
 			assert(previous.focusIdx == 2)
 			mouseActive = false
 			local nextMenu = menu()
@@ -139,6 +149,7 @@ public class MenuInputOwnershipTests {
 			previous:update(300)
 			assert(previous.focusIdx == 1 and not previous:mouseActive())
 			mouseActive = true
+			pressed = true
 			nextMenu:update(400)
 			assert(nextMenu.focusIdx == 2 and nextMenu:mouseActive())
 			return true
