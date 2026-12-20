@@ -126,7 +126,7 @@ local function build()
         or tr("SONGSELECT_BUY_TITLE", "Buy this song?")
     ui:panel{ x = panel.x, y = panel.y, w = panel.w, h = panel.h, title = title }
     local cx, by = panel.x + panel.w / 2, panel.y + panel.h - BUTTONS.bottom
-    -- the main button first, so it holds the focus
+    -- the main button first: it gets the focus below
     if _mode == "notP1" then
         buttons[1] = ui:button{ text = tr("SONGSELECT_CONFIRM_OK", "OK"), x = cx - BUTTON_W / 2, y = by, w = BUTTON_W, h = BUTTON_H,
                                 accent = true, onClick = function() wantClose = true end }
@@ -139,6 +139,7 @@ local function build()
         purse:setPrice(_coinPrice)
     end
     rowNav()
+    ui:focus(buttons[1])
 end
 
 -- player: 0-based, pressed Decide; node: the locked LuaSongNode

@@ -10,6 +10,9 @@ local Shape  = require("UI.SimpleUI.shape")
 local Slider = setmetatable({}, { __index = Widget })
 Slider.__index = Slider
 
+-- a drag moves the value nearly every frame: its tick plays at most this often (s), not on each step
+local DRAG_TICK_S = 0.06
+
 function Slider.new(o)
     o = o or {}
     o.w = o.w or 420; o.h = o.h or 46
@@ -40,13 +43,14 @@ end
 
 function Slider:_frac() return (self.max > self.min) and (self.value - self.min) / (self.max - self.min) or 0 end
 
-function Slider:setValue(v, silent)
+-- noSfx: onChange runs, the tick doesn't play
+function Slider:setValue(v, silent, noSfx)
     local nv = self:_snap(v)
     if nv == self.value then return false end
     self.value = nv
     if not silent then
         if self.onChange and self.onChange(self.value, self) then return end
-        self:playSfx("move")
+        if not noSfx then self:playSfx("move") end
     end
     return true
 end
@@ -112,14 +116,22 @@ function Slider:update(ctx)
     local capturing, silence = self.capturing, false
     -- losing focus ends the capture quietly (no cancel)
     if not self.focused then capturing = false; silence = true end
-    if ctx.mPressing then
-        capturing = self.pressed
-        if self.pressed then
-            local frac = (ctx.mx - (self.x + R)) / math.max(1, self:trackW() - 2 * R)
-            if self:setValue(self.min + U.clamp(frac, 0, 1) * (self.max - self.min)) then
-                silence = true
-            end
+    self._tickWait = math.max(0, (self._tickWait or 0) - (ctx.dt or 0))
+    if self.pressed and ctx.mPressing then
+        capturing = true
+        self._dragging = true
+        local frac = (ctx.mx - (self.x + R)) / math.max(1, self:trackW() - 2 * R)
+        local tick = self._tickWait == 0
+        if self:setValue(self.min + U.clamp(frac, 0, 1) * (self.max - self.min), false, not tick) then
+            silence = true
+            if tick then self._tickWait = DRAG_TICK_S end
         end
+    elseif self._dragging then
+        -- the edit mode of a drag ends with it, so Cancel isn't needed to leave it
+        self._dragging = false
+        capturing = false; silence = true
+    elseif ctx.mPressing then
+        capturing = false
     end
     self:setCapturing(capturing, silence)
 end
