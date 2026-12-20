@@ -5,6 +5,7 @@ using ManagedBass.Mix;
 namespace FDK;
 
 public partial class CSoundDeviceBASS : ISoundDevice {
+	private MasterOutputLimiter? _outputLimiter;
 	// Properties
 
 	public ESoundDeviceType SoundDeviceType {
@@ -153,7 +154,7 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 		this.IsBASSSoundFree = false;
 
 		var mixerInfo = Bass.ChannelGetInfo(this.MixerHandle);
-		int bytesPerSample = 2;
+		int bytesPerSample = sizeof(float);
 		long mixer_BlockAlign = mixerInfo.Channels * bytesPerSample;
 		this.Mixer_BytesPerSec = mixer_BlockAlign * mixerInfo.Frequency;
 
@@ -178,6 +179,7 @@ public partial class CSoundDeviceBASS : ISoundDevice {
 				throw new Exception(string.Format("BASSミキサ(最終段とmixing)の接続に失敗しました。[{0}]", errcode));
 			};
 		}
+		this._outputLimiter = new MasterOutputLimiter(this.Mixer_DeviceOut);
 
 		this.SoundDeviceType = ESoundDeviceType.Bass;
 

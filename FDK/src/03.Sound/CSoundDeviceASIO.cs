@@ -27,6 +27,7 @@ public static class CEnumerateAllAsioDevices {
 }
 
 internal class CSoundDeviceASIO : ISoundDevice {
+	private MasterOutputLimiter? _outputLimiter;
 	// Properties
 
 	public ESoundDeviceType SoundDeviceType {
@@ -390,6 +391,8 @@ internal class CSoundDeviceASIO : ISoundDevice {
 			}
 		}
 		if (hMixer_DeviceOut != -1) {
+			_outputLimiter?.Dispose();
+			_outputLimiter = null;
 			Bass.StreamFree(hMixer_DeviceOut);
 		}
 		if (hMixer != -1) {
