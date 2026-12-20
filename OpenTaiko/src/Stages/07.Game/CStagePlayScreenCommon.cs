@@ -768,6 +768,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	protected CActImplComboBalloon actComboBalloon = null!;
 	protected CActPlayComboSound actComboVoice = null!;
 	protected CActPlayPauseMenu actPauseMenu = null!;
+	public bool IsPauseMenuOpen => this.actPauseMenu.bIsActivePopupMenu;
 	public CActImplChipEffects actChipEffects = null!;
 	public CActImplFooter actFooter = null!;
 	public CActImplRunner actRunner = null!;
@@ -4592,6 +4593,8 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		this.actPanel.tLyricsTextureRemove();
 		var cleared = (bool[])bIsAlreadyCleared.Clone();
 		this.tValueInitialize(true, true);
+		if (OpenTaiko.ConfigIni.bTokkunMode)
+			OpenTaiko.stageGameScreen.actTokkun.tOnRetry();
 		var (idxStartChip, msStartGameTime) = this.tPlayPositionChange(0);
 		for (int i = 0; i < OpenTaiko.ConfigIni.nPlayerCount; i++) {
 			if (!bIsAlreadyCleared[i] && cleared[i]) {
@@ -4824,7 +4827,8 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	}
 
 	// returns the chip index at the target measure of the first player
-	public (int idxChip, long msStartGameTime) tPlayPositionChange(int nStartBar) {
+	// msExactTjaTime: start exactly there instead of with the lead-in before the measure
+	public (int idxChip, long msStartGameTime) tPlayPositionChange(int nStartBar, double? msExactTjaTime = null) {
 		// まず全サウンドオフにする
 		OpenTaiko.TJA!.tStopAllChips();
 		this.actAVI.Stop();
@@ -4838,7 +4842,8 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		int iTargetChip = dTX.GetListChipIndexOfMeasure(nStartBar);
 		#endregion
 		#region [ 演奏開始の発声時刻msを取得し、タイマに設定 ]
-		long nStartTime = (nStartBar == 0) ? 0
+		long nStartTime = (msExactTjaTime != null) ? (long)Math.Ceiling(dTX.TjaTimeToGameTime(msExactTjaTime.Value))
+			: (nStartBar == 0) ? 0
 			: ((long)dTX.TjaTimeToGameTime(dTX.listChip[iTargetChip].dbSoundTimems) - OpenTaiko.ConfigIni.MusicPreTimeMs);
 
 		int[] iLastChipAtStart = new int[OpenTaiko.MAX_PLAYERS];

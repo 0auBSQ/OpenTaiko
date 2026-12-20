@@ -699,10 +699,12 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 				if (bIsFinishedPlaying || this.IsTrainingAudioDone()) {
 					if (OpenTaiko.ConfigIni.bTokkunMode) {
 						isChartEnded[0] = isFinishedPlaying[0] = false;
-						actTokkun.tPausePlay();
-						OpenTaiko.Skin.soundTrainingStopSound.tPlay();
+						if (!actTokkun.tLoopOnChartEnd()) {
+							actTokkun.tPausePlay();
+							OpenTaiko.Skin.soundTrainingStopSound.tPlay();
 
-						actTokkun.tMatchWithTheChartDisplayPosition(true);
+							actTokkun.tMatchWithTheChartDisplayPosition(true);
+						}
 						base.ePhaseID = CStage.EPhase.Common_NORMAL;
 					} else if (LuaNetworking.Active?.PlaySyncActive == true) {
 						// Online VS: wait for every still-active player to finish, THEN play all clear anims with the
@@ -1249,6 +1251,55 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 			}
 		}
 		#endregion
+	}
+
+	/// <summary>The notes of the first player that are in the chart as played, hit or not, without the ends of rolls.</summary>
+	public IEnumerable<CChip> ShownNotes() => OpenTaiko.TJA!.listNoteChip.Where(chip =>
+		NotesManager.IsHittableNote(chip) && !NotesManager.IsRollEnd(chip) && chip.bVisible
+		&& (!NotesManager.IsADLIB(chip) || PuchiChara.tGetEffect(0).ShowAdlib)
+		&& (string.IsNullOrEmpty(chip.NoteIfTrigger) || chip.msNoteIfShown >= 0));
+
+	/// <summary>Whether a note is still drawn: a hit one is not, but a roll stays after its end, even when a seek
+	/// passed it while paused.</summary>
+	internal static bool IsStillDrawn(CChip chip) => chip.bVisible && (!chip.bHit || NotesManager.IsGenericRoll(chip));
+
+	public bool IsOnLane(double y) => y >= GetNoteOriginY(0) && y < GetNoteOriginY(0) + OpenTaiko.Skin.Game_Notes_Size[1];
+
+	/// <summary>The note of the first player at a point of the screen, the nearest one if they overlap (the one played
+	/// next if they are about in the same place). A roll can be picked anywhere along its bar.</summary>
+	public CChip? GetNoteAt(double px, double py) {
+		if (OpenTaiko.ConfigIni.eSTEALTH[0].HidesNotes() || this.bCustomDoron[0]) return null;
+		double halfWidth = OpenTaiko.Skin.Game_Notes_Size[0] / 2.0, halfHeight = OpenTaiko.Skin.Game_Notes_Size[1] / 2.0;
+		double msNow = this.GetChartTimeNow(0);
+		CChip? found = null;
+		double nearest = double.MaxValue;
+		foreach (CChip chip in this.ShownNotes().OrderBy(chip => Math.Abs(chip.dbSoundTimems - msNow))) {
+			if (!(IsStillDrawn(chip) && chip.bShow && chip.bShowSudden)) continue;
+			NotesManager.ENoteType nt = NotesManager.GetNoteType(chip);
+			EGameType gt = NotesManager.GetChipGameType(chip, 0);
+			CChip head = (NotesManager.IsGenericBalloon(nt) && msNow >= chip.end.nSoundTimems) ? chip.end : chip;
+			// from the center of the note to the pointer
+			double dx = px - (GetNoteOriginX(0) + head.nHorizontalChipDistance + halfWidth);
+			double dy = py - (GetNoteOriginY(0) + head.nVerticalChipDistance + halfHeight);
+			if ((bSplitLane[0] || PuchiChara.tGetEffect(0).SplitLane) && !NotesManager.IsGenericBalloon(nt)) {
+				bool red = NotesManager.IsAcceptRed(nt, gt), blue = NotesManager.IsAcceptBlue(nt, gt);
+				if (red && !blue) dy += NotesManager.PxSplitLaneDistance;
+				else if (blue && !red) dy -= NotesManager.PxSplitLaneDistance;
+			}
+			if (chip.canShowBody && (NotesManager.IsRoll(nt) || NotesManager.IsFuzeRoll(nt))) {
+				// from the nearest point of the bar instead
+				double bx = chip.end.nHorizontalChipDistance - chip.nHorizontalChipDistance, by = chip.end.nVerticalChipDistance - chip.nVerticalChipDistance;
+				double length2 = bx * bx + by * by;
+				double at = length2 > 0 ? Math.Clamp((dx * bx + dy * by) / length2, 0, 1) : 0;
+				dx -= at * bx;
+				dy -= at * by;
+			}
+			double distance = Math.Sqrt(dx * dx + dy * dy);
+			if (Math.Abs(dx) > halfWidth || Math.Abs(dy) > halfHeight || distance >= nearest - halfWidth / 4) continue;
+			nearest = distance;
+			found = chip;
+		}
+		return found;
 	}
 
 	// the roll colors, set again before each roll is drawn; only a draw reads them, and it sets the alpha itself

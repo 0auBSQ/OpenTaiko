@@ -38,6 +38,16 @@ public class CInputMouse : CInputButtonsBase, IInputDevice, IDisposable {
 
 	public (uint isPressed, int state)[] MouseStates => this.ButtonStates;
 
+	/// <summary>The pointer in game-surface coordinates; (-1, -1) while there is no picture.</summary>
+	public (double x, double y) SurfacePosition {
+		get {
+			int vw = Game.ViewPortSize.X, vh = Game.ViewPortSize.Y;
+			if (vw <= 0 || vh <= 0) return (-1, -1);
+			return ((Position.x - Game.ViewPortOffset.X) / (double)vw * GameWindowSize.Width,
+				(Position.y - Game.ViewPortOffset.Y) / (double)vh * GameWindowSize.Height);
+		}
+	}
+
 	/// <summary>Lock + hide the cursor for free-look (Disabled = relative/virtual movement),
 	/// or restore the normal cursor.</summary>
 	public void SetCursorLocked(bool locked) {
