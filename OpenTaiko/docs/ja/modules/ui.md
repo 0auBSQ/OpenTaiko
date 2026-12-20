@@ -85,7 +85,7 @@ function deactivate() ui:disposeWidgets() end
 | `ui:button(o)` | `text` または `icon` (`"play"`、`"pause"`、`"stop"`、`"back"`、`"close"`、`"lock"`、`"repeat"`、...)、`accent`、`onClick(b)`。`w`/`h` を省略するとサイズはラベルに合わせます。`setText`、`setIcon`。 |
 | `ui:label(o)` | `text`、`size` (`"title"`、`"label"`、`"small"` または数値)、`color`、`align`、`chip` (角丸の背景)。フォーカスできません。`setText`。 |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`、`value`、`onChange(v)`。`setValue(v, silent)`。 |
-| `ui:slider(o)` | `min`、`max`、`step`、`value`、`showValue`、`valueW`、`onChange(v)`。ドラッグするか、フォーカス中に左右キーで操作します。`setValue(v, silent)`。 |
+| `ui:slider(o)` | `min`、`max`、`step`、`value`、`showValue`、`valueW`、`valueRight` (`valueW` と併用: 数値が `w` の右端で終わるので、スライダーの列がそろいます)、`onChange(v)`。ドラッグするか、フォーカス中に左右キーで操作します。`setValue(v, silent)`。 |
 | `ui:textbox(o)` | `value`、`placeholder`、`maxLen`、`onChange`、`onSubmit`。クリックするか Decide で入力を始めます。 |
 | `ui:panel(o)` | `title`。後から作られたウィジェットの背後に描画されるコンテナで、`panel:content()` が内側の矩形を返します。フォーカスできません。 |
 | `ui:bubble(o)` | `text`、`tail` (`"bottom"`、`"top"`、`"left"`、`"right"`)、`tailPos`、`typewriter`、`onDone`。`setText`、`setTail`、`setSize`。 |

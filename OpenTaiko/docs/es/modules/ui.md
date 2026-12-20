@@ -85,7 +85,7 @@ Todos los widgets aceptan `x`, `y`, `w` y `h`, además de `enabled`, `visible`, 
 | `ui:button(o)` | `text` o `icon` (`"play"`, `"pause"`, `"stop"`, `"back"`, `"close"`, `"lock"`, `"repeat"`, ...), `accent`, `onClick(b)`. Su tamaño se ajusta a la etiqueta cuando se omiten `w`/`h`. `setText`, `setIcon`. |
 | `ui:label(o)` | `text`, `size` (`"title"`, `"label"`, `"small"` o un número), `color`, `align`, `chip` (un fondo redondeado). No recibe el foco. `setText`. |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`, `value`, `onChange(v)`. `setValue(v, silent)`. |
-| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `onChange(v)`. Se arrastra, o se usa Izquierda/Derecha con el foco. `setValue(v, silent)`. |
+| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `valueRight` (con `valueW`: el número termina en el borde derecho de `w`, para que una columna de deslizadores quede alineada), `onChange(v)`. Se arrastra, o se usa Izquierda/Derecha con el foco. `setValue(v, silent)`. |
 | `ui:textbox(o)` | `value`, `placeholder`, `maxLen`, `onChange`, `onSubmit`. Haz clic o pulsa Decide para escribir. |
 | `ui:panel(o)` | `title`. Un contenedor dibujado detrás de los widgets creados después de él; `panel:content()` da su rectángulo interior. No recibe el foco. |
 | `ui:bubble(o)` | `text`, `tail` (`"bottom"`, `"top"`, `"left"`, `"right"`), `tailPos`, `typewriter`, `onDone`. `setText`, `setTail`, `setSize`. |

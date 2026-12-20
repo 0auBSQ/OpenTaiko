@@ -1,7 +1,7 @@
 ---@diagnostic disable: undefined-global, lowercase-global, need-check-nil
 -- SimpleUI slider: click/drag, or Left/Right when focused
 --   ui:slider{ x=, y=, w=, min=0, max=100, step=1, value=50, showValue=true, onChange=function(v) end }
--- the number draws right of the track, outside w; valueW = n keeps n px of w for it
+-- the number draws right of the track, outside w; valueW = n keeps n px of w for it, valueRight = true ends it there
 
 local Widget = require("UI.SimpleUI.widget")
 local U      = require("UI.SimpleUI.util")
@@ -24,6 +24,7 @@ function Slider.new(o)
     self.navStep = o.navStep   -- key/pad step (nil: the snap step)
     self.value = o.value or self.min
     self.valueW = o.valueW or 0
+    self.valueRight = o.valueRight == true
     if o.showValue == nil or o.showValue == true then
         self.showValue = function (sl) return tostring(math.floor(sl.value)) end
     else
@@ -178,7 +179,9 @@ function Slider:draw()
             or self.eff.colors.text
         -- glyph draw (value changes per frame)
         local maxW = self.valueW > 0 and (self.valueW - 18 + 50) or nil
-        self.mgr:drawText(sz, self:showValue(), math.floor(self.x + tw + 18), y, textColor, 1, 1, maxW)
+        local text, x = self:showValue(), self.x + tw + 18
+        if self.valueRight then x = math.max(x, self.x + self.w - self.mgr:measureText(sz, text)) end
+        self.mgr:drawText(sz, text, math.floor(x), y, textColor, 1, 1, maxW)
     end
 end
 

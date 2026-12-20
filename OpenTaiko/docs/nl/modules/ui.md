@@ -85,7 +85,7 @@ Elke widget neemt `x`, `y`, `w` en `h`, plus `enabled`, `visible`, `focusable`, 
 | `ui:button(o)` | `text` of `icon` (`"play"`, `"pause"`, `"stop"`, `"back"`, `"close"`, `"lock"`, `"repeat"`, ...), `accent`, `onClick(b)`. Zijn grootte past zich aan het label aan als `w`/`h` ontbreken. `setText`, `setIcon`. |
 | `ui:label(o)` | `text`, `size` (`"title"`, `"label"`, `"small"` of een getal), `color`, `align`, `chip` (een afgeronde achtergrond). Niet focusbaar. `setText`. |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`, `value`, `onChange(v)`. `setValue(v, silent)`. |
-| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `onChange(v)`. Slepen, of Links/Rechts met focus. `setValue(v, silent)`. |
+| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `valueRight` (met `valueW`: het getal eindigt aan de rechterrand van `w`, zodat een kolom schuifregelaars gelijk uitlijnt), `onChange(v)`. Slepen, of Links/Rechts met focus. `setValue(v, silent)`. |
 | `ui:textbox(o)` | `value`, `placeholder`, `maxLen`, `onChange`, `onSubmit`. Klik of Decide om te typen. |
 | `ui:panel(o)` | `title`. Een container die achter de widgets wordt getekend die na hem zijn gemaakt; `panel:content()` geeft zijn binnenrechthoek. Niet focusbaar. |
 | `ui:bubble(o)` | `text`, `tail` (`"bottom"`, `"top"`, `"left"`, `"right"`), `tailPos`, `typewriter`, `onDone`. `setText`, `setTail`, `setSize`. |

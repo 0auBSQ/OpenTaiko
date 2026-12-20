@@ -327,6 +327,7 @@ public class SettingsFocusTests {
 		over(tab(3)); click()
 		assert(control(music) == w and w.value == true, 'the tab shows another value than the results')
 		local function middle(w) return math.floor(w.y + w.h / 2) end
+		assert(middle(control(music)) - middle(control(volume)) == layout.pane.row_h, 'the rows are not where the tab has them')   -- rows touch inside a card (#1006)
 		search('music'); local alone = control(music).y
 		key('Escape'); key('Escape')
 		assert(shown(volume) and control(music).y > alone, 'the rows stayed where the results had them')

@@ -85,7 +85,7 @@ Chaque widget prend `x`, `y`, `w` et `h`, plus `enabled`, `visible`, `focusable`
 | `ui:button(o)` | `text` ou `icon` (`"play"`, `"pause"`, `"stop"`, `"back"`, `"close"`, `"lock"`, `"repeat"`, ...), `accent`, `onClick(b)`. Sa taille s'adapte au libellé quand `w`/`h` sont omis. `setText`, `setIcon`. |
 | `ui:label(o)` | `text`, `size` (`"title"`, `"label"`, `"small"` ou un nombre), `color`, `align`, `chip` (un fond arrondi). Ne prend pas le focus. `setText`. |
 | `ui:toggle(o)`, `ui:checkbox(o)` | `text`, `value`, `onChange(v)`. `setValue(v, silent)`. |
-| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `onChange(v)`. Glisser, ou Gauche/Droite quand il a le focus. `setValue(v, silent)`. |
+| `ui:slider(o)` | `min`, `max`, `step`, `value`, `showValue`, `valueW`, `valueRight` (avec `valueW` : le nombre se termine au bord droit de `w`, pour qu'une colonne de curseurs s'aligne), `onChange(v)`. Glisser, ou Gauche/Droite quand il a le focus. `setValue(v, silent)`. |
 | `ui:textbox(o)` | `value`, `placeholder`, `maxLen`, `onChange`, `onSubmit`. Cliquer ou Decide pour saisir. |
 | `ui:panel(o)` | `title`. Un conteneur dessiné derrière les widgets créés après lui ; `panel:content()` donne son rectangle intérieur. Ne prend pas le focus. |
 | `ui:bubble(o)` | `text`, `tail` (`"bottom"`, `"top"`, `"left"`, `"right"`), `tailPos`, `typewriter`, `onDone`. `setText`, `setTail`, `setSize`. |
