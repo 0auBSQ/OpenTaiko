@@ -22,7 +22,6 @@ partial class CSoundDeviceBASS {
 
 		this.MixerHandle = CSound.NoMixerHandle;
 		this.Mixer_DeviceOut = -1;
-		this.MainStreamHandle = -1;
 		this.IsBASSSoundFree = false;
 		this.SoundDeviceType = ESoundDeviceType.Bass;
 

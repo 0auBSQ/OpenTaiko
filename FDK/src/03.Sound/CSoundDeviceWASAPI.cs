@@ -23,6 +23,9 @@ internal class CSoundDeviceWASAPI : ISoundDevice {
 		get;
 		protected set;
 	}
+	public int SampleRate { get; private set; }
+	public int BufferFrames { get; private set; }
+	public double TitleDelayMs => this.SampleRate > 0 && this.BufferFrames > 0 ? this.BufferFrames * 1000.0 / this.SampleRate : this.BufferSize;
 
 	// CSoundTimer 用に公開しているプロパティ
 

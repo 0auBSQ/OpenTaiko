@@ -51,6 +51,24 @@ public class MasterOutputLimiterTests {
 		public SilentDevice() : base(5, 50, 0) { }
 		public int Mixer => this.MixerHandle;
 
+		public float Peak(float[] sounds) {
+			foreach (float level in sounds) {
+				int source = Bass.CreateStream(48000, 2, BassFlags.Decode | BassFlags.Float, StreamProcedureType.Push);
+				float[] data = new float[48000 * 2];
+				Array.Fill(data, level);
+				Bass.StreamPutData(source, data, data.Length * sizeof(float));
+				Assert.True(BassMix.MixerAddChannel(this.MixerHandle, source, BassFlags.Default), Bass.LastError.ToString());
+			}
+			// the device mixer plays (#1019): its buffer is filled again with the new sounds, then read without taking from it
+			Assert.True(Bass.ChannelUpdate(this.Mixer_DeviceOut, 0), Bass.LastError.ToString());
+			float peak = 0;
+			float[] output = new float[4800];
+			for (int i = 0; i < 4; i++) {
+				Assert.True(Bass.ChannelGetData(this.Mixer_DeviceOut, output, output.Length * sizeof(float)) > 0);
+				peak = Math.Max(peak, output.Max(Math.Abs));
+			}
+			return peak;
+		}
 	}
 
 	// Linux only: the other tests that use BASS run on Windows, and BASS has one state for the whole process
@@ -70,6 +88,33 @@ public class MasterOutputLimiterTests {
 		return true;
 	}
 
+	[Theory]
+	[InlineData(100, false, 1.6)]    // not cut off at 1 inside the mix
+	[InlineData(94, false, 0.8)]     // so the master volume (-6 dB) brings it down clean
+	[InlineData(100, true, 0.95)]
+	[InlineData(94, true, 0.8)]      // nothing to do for the limiter
+	public void LoudSoundsTogether(int masterVolume, bool limit, double expected) {
+		if (!BassReady) return;
+		MasterOutputLimiter.Enabled = limit;
+		using var device = new SilentDevice();
+		try {
+			device.nMasterVolume = masterVolume;
+			Assert.Equal(expected, device.Peak([0.8f, 0.8f]), 0.02);
+		} finally {
+			MasterOutputLimiter.Enabled = false;
+		}
+	}
+
+	[Fact]
+	public void DeviceClockRunsInRealTime() {
+		if (!BassReady) return;
+		using var device = new SilentDevice();
+		Thread.Sleep(300);
+		long start = device.ElapsedTimeMs;
+		var watch = System.Diagnostics.Stopwatch.StartNew();
+		Thread.Sleep(1000);
+		Assert.InRange((device.ElapsedTimeMs - start) / (double)watch.ElapsedMilliseconds, 0.85, 1.15);
+	}
 
 	// output_limiter.c run on the same samples as the .NET limiter: BASS calls one or the other, and both must sound alike
 	private static unsafe T[] LimitNatively<T>(T[] samples) where T : unmanaged {

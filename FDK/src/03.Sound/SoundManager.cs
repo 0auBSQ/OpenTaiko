@@ -201,6 +201,22 @@ public class SoundManager   // : CSound
 		}
 	}
 
+	/// <summary>The output as the window title shows it, the same on every system: "ASIO 48 kHz, 32 frames, 3.5 ms".</summary>
+	public string GetSoundTitle() {
+		string name = GetCurrentSoundDeviceType();
+		if (SoundDevice == null || name == "DirectSound") return name;
+		return FormatSoundTitle(name, SoundDevice.SampleRate, SoundDevice.BufferFrames, SoundDevice.TitleDelayMs);
+	}
+
+	/// <summary>"ASIO 48 kHz, 32 frames, 3.5 ms": the parts an output does not know (0) are left out.</summary>
+	public static string FormatSoundTitle(string name, int sampleRate, int bufferFrames, double delayMs) {
+		var parts = new List<string>();
+		if (sampleRate > 0) parts.Add(FormattableString.Invariant($"{sampleRate / 1000.0:0.#} kHz"));
+		if (bufferFrames > 0) parts.Add($"{bufferFrames} frames");
+		if (delayMs >= 0) parts.Add(FormattableString.Invariant($"{delayMs:0.#} ms"));
+		return parts.Count == 0 ? name : name + " " + string.Join(", ", parts);
+	}
+
 	public static long nBytesPerSec => SoundDevice!.nBytesPerSec;
 	#endregion
 
