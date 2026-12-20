@@ -1314,6 +1314,18 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; (0=Use system default buffer size, 1-9999=specify the buffer size(ms) by yourself)");
 		sw.WriteLine("BassBufferSizeMs={0}", (int)this.nBassBufferSizeMs);
 		sw.WriteLine();
+		sw.WriteLine("; Experimental, Linux only: play through PipeWire directly (0=BASS, 1=PipeWire)");
+		sw.WriteLine("UsePipeWire={0}", bUsePipeWire ? 1 : 0);
+		sw.WriteLine("; Stream rate (Hz), and the buffer to ask for (frames). Smaller is faster but may crackle; try 128, 64 or 32.");
+		sw.WriteLine("PipeWireSampleRate={0}", nPipeWireSampleRate);
+		sw.WriteLine("PipeWireQuantum={0}", nPipeWireQuantum);
+		sw.WriteLine("; Output to play on: a PipeWire node name, as \"pw-cli ls Node\" shows it. Empty: the system's default output.");
+		sw.WriteLine("PipeWireTarget={0}", sPipeWireTarget);
+		sw.WriteLine("; Set by the game: where that output is plugged in, to tell two of the same model apart. Empty it when you change PipeWireTarget here.");
+		sw.WriteLine("PipeWireTargetPort={0}", sPipeWireTargetPort);
+		sw.WriteLine("; 1: PipeWire runs at the stream rate above while the game plays. This affects the sound of other programs.");
+		sw.WriteLine("PipeWireForceGraphRate={0}", bPipeWireForceGraphRate ? 1 : 0);
+		sw.WriteLine();
 
 		sw.WriteLine("; WASAPI使用時のサウンドバッファサイズ");
 		sw.WriteLine("; (0=デバイスに設定されている値を使用, 1～9999=バッファサイズ(単位:ms)の手動指定");
@@ -2198,6 +2210,24 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "BassBufferSizeMs":
 				this.nBassBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nBassBufferSizeMs);
+				break;
+			case "UsePipeWire":
+				this.bUsePipeWire = CConversion.bONorOFF(value[0]);
+				break;
+			case "PipeWireSampleRate":
+				this.nPipeWireSampleRate = CConversion.ParseIntInRange(value, 8000, 768000, this.nPipeWireSampleRate);
+				break;
+			case "PipeWireQuantum":
+				this.nPipeWireQuantum = CConversion.ParseIntInRange(value, 1, 65536, this.nPipeWireQuantum);
+				break;
+			case "PipeWireTarget":
+				this.sPipeWireTarget = value;
+				break;
+			case "PipeWireTargetPort":
+				this.sPipeWireTargetPort = value;
+				break;
+			case "PipeWireForceGraphRate":
+				this.bPipeWireForceGraphRate = CConversion.bONorOFF(value[0]);
 				break;
 			case "WASAPIBufferSizeMs":
 				this.nWASAPIBufferSizeMs = CConversion.ParseIntInRange(value, 0, 9999, this.nWASAPIBufferSizeMs);

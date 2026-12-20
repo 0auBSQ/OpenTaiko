@@ -23,6 +23,32 @@ public class PipeWireDeviceTests {
 		Assert.Equal(256, config.nPipeWireQuantum);
 	}
 
+	[Fact]
+	public void PipeWireSettingsRoundTrip() {
+		const string target = "alsa_output.test";
+		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+		var config = new OpenTaiko.CConfigIni {
+			bUsePipeWire = true,
+			bPipeWireForceGraphRate = true,
+			nPipeWireSampleRate = 768000,
+			nPipeWireQuantum = 128,
+			sPipeWireTarget = target,
+		};
+		string filePath = Path.Combine(Path.GetTempPath(), $"opentaiko-pipewire-{Guid.NewGuid():N}.ini");
+		try {
+			config.tExport(filePath);
+			var loaded = new OpenTaiko.CConfigIni();
+			loaded.LoadFromFile(filePath);
+			Assert.True(loaded.bUsePipeWire);
+			Assert.True(loaded.bPipeWireForceGraphRate);
+			Assert.Equal(768000, loaded.nPipeWireSampleRate);
+			Assert.Equal(128, loaded.nPipeWireQuantum);
+			Assert.Equal(target, loaded.sPipeWireTarget);
+		} finally {
+			File.Delete(filePath);
+		}
+	}
+
 	[Theory]
 	[InlineData(48000, 256)]
 	[InlineData(192000, 128)]

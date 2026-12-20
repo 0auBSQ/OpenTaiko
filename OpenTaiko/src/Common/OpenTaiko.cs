@@ -700,6 +700,24 @@ internal class OpenTaiko : Game {
 				lock (HitSoundOnArrival.Gate)
 					SoundManager.tCheckDeviceChange();
 				ShowWindowTitle();   // the title names the device, which may have changed or fallen back
+				if (!hadFallenBack) NotifyIfPipeWireFellBack();
+				else if (!FDK.SoundManager.PipeWireFellBack) LogNotification.PopInfo("PipeWire is back.");
+				// the chosen output may be back under another name (plugged in again, or another of its model)
+				if (UsesPipeWire && ConfigIni.sPipeWireTargetPort != "") PipeWireOutputs.StartQuery();
+			}
+			if (!VideoExporter.Active && PipeWireOutputs.TakeResult() && UsesPipeWire && ConfigIni.sPipeWireTarget != "") {
+				// the saved name may belong to another device of the same model now
+				string name = PipeWireOutputs.CurrentName(PipeWireOutputs.Known, ConfigIni.sPipeWireTarget, ConfigIni.sPipeWireTargetPort);
+				if (name != ConfigIni.sPipeWireTarget) {
+					ConfigIni.sPipeWireTarget = name;
+					OpenLinuxSoundDevice();
+				}
+			}
+			// PipeWire measures its delay once it plays: the title shows it then
+			long titleDelay = SoundManager.GetSoundDelay();
+			if (titleDelay != titleDelayShown) {
+				titleDelayShown = titleDelay;
+				ShowWindowTitle();
 			}
 			Timer?.Update();
 			SoundManager.PlayTimer?.Update();
@@ -1693,6 +1711,8 @@ internal class OpenTaiko : Game {
 					OpenTaiko.ConfigIni.sPipeWireTarget,
 					OpenTaiko.ConfigIni.bPipeWireForceGraphRate
 				);
+				NotifyIfPipeWireFellBack();
+				if (UsesPipeWire && ConfigIni.sPipeWireTargetPort != "") PipeWireOutputs.StartQuery();
 				//Sound管理 = FDK.CSound管理.Instance;
 				//Sound管理.t初期化( soundDeviceType, 0, 0, CDTXMania.ConfigIni.nASIODevice, base.Window.Handle );
 

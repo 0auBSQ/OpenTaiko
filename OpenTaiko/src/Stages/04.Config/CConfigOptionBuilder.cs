@@ -50,12 +50,62 @@ public static class CConfigOptionBuilder {
 		public Action Refresh = () => { }; // any other settings or texts changed → rebuild model + push reload to Lua
 		public Action<Action?> Calibration = onDone => { }; // launch the C# calibration tap-test
 		public Action ReloadSongs = () => { };
+		public Action ApplyPipeWire = () => { }; // reopen the sound device soon
 		public Action HardReloadSongs = () => { };
 		public Action ImportScore = () => { };
 	}
 
 	// the sorted skin subfolder list parallel to the skin chooser's choices (so index → folder)
 	private static string[] _skinSubFolders = Array.Empty<string>();
+
+	private static void AddPipeWireOptions(List<CLuaConfigOption> options, string section, CConfigIni cfg, Hooks hooks) {
+		var outputs = PipeWireOutputs.Known;
+		var names = outputs.Select(output => output.Name).Prepend("").ToList();
+		var labels = PipeWireOutputs.Labels(outputs).Prepend(L("SETTINGS_SYSTEM_PIPEWIREOUTPUT_DEFAULT")).ToList();
+		if (!names.Contains(cfg.sPipeWireTarget)) {   // not plugged in, or not listed yet
+			names.Add(cfg.sPipeWireTarget);
+			labels.Add(cfg.sPipeWireTarget);
+		}
+		int current = names.IndexOf(cfg.sPipeWireTarget);
+		options.Add(CLuaConfigOption.Choice_("System", section, L("SETTINGS_SYSTEM_PIPEWIREOUTPUT"),
+			$"{L("SETTINGS_SYSTEM_PIPEWIREOUTPUT_DESC")}\n\n{labels[current]}",   // too small to read in the option itself
+			labels.ToArray(), current, idx => {
+				cfg.sPipeWireTarget = names[idx];
+				cfg.sPipeWireTargetPort = outputs.FirstOrDefault(output => output.Name == names[idx])?.Port ?? "";
+				hooks.Refresh();   // the description names it
+				hooks.ApplyPipeWire();
+			}));
+
+		int[] rates = PipeWireRates(cfg.nPipeWireSampleRate);
+		options.Add(CLuaConfigOption.Choice_("System", section, L("SETTINGS_SYSTEM_PIPEWIRERATE"), L("SETTINGS_SYSTEM_PIPEWIRERATE_DESC"),
+			rates.Select(rate => $"{rate} Hz").ToArray(), Array.IndexOf(rates, cfg.nPipeWireSampleRate), idx => {
+				cfg.nPipeWireQuantum = SameLengthBuffer(cfg.nPipeWireQuantum, cfg.nPipeWireSampleRate, rates[idx]);
+				cfg.nPipeWireSampleRate = rates[idx];
+				hooks.Refresh();   // the buffers are shown in ms
+				hooks.ApplyPipeWire();
+			}));
+
+		int[] buffers = PipeWireBuffers(cfg.nPipeWireSampleRate, cfg.nPipeWireQuantum);
+		options.Add(CLuaConfigOption.Choice_("System", section, L("SETTINGS_SYSTEM_PIPEWIREBUFFER"), L("SETTINGS_SYSTEM_PIPEWIREBUFFER_DESC"),
+			buffers.Select(frames => FormattableString.Invariant($"{frames * 1000.0 / cfg.nPipeWireSampleRate:0.0#} ms ({frames})")).ToArray(),
+			Array.IndexOf(buffers, cfg.nPipeWireQuantum), idx => { cfg.nPipeWireQuantum = buffers[idx]; hooks.ApplyPipeWire(); }));
+
+		options.Add(CLuaConfigOption.Toggle_("System", section, L("SETTINGS_SYSTEM_PIPEWIREFORCERATE"), L("SETTINGS_SYSTEM_PIPEWIREFORCERATE_DESC"),
+			cfg.bPipeWireForceGraphRate, v => { cfg.bPipeWireForceGraphRate = v; hooks.ApplyPipeWire(); }));
+	}
+
+	internal static int[] PipeWireRates(int current)
+		=> new[] { 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000, 705600, 768000, current }.Distinct().Order().ToArray();
+
+	// powers of two from about 0.5 to 43 ms, and what Config.ini has
+	internal static int[] PipeWireBuffers(int rate, int current) {
+		int smallest = 32;
+		while (smallest * 2000L < rate) smallest *= 2;
+		return Enumerable.Range(0, 7).Select(i => smallest << i).Append(current).Distinct().Order().ToArray();
+	}
+
+	internal static int SameLengthBuffer(int frames, int oldRate, int newRate)
+		=> PipeWireBuffers(newRate, 32).Where(size => size * 4000L >= newRate).MinBy(size => Math.Abs((double)size / newRate - (double)frames / oldRate));
 
 	public static CLuaConfigModel Build(Hooks hooks) {
 		var m = new CLuaConfigModel {
@@ -166,6 +216,12 @@ public static class CConfigOptionBuilder {
 			(int)cfg.eClipDispType, idx => cfg.eClipDispType = (EClipDispType)idx));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secBg,L("SETTINGS_SYSTEM_BGA"), L("SETTINGS_SYSTEM_BGA_DESC"),
 			cfg.bEnableBGA, v => cfg.bEnableBGA = v));
+
+		// Audio on Linux: BASS or PipeWire, and PipeWire's own settings (no other output is offered there)
+		if (SoundManager.IsPipeWireAvailable)
+			O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_LINUXAUDIO"), L("SETTINGS_SYSTEM_LINUXAUDIO_DESC"),
+				new[] { "BASS", "PipeWire" }, cfg.bUsePipeWire ? 1 : 0, idx => { cfg.bUsePipeWire = idx == 1; hooks.Refresh(); hooks.ApplyPipeWire(); }));
+		if (OpenTaiko.UsesPipeWire) AddPipeWireOptions(O, secAudio, cfg, hooks);
 
 		// Audio
 		if (OperatingSystem.IsWindows())
