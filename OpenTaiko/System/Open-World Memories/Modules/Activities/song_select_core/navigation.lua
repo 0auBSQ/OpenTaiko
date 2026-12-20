@@ -700,17 +700,19 @@ function M.handleSongSelectInput(Sort, Diff)
         G.favs.openFavoritesFolder(G.highlightedPlayer)
     end
 
-    -- Song speed
+    -- Song speed; held, the keys repeat, and at the limit they stay quiet
     if SC.pressed("speed_down") then
-        G.sounds.Skip:Play()
-        CONFIG.SongSpeed = CONFIG.SongSpeed - 1
+        local before = CONFIG.SongSpeed
+        CONFIG.SongSpeed = before - 1
+        if CONFIG.SongSpeed ~= before then G.sounds.Skip:Play() end
         local spd = CONFIG.SONGSPEED:ToActual(CONFIG.SongSpeed)
         SHARED:GetSharedSound("presound"):SetSpeed(spd)
         if G.previewDemoStartRaw > 0 then G.previewDemoStart = math.floor(G.previewDemoStartRaw / spd) end
     end
     if SC.pressed("speed_up") then
-        G.sounds.Skip:Play()
-        CONFIG.SongSpeed = CONFIG.SongSpeed + 1
+        local before = CONFIG.SongSpeed
+        CONFIG.SongSpeed = before + 1
+        if CONFIG.SongSpeed ~= before then G.sounds.Skip:Play() end
         local spd = CONFIG.SONGSPEED:ToActual(CONFIG.SongSpeed)
         SHARED:GetSharedSound("presound"):SetSpeed(spd)
         if G.previewDemoStartRaw > 0 then G.previewDemoStart = math.floor(G.previewDemoStartRaw / spd) end
