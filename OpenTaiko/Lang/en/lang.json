@@ -136,10 +136,12 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "Adjust the volume of sounds related to a character's voice.",
 		"SETTINGS_SYSTEM_SONGVOL": "Song Playback Volume",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "Adjust the volume of song playback.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "Menu Music",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "Play background music in menus, shops and result screens. Songs and song previews are not affected.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "Song Preview Volume",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "Adjust the volume of song preview.",
-		"SETTINGS_SYSTEM_VOLINCREMENT": "Keyboard Volume Increment",
-		"SETTINGS_SYSTEM_VOLINCREMENT_DESC": "Specify how much the Increase Volume and Decrease Volume system keys change the volume. You can specify from 1 to 20.",
+		"SETTINGS_SYSTEM_VOLINCREMENT": "Volume Step",
+		"SETTINGS_SYSTEM_VOLINCREMENT_DESC": "How much a volume changes with each press: the Increase Volume and Decrease Volume system keys, and the volume settings in the pause menu. You can specify from 1 to 20.",
 
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK": "Sound Playback Mode",
 		"SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC": "ASIO:\n- Only works on sound devices that support asio playback\n- Has the least input delay Wasapi:\n- Only compatible with Windows\n- Has the second lowest input delay BASS:\n- Supported on all platforms\nNote: Exit CONFIGURATION to make the setting take effect.",
@@ -519,6 +521,8 @@
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Pause",
 		"PAUSE_RESUME": "Resume",
+		"PAUSE_AUDIO": "Audio",
+		"PAUSE_SCROLLSPEED": "Scroll Speed",
 		"PAUSE_RESTART": "Restart",
 		"PAUSE_SKIP": "Skip",
 		"PAUSE_EXIT": "Quit",

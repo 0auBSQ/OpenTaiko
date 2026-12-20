@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "Past de volume aan voor de stemmen van karakters.",
 		"SETTINGS_SYSTEM_SONGVOL": "Lied Volume",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "Past de volume aan voor liedjes.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "Menumuziek",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "Speelt achtergrondmuziek af in menu's, winkels en resultaatschermen. Nummers en voorbeelden worden niet beïnvloed.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "Lied Voorbeeld Volume",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "Past de volume aan voor het lied voorbeeld.",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "Toetsenbord Volume Wijziging",
@@ -519,6 +521,8 @@
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Pauze",
 		"PAUSE_RESUME": "Hervatten",
+		"PAUSE_AUDIO": "Audio",
+		"PAUSE_SCROLLSPEED": "Scrollsnelheid",
 		"PAUSE_RESTART": "Opnieuw starten",
 		"PAUSE_SKIP": "Overslaan",
 		"PAUSE_EXIT": "Stoppen",

@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "캐릭터의 보이스 볼륨을 조정합니다.",
 		"SETTINGS_SYSTEM_SONGVOL": "곡 볼륨",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "곡 볼륨을 조정합니다.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "메뉴 음악",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "메뉴, 상점, 결과 화면에서 배경 음악을 재생합니다. 곡과 곡 미리듣기에는 영향을 주지 않습니다.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "곡 미리듣기 볼륨",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "곡 미리듣기 볼륨을 조정합니다.",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "키보드로 볼륨 조절",
@@ -521,6 +523,8 @@
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "일시정지",
 		"PAUSE_RESUME": "재생",
+		"PAUSE_AUDIO": "오디오",
+		"PAUSE_SCROLLSPEED": "스크롤 속도",
 		"PAUSE_RESTART": "다시 시작",
 		"PAUSE_SKIP": "건너뛰기",
 		"PAUSE_EXIT": "나가기",

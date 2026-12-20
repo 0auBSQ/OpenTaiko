@@ -136,6 +136,8 @@
 		"SETTINGS_SYSTEM_VOICEVOL_DESC": "Ajusta volumen de sonidos relacionados con la voz de un personaje. Debes reiniciar el juego después de salir de la config. para guardar esta opción.",
 		"SETTINGS_SYSTEM_SONGVOL": "Volumen de Reproducción de Canción",
 		"SETTINGS_SYSTEM_SONGVOL_DESC": "Ajusta volumen de reproducción de la canción. Debes reiniciar el juego después de salir de la config. para guardar esta opción.",
+		"SETTINGS_SYSTEM_MENUMUSIC": "Música de los menús",
+		"SETTINGS_SYSTEM_MENUMUSIC_DESC": "Reproduce música de fondo en los menús, las tiendas y las pantallas de resultados. No afecta a las canciones ni a sus vistas previas.",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL": "Volumen de Previa de Canción",
 		"SETTINGS_SYSTEM_SONGPREVIEWVOL_DESC": "Ajusta volumen de previa de la canción. Debes reiniciar el juego después de salir de la config. para guardar esta opción.",
 		"SETTINGS_SYSTEM_VOLINCREMENT": "Aumento de Volumen de Teclado",
@@ -519,6 +521,8 @@
 		// Pause Menu (Taiko/Tower/Dan Mode)
 		"PAUSE_TITLE": "Pausa",
 		"PAUSE_RESUME": "Reanudar",
+		"PAUSE_AUDIO": "Audio",
+		"PAUSE_SCROLLSPEED": "Velocidad de desplazamiento",
 		"PAUSE_RESTART": "Reiniciar",
 		"PAUSE_SKIP": "Saltar",
 		"PAUSE_EXIT": "Salir",

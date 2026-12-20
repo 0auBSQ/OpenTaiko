@@ -37,6 +37,7 @@ public sealed class SoundGroupLevelController : IDisposable {
 		[ESoundGroup.Voice] = CSound.DefaultVoiceLevel,
 		[ESoundGroup.SongPreview] = CSound.DefaultSongPreviewLevel,
 		[ESoundGroup.SongPlayback] = CSound.DefaultSongPlaybackLevel,
+		[ESoundGroup.MenuMusic] = CSound.DefaultSongPlaybackLevel,
 		[ESoundGroup.Unknown] = CSound.MaximumGroupLevel,
 		[ESoundGroup.Master] = CSound.DefaultMasterLevel
 	};

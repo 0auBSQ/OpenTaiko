@@ -226,7 +226,7 @@ namespace OpenTaiko {
 		public void SetSharedSFX(string key, string path, LuaFunction? onCreate = null)
 			=> SetSharedSoundGeneric(key, path, onCreate.AsAction<LuaSound>(), (path) => _luaSoundFunc.CreateSound(path, ESoundGroup.SoundEffect, autoDispose: false));
 		public void SetSharedBGM(string key, string path, LuaFunction? onCreate = null)
-			=> SetSharedSoundGeneric(key, path, onCreate.AsAction<LuaSound>(), (path) => _luaSoundFunc.CreateSound(path, ESoundGroup.SongPlayback, autoDispose: false));
+			=> SetSharedSoundGeneric(key, path, onCreate.AsAction<LuaSound>(), (path) => _luaSoundFunc.CreateSound(path, ESoundGroup.MenuMusic, autoDispose: false));
 		public void SetSharedVoice(string key, string path, LuaFunction? onCreate = null)
 			=> SetSharedSoundGeneric(key, path, onCreate.AsAction<LuaSound>(), (path) => _luaSoundFunc.CreateSound(path, ESoundGroup.Voice, autoDispose: false));
 		public void SetSharedPreview(string key, string path, LuaFunction? onCreate = null)

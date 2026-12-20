@@ -16,11 +16,11 @@ Las rutas relativas se resuelven respecto al directorio del script; las variante
 | --- | --- |
 | `SOUND:CreateSFX(path)  -> sound` | Carga un efecto de sonido. |
 | `SOUND:CreateVoice(path)  -> sound` | Carga un clip de voz. |
-| `SOUND:CreateBGM(path)  -> sound` | Carga música de fondo (grupo de reproducción de canción). Mientras una transición trae un stage (salvo la carga hacia el juego), la música que ese stage inicia espera al final del fundido de entrada; IsPlaying ya devuelve true. |
+| `SOUND:CreateBGM(path)  -> sound` | Carga música de fondo (volumen de reproducción de canción; en silencio mientras el jugador tenga desactivada la opción Música de los menús). Mientras una transición trae un stage (salvo la carga hacia el juego), la música que ese stage inicia espera al final del fundido de entrada; IsPlaying ya devuelve true. |
 | `SOUND:CreatePreview(path)  -> sound` | Carga un clip de vista previa de canción (grupo de vista previa de canción). |
 | `SOUND:CreateSFXFromAbsolutePath(path)  -> sound` | Carga un efecto de sonido desde una ruta completa. |
 | `SOUND:CreateVoiceFromAbsolutePath(path)  -> sound` | Carga un clip de voz desde una ruta completa. |
-| `SOUND:CreateBGMFromAbsolutePath(path)  -> sound` | Carga música de fondo desde una ruta completa. |
+| `SOUND:CreateBGMFromAbsolutePath(path)  -> sound` | Carga música desde una ruta completa (grupo de reproducción de canción; no le afecta el ajuste Música de los menús). |
 | `SOUND:CreatePreviewFromAbsolutePath(path)  -> sound` | Carga un clip de vista previa de canción desde una ruta completa. |
 
 ```lua
