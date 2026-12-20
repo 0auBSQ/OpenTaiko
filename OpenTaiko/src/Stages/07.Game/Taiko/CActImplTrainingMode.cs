@@ -211,6 +211,7 @@ class CActImplTrainingMode : CActivity {
 				this.tSetLoopMarker(isStart: true);
 			if (!bMenuOpen && OpenTaiko.ConfigIni.KeyAssign.Taiko.TrainingSetLoopEnd.IsPressedExcludePlayer(this.bTrainingPAUSE ? null : 0))
 				this.tSetLoopMarker(isStart: false);
+			this.tControlWithMouse();
 
 			if (this.bCurrentlyScrolling) {
 				int msTargetTime = (int)Easing.EaseOut(this.ctScrollCounter!, (int)this.nScrollPrevms, (int)this.nScrollAfterms, Easing.CalcType.Circular);
@@ -494,6 +495,14 @@ class CActImplTrainingMode : CActivity {
 		this.tLoopMarkersChanged();
 	}
 
+	/// <summary>Right click on a note or measure: the first one starts the loop, the second one completes it, in either
+	/// order. With both set, a click clears the loop.</summary>
+	private void tExtendLoop(double msStart, double msEnd) {
+		(this.msLoopStart, this.msLoopEnd, this.msLoopFirstEnd)
+			= MeasureSeek.ExtendLoop(this.msLoopStart, this.msLoopEnd, this.msLoopFirstEnd, msStart, msEnd);
+		this.tLoopMarkersChanged();
+	}
+
 	private void tLoopMarkersChanged() {
 		if (this.msLoopStart >= 0 && this.msLoopEnd >= 0 && this.msLoopStart > this.msLoopEnd)
 			(this.msLoopStart, this.msLoopEnd) = (this.msLoopEnd, this.msLoopStart);
@@ -562,6 +571,95 @@ class CActImplTrainingMode : CActivity {
 
 	private int tPollSeekKey(CConfigIni.CKeyAssign.STKEYASSIGN[] keys, SeekKeyRepeat repeat, int measuresPerStep)
 		=> repeat.Poll(keys.IsPressed(), keys.IsPressing(), SoundManager.PlayTimer.SystemTimeMs, this.nMeasureCount / measuresPerStep + 1);
+
+	/// <summary>On the progress bar and the notes: left click goes there (while playing, play restarts there) and right
+	/// click sets the loop. The bar can be dragged while paused. Middle click pauses and resumes. While paused, the
+	/// wheel moves by measures, or by notes with the pointer on the lane.</summary>
+	private void tControlWithMouse() {
+		if (OpenTaiko.InputManager.Mouse is not CInputMouse mouse) return;
+		var screen = OpenTaiko.stageGameScreen;
+		var (mx, my) = mouse.SurfacePosition;
+		double wheel = mouse.TakeScroll().y;   // taken in any case, so that nothing piles up while playing
+		if (screen.IsPauseMenuOpen) return;
+
+		if (tIsClicked(mouse, Silk.NET.Input.MouseButton.Middle)) {
+			if (this.bTrainingPAUSE) {
+				this.tResumePlay();
+				OpenTaiko.Skin.soundTrainingPlaybackSound.tPlay();
+			} else {
+				this.tPausePlay();
+				OpenTaiko.Skin.soundTrainingStopSound.tPlay();
+			}
+			return;
+		}
+
+		bool left = tIsClicked(mouse, Silk.NET.Input.MouseButton.Left), right = tIsClicked(mouse, Silk.NET.Input.MouseButton.Right);
+		double? msBar = null;   // the time on the progress bar at the pointer's x
+		bool onBar = false;
+		if (OpenTaiko.Tx.Tokkun_ProgressBar is { } bar) {
+			const int margin = 8;   // the bar is thin
+			int barX = OpenTaiko.Skin.Game_Training_ProgressBar_XY[0], barY = OpenTaiko.Skin.Game_Training_ProgressBar_XY[1];
+			Size size = bar.szTextureSize;
+			msBar = Math.Clamp((mx - barX) / size.Width, 0, 1) * length;
+			onBar = mx >= barX - margin && mx < barX + size.Width + margin && my >= barY - margin && my < barY + size.Height + margin;
+		}
+
+		if (left) this.bDraggingProgressBar = onBar && this.bTrainingPAUSE;
+		else if (!this.bTrainingPAUSE || !mouse.KeyPressing((int)Silk.NET.Input.MouseButton.Left)) this.bDraggingProgressBar = false;
+
+		if (this.bDraggingProgressBar) {
+			int before = this.nCurrentMeasure;
+			if (Math.Abs(msBar!.Value - this.msCursor) > msSamePosition) this.tMoveTo(msBar.Value, false);
+			if (left || this.nCurrentMeasure != before) OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
+		} else if (left || right) {
+			CChip? note = onBar ? null : screen.GetNoteAt(mx, my);
+			if (left && (onBar ? msBar : note?.dbSoundTimems) is double target) {
+				if (this.bTrainingPAUSE) {
+					this.tMoveTo(target);
+					OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
+				} else {
+					this.tRestartPlayAt(target);
+					OpenTaiko.Skin.soundTrainingSkipSound.tPlay();
+				}
+			} else if (right && onBar) {
+				int measure = MeasureSeek.MeasureAt(this.measureTimes, msBar!.Value);
+				this.tExtendLoop(this.MeasureStart(measure), this.MeasureStart(measure + 1));
+			} else if (right && note != null) {
+				// up to the next note, to keep the rhythm
+				double msNoteEnd = NotesManager.IsGenericRoll(note) ? note.end.dbSoundTimems : note.dbSoundTimems;
+				double msNext = MeasureSeek.StepFrom(this.NoteTimes(), msNoteEnd, 1);
+				this.tExtendLoop(note.dbSoundTimems, msNext > msNoteEnd ? msNext : length);
+			}
+		}
+
+		if (!this.bTrainingPAUSE || this.bDraggingProgressBar) {
+			this.wheelRest = 0;
+			return;
+		}
+		this.wheelRest -= wheel;   // down: forward
+		int notches = (int)this.wheelRest;
+		if (notches == 0) return;
+		this.wheelRest -= notches;
+		double msBefore = this.msCursor;
+		if (screen.IsOnLane(my)) this.tMoveTo(MeasureSeek.StepFrom(this.NoteTimes(), this.msCursor, notches));
+		else this.tStepMeasures(notches);
+		if (this.msCursor != msBefore) OpenTaiko.Skin.soundTrainingModeScrollSFX.tPlay();
+	}
+
+	private List<double> NoteTimes() {
+		var times = OpenTaiko.stageGameScreen.ShownNotes().Select(note => note.dbSoundTimems).ToList();
+		times.Sort();
+		return times;
+	}
+
+	// a button the player uses as a key stays just that
+	private static bool tIsClicked(CInputMouse mouse, Silk.NET.Input.MouseButton button) {
+		if (!mouse.KeyPressed((int)button)) return false;
+		for (int pad = 0; pad < (int)EKeyConfigPad.Max; pad++)
+			if (OpenTaiko.ConfigIni.KeyAssign.Taiko[pad] is { } keys
+				&& keys.Any(key => key.InputDevice == InputDeviceType.Mouse && key.Code == (int)button)) return false;
+		return true;
+	}
 
 	private bool tIsArrayValueBelowInterval(ref long[] array, long num, int interval) {
 		long[] arraytmp = array;
