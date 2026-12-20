@@ -50,12 +50,62 @@ public static class CConfigOptionBuilder {
 		public Action Refresh = () => { }; // any other settings or texts changed → rebuild model + push reload to Lua
 		public Action<Action?> Calibration = onDone => { }; // launch the C# calibration tap-test
 		public Action ReloadSongs = () => { };
+		public Action ApplyPipeWire = () => { }; // reopen the sound device soon
 		public Action HardReloadSongs = () => { };
 		public Action ImportScore = () => { };
 	}
 
 	// the sorted skin subfolder list parallel to the skin chooser's choices (so index → folder)
 	private static string[] _skinSubFolders = Array.Empty<string>();
+
+	private static void AddPipeWireOptions(List<CLuaConfigOption> options, string section, CConfigIni cfg, Hooks hooks) {
+		var outputs = PipeWireOutputs.Known;
+		var names = outputs.Select(output => output.Name).Prepend("").ToList();
+		var labels = PipeWireOutputs.Labels(outputs).Prepend(L("SETTINGS_SYSTEM_PIPEWIREOUTPUT_DEFAULT")).ToList();
+		if (!names.Contains(cfg.sPipeWireTarget)) {   // not plugged in, or not listed yet
+			names.Add(cfg.sPipeWireTarget);
+			labels.Add(cfg.sPipeWireTarget);
+		}
+		int current = names.IndexOf(cfg.sPipeWireTarget);
+		options.Add(CLuaConfigOption.Choice_("System", section, L("SETTINGS_SYSTEM_PIPEWIREOUTPUT"),
+			$"{L("SETTINGS_SYSTEM_PIPEWIREOUTPUT_DESC")}\n\n{labels[current]}",   // too small to read in the option itself
+			labels.ToArray(), current, idx => {
+				cfg.sPipeWireTarget = names[idx];
+				cfg.sPipeWireTargetPort = outputs.FirstOrDefault(output => output.Name == names[idx])?.Port ?? "";
+				hooks.Refresh();   // the description names it
+				hooks.ApplyPipeWire();
+			}));
+
+		int[] rates = PipeWireRates(cfg.nPipeWireSampleRate);
+		options.Add(CLuaConfigOption.Choice_("System", section, L("SETTINGS_SYSTEM_PIPEWIRERATE"), L("SETTINGS_SYSTEM_PIPEWIRERATE_DESC"),
+			rates.Select(rate => $"{rate} Hz").ToArray(), Array.IndexOf(rates, cfg.nPipeWireSampleRate), idx => {
+				cfg.nPipeWireQuantum = SameLengthBuffer(cfg.nPipeWireQuantum, cfg.nPipeWireSampleRate, rates[idx]);
+				cfg.nPipeWireSampleRate = rates[idx];
+				hooks.Refresh();   // the buffers are shown in ms
+				hooks.ApplyPipeWire();
+			}));
+
+		int[] buffers = PipeWireBuffers(cfg.nPipeWireSampleRate, cfg.nPipeWireQuantum);
+		options.Add(CLuaConfigOption.Choice_("System", section, L("SETTINGS_SYSTEM_PIPEWIREBUFFER"), L("SETTINGS_SYSTEM_PIPEWIREBUFFER_DESC"),
+			buffers.Select(frames => FormattableString.Invariant($"{frames * 1000.0 / cfg.nPipeWireSampleRate:0.0#} ms ({frames})")).ToArray(),
+			Array.IndexOf(buffers, cfg.nPipeWireQuantum), idx => { cfg.nPipeWireQuantum = buffers[idx]; hooks.ApplyPipeWire(); }));
+
+		options.Add(CLuaConfigOption.Toggle_("System", section, L("SETTINGS_SYSTEM_PIPEWIREFORCERATE"), L("SETTINGS_SYSTEM_PIPEWIREFORCERATE_DESC"),
+			cfg.bPipeWireForceGraphRate, v => { cfg.bPipeWireForceGraphRate = v; hooks.ApplyPipeWire(); }));
+	}
+
+	internal static int[] PipeWireRates(int current)
+		=> new[] { 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000, 705600, 768000, current }.Distinct().Order().ToArray();
+
+	// powers of two from about 0.5 to 43 ms, and what Config.ini has
+	internal static int[] PipeWireBuffers(int rate, int current) {
+		int smallest = 32;
+		while (smallest * 2000L < rate) smallest *= 2;
+		return Enumerable.Range(0, 7).Select(i => smallest << i).Append(current).Distinct().Order().ToArray();
+	}
+
+	internal static int SameLengthBuffer(int frames, int oldRate, int newRate)
+		=> PipeWireBuffers(newRate, 32).Where(size => size * 4000L >= newRate).MinBy(size => Math.Abs((double)size / newRate - (double)frames / oldRate));
 
 	public static CLuaConfigModel Build(Hooks hooks) {
 		var m = new CLuaConfigModel {
@@ -167,19 +217,31 @@ public static class CConfigOptionBuilder {
 		O.Add(CLuaConfigOption.Toggle_(SYS, secBg,L("SETTINGS_SYSTEM_BGA"), L("SETTINGS_SYSTEM_BGA_DESC"),
 			cfg.bEnableBGA, v => cfg.bEnableBGA = v));
 
+		// Audio on Linux: BASS or PipeWire, and PipeWire's own settings (no other output is offered there)
+		if (SoundManager.IsPipeWireAvailable)
+			O.Add(CLuaConfigOption.Choice_(SYS, secAudio, L("SETTINGS_SYSTEM_LINUXAUDIO"), L("SETTINGS_SYSTEM_LINUXAUDIO_DESC"),
+				new[] { "BASS", "PipeWire" }, cfg.bUsePipeWire ? 1 : 0, idx => { cfg.bUsePipeWire = idx == 1; hooks.Refresh(); hooks.ApplyPipeWire(); }));
+		if (OpenTaiko.UsesPipeWire) AddPipeWireOptions(O, secAudio, cfg, hooks);
+
 		// Audio
 		if (OperatingSystem.IsWindows())
 			O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_AUDIOPLAYBACK"), L("SETTINGS_SYSTEM_AUDIOPLAYBACK_DESC"),
-				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType, idx => cfg.nSoundDeviceType = idx));
-		O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
-			cfg.nBassBufferSizeMs, 0, 99999, 1, v => cfg.nBassBufferSizeMs = v));
-		if (OperatingSystem.IsWindows()) {
+				new[] { "Bass", "ASIO", "WASAPI Exclusive", "WASAPI Shared" }, cfg.nSoundDeviceType,
+				idx => { if (cfg.nSoundDeviceType == idx) return; cfg.nSoundDeviceType = idx; hooks.Refresh(); }));
+		// only the selected output's own settings are listed, and choosing another output lists its settings
+		var output = SoundOutputOf(cfg.nSoundDeviceType);
+		if (output == ESoundDeviceType.Bass)
+			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_BASSBUFFER"), L("SETTINGS_SYSTEM_BASSBUFFER_DESC"),
+				cfg.nBassBufferSizeMs, 0, 500, 1, v => cfg.nBassBufferSizeMs = v));
+		if (output is ESoundDeviceType.ExclusiveWASAPI or ESoundDeviceType.SharedWASAPI)
 			O.Add(CLuaConfigOption.Int_(SYS, secAudio,L("SETTINGS_SYSTEM_WASAPIBUFFER"), L("SETTINGS_SYSTEM_WASAPIBUFFER_DESC"),
-				cfg.nWASAPIBufferSizeMs, 0, 99999, 1, v => cfg.nWASAPIBufferSizeMs = v));
+				cfg.nWASAPIBufferSizeMs, 0, 500, 1, v => cfg.nWASAPIBufferSizeMs = v));
+		if (output == ESoundDeviceType.ASIO) {
 			var asio = CEnumerateAllAsioDevices.GetAllASIODevices();
 			if (asio != null && asio.Length > 0)
 				O.Add(CLuaConfigOption.Choice_(SYS, secAudio,L("SETTINGS_SYSTEM_ASIOPLAYBACK"), L("SETTINGS_SYSTEM_ASIOPLAYBACK_DESC"),
-					asio, Math.Clamp(cfg.nASIODevice, 0, asio.Length - 1), idx => cfg.nASIODevice = idx));
+					asio, Math.Clamp(cfg.nASIODevice, 0, asio.Length - 1), idx => { cfg.nASIODevice = idx; hooks.Refresh(); }));
+			AddAsioOptions(O, SYS, secAudio, cfg);
 		}
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_OSTIMER"), L("SETTINGS_SYSTEM_OSTIMER_DESC"),
 			cfg.bUseOSTimer, v => cfg.bUseOSTimer = v));
@@ -187,8 +249,9 @@ public static class CConfigOptionBuilder {
 			cfg.bTimeStretch, v => { cfg.bTimeStretch = v; SoundManager.bIsTimeStretch = v; }));
 		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_SONGPLAYBACK"), L("SETTINGS_SYSTEM_SONGPLAYBACK_DESC"),
 			cfg.bBGMPlayVoiceSound, v => cfg.bBGMPlayVoiceSound = v));
-		O.Add(CLuaConfigOption.Toggle_(SYS, secAudio,L("SETTINGS_SYSTEM_USESONGVOL"), L("SETTINGS_SYSTEM_USESONGVOL_DESC"),
-			cfg.ApplySongVol, v => cfg.ApplySongVol = v));
+		if (!(OperatingSystem.IsIOS() || OperatingSystem.IsAndroid()))   // played without a mixer there
+			O.Add(CLuaConfigOption.Toggle_(SYS, secAudio, L("SETTINGS_SYSTEM_OUTPUTLIMITER"), L("SETTINGS_SYSTEM_OUTPUTLIMITER_DESC"),
+				cfg.OutputLimiter, v => MasterOutputLimiter.Enabled = cfg.OutputLimiter = v));
 
 		// Volume
 		O.Add(CLuaConfigOption.Int_(SYS, secVolume,L("SETTINGS_SYSTEM_MASTERVOL"), L("SETTINGS_SYSTEM_MASTERVOL_DESC"),
@@ -408,6 +471,79 @@ public static class CConfigOptionBuilder {
 	}
 	private static string GraphicsName(int i) => OperatingSystem.IsIOS() ? "Metal (iOS)" : OperatingSystem.IsAndroid() ? "OpenGL ES (Android)" : (i switch { 0 => "OpenGL", 1 => "DirectX11", 2 => "Vulkan", 3 => "Metal", _ => "OpenGL" });
 	private static int GraphicsInt(string s) => s switch { "OpenGL" => 0, "DirectX11" => 1, "Vulkan" => 2, "Metal" => 3, "Metal (iOS)" => 3, _ => 0 };
+
+	// ASIO's sample rate and buffer, listed as PipeWire's are. While the game plays through the chosen driver, the lists
+	// hold what it reports it takes; otherwise the common values and "Driver" for its own.
+	private static void AddAsioOptions(List<CLuaConfigOption> options, string category, string section, CConfigIni cfg) {
+		AsioDriverCaps? caps = AsioDriverCaps.OfOpenDevice(cfg.nASIODevice);
+		string driver = L("SETTINGS_SYSTEM_ASIODRIVERSETTING");   // only when the driver is not open: its values are not known
+
+		int rate = AsioShownRate(caps, cfg.nASIOSampleRate);
+		int[] rates = AsioRates(caps, cfg.nASIOSampleRate);
+		options.Add(CLuaConfigOption.Choice_(category, section, L("SETTINGS_SYSTEM_ASIORATE"), L("SETTINGS_SYSTEM_ASIORATE_DESC"),
+			rates.Select(r => r == 0 ? driver : $"{r} Hz").ToArray(), Array.IndexOf(rates, rate), idx => {
+				int frames = AsioShownFrames(caps, cfg.nASIOBufferFrames);
+				if (cfg.nASIOBufferFrames > 0 && rate > 0 && rates[idx] > 0)   // keep about the same length in ms
+					cfg.nASIOBufferFrames = AsioBuffers(caps, rates[idx], 0).Where(f => f > 0)
+						.MinBy(f => Math.Abs((double)f / rates[idx] - (double)frames / rate));
+				cfg.nASIOSampleRate = rates[idx];
+				OpenTaiko.stageConfig.tApplySoundNow();   // the title, the driver's buffers and the ms shown follow
+			}));
+
+		int framesShown = AsioShownFrames(caps, cfg.nASIOBufferFrames);
+		int[] buffers = AsioBuffers(caps, rate, cfg.nASIOBufferFrames);
+		System.Diagnostics.Trace.TraceInformation(caps == null ? $"ASIO settings: the driver is not open; buffers {string.Join(", ", buffers)}"
+			: $"ASIO settings: the driver reports {caps.MinFrames} to {caps.MaxFrames} frames, preferred {caps.PreferredFrames}, at {caps.CurrentRate} Hz; buffers {string.Join(", ", buffers)}");
+		options.Add(CLuaConfigOption.Choice_(category, section, L("SETTINGS_SYSTEM_ASIOBUFFER"), L("SETTINGS_SYSTEM_ASIOBUFFER_DESC"),
+			buffers.Select(f => f == 0 ? driver : AsioBufferLabel(f, rate)).ToArray(),
+			Array.IndexOf(buffers, framesShown), idx => { cfg.nASIOBufferFrames = buffers[idx]; OpenTaiko.stageConfig.tApplySoundNow(); }));
+	}
+
+	/// <summary>The rate the setting shows: Config.ini's, else the one the open driver runs at (0: not known).</summary>
+	internal static int AsioShownRate(AsioDriverCaps? caps, int current) => current > 0 ? current : caps?.CurrentRate ?? 0;
+
+	/// <summary>The buffer the setting shows: Config.ini's, else the open driver's own (0: not known).</summary>
+	internal static int AsioShownFrames(AsioDriverCaps? caps, int current) => current > 0 ? current : caps?.PreferredFrames ?? 0;
+
+	/// <summary>The sample rates to offer: those the open driver takes, or the common ones and 0 (the driver's, not
+	/// known yet) when it is not open; and what Config.ini has.</summary>
+	internal static int[] AsioRates(AsioDriverCaps? caps, int current) {
+		var rates = (caps == null ? AsioDriverCaps.CommonRates : caps.Rates.Append(caps.CurrentRate))
+			.Append(current).Where(rate => rate > 0).Distinct().Order();
+		return (caps == null ? rates.Prepend(0) : rates).ToArray();
+	}
+
+	/// <summary>The buffers to offer, in frames, as PipeWire's: seven powers of two from about 0.5 ms (32 to 2048 at
+	/// 48 kHz). A driver that reports a range it keeps to gets those within it and its own smallest, preferred and
+	/// largest; one whose preferred size lies outside its own range (the SMSL PO100 Pro lists "8 to 8, preferred 64"
+	/// and takes 32 to 2048) gets them all and its preferred size; 0 (the driver's own) leads when it is not open.
+	/// What Config.ini has stays listed. A size the driver turns down falls back to its own when the output opens.</summary>
+	internal static int[] AsioBuffers(AsioDriverCaps? caps, int rate, int current) {
+		int smallest = 32;
+		while (smallest * 2000L < (rate > 0 ? rate : 48000)) smallest *= 2;
+		var sizes = Enumerable.Range(0, 7).Select(i => smallest << i);
+		bool believable = caps != null && caps.MinFrames > 0 && caps.MinFrames <= caps.PreferredFrames && caps.PreferredFrames <= caps.MaxFrames;
+		if (believable)
+			sizes = sizes.Where(size => size >= caps!.MinFrames && size <= caps.MaxFrames && (caps.Granularity <= 0 || (size - caps.MinFrames) % caps.Granularity == 0))
+				.Concat(new[] { caps!.MinFrames, caps.PreferredFrames, caps.MaxFrames });
+		else if (caps != null)
+			sizes = sizes.Append(caps.PreferredFrames);
+		var list = sizes.Append(current).Where(size => size > 0).Distinct().Order();
+		return (caps == null ? list.Prepend(0) : list).ToArray();
+	}
+
+	internal static string AsioBufferLabel(int frames, int rate)
+		=> rate > 0 ? FormattableString.Invariant($"{frames * 1000.0 / rate:0.0#} ms ({frames})") : $"{frames}";
+
+	/// <summary>The sound output that Config.ini's SoundDeviceType opens: on Windows the setting's choice, elsewhere
+	/// always BASS.</summary>
+	internal static ESoundDeviceType SoundOutputOf(int soundDeviceType) {
+		if (!OperatingSystem.IsWindows()) return ESoundDeviceType.Bass;
+		return soundDeviceType switch {
+			0 => ESoundDeviceType.Bass, 1 => ESoundDeviceType.ASIO,
+			2 => ESoundDeviceType.ExclusiveWASAPI, 3 => ESoundDeviceType.SharedWASAPI, _ => ESoundDeviceType.Unknown,
+		};
+	}
 
 	private static void RefreshBroadcasting() {
 		var cfg = OpenTaiko.ConfigIni;

@@ -11,6 +11,9 @@ jobs:
   build:
     runs-on: windows-latest
 
+    outputs:
+      version: ${{ env.versionLast }}
+
     permissions:
       # Give the default GITHUB_TOKEN write permission to commit and push the
       # added or changed files to the repository.
@@ -236,3 +239,34 @@ jobs:
           tag_name: ${{ env.versionLast }}
           draft: false
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  # After the release is out, so that nothing waits for it. Without it the Linux build plays through BASS only.
+  pipewire:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      version: ${{ needs.build.outputs.version }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Download the Linux build
+        run: gh release download "$version" --pattern OpenTaiko.Linux.x64.zip
+
+      # built on Debian 12, so that it also runs on distributions older than the runner's
+      - name: Add the PipeWire bridge
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src debian:bookworm-slim bash -c '
+            apt-get update &&
+            apt-get install -y --no-install-recommends gcc libc6-dev pkg-config libpipewire-0.3-dev zip &&
+            special/add-pipewire-bridge.sh OpenTaiko.Linux.x64.zip'
+
+      - name: Upload the Linux build
+        run: gh release upload "$version" OpenTaiko.Linux.x64.zip --clobber
