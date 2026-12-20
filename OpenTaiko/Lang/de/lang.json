@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "Thema",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Wähle ein Skin aus dem Systemordner aus.",
+		"SETTINGS_SYSTEM_RELOADSKIN": "Aktuellen Skin neu laden",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "Der aktuelle Skin wird beim Verlassen der Einstellungen neu geladen.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Renderauflösung",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Rendert das Spiel mit einem Bruchteil der Skin-Auflösung, auf das Fenster hochskaliert. Niedrigere Werte laufen schneller (unschärfer). Ändern lädt den Skin neu.",
 

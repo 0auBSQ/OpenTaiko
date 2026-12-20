@@ -120,6 +120,8 @@
 
 		"SETTINGS_SYSTEM_SKIN": "テーマ",
 		"SETTINGS_SYSTEM_SKIN_DESC": "ゲームの見た目（テーマ／スキン）を選びます。",
+		"SETTINGS_SYSTEM_RELOADSKIN": "現在のスキンを再読み込み",
+		"SETTINGS_SYSTEM_RELOADSKIN_DESC": "設定を閉じるときに、現在のスキンを再読み込みします。",
 		"SETTINGS_SYSTEM_RESOLUTION": "描画解像度",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "スキン解像度の倍率で描画し、ウィンドウに拡大表示します。低い値は低スペックでも軽くなります（ぼやけます）。変更するとスキンが再読み込みされます。",
 
