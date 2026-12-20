@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0.28] - 2026-12-20 (Beta)
+
+- [Chore] Add extra nameplates its cool stuff please update
+
 ## [0.7.0.27] - 2026-12-17 (Beta)
 
 - [Enhancement] Minor memory and performance enhancements for textures and 3d elements
