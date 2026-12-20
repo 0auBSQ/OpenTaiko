@@ -1057,6 +1057,9 @@ public abstract partial class Game : IDisposable {
 
 	// game thread: ANGLE does not work here, so the window is opened again with a GLES context of its own
 	private void InitializeSystemGlesFallback() {
+		// a GPU chosen for Vulkan only ("!"): Mesa's OpenGL takes the default GPU instead unless the "!" is gone
+		string? prime = Marshal.PtrToStringUTF8(getenv("DRI_PRIME"));
+		if (prime != null && prime.EndsWith('!')) setenv("DRI_PRIME", prime.TrimEnd('!'), 1);
 		using var ready = new ManualResetEventSlim();
 		ExceptionDispatchInfo? failure = null;
 		RunOnWindowThread(() => {

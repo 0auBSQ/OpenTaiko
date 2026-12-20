@@ -613,6 +613,7 @@ internal class OpenTaiko : Game {
 			ConfigIsNew = true;
 		}
 		PreferWayland = ConfigIni.bUseWayland;
+		LinuxGpuSelection.Apply(ConfigIni.LinuxGpuPciAddress, ConfigIni.nGraphicsDeviceType == 2);
 
 		// Config.ini に GraphicsDeviceType が無い場合は、CConfigIni のコンストラクタが設定した
 		// OSごとの推奨値がそのまま使われる。
