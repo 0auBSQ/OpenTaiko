@@ -32,6 +32,9 @@ Songs, Skins and different assets are now on different repositories and only the
 - OpenTaiko Soundtrack: https://github.com/OpenTaiko/OpenTaiko-Soundtrack
 - OpenTaiko Skins (OWM, Simple Style): https://github.com/OpenTaiko/OpenTaiko-Skins
 
+### Linux graphics
+
+- **No working Vulkan or ANGLE** (some virtual machines): the game starts with the system's own OpenGL ES 3.1 instead. No option is needed.
 ### Using this software on streams and videos
 
 If there is an tag feature on the website you are using, tagging it as "OpenTaiko" will avoid confusion, and might raise video as similar content, so it is highly recommended.
