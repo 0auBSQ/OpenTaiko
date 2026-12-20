@@ -31,7 +31,8 @@ namespace OpenTaikoTests {
 			LuaNetworking.ListenerFactory = _listenerFactory;
 		}
 
-		private static int _portSeq = 42600;
+		// below 32768: from there on, the system gives ports to outgoing connections, such as the test runner's own
+		private static int _portSeq = 22600;
 		private static int NextPort() => Interlocked.Increment(ref _portSeq);
 
 		private static LuaNetworking NewNet(int port, params string[] brokers) {
