@@ -8,14 +8,19 @@ internal abstract class CActFIFOBase : CActivity {
 	public abstract void tFadeOutStart(int? start = null, int? end = null, int? interval = null);
 	protected void StartFadeOutCounter(int start, int end, int interval) {
 		this.mode = EFIFOMode.FadeOut;
-		this.counter = new CCounter(start, end, interval, OpenTaiko.Timer);
+		this.counter = new CCounter(this.SkipFade ? end : start, end, interval, OpenTaiko.Timer);
 	}
 
 	public abstract void tFadeInStart(int? start = null, int? end = null, int? interval = null);
 	protected void StartFadeInCounter(int start, int end, int interval) {
 		this.mode = EFIFOMode.FadeIn;
-		this.counter = new CCounter(start, end, interval, OpenTaiko.Timer);
+		this.counter = new CCounter(this.SkipFade ? end : start, end, interval, OpenTaiko.Timer);
 	}
+
+	/// <summary>Whether Fast transitions cuts this fade short (it starts at its end). Off for a fade whose counter
+	/// times something else than the fade itself.</summary>
+	protected virtual bool FollowsTransitionsSetting => true;
+	private bool SkipFade => this.FollowsTransitionsSetting && MenuTransitions.On;
 
 	public virtual void tFadeInComplete() => EndFadeCounter();
 	protected void EndFadeCounter() {

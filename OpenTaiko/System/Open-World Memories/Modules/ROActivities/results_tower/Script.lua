@@ -5,6 +5,8 @@ local TowerArt = require("TowerArt")
 
 -- positions, sizes and colours: Config/layout.json; the timeline, the motion and the sounds: Config/animation.json
 local Config = require("Core.Config")
+local SkipHint = require("SkipHint")
+local skipHint = nil   -- "Esc: skip"
 local Layout = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 local TOP, BOTTOM, ROPES, LIVES, TOWER, TAG = Layout.top_board, Layout.bottom_board, Layout.ropes, Layout.lives_bar, Layout.tower, Layout.tag
@@ -658,6 +660,7 @@ end
 -- ==== Lifecycle ====
 
 function onStart()
+    skipHint = SkipHint.new()
     local res = THEME:GetResolution()
     res_w, res_h = res.X, res.Y
     local F = Layout.font_sizes
@@ -785,6 +788,7 @@ end
 -- result stage calls activate(result) with a LuaResultInfo, update() and draw() per frame, skip() on decide,
 -- then deactivate()
 function activate(result)
+    skipHint:reset()
     deactivate()
     info = result
     for _, name in ipairs(TEXTURES) do tex[name] = TEXTURE:CreateTexture("Textures/" .. name .. ".png") end
@@ -918,11 +922,15 @@ function draw()
     drawBoard(top, qt, top.cx - top.hx, ROPES.top, top.cx + top.hx, ROPES.top)
     drawTop(top, qt, climb)
     drawPlayer()
+    skipHint:drawOnResults()
 end
 
 function afterSongEnum() end
 
+function reloadLanguage() skipHint:reload() end
+
 function onDestroy()
+    skipHint:dispose()
     deactivate()
     for _, f in pairs(fonts) do pcall(function() f:Dispose() end) end
     fonts = {}

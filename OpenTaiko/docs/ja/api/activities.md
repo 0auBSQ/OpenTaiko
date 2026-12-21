@@ -222,7 +222,7 @@ end
 | 名前 | エンジンが呼ぶもの |
 | --- | --- |
 | `nameplate` | プレイヤーのプレートが変わったときに `activate(player, name, title, dan, data)`。毎フレーム `update()`。`draw(mode, ...)` は mode 0 = 完全なプレート `(x, y, opacity, player, side)`、1 = 段位プレート `(x, y, opacity, danGrade, textTexture)`、2 = 称号プレート `(x, y, opacity, type, textTexture, rarity, nameplateId)`。 |
-| `modal` | キューに入ったアンロックモーダルごとに `activate(player, rarity, modalType, ...)`、その後毎フレーム `update()` と `draw()`。スクリプトは DEACTIVATE() を呼んでモーダルを閉じ、エンジンは次のものをアクティブにします。 |
+| `modal` | キューに入ったアンロックモーダルごとに `activate(player, rarity, modalType, ...)`、その後毎フレーム `update()` と `draw()`。スクリプトは DEACTIVATE() を呼んでモーダルを閉じ、エンジンは次のものをアクティブにします。Escape でリザルトを離れると `deactivate()` が呼ばれ、キューに残ったものは破棄されます。 |
 | `modicons` | 一度だけ `activate()`、その後 layout が "menu" または "game" の `draw(x, y, player, layout, alpha)`。MODICONS グローバルがこれをラップします。 |
 | `danplate` | リザルト画面と段位コースで `draw(x, y, opacity, danTick, r, g, b, titleText)`。 |
 | `results_tower` | 塔のリザルトを開くとき、プレイ内容を LuaResultInfo (`ReachedFloor`、`TotalFloors`、`Lives`、`TowerRank`、`IsNewBestFloor`、`GetScore(player)` などの読み取り専用ゲッター) として渡して `activate(info)`。毎フレーム `update()` と `draw()`。決定時に Call で `skip()` (アニメーション中は true を返し、その決定はスキップだけになります)。`deactivate()`。 |

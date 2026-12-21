@@ -2,6 +2,7 @@
 -- online lobby stage (P2P, up to 5 players; session logic in Online.Lobby)
 
 local NavInput = require("NavInput")
+local KeyRepeat = require("KeyRepeat")
 local LO = require("Online.Lobby")
 local PopUI = require("PopUI")
 local I18N = require("Locale.i18n")
@@ -64,9 +65,15 @@ local function reloadKeys()
     end
 end
 
+-- held down, the speed keys repeat
+local REPEATS = { speed_down = true, speed_up = true }
+local held = KeyRepeat.new()
+
 local function pressed(id)
     local k = keys[id]
-    return k ~= nil and k ~= "" and INPUT:KeyboardPressed(k)
+    if k == nil or k == "" then return false end
+    if REPEATS[id] then return held:key(k) end
+    return INPUT:KeyboardPressed(k)
 end
 
 -- hint labels, cached per visit

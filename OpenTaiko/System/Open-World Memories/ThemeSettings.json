@@ -140,15 +140,15 @@
       },
       "description": {
         "strings": {
-          "default": "Enters The Fox Dojo, Survival Mode and the Online Lobby with the shorter transition used to leave them, without the mode's title.",
-          "ja": "狐の道場・サバイバルモード・オンラインロビーに入るとき、モード名の演出を省き、出るときと同じ短い画面遷移を使います。",
-          "fr": "Entre dans le Dojo du Renard, le Mode Survie et le Salon en ligne avec la transition plus courte utilisée pour en sortir, sans le titre du mode.",
-          "de": "Betritt das Fuchs-Dojo, den Überlebensmodus und die Online-Lobby mit dem kürzeren Übergang, mit dem man sie verlässt, ohne den Titel des Modus.",
-          "es": "Entra en el Dojo del Zorro, el Modo Supervivencia y la Sala en línea con la transición más corta que se usa al salir, sin el título del modo.",
-          "ko": "여우 도장, 서바이벌 모드, 온라인 로비에 들어갈 때 모드 이름 연출 없이 나갈 때와 같은 짧은 화면 전환을 사용합니다.",
-          "zh": "进入狐之道场、生存模式和在线大厅时，跳过模式标题，改用离开时的较短过渡。",
-          "nl": "Gaat De Vossendojo, de Overlevingsmodus en de Online lobby binnen met de kortere overgang waarmee je ze verlaat, zonder de titel van de modus.",
-          "ru": "Лисье додзё, режим выживания и онлайн-лобби открываются с более коротким переходом, как при выходе из них, без названия режима."
+          "default": "Skips the startup intro and the fades and animations between screens, also when leaving a song. Loading screens still appear when needed.",
+          "ja": "起動時のイントロと、画面切り替えのフェードや演出を省きます（曲をやめるときも）。必要なときは読み込み画面が出ます。",
+          "fr": "Passe l'intro de démarrage ainsi que les fondus et animations entre les écrans, même en quittant une chanson. Les écrans de chargement apparaissent encore si besoin.",
+          "de": "Überspringt das Start-Intro sowie Überblendungen und Animationen zwischen Bildschirmen, auch beim Verlassen eines Songs. Ladebildschirme erscheinen weiterhin, wenn nötig.",
+          "es": "Omite la introducción al iniciar y los fundidos y animaciones entre pantallas, también al salir de una canción. Las pantallas de carga siguen apareciendo cuando hace falta.",
+          "ko": "시작 인트로와 화면 전환 페이드 및 연출을 생략합니다(곡을 나갈 때도). 필요하면 로딩 화면은 나옵니다.",
+          "zh": "跳过启动片头以及画面之间的淡入淡出和动画（退出歌曲时也是）。需要时仍会显示加载画面。",
+          "nl": "Slaat de intro bij het opstarten en de overgangen en animaties tussen schermen over, ook bij het verlaten van een nummer. Laadschermen verschijnen nog als dat nodig is.",
+          "ru": "Пропускает заставку при запуске, а также затемнения и анимации между экранами, в том числе при выходе из песни. Экраны загрузки появляются, когда нужно."
         }
       },
       "default": "0"

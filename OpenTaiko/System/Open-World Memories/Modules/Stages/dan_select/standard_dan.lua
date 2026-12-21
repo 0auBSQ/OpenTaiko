@@ -584,8 +584,8 @@ function M.update(dt)
         if sc ~= nil and sc:pressed("help") then sc:open(); return nil end
         if hold_dir ~= 0 then
             local still =
-                (hold_dir ==  1 and navPn.right()) or
-                (hold_dir == -1 and navPn.left())
+                (hold_dir ==  1 and navPn.rightPressing()) or
+                (hold_dir == -1 and navPn.leftPressing())
             if not still then
                 hold_dir = 0 ; hold_phase = 0 ; hold_elapsed = 0.0
             else

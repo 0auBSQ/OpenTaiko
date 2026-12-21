@@ -5,6 +5,8 @@ local PlayStrings = require("PlayStrings")
 
 -- positions, sizes and colours: Config/layout.json; the timeline, the motion and the sounds: Config/animation.json
 local Config = require("Core.Config")
+local SkipHint = require("SkipHint")
+local skipHint = nil   -- "Esc: skip"
 local Layout = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
 local V, D, T, TAG, G = Layout.verdict, Layout.details, Layout.ticket, Layout.tag, Layout.grade
@@ -969,6 +971,7 @@ end
 -- ==== Lifecycle ====
 
 function onStart()
+    skipHint = SkipHint.new()
     local res = THEME:GetResolution()
     W, H = res.X, res.Y
     local F = Layout.font_sizes
@@ -1115,6 +1118,7 @@ end
 -- result stage calls activate(result) with a LuaResultInfo, update() and draw() per frame, skip() on decide,
 -- advance(), swap() on left or right, then deactivate()
 function activate(result)
+    skipHint:reset()
     deactivate()
     info = result
     clock, played, view, swapAt, grade = 0, {}, 1, nil, nil
@@ -1241,11 +1245,15 @@ function draw()
         drawPlayer(op)
     end
     if grade ~= nil then drawGrade() end
+    skipHint:drawOnResults()
 end
 
 function afterSongEnum() end
 
+function reloadLanguage() skipHint:reload() end
+
 function onDestroy()
+    skipHint:dispose()
     deactivate()
     for _, f in pairs(fonts) do pcall(function() f:Dispose() end) end
     fonts = {}

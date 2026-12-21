@@ -1,9 +1,16 @@
 local NavInput = require("NavInput")
+local KeyRepeat = require("KeyRepeat")
+local keyRepeat = KeyRepeat.new()
 
 -- positions, sizes and colours: Config/layout.json; timings: Config/animation.json
 local Config = require("Core.Config")
 local Layout = Config.load("Config/layout.json")
 local Animation = Config.load("Config/animation.json")
+
+local function skipMenuTransitions()
+    local ok, v = pcall(function() return THEME:GetThemeSetting("fast_transitions") end)
+    return ok and (v == "1" or v == "true")
+end
 
 -- a skin locale string (Locales/<lang>/), the English fallback when the key is missing
 local function tr(key, fallback)
@@ -428,14 +435,15 @@ function update()
     if reactive == false then return end
 
     local navPn = NavInput.p[player+1]
+    local step = keyRepeat:poll(navPn, "right", "left")
 
     if editingOption == false then
         -- ==== Step 1: list navigation ====
-        if navPn.right() then
+        if step == 1 then
             sounds.Skip:Play()
             selectedIndex = (selectedIndex + 1) % TOTAL_ITEMS
 
-        elseif navPn.left() then
+        elseif step == -1 then
             sounds.Skip:Play()
             selectedIndex = (selectedIndex - 1 + TOTAL_ITEMS) % TOTAL_ITEMS
 
@@ -443,17 +451,26 @@ function update()
             if selectedIndex == OK_INDEX then
                 sounds.Decide:Play()
                 reactive = false
-                startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                if skipMenuTransitions() then
                     saveOptions()
                     DEACTIVATE()
-                end)
+                else
+                    startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                        saveOptions()
+                        DEACTIVATE()
+                    end)
+                end
 
             elseif selectedIndex == CANCEL_INDEX then
                 sounds.Cancel:Play()
                 reactive = false
-                startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                if skipMenuTransitions() then
                     DEACTIVATE()
-                end)
+                else
+                    startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                        DEACTIVATE()
+                    end)
+                end
 
             else
                 -- Enter edit mode for this option
@@ -465,9 +482,13 @@ function update()
             -- Escape from menu without saving
             sounds.Cancel:Play()
             reactive = false
-            startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+            if skipMenuTransitions() then
                 DEACTIVATE()
-            end)
+            else
+                startCounter("screen_transition", 0, SLIDE_DIST, SLIDE_STEP, "none", updateTransitionVisuals, function()
+                    DEACTIVATE()
+                end)
+            end
         end
 
     else
@@ -477,13 +498,10 @@ function update()
 
         if opt.type == "scroll" then
             -- Left/right move value by 1, clamped to [min, max]
-            if navPn.right() then
-                sounds.Skip:Play()
-                opt.value = math.min(opt.max, opt.value + 1)
-
-            elseif navPn.left() then
-                sounds.Skip:Play()
-                opt.value = math.max(opt.min, opt.value - 1)
+            if step ~= 0 then
+                local value = math.max(opt.min, math.min(opt.max, opt.value + step))
+                if value ~= opt.value then sounds.Skip:Play() end
+                opt.value = value
 
             elseif navPn.decide() then
                 sounds.Decide:Play()
@@ -498,11 +516,11 @@ function update()
             -- Left/right cycle through choices (modulo)
             local choiceCount = #opt.choices
 
-            if navPn.right() then
+            if step == 1 then
                 sounds.Skip:Play()
                 opt.value = (opt.value + 1) % choiceCount
 
-            elseif navPn.left() then
+            elseif step == -1 then
                 sounds.Skip:Play()
                 opt.value = (opt.value - 1 + choiceCount) % choiceCount
 
@@ -534,9 +552,14 @@ function activate(pl, restrict)
     sounds.Decide    = SHARED:GetSharedSound("Decide")
     sounds.SongDecide = SHARED:GetSharedSound("SongDecide")
 
-    startCounter("screen_transition", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
+    if skipMenuTransitions() then
+        updateTransitionVisuals(0)
         reactive = true
-    end)
+    else
+        startCounter("screen_transition", SLIDE_DIST, 0, -SLIDE_STEP, "none", updateTransitionVisuals, function()
+            reactive = true
+        end)
+    end
 end
 
 function deactivate()

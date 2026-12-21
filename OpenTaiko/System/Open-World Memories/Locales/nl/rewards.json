@@ -1,0 +1,6 @@
+{
+    // Skin locale file, Dutch: reward and unlock pop-ups (modal ROActivity)
+    "Entries": {
+        "REWARDS_SKIP_HINT": "Overslaan"
+    }
+}

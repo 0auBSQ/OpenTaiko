@@ -6,6 +6,7 @@ local Fx = require("modal_fx")
 local Coins = require("modal_coins")
 local Chest = require("modal_chest")
 local Card = require("modal_card")
+local SkipHint = require("SkipHint")
 
 -- positions, sizes and colours: Config/layout.json; timings: Config/animation.json
 local Config = require("Core.Config")
@@ -41,8 +42,10 @@ local pending = nil          -- the item waiting behind the chest reveal
 local nav = NavInput.p[""]
 local age = 0                -- seconds since activate: the press that opened the modal must not also skip it
 local INPUT_GRACE = Animation.input_grace_s
+local skipHint = nil   -- "Esc: skip", as on the result screens
 
 function onStart()
+    skipHint = SkipHint.new()
     for i = 1, 5 do A.icons[i] = TEXTURE:CreateTexture(TEX .. i .. "P.png") end
     A.tex.panel = TEXTURE:CreateTexture(TEX .. "0.png")          -- the one panel; the card tints it per rarity
     for _, n in ipairs(ANIM_TEXTURES) do A.tex[n] = TEXTURE:CreateTexture(TEX .. "Anim/" .. n .. ".png") end
@@ -148,18 +151,31 @@ function update()
     end
 end
 
+-- "Esc: skip" over the pop-ups after a song (not over those of a Lua stage, where Escape does not skip them)
+local function drawSkipHint()
+    for _, name in ipairs({ "results_regular", "results_dan", "results_tower" }) do
+        local results = ROACTIVITY:GetROActivity(name)
+        if results ~= nil and results.IsActive then return skipHint:draw() end
+    end
+end
+
 function draw()
-    if state == nil then return end
+    -- also on the frame a pop-up closes, before the next one opens, or the line would blink
+    if state == nil then return drawSkipHint() end
     if state == "coins" then coins:draw()
     elseif state == "chest" then chest:draw()
     elseif state == "card" then card:draw() end
     local icon = A.icons[player]
     if icon ~= nil then icon:Draw(0, 0) end
+    drawSkipHint()
 end
 
 function afterSongEnum() end
 
+function reloadLanguage() skipHint:reload() end
+
 function onDestroy()
+    skipHint:dispose()
     if coins then coins:dispose() end
     if card then card:dispose() end
     if A.fillCv then pcall(function() A.fillCv:Dispose() end) end
