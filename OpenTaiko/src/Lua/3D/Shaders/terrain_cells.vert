@@ -11,6 +11,7 @@ uniform mat4 uLightVP;
 uniform mat3 uNormalMat;
 uniform vec3 uCam, uR, uU, uF;
 uniform float uSx, uSy, uA, uB;
+uniform vec2 uW;             // clip w: 1 0 perspective, 0 1 orthographic
 out float vCamZ; out vec3 vWorld; out vec3 vNormal;
 #endif
 void main(){
@@ -26,6 +27,6 @@ void main(){
     vec3 r = vWorld - uCam;
     float cx = dot(r, uR), cy = dot(r, uU), cz = dot(r, uF);
     vCamZ = cz;
-    gl_Position = vec4(cx * uSx, cy * uSy, uA * cz + uB, cz);
+    gl_Position = vec4(cx * uSx, cy * uSy, uA * cz + uB, uW.x * cz + uW.y);
 #endif
 }

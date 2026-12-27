@@ -5,6 +5,8 @@
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>OpenTaiko.Tests</AssemblyName>
+    <!-- the entry point is Gl/GlWorker.cs -->
+    <GenerateProgramFile>false</GenerateProgramFile>
     <!-- the game project is a WinExe; tests load it as a library -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
@@ -19,5 +21,6 @@
   <ItemGroup>
     <!-- data-driven TJA cases: each .json declares the chart + expected values -->
     <None Include="TjaCases\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Gl\lua_calls.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

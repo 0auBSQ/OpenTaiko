@@ -24,10 +24,14 @@ namespace OpenTaiko {
 		// bump the merge revision when an edit turned the object into or out of a merge candidate
 		private void MergeFlip(SceneObject o, bool was) { if (o.MergeCandidate != was) _geomRevision++; }
 
-		private SceneObject? Obj(int id) => _objects.TryGetValue(id, out var o) ? o : null;
+		private SceneObject? Obj(int id) {
+			if (!_objects.TryGetValue(id, out var o)) return null;
+			_index.Touch(o);
+			return o;
+		}
 		/// <summary>Grow the object's primitive array to hold at least one more primitive of this stride.</summary>
 		internal static void EnsureCap(SceneObject o, int stride) {
-			if (o.Shared || o.ReloadGeometry != null) o.DetachGeometry(false);
+			if (o.Shared || o.ReloadGeometry != null || o.Ground != null || o.Mesh != null) o.DetachGeometry(false);
 			int need = (o.N + 1) * stride;
 			if (need > o.D.Length)
 				Array.Resize(ref o.Data, Math.Max(need, o.D.Length == 0 ? stride * 64 : o.D.Length * 2));
@@ -35,7 +39,7 @@ namespace OpenTaiko {
 		/// <summary>The object an ObjAdd* of this primitive kind writes into, or null. An object holds one kind
 		/// at a time: an add of another kind is ignored (traced once per object) until ObjBegin clears it.</summary>
 		private SceneObject? ObjFor(int id, int kind) {
-			if (_disposedValue || !_objects.TryGetValue(id, out var o)) return null;
+			if (_disposedValue || Obj(id) is not { } o) return null;
 			if (o.Kind < 0 || o.Kind == kind) return o;
 			if (!o.KindRefused) {
 				o.KindRefused = true;
@@ -47,11 +51,12 @@ namespace OpenTaiko {
 		/// <summary>Create an empty object; returns its id (0 after Dispose). Visible by default, opaque pass.</summary>
 		public int NewObject() {
 			if (_disposedValue) return 0;
-			int id = _nextObjId++; _objects[id] = new SceneObject(); return id;
+			int id = _nextObjId++; _index.Add(_objects[id] = new SceneObject { Id = id }); return id;
 		}
 		/// <summary>Remove an object and its geometry.</summary>
 		public void DeleteObject(int id) {
-			if (_objects.Remove(id, out var o)) { if (o.MergeCandidate) _geomRevision++; _rtRevision++; }
+			FreeChildren(id);
+			if (_objects.Remove(id, out var o)) { _index.Remove(o); if (o.MergeCandidate) _geomRevision++; _rtRevision++; }
 		}
 		/// <summary>Remove every object and particle system (e.g. when restarting a level). Textures,
 		/// lights and camera are kept. Object and particle system ids keep counting, so an id kept from
@@ -60,8 +65,8 @@ namespace OpenTaiko {
 		/// reflection canvases — they rebuild on demand, so restart-style callers lose nothing while
 		/// map-switch callers stop leaking per-map GPU/CPU buffers.</summary>
 		public void ClearObjects() {
-			_objects.Clear();
-			_psIdBase += _particleSystems.Count; _particleSystems.Clear();
+			_objects.Clear(); _index.Clear(); _children.Clear();
+			_psIdBase += _particleSystems.Count; _particleSystems.Clear(); ClearEmitters(); ClearScatters(); ClearFogVolumes(); ClearDecals();
 			ClearRenderCaches(); RtEdit(); _geomRevision++;
 		}
 
@@ -85,7 +90,7 @@ namespace OpenTaiko {
 		/// pixel over the diorama bloom threshold → glowing windows/lamps/signs. 0,0,0 = off (default;
 		/// non-zero drops the object out of the static merge, so keep it for actual emitters).</summary>
 		public void ObjSetEmissive(int id, double r, double g, double b) {
-			var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; if (o.EmR != r || o.EmG != g || o.EmB != b) RtEdit(); o.EmR = r; o.EmG = g; o.EmB = b; MergeFlip(o, was); }
+			var o = Peek(id); if (o != null) { bool was = o.MergeCandidate; if (o.EmR != r || o.EmG != g || o.EmB != b) RtEdit(); o.EmR = r; o.EmG = g; o.EmB = b; MergeFlip(o, was); }
 		}
 
 		/// <summary>Scroll an object's texture: uv moves by (du, dv) per second of the shader clock (SetTime), on the
@@ -119,19 +124,20 @@ namespace OpenTaiko {
 		public void ObjBegin(int id) {
 			var o = Obj(id); if (o == null) return;
 			if (o.MergeCandidate) _geomRevision++;
+			o.Lods = null;
 			o.DetachGeometry(true);
 			o.TerrainData = null;
 			o.N = 0; o.Kind = -1; o.TerrainColumns = 0; o.GeomVersion++; RtEdit();
 			o.VnOn = false;
 			if (!o.BoundsSet) o.HasBounds = false;
 		}
-		public void ObjSetVisible(int id, bool v) { var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; if (o.Visible != v) _rtRevision++; o.Visible = v; MergeFlip(o, was); } }
+		public void ObjSetVisible(int id, bool v) { var o = Peek(id); if (o != null) { if (o.Parent >= 0) { o.OwnVisible = v; return; } bool was = o.MergeCandidate; if (o.Visible != v) _rtRevision++; o.Visible = v; MergeFlip(o, was); } }
 		/// <summary>Per-channel colour multiply for an object's textured surfaces (1,1,1 = none).
 		/// Cheap way to flash/tint a model (e.g. a hurt enemy red).</summary>
-		public void ObjSetTint(int id, double r, double g, double b) { var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; if (o.TintR != r || o.TintG != g || o.TintB != b) RtEdit(); o.TintR = r; o.TintG = g; o.TintB = b; MergeFlip(o, was); } }
+		public void ObjSetTint(int id, double r, double g, double b) { var o = Peek(id); if (o != null) { bool was = o.MergeCandidate; if (o.TintR != r || o.TintG != g || o.TintB != b) RtEdit(); o.TintR = r; o.TintG = g; o.TintB = b; MergeFlip(o, was); } }
 		/// <summary>Flat albedo OVERRIDE: replace the object's material/texture colour with (r,g,b) before lighting
 		/// (it still shades). Pass r&lt;0 to clear. Used to recolour a single routed GLB part (e.g. blue cab → red).</summary>
-		public void ObjSetColor(int id, double r, double g, double b) { var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; if (o.FlatR != r || o.FlatG != g || o.FlatB != b) RtEdit(); o.FlatR = r; o.FlatG = g; o.FlatB = b; MergeFlip(o, was); } }
+		public void ObjSetColor(int id, double r, double g, double b) { var o = Peek(id); if (o != null) { bool was = o.MergeCandidate; if (o.FlatR != r || o.FlatG != g || o.FlatB != b) RtEdit(); o.FlatR = r; o.FlatG = g; o.FlatB = b; MergeFlip(o, was); } }
 		/// <summary>Mark an object as an overlay: drawn last, over a freshly-cleared depth buffer, so it
 		/// always renders on top of the world (first-person weapon viewmodels).</summary>
 		public void ObjSetOverlay(int id, bool on) { var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; o.Overlay = on; MergeFlip(o, was); } }
@@ -157,32 +163,31 @@ namespace OpenTaiko {
 		/// <summary>pass 0 = opaque (drawn front→back), 1 = transparent (back→front). r,g,b,a is the
 		/// colour used by flat-quad objects.</summary>
 		public void ObjSetPass(int id, int pass, double r, double g, double b, int a) {
-			var o = Obj(id); if (o == null) return;
+			var o = Peek(id); if (o == null) return;
 			bool was = o.MergeCandidate;
 			int na = a < 0 ? 0 : (a > 255 ? 255 : a);
 			if (o.R != r || o.G != g || o.B != b || (o.A != na && o.Kind >= 3)) _rtRevision++;   // the path tracers draw the flat colour and a sprite's alpha, not the pass
 			o.Pass = pass; o.R = r; o.G = g; o.B = b; o.A = na;
 			MergeFlip(o, was);
 		}
-		/// <summary>Raytracer material id for this object (rasterizer ignores it). -1 = default.</summary>
-		public void ObjSetMaterial(int id, int matId) { var o = Obj(id); if (o != null) { if (o.Material != matId) _rtRevision++; o.Material = matId; } }
 		internal bool _propBounds;
-		/// <summary>reuse static model bounds for view and shadow culling. off by default.</summary>
+		/// <summary>Reuse static model bounds for view and shadow culling. On by default, same picture.</summary>
 		public void SetPropBounds(bool on) => _propBounds = on;
 
 		/// <summary>Optional model matrix (Lua table of 16 numbers, row-major). nil/empty = identity.</summary>
 		public void ObjSetTransform(int id, LuaTable m) {
-			var o = Obj(id); if (o == null) return;
+			var o = Peek(id); if (o == null) return;
 			bool was = o.MergeCandidate;
-			if (m == null) { o.Transform = null; RtEdit(); MergeFlip(o, was); return; }
+			if (m == null) { ObjClearTransform(id); return; }
 			var t = new double[16];
 			for (int i = 0; i < 16; i++) {
 				object v = m[i + 1];
 				t[i] = v switch { double d => d, long l => l, int ii => ii, _ => (i % 5 == 0 ? 1.0 : 0.0) };
 			}
-			o.Transform = t; RtEdit(); MergeFlip(o, was);
+			if (PutLocal(o, t)) return;
+			o.Transform = t; _index.Move(o); RtEdit(); MergeFlip(o, was);
 		}
-		public void ObjClearTransform(int id) { var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; o.Transform = null; RtEdit(); MergeFlip(o, was); } }
+		public void ObjClearTransform(int id) { var o = Obj(id); if (o != null) { if (o.Parent >= 0) { o.Local = null; return; } bool was = o.MergeCandidate; o.Transform = null; RtEdit(); MergeFlip(o, was); } }
 
 		/// <summary>Fast per-frame transform setter: 16 row-major doubles, no Lua-table marshaling and
 		/// no per-call allocation (reuses the object's matrix array). Use this on the hot path instead
@@ -190,7 +195,8 @@ namespace OpenTaiko {
 		public void ObjSetTransform16(int id,
 			double m0, double m1, double m2, double m3, double m4, double m5, double m6, double m7,
 			double m8, double m9, double m10, double m11, double m12, double m13, double m14, double m15) {
-			var o = Obj(id); if (o == null) return;
+			var o = Peek(id); if (o == null) return;
+			if (o.Parent >= 0) { PutLocal(o, stackalloc double[16] { m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15 }); return; }
 			bool was = o.MergeCandidate;
 			var t = o.Transform; if (t == null || t.Length != 16) { t = new double[16]; o.Transform = t; _rtRevision++; }
 			else if (t[0] != m0 || t[1] != m1 || t[2] != m2 || t[3] != m3 || t[4] != m4 || t[5] != m5
@@ -198,36 +204,36 @@ namespace OpenTaiko {
 			if (o.Placed != null) o.Placed.Matrix = null;
 			t[0] = m0; t[1] = m1; t[2] = m2; t[3] = m3; t[4] = m4; t[5] = m5; t[6] = m6; t[7] = m7;
 			t[8] = m8; t[9] = m9; t[10] = m10; t[11] = m11; t[12] = m12; t[13] = m13; t[14] = m14; t[15] = m15;
-			MergeFlip(o, was);
+			_index.Move(o); MergeFlip(o, was);
 		}
 
 		// ── model posing (IModel.Pose): triangles in model space, placed by the object's transform ──
 		/// <summary>True when object <paramref name="id"/> still holds what a Pose of this model with the same clip,
 		/// time, yaw, mirror and part routing wrote into it, so the new Pose only has to place it.</summary>
-		internal bool PoseIsCurrent(int id, object model, int anim, double time, double yawDeg, bool mirror, int[]? route, bool smooth = false) {
-			var o = Obj(id); var p = o?.Pose;
+		internal bool PoseIsCurrent(int id, object model, int anim, double time, double yawDeg, bool mirror, int[]? route, bool smooth = false, bool packed = false) {
+			var o = Peek(id); var p = o?.Pose;
 			if (p == null || p.Version != o!.GeomVersion || !ReferenceEquals(p.Model, model) || p.Anim != anim
-				|| !p.Time.Equals(time) || !p.Yaw.Equals(yawDeg) || p.Mirror != mirror || p.Smooth != smooth) return false;
+				|| !p.Time.Equals(time) || !p.Yaw.Equals(yawDeg) || p.Mirror != mirror || p.Smooth != smooth || p.Packed != packed) return false;
 			if (p.Route == null || route == null) return p.Route == null && route == null;
 			return p.Route.AsSpan().SequenceEqual(route);
 		}
 		/// <summary>True when object <paramref name="id"/> holds what a Pose of this model with the same yaw, mirror and
 		/// part routing wrote into it while its parts sat at <paramref name="mats"/> (their placement matrices), at any
 		/// clip time: a Pose whose parts did not move leaves it as it is.</summary>
-		internal bool PoseHolds(int id, object model, double yawDeg, bool mirror, int[]? route, ReadOnlySpan<double> mats, bool smooth = false) {
-			var o = Obj(id); var p = o?.Pose;
+		internal bool PoseHolds(int id, object model, double yawDeg, bool mirror, int[]? route, ReadOnlySpan<double> mats, bool smooth = false, bool packed = false) {
+			var o = Peek(id); var p = o?.Pose;
 			if (p == null || p.Version != o!.GeomVersion || !ReferenceEquals(p.Model, model) || p.MatsLen != mats.Length
-				|| !p.Yaw.Equals(yawDeg) || p.Mirror != mirror || p.Smooth != smooth) return false;
+				|| !p.Yaw.Equals(yawDeg) || p.Mirror != mirror || p.Smooth != smooth || p.Packed != packed) return false;
 			if ((p.Route == null) != (route == null) || (route != null && !p.Route.AsSpan().SequenceEqual(route))) return false;
 			return p.Mats.AsSpan(0, p.MatsLen).SequenceEqual(mats);
 		}
 		/// <summary>Record what a Pose just wrote into object <paramref name="id"/> (see <see cref="PoseIsCurrent"/>), with
 		/// the placement matrices of its parts when <paramref name="hasMats"/> (see <see cref="PoseHolds"/>).</summary>
 		internal void StampPose(int id, object model, int anim, double time, double yawDeg, bool mirror, int[]? route,
-			ReadOnlySpan<double> mats = default, bool hasMats = false, bool smooth = false) {
+			ReadOnlySpan<double> mats = default, bool hasMats = false, bool smooth = false, bool packed = false) {
 			var o = Obj(id); if (o == null) return;
 			var p = o.Pose ??= new PoseStamp();
-			p.Model = model; p.Anim = anim; p.Time = time; p.Yaw = yawDeg; p.Mirror = mirror; p.Version = o.GeomVersion; p.Smooth = smooth;
+			p.Model = model; p.Anim = anim; p.Time = time; p.Yaw = yawDeg; p.Mirror = mirror; p.Version = o.GeomVersion; p.Smooth = smooth; p.Packed = packed;
 			if (route == null) p.Route = null;
 			else {
 				if (p.Route == null || p.Route.Length != route.Length) p.Route = new int[route.Length];
@@ -237,19 +243,25 @@ namespace OpenTaiko {
 			if (p.Mats == null || p.Mats.Length < mats.Length) p.Mats = new double[mats.Length];
 			mats.CopyTo(p.Mats); p.MatsLen = mats.Length;
 		}
+		/// <summary>The turn a packed model takes its shade light at.</summary>
+		internal void ShadeModel(int id, double yawDeg) {
+			if (Peek(id) is not { Mesh: not null } o || o.ShadeYaw.Equals(yawDeg)) return;
+			o.ShadeYaw = yawDeg; RtEdit();
+		}
 		/// <summary>Give object <paramref name="id"/> the transform of a model posed at (x, y, z), turned by
 		/// <paramref name="yawDeg"/> and scaled by <paramref name="scale"/> (see <see cref="ModelPlacement"/>).</summary>
 		internal void PlaceModel(int id, double x, double y, double z, double yawDeg, double scale) {
-			var o = Obj(id); if (o == null) return;
+			var o = Peek(id); if (o == null) return;
 			Span<double> m = stackalloc double[16];
 			ModelPlacement.Matrix(x, y, z, yawDeg, scale, m);
+			if (PutLocal(o, m)) return;
 			var t = o.Transform;
 			if (t != null && t.Length == 16 && m.SequenceEqual(t)) return;
 			bool was = o.MergeCandidate;
 			if (t == null || t.Length != 16) { t = new double[16]; o.Transform = t; }
 			if (o.Placed != null) o.Placed.Matrix = null;
 			m.CopyTo(t);
-			RtEdit(); MergeFlip(o, was);
+			_index.Move(o); RtEdit(); MergeFlip(o, was);
 		}
 
 		public void ObjAddQuadTex(int id,

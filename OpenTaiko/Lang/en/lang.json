@@ -122,6 +122,13 @@
 		"SETTINGS_SYSTEM_SKIN_DESC": "Choose the visual theme (skin) used by the game.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Render Resolution",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Render the game at a fraction of the skin resolution, upscaled to the window. Lower values run faster on weaker machines (less sharp). Changing this reloads the skin.",
+		"SETTINGS_SYSTEM_QUALITY3D": "3D Quality",
+		"SETTINGS_SYSTEM_QUALITY3D_DESC": "Detail level for the 3D stages that support it. Auto picks a level from your graphics card.",
+		"SETTINGS_SYSTEM_QUALITY3D_AUTO": "Auto",
+		"SETTINGS_SYSTEM_QUALITY3D_LOW": "Low",
+		"SETTINGS_SYSTEM_QUALITY3D_MEDIUM": "Medium",
+		"SETTINGS_SYSTEM_QUALITY3D_HIGH": "High",
+		"SETTINGS_SYSTEM_QUALITY3D_ULTRA": "Ultra",
 
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Play Chart BGM",

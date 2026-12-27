@@ -8,7 +8,7 @@ namespace OpenTaiko {
 	/// data (objects, materials, lights, primitives, textures) and the active renderer.
 	///
 	/// Four renderers share this scene data behind <see cref="IRenderer"/>: the <see cref="GpuRasterizer"/>
-	/// (the default when GLES 3.1 is available), the CPU <see cref="Rasterizer"/> (flat/textured,
+	/// (the default when GLES 3.0 is available), the CPU <see cref="Rasterizer"/> (flat/textured,
 	/// perspective-correct, near-plane clipping, multithreaded), and the <see cref="GpuRaytracer"/> and CPU
 	/// <see cref="Raytracer"/> path tracers (global illumination, materials, analytic + SDF prims).
 	/// Switch with <see cref="SetMode"/>; the rest of the API is renderer-agnostic.
@@ -35,6 +35,7 @@ namespace OpenTaiko {
 		}
 
 		public Lua3DScene(int width, int height) {
+			_propBounds = true;
 			_logicalW = Math.Max(1, width);
 			_logicalH = Math.Max(1, height);
 			// Render-scale: rasterise into a reduced-resolution buffer (GPU win on low-end machines) but keep the
@@ -46,11 +47,10 @@ namespace OpenTaiko {
 			_w = _canvas._w;
 			_h = _canvas._h;
 			_depth = new float[_w * _h];
-			_scale = (_h * 0.5) / Math.Tan(_fov * 0.5 * Math.PI / 180.0);
-			// GPU hardware-pipeline rasterizer is the DEFAULT when GLES 3.1 is available; the CPU
-			// Rasterizer remains the automatic fallback (and for "raster_cpu" / raytrace).
+			_scale = ScaleNow;
+			// GPU rasterizer by default (GLES 3.0), else the CPU one
 			Made(_rasterizer);
-			_renderer = FDK.Game.ComputeShadersAvailable ? (_gpuRasterizer = Made(new GpuRasterizer())) : _rasterizer;
+			_renderer = FDK.GraphicsInfo.AtLeast(3, 0) ? (_gpuRasterizer = Made(new GpuRasterizer())) : _rasterizer;
 		}
 
 		public int Width => _logicalW;
@@ -61,8 +61,12 @@ namespace OpenTaiko {
 		protected virtual void Dispose(bool disposing) {
 			if (!_disposedValue) {
 				TraceUntraced();
+				DropBakes();
 				foreach (var r in _made) r.Dispose();   // the GPU renderers free their GL resources (FBOs, buffers, textures)
 				_canvas?.Dispose();
+				_shown?.Dispose(); _shown = null; _shownReady = false;
+				foreach (var spare in _spareSizes) spare.Canvas.Dispose();
+				_spareSizes.Clear();
 				foreach (var c in _rttCanvases.Values) c.Dispose();
 				_rttCanvases.Clear(); _rttDepths.Clear(); _rttBufs.Clear();
 				if (_clearMapCaches) _rttLast.Clear();
@@ -70,20 +74,26 @@ namespace OpenTaiko {
 				_disposeList?.Remove(this);
 				_depth = Array.Empty<float>();
 				_tex.Clear(); _sprites.Clear(); _reflectTrue.Clear();
-				_materials.Clear(); _lights.Clear(); _primitives.Clear();
-				_objects.Clear(); _particleSystems.Clear(); _grass.Clear(); _grass.TrimExcess();
+				_scatters.Clear(); _impostors.Clear();
+				ClearLooks(); _modelLooks.Clear(); _materials.Clear(); _lights.Clear(); _heldLights = 0; _primitives.Clear();
+				_objects.Clear(); _index.Clear(); _children.Clear(); _particleSystems.Clear(); ClearEmitters(); ClearFogVolumes(); _grass.Clear(); _grass.TrimExcess();
 				_disposedValue = true;
 			}
 		}
 		public void Dispose() { Dispose(disposing: true); GC.SuppressFinalize(this); }
 	}
 
-	public class Lua3DSceneFunc {
+	public partial class Lua3DSceneFunc {
 		private HashSet<Lua3DScene> Scenes;
-		public Lua3DSceneFunc(HashSet<Lua3DScene> scenes) { Scenes = scenes; }
+		private readonly string _dir;   // stage folder
+		public Lua3DSceneFunc(HashSet<Lua3DScene> scenes) : this(scenes, ".") { }
+		public Lua3DSceneFunc(HashSet<Lua3DScene> scenes, string dir) { Scenes = scenes; _dir = dir; }
+		internal LuaModelFunc? Models;   // MODEL of the same script
 		public Lua3DScene CreateScene(int width, int height) {
 			Lua3DScene scene = new(width, height);
 			scene._disposeList = Scenes;
+			scene._dir = _dir;
+			scene._models = Models;
 			Scenes.Add(scene);
 			return scene;
 		}

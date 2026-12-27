@@ -1,6 +1,10 @@
 
 // terrain with baked maps (#version and SHADOWS added by the engine)
 precision highp float;
+#ifdef AIR_FOG
+#undef AIR_VOLUME
+//#airfog
+#endif
 uniform float uWet;
 uniform int uTag;
 vec3 shoulder(vec3 col);   // supplied by engine
@@ -49,7 +53,13 @@ int lightOf(int k, vec4 ga, vec4 gb){
 uniform float uTime;
 uniform vec4 uClip;           // w <= -9e29 = off
 out vec4 frag;
+//#shade
+//#lampshadow
 #ifdef SHADOWS
+#ifdef CASCADES
+//#cascade
+float sunShadow(vec3 wp, vec3 N){ return cascadeShadow(wp, N, uSunDir); }
+#else
 uniform mat4 uLightVP; uniform highp sampler2DShadow uShadowCmp; uniform float uShadowTexel;
 uniform vec3 uShadowF;        // radius in texels, edge fade share
 float sunShadow(vec3 wp, vec3 N){
@@ -74,6 +84,7 @@ float sunShadow(vec3 wp, vec3 N){
     return mix(sh, 1.0, fade);
 }
 #endif
+#endif
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){
@@ -94,6 +105,9 @@ vec3 sideCol(sampler2D t, vec3 p, vec3 dpx, vec3 dpy, vec3 an){
     return a / max(ax + az, 1e-4);
 }
 // fractured beds across the top and side projections
+#ifdef SCREEN_AO
+//#screen
+#endif
 // style globals
 void styleWeights(vec2 muv, inout vec3 N, inout vec4 w, inout float detail){
 
@@ -118,7 +132,7 @@ void styleTerrainFinish(vec3 base, vec3 N, vec3 V, vec4 w, vec3 l, float sh, ino
 }
 void main(){
 #ifndef DRY_TERRAIN
-    if (uClip.w > -8.9e29 && dot(vWorld, uClip.xyz) + uClip.w < 0.0) discard;
+    if (uClip.w > -8.9e29) { if (dot(vWorld, uClip.xyz) + uClip.w < 0.0) discard; }   // nested: with && Intel on Vulkan reads the wrong mips after it
 #endif
     vec2 muv = vWorld.xz / uMapSize;
     vec3 N = normalize(mix(normalize(vNormal), texture(uNormalMap, muv).rgb * 2.0 - 1.0, uTerr[1].x));
@@ -166,11 +180,17 @@ void main(){
         vec3 g = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
         N = normalize(abs(det) * N - relief * g);
     }
+#ifdef LINEAR_LIGHT
+    base = toLinear(base);
+#endif
     float ndl = max(dot(N, uSunDir), 0.0);
 #ifdef SHADOWS
     float sh = sunShadow(vWorld, N);
 #else
     float sh = 1.0;
+#endif
+#ifdef SCREEN_AO
+    gScreen = screenLight(); sh *= gScreen.y;
 #endif
     if (uTerr[5].x > 0.0){
         vec2 cp = (vWorld.xz + uTerr[5].zw * uTime) / max(uTerr[5].y, 1.0);
@@ -185,12 +205,28 @@ void main(){
         int i = lightOf(k, ga, gb); if (i < 0) break;
         vec3 dp = uLightPosR[i].xyz - vWorld; float range = uLightPosR[i].w;
         float d2 = dot(dp, dp);
+#ifdef LAMP_SHADOWS
+        if (range > 0.0 && d2 >= range * range) continue;
+        vec3 toLamp = dp * inversesqrt(max(d2, 1e-6));
+        if (dot(N, toLamp) <= 0.0) continue;
+        float dark = lampShadow(lampTile(i), vWorld, N, toLamp);
+#endif
         if (range > 0.0){
             if (d2 >= range * range) continue;
             float dl = max(sqrt(d2), 1e-4); float nl = max(dot(N, dp / dl), 0.0); if (nl <= 0.0) continue;
+#ifdef LAMP_SHADOWS
+            nl *= dark;
+#endif
+#ifdef LINEAR_LIGHT
+            l += uLightCol[i] * (lightFall(d2, range) * nl);
+#else
             float f = 1.0 - dl / range; l += uLightCol[i] * (f * f * nl);
+#endif
         } else {
             float inv = inversesqrt(max(d2, 1e-6)); float nl = max(dot(N, dp * inv), 0.0); if (nl <= 0.0) continue;
+#ifdef LAMP_SHADOWS
+            nl *= dark;
+#endif
             l += uLightCol[i] * (nl / (d2 + 1.0));
         }
     }
@@ -199,9 +235,15 @@ void main(){
     vec3 col = base * l;
     col += base * sky * (pow(1.0 - max(dot(N, V), 0.0), 3.0) * uTerr[1].z);
     if (uWet > 0.0){
+#ifdef LINEAR_LIGHT
+        col *= 1.0 - 0.54 * uWet;
+        vec3 H = normalize(V + uSunDir);
+        col += uSunCol * (pow(max(dot(N, H), 0.0), 48.0) * 0.46 * uWet * sh);
+#else
         col *= 1.0 - 0.30 * uWet;
         vec3 H = normalize(V + uSunDir);
         col += uSunCol * (pow(max(dot(N, H), 0.0), 48.0) * 0.7 * uWet * sh);
+#endif
     }
     styleTerrainFinish(base,N,V,w,l,sh,col);
     if (uFog == 1){
@@ -212,5 +254,8 @@ void main(){
             col = mix(col, fogColor(vWorld), f);
         }
     }
+#ifdef AIR_FOG
+    col = addAir(col, vWorld);
+#endif
     frag = vec4(col, uAlpha);
 }

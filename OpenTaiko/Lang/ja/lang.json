@@ -122,6 +122,13 @@
 		"SETTINGS_SYSTEM_SKIN_DESC": "ゲームの見た目（テーマ／スキン）を選びます。",
 		"SETTINGS_SYSTEM_RESOLUTION": "描画解像度",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "スキン解像度の倍率で描画し、ウィンドウに拡大表示します。低い値は低スペックでも軽くなります（ぼやけます）。変更するとスキンが再読み込みされます。",
+		"SETTINGS_SYSTEM_QUALITY3D": "3D品質",
+		"SETTINGS_SYSTEM_QUALITY3D_DESC": "対応している3Dステージの描画品質を選択します。自動ではグラフィックボードに合わせて選ばれます。",
+		"SETTINGS_SYSTEM_QUALITY3D_AUTO": "自動",
+		"SETTINGS_SYSTEM_QUALITY3D_LOW": "低",
+		"SETTINGS_SYSTEM_QUALITY3D_MEDIUM": "中",
+		"SETTINGS_SYSTEM_QUALITY3D_HIGH": "高",
+		"SETTINGS_SYSTEM_QUALITY3D_ULTRA": "最高",
 
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "譜面のBGMを再生",

@@ -27,13 +27,20 @@ local cos, sin, random, floor = math.cos, math.sin, math.random, math.floor
 -- ctx: room(), scene(), propInstFor(it)
 function LT.init(c) ctx = c end
 
+-- kept over visits
+local pictures = {}
+local function picture(n)
+    pictures[n] = pictures[n] or TEXTURE:CreateTexture("Textures/StoneLantern/" .. n .. ".png")
+    return pictures[n]
+end
+
 local function registerSprites(scene)
     if spritesFor == scene then return true end
     local ok = pcall(function()
         for i = 1, FRAMES do
-            scene:RegisterSpriteFromTexture(FIRST_SPRITE + i, TEXTURE:CreateTexture("Textures/StoneLantern/fire_" .. i .. ".png"))
+            scene:RegisterSpriteFromTexture(FIRST_SPRITE + i, picture("fire_" .. i))
         end
-        scene:RegisterSpriteFromTexture(GLOW_SPRITE, TEXTURE:CreateTexture("Textures/StoneLantern/glow.png"))
+        scene:RegisterSpriteFromTexture(GLOW_SPRITE, picture("glow"))
     end)
     if ok then spritesFor = scene end
     return ok

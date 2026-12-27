@@ -14,6 +14,8 @@ local UI        = require("uilib")
 local I18N      = require("Locale.i18n")
 local T = I18N.texts("editmode")   -- lang/<code>/editmode.json
 local ModelIcon = require("World.OWM3d").ModelIcon
+local Mat = require("materials")
+local Look = require("look")
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -60,11 +62,22 @@ local THEME = {
 }
 
 -- ==== 3D overlay helpers ====
-local function gridClear(world) world.scene:ObjBegin(world.gridObj) end
+-- alpha of the wall tiles
+local WALL_GRID, WALL_GRID_LINEAR = 42, 9
+local function gridWall(world)
+    if world._gridWall == nil then
+        local o = world.scene:NewObject()
+        world.scene:ObjSetLit(o, false)
+        world.scene:ObjSetPass(o, 1, 255, 255, 255, Look.curve and WALL_GRID_LINEAR or WALL_GRID)
+        world._gridWall = o
+    end
+    return world._gridWall
+end
+local function gridClear(world) world.scene:ObjBegin(world.gridObj); world.scene:ObjBegin(gridWall(world)) end
 local function ghostClear(world) world.scene:ObjBegin(world.ghostObj); world._boxTarget = world.prop3dObj end
 local function hiliteClear(world) world.scene:ObjBegin(world.hiliteObj) end
 
-local function gridBegin(world) world.scene:ObjBegin(world.gridObj) end
+local function gridBegin(world) gridClear(world) end
 local function gridGround(world, c, r)
     local x0, z0 = c, (world.gridH - 1 - r)
     world.scene:ObjAddQuadFlat(world.gridObj, x0 + 0.06, FY + 0.04, z0 + 0.06, x0 + 0.94, FY + 0.04, z0 + 0.06,
@@ -72,11 +85,11 @@ local function gridGround(world, c, r)
 end
 local function gridWallBack(world, c)
     local z = world.gridH - 1 - 0.012
-    world.scene:ObjAddQuadFlat(world.gridObj, c + 0.06, FY + 0.18, z, c + 0.94, FY + 0.18, z, c + 0.94, FY + 2.82, z, c + 0.06, FY + 2.82, z)
+    world.scene:ObjAddQuadFlat(gridWall(world), c + 0.06, FY + 0.18, z, c + 0.94, FY + 0.18, z, c + 0.94, FY + 2.82, z, c + 0.06, FY + 2.82, z)
 end
 local function gridWallRight(world, r)
     local x, z0 = world.gridW - 1 - 0.012, (world.gridH - 1 - r)
-    world.scene:ObjAddQuadFlat(world.gridObj, x, FY + 0.18, z0 + 0.06, x, FY + 0.18, z0 + 0.94, x, FY + 2.82, z0 + 0.94, x, FY + 2.82, z0 + 0.06)
+    world.scene:ObjAddQuadFlat(gridWall(world), x, FY + 0.18, z0 + 0.06, x, FY + 0.18, z0 + 0.94, x, FY + 2.82, z0 + 0.94, x, FY + 2.82, z0 + 0.06)
 end
 
 -- floor squares of `cells` at height y, added to the hilite layer (caller owns ObjSetPass+ObjBegin)
@@ -233,6 +246,9 @@ local function hiliteWallSlot(world, s, valid, blue)
     wallSlotInto(world, s)
 end
 
+local function ghostTint(world, inst, ok)
+    for _, o in ipairs(inst.objs) do world.scene:ObjSetTint(o, ok and 0.4 or 1.0, ok and 1.0 or 0.4, ok and 0.5 or 0.4) end
+end
 local function ghostBegin(world, ok)
     world.scene:ObjSetTint(world.ghostObj, ok and 0.4 or 1.0, ok and 1.0 or 0.4, ok and 0.5 or 0.4)
     world.scene:ObjBegin(world.ghostObj)
@@ -316,9 +332,11 @@ function Edit:ghostModelFor(id)
     local inst = Room.addGhostModel(self.world, id)
     if inst == nil then self.ghostModels[id] = false; return nil end
     local scene = self.world.scene
-    scene:ObjSetPass(inst.obj, 1, 0, 0, 0, 150)              -- transparent ghost pass
-    scene:ObjSetLit(inst.obj, false)                          -- match the unlit box-ghost layer
-    if scene.ObjSetCastShadow then scene:ObjSetCastShadow(inst.obj, false) end
+    for _, o in ipairs(inst.objs) do
+        scene:ObjSetPass(o, 1, 0, 0, 0, 150)                  -- transparent ghost pass
+        scene:ObjSetLit(o, false)                              -- match the unlit box-ghost layer
+        if scene.ObjSetCastShadow then scene:ObjSetCastShadow(o, false) end
+    end
     inst:setVisible(false)
     self.ghostModels[id] = inst
     return inst
@@ -339,10 +357,11 @@ function Edit:ghostWallModelFor(id)
     if e then return e end
     local inst = nil
     pcall(function()
-        inst = self.world.models:add{ file = "Models/" .. g.file .. ".glb", x = 0, y = -100, z = 0,
+        inst = self.world.models:add{ file = "Models/" .. g.file .. ".glb", x = 0, y = -100, z = 0, smooth = Mat.smooth(id),
                                       collide = "none", anchor = "bounds" }
     end)
     if inst == nil then self.ghostWallModels[id] = false; return nil end
+    Mat.model(self.world, inst, id, Room.CATALOG[id], true)
     local scene = self.world.scene
     for _, o in ipairs(inst.objs or {}) do
         scene:ObjSetPass(o, 1, 0, 0, 0, 150)
@@ -360,7 +379,7 @@ function Edit:ghostWallItem(id, c, r, mount, ok)
     local world = self.world
     local gi = self:ghostWallModelFor(id)
     if gi and self.room:poseWallGlb(gi, id, c, r, mount) then
-        world.scene:ObjSetTint(gi.obj, ok and 0.4 or 1.0, ok and 1.0 or 0.4, ok and 0.5 or 0.4)
+        ghostTint(world, gi, ok)
         gi:setVisible(true)
         self.activeWallGhost = gi
         return
@@ -437,6 +456,7 @@ local function makeIcon(id, res, cpu)
     local ctor, opts = iconOptsFor(id)
     if not ctor then return nil end
     if res then opts.res = res end
+    opts.pose, opts.smooth = Mat.iconPose(id), Mat.smooth(id)
     opts.cpu = cpu or nil
     if ctor == "builder" then return ModelIcon.newBuilder(opts) end
     return ModelIcon.new(opts)
@@ -469,6 +489,17 @@ function Edit.bakeThumbnails(ids, prefix, res)
         end
     end
     return n
+end
+
+-- icon shaders, once a session
+local iconsWarm = false
+function Edit.warmIcons()
+    if iconsWarm then return end
+    iconsWarm = true
+    for _, id in ipairs({ "desk", "backpack" }) do
+        local ic = makeIcon(id, 32, false)
+        if ic then ic:_render(); ic:dispose() end
+    end
 end
 
 function Edit:disposeModelIcons()
@@ -1428,7 +1459,7 @@ function Edit:ghostFurniture(id, c, r, facing, ok)
     local gi = self:ghostModelFor(id)
     if gi then
         if Room.poseFitted(gi, cx, cz, yaw, cat, baseY) then
-            world.scene:ObjSetTint(gi.obj, ok and 0.4 or 1.0, ok and 1.0 or 0.4, ok and 0.5 or 0.4)
+            ghostTint(world, gi, ok)
             gi:setVisible(true)
             self.activeGhost = gi
             return

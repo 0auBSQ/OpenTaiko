@@ -179,7 +179,8 @@ function Maps:buildFromDef(def)
     elseif world.scene.AddLightRanged then
         for _, l in ipairs(map.lightDefs) do
             if not l.nightOnly then
-                world.scene:AddLightRanged(l.x, l.y, l.z, l.r, l.g, l.b, l.intensity, l.range)
+                local r, g, b, k = world:lampNumbers(l.r, l.g, l.b, l.intensity)
+                world.scene:AddLightRanged(l.x, l.y, l.z, r, g, b, k, l.range)
             end
         end
     end

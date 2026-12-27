@@ -8,6 +8,7 @@ STAGES:SetResolution(1920, 1080)
 local OWM      = require("World.OWM3d")
 local A        = require("assets")
 local Room     = require("room")
+local Mat      = require("materials")
 local Dialogue = require("VN.Dialogue")
 local PCS      = require("pc")
 local Edit     = require("editmode")
@@ -24,9 +25,11 @@ local MX       = require("matrix")
 local MR       = require("mirror")
 local FT       = require("fishtank")
 local LT       = require("lantern")
+local Glass    = require("glass")
 local WB       = require("workbench")
 local RB       = require("recycle")
 local AV       = require("avatar")
+local Look     = require("look")
 local Student  = require("Characters.Student")
 local Purse    = require("purse")
 local Landlord = require("landlord")
@@ -167,23 +170,65 @@ saveRoom = function()
     end
 end
 
+-- ==== linear light ====
+-- glow of a lit piece: over the ambient and 0.1 of lamp light (display values)
+-- bare: an object without a material
+local function roomGlow(w, r, g, b, lit, bare)
+    if not w.linearLight then return r, g, b end
+    if not lit then return OWM.Light.glow(r, g, b) end
+    local a, enc = w.dispA, OWM.Light.enc
+    r, g, b = OWM.Light.point(r, g, b, 1, a[1] + 0.1, a[2] + 0.1, a[3] + 0.1)
+    if Mat.level > 0 and not bare then return enc(r), enc(g), enc(b) end   -- materials take display values
+    return r, g, b
+end
+
+-- glows not set every frame, after a change of the ambient
+local function sendGlows()
+    world.models:sendGlows()
+    FT.refresh()
+    for it, inst in pairs(world._propInst or {}) do
+        if it.id == "floorlamp" then Room.lampLook(world, it, inst) end
+    end
+end
+local function tickGlows()
+    if not world.linearLight then return end
+    local a = world.dispA[2]
+    if world._glowA and math.abs(a - world._glowA) < 0.02 then return end
+    world._glowA = a
+    sendGlows()
+end
+
 -- ==== 3D room build ====
 -- ceiling lamp plus every light source in the room
 local function applyLights()
     local cx, cz = room:centerWorld(world)
     local gh = room:gridH()
     local lights = {
-        { x = cx, y = FY + 2.7, z = cz, r = 1.0, g = 0.86, b = 0.62, intensity = 0.95, range = 8 },
+        { kind = "ceiling", x = cx, y = FY + 2.7, z = cz, r = 1.0, g = 0.86, b = 0.62, intensity = 0.95, range = 8 },
     }
-    for _, l in ipairs(room:windowLights()) do lights[#lights + 1] = l end      -- daylight through each window
-    for _, l in ipairs(room:lampLights(world)) do lights[#lights + 1] = l end   -- lit floor lamps
-    for _, l in ipairs(TV.lights(world)) do lights[#lights + 1] = l end         -- TVs that are on
-    for _, l in ipairs(MX.lights(world)) do lights[#lights + 1] = l end         -- matrices
-    for _, l in ipairs(FT.lights(world)) do lights[#lights + 1] = l end         -- lit fish tanks
-    for _, l in ipairs(LT.lights(world)) do lights[#lights + 1] = l end         -- lit lanterns
-    for _, l in ipairs(room:itemLights(world)) do lights[#lights + 1] = l end   -- items that always glow
-    world.daynight:setLights(lights)
+    local function add(kind, list)
+        for _, l in ipairs(list) do l.kind = kind; lights[#lights + 1] = l end
+    end
+    add("window", room:windowLights())      -- daylight through each window
+    add("lamp", room:lampLights(world))     -- lit floor lamps
+    add("tv", TV.lights(world))             -- TVs that are on
+    add("matrix", MX.lights(world))         -- matrices
+    add("tank", FT.lights(world))           -- lit fish tanks
+    add("lantern", LT.lights(world))        -- lit lanterns
+    add("item", room:itemLights(world))     -- items that always glow
+    add("screen", Glass.lights(world, room))   -- lit screens
+    world.daynight:setLights(Look.lights(lights))
+    Look.changed(world, room)
     FT.refresh()
+    Glass.changed(world, room)
+end
+
+-- fallback to the cpu renderer during a visit
+local function dropLight()
+    Glass.drop()
+    applyLights()
+    sendGlows()
+    Room.screenGlow(world)
 end
 
 local shellBuilt = nil   -- the shell the room was last fully built with (Room:shellKey)
@@ -220,6 +265,7 @@ local function rebuild()
     else world.cam:setTarget(cx, FY + 0.4, cz) end
     if world.scene.SetShadowArea then world.scene:SetShadowArea(math.max(room.iw, room.ih) + 5) end
     -- re-set after every loadMap: unloading a map clears the scene light list
+    Look.shell(world, room)
     applyLights()
     -- new models start at their catalog glow: apply this frame's glow and colours now
     -- (else a moved piece makes every light blink)
@@ -283,6 +329,47 @@ end
 
 function reloadLanguage() I18N.detect() end
 
+-- everything the room draws, for Warm
+local function roomObjects()
+    local list = { { object = world.floorObj }, { object = world.wallObj }, { object = world.prop3dObj } }
+    for _, s in ipairs(world._shell or {}) do list[#list + 1] = { object = s.obj } end
+    for _, m in ipairs(world.models.list) do
+        for _, o in ipairs(m.objs or {}) do list[#list + 1] = { object = o } end
+    end
+    return list
+end
+
+-- shaders and uploads behind the loading screen, some are only asked for in a frame
+-- no Warm after the second frame: it drops those
+-- call before the first world:update (shadow size of the lamps)
+local WARM_FRAMES, WARM_SECONDS = 90, 30
+local drawActors
+local function warmRoom()
+    local scene = world.scene
+    if scene.Warm == nil or scene:GetMode() == "raster_cpu" then return end
+    Look.tick(0); tickGlows(); TV.tick(0); MX.tick(0); FT.tick(0); LT.tick(0)
+    LOADING:Tick(0)
+    drawActors(); FT.draw(); LT.draw()
+    LOADING:Tick(0)
+    local last, waits = os.time() + WARM_SECONDS, 0
+    for n = 1, WARM_FRAMES do
+        local open = n == 1 and scene:Warm(roomObjects()) or n == 2 and scene:Warm() or waits
+        if n > 1 and open == 0 and waits == 0 then break end
+        while os.time() < last do
+            local p = scene:WarmProgress()
+            if p >= 1 then break end
+            LOADING:Tick(n == 1 and p * 0.7 or 0.8)
+        end
+        Glass.redraw()
+        Glass.draw(world, room)
+        LOADING:Tick(0.8)
+        world:render()
+        LOADING:Tick(0.9)
+        waits = tonumber(scene:GetRenderCounters():match("matWaits=(%d+)") or 0)
+    end
+    Edit.warmIcons()
+end
+
 function activate()
     lastTs = 0
     I18N.detect()
@@ -297,10 +384,13 @@ function activate()
     LOADING:Add("Room", 5, function()
         world = OWM.World.new{ rw = RW, rh = RH, screenW = SCREEN_W, screenH = SCREEN_H,
                                fov = FOV, yaw = 45, pitch = -33, lit = true }
-        world:setDiorama(2.0, 1.1, 0.22, 0.26)
+        world.glow = roomGlow
         world:setFog(false)                        -- interior: no fog
-        world.scene:SetAntialias(true)             -- FXAA
+        Look.onDrop = dropLight
+        Look.setup(world)
         A.buildAll(world.scene)
+        Mat.setup(world, Look.level())
+        Glass.setup(world, Look.level())
         AV.attach(world.scene)
         loadRoom()
         world:registerMap("room", { type = "proc", build = function(w) return room:buildMap(w) end })
@@ -326,6 +416,7 @@ function activate()
         spawnAtEntrance()
         openPlayerSelect()          -- pick whose room to view/edit (skips itself when only one save)
     end)
+    LOADING:Add("Shaders", 3, warmRoom)
 end
 
 function deactivate()
@@ -346,6 +437,8 @@ function deactivate()
     JB.setDuck(false)                              -- reset the PC-screen crossfade for the next visit
     if phoneUI then phoneUI:disposeWidgets(); phoneUI = nil end
     if hud then hud:disposeWidgets(); hud = nil end
+    Glass.dispose()
+    Look.dispose()
     MX.dispose()
     MR.dispose()
     WB.dispose()
@@ -429,7 +522,7 @@ local function interactGlow(focused)
     local scene = world.scene
     if world._glow then                                   -- restore last frame's glowed object(s)
         for _, e in ipairs(world._glow) do
-            if scene.ObjSetEmissive then pcall(function() scene:ObjSetEmissive(e.o, e.r, e.g, e.b) end) end
+            if scene.ObjSetEmissive then pcall(function() scene:ObjSetEmissive(e.o, world:glow(e.r, e.g, e.b, e.lit, e.bare)) end) end
         end
         world._glow = nil
     end
@@ -453,7 +546,7 @@ local function interactGlow(focused)
         -- pulse an emissive add over each object's base glow
         -- (the jukebox screen keeps its idle glow, else walking away leaves it dark)
         local br, bg, bb = 0, 0, 0
-        if focused.kind == "lamp" and focused.it and focused.it.lit ~= false then br, bg, bb = 0.9, 0.72, 0.36 end
+        if focused.kind == "lamp" and focused.it and focused.it.lit ~= false then br, bg, bb = Room.lampGlow(world) end
         local partBase = nil
         if focused.kind == "jukebox" and inst.parts then
             partBase = {}
@@ -468,16 +561,19 @@ local function interactGlow(focused)
             for _, pp in ipairs(inst.parts) do partBase[pp.obj] = MX.glowNow(pp.material, focused.it) end
         end
         -- an on TV's screen keeps its own light: only the body pulses
-        local skipObj = (focused.kind == "tv") and TV.screenObj(focused.it) or nil
-        local p = 0.30 + 0.30 * (0.5 + 0.5 * sin(lastTs * 0.006))   -- 0.30 .. 0.90 glow
+        local skipObj = (focused.kind == "tv") and focused.it.tvOn and TV.screenObj(focused.it) or nil
+        local lit = focused.kind ~= "phone" or Look.on()   -- wall models are unlit in display light
+        local p = 0.30 + 0.30 * (0.5 + 0.5 * sin(lastTs * 0.006))
+        if Look.on() then p = p * (1 - 0.65 * (world.daynight.nightF or 0)) end
         world._glow = {}
         for _, o in ipairs(inst.objs or { inst.obj }) do
             if o ~= skipObj then
                 local rb = partBase and partBase[o] or nil
                 local r0, g0, b0 = br, bg, bb
                 if rb then r0, g0, b0 = rb[1], rb[2], rb[3] end
-                world._glow[#world._glow + 1] = { o = o, r = r0, g = g0, b = b0 }
-                pcall(function() scene:ObjSetEmissive(o, r0 + p, g0 + p, b0 + p) end)
+                local bare = not Mat.has(world, o)
+                world._glow[#world._glow + 1] = { o = o, r = r0, g = g0, b = b0, lit = lit, bare = bare }
+                pcall(function() scene:ObjSetEmissive(o, world:glow(r0 + p, g0 + p, b0 + p, lit, bare)) end)
             end
         end
         return
@@ -839,6 +935,7 @@ Landlord.init{
 
 -- jukebox ctx: closures over live state (world/room are nil until activate)
 JB.init{
+    glow = function(r, g, b) return world:glow(r, g, b, true) end,
     theme = PHONE_THEME,
     isHost = function() return not MO.isGuest() end,     -- solo counts as the authoritative side
     isOnline = function() return net.online end,
@@ -885,9 +982,11 @@ MX.init{
     scene = function() return world and world.scene or nil end,
     propInstFor = function(it) return world and world._propInst and world._propInst[it] or nil end,
     displayName = function() return Room.displayName(MX.ID) end,
+    glow = function(r, g, b) return world:glow(r, g, b, true) end,
 }
 
 FT.init{
+    glow = function(r, g, b) return world:glow(r, g, b, true) end,
     room = function() return room end,
     scene = function() return world and world.scene or nil end,
     propInstFor = function(it) return world and world._propInst and world._propInst[it] or nil end,
@@ -1262,6 +1361,8 @@ function update(ts)
     -- the PC-screen BGM fade too: its fade-out ends after the screen closes
     local jbRes = JB.update(dt, ts)
     PCS.tickBgmFade(dt)
+    Look.tick(dt)
+    tickGlows()
     TV.tick(dt)                    -- these tick in every mode
     MX.tick(dt)
     FT.tick(dt)
@@ -1464,6 +1565,7 @@ function update(ts)
             if Pod.stageExists() then
                 -- pod sequence (update handles "go")
                 mode = "pod"
+                Look.deepColour()
                 Pod.start(world, focused.it, world._propInst and world._propInst[focused.it] or nil, px, pz, playerIndex)
             else
                 mode = "dialogue"; phoneFlow = nil
@@ -1524,11 +1626,24 @@ end
 -- this frame's actor sprites (six numbers each: x, y, z, w, h, sprite) and the ones the layer holds
 -- a map load empties the layer
 local actorNow, actorShown, actorNowN, actorShownN, actorMap = {}, {}, 0, 0, nil
-local function actorsBegin() actorNowN = 0 end
-local function actorSprite(x, y, z, w, h, spr)
+local actorSide, actorSideN = {}, 0   -- five values each: look, dir, moving, time, index in the list
+local function actorsBegin() actorNowN, actorSideN = 0, 0 end
+local function actorSprite(x, y, z, w, h, spr, set, dir, moving, time)
+    local s, k = actorSide, actorSideN
+    s[k + 1], s[k + 2], s[k + 3], s[k + 4], s[k + 5] = set, dir, moving, time, actorNowN
+    actorSideN = k + 5
     local t, n = actorNow, actorNowN
     t[n + 1], t[n + 2], t[n + 3], t[n + 4], t[n + 5], t[n + 6] = x, y or 0, z, w, h, spr
     actorNowN = n + 6
+end
+-- the same characters from the side a mirror sees
+Glass.addActors = function(nx, nz, add)
+    local t, s = actorShown, actorSide
+    for k = 1, actorSideN, 5 do
+        local i = s[k + 4]
+        local spr = AV.sprite(s[k], AV.mirrorDir(s[k + 1], world.cam.yaw, nx, nz), s[k + 2], s[k + 3])
+        if spr then add(t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], spr) end
+    end
 end
 local function actorsEnd()
     local t, n = actorNow, actorNowN
@@ -1540,35 +1655,39 @@ local function actorsEnd()
     actorNow, actorShown, actorShownN, actorMap = actorShown, t, n, map
 end
 
-function draw()
-    if world == nil or map == nil or hud == nil then return end
+local function groundAt(x, z) return map:heightAt(x, z) end
+
+-- actor layer (player and visitors), rewritten only when its sprites change
+-- no blob shadows: the sun shadow map grounds the sprites
+drawActors = function()
     local hW = 1.7
     local wW = hW * (AV.W / AV.H)
-    local function groundAt(x, z) return map:heightAt(x, z) end
-
-    -- actor layer (player and visitors), rewritten only when its sprites change
-    -- no blob shadows: the sun shadow map grounds the sprites
     actorsBegin()
     local spr = AV.sprite(look.set, pdir, pmoving, pframeT)
     if mode == "pod" then
         -- pod: Pod.playerVisual moves and scales the sprite, nil once inside
         local vx, vz, vs = Pod.playerVisual()
-        if spr and vx then actorSprite(vx, py, vz, wW * vs, hW * vs, spr) end
+        if spr and vx then actorSprite(vx, py, vz, wW * vs, hW * vs, spr, look.set, pdir, pmoving, pframeT) end
     elseif spr then
-        actorSprite(px, py, pz, wW, hW, spr)
+        actorSprite(px, py, pz, wW, hW, spr, look.set, pdir, pmoving, pframeT)
     end
     if net.online then
         for id, p in pairs(net.posByPeer) do
             local lk = net.lookByPeer[id]
             local rspr = AV.sprite(lk and lk.set or nil, p.dir, p.moving, p.frameT)
             local ry = groundAt(p.x, p.z)
-            if rspr then actorSprite(p.x, ry, p.z, wW, hW, rspr) end
+            if rspr then actorSprite(p.x, ry, p.z, wW, hW, rspr, lk.set, p.dir, p.moving, p.frameT) end
         end
     end
     actorsEnd()
+end
 
+function draw()
+    if world == nil or map == nil or hud == nil then return end
+    drawActors()
     FT.draw()
     LT.draw()
+    Glass.draw(world, room)
     world:render()
     world:blit()
 

@@ -11,7 +11,10 @@ namespace OpenTaiko {
 		// Cheap separate-format binding keeps the extra draw calls (one per non-empty bucket·texture) free.
 		// Quads share their corner vertices through an index buffer.
 		private const double BS = 32.0;   // bucket size in world units (2×2 voxel chunks)
-		private struct MergeBuf { public uint Vbo, Ebo; public int Count, Rev, Bytes; public double Cx, Cy, Cz, Hx, Hy, Hz; }   // index count, upload number, the box around its vertices (centre, half extents)
+		// Rev: upload number; Cx..Hz: centre and half extents
+		// Ebo: indices twice, second copy in reverse triangle order (OrderMerged)
+		// Lbo: layer per vertex (SetTextureArrays). Su, Sv: size of the picture (SetTextureMemory)
+		private struct MergeBuf { public uint Vbo, Ebo, Lbo; public int Count, Rev, Bytes; public double Cx, Cy, Cz, Hx, Hy, Hz; public float Su, Sv; }
 		private readonly Dictionary<(int bx, int bz, int tex), MergeBuf> _merge = new();
 		private int _mergeUploads;
 		// per-object merge state: the geometry version and bucket it was merged with, and its texture ids
@@ -62,7 +65,7 @@ namespace OpenTaiko {
 			int scan = ++_scan;
 			foreach (var o in s._objects.Values) {
 				if (!o.MergeCandidate) continue;
-				TrackGeom(o);
+				if (!_warming || o.GeomChangedAt != _frame) TrackGeom(o);   // no frames between the steps of Warm
 				if (o.GeomBusy) { int at = o.GeomChangedAt + BUSY_SETTLE + 1; if (at < _settleAt) _settleAt = at; continue; }
 				int bx = (int)Math.Floor(o.CenX / BS), bz = (int)Math.Floor(o.CenZ / BS);
 				if (!_mergeCache.TryGetValue(o, out var em)) {
@@ -72,37 +75,38 @@ namespace OpenTaiko {
 				} else if (em.Version == o.GeomVersion && em.Bx == bx && em.Bz == bz) {
 					em.Scan = scan; continue;
 				} else {
-					foreach (int t in em.Texs) _dirtyKeys.Add((em.Bx, em.Bz, t));
+					foreach (int t in em.Texs) _dirtyKeys.Add((em.Bx, em.Bz, KeyOf(t)));
 					if (em.Bx != bx || em.Bz != bz) { LeaveBucket(o, em); em.Bx = bx; em.Bz = bz; Members(bx, bz).Add(o); }
 				}
 				em.Scan = scan; em.Version = o.GeomVersion;
 				TexIds(o, em.Texs);
-				foreach (int t in em.Texs) _dirtyKeys.Add((bx, bz, t));
+				foreach (int t in em.Texs) _dirtyKeys.Add((bx, bz, KeyOf(t)));
 			}
 			// objects that left the merge (deleted, changed or busy)
 			_gone.Clear();
 			foreach (var kv in _mergeCache) if (kv.Value.Scan != scan) _gone.Add(kv.Key);
 			foreach (var o in _gone) {
 				var em = _mergeCache[o];
-				foreach (int t in em.Texs) _dirtyKeys.Add((em.Bx, em.Bz, t));
+				foreach (int t in em.Texs) _dirtyKeys.Add((em.Bx, em.Bz, KeyOf(t)));
 				LeaveBucket(o, em); _mergeCache.Remove(o);
 			}
 			_gone.Clear();
 			if (_dirtyKeys.Count == 0) return;
 			// one pass over each dirty bucket's members fills all its dirty textures
 			_dirtyList.Clear(); _dirtyList.AddRange(_dirtyKeys); _dirtyList.Sort();
-			Gl.BindVertexArray(_vao);   // the index buffers bind into our VAO, never into one the caller left bound
+			UseVao(_vao);   // the index buffers bind into our VAO, never into one the caller left bound
 			for (int i = 0; i < _dirtyList.Count;) {
 				var (bx, bz, _) = _dirtyList[i];
 				int j = i;
 				_emitInto.Clear();
 				for (; j < _dirtyList.Count && _dirtyList[j].bx == bx && _dirtyList[j].bz == bz; j++) {
 					int tex = _dirtyList[j].tex;
+					if (IsArray(tex)) { OpenLayers(tex); continue; }
 					if (!_scratch.TryGetValue(tex, out var sc)) { sc = new MergeScratch(); _scratch[tex] = sc; }
 					sc.V.Clear(); sc.I.Clear(); _emitInto[tex] = sc;
 				}
 				if (_buckets.TryGetValue((bx, bz), out var members)) foreach (var o in members) EmitMerged(o, _emitInto);
-				for (int k = i; k < j; k++) UploadMerged(_dirtyList[k], _emitInto[_dirtyList[k].tex]);
+				for (int k = i; k < j; k++) UploadMerged(_dirtyList[k], IsArray(_dirtyList[k].tex) ? JoinLayers(_dirtyList[k].tex) : _emitInto[_dirtyList[k].tex]);
 				i = j;
 			}
 			_emitInto.Clear();
@@ -130,11 +134,13 @@ namespace OpenTaiko {
 		// upload one rebuilt (bucket × texture) buffer with the box around its vertices; an empty one is freed
 		private unsafe void UploadMerged((int bx, int bz, int tex) key, MergeScratch sc) {
 			if (sc.I.Count == 0) {
-				if (_merge.Remove(key, out var old)) { Gl.DeleteBuffer(old.Vbo); Gl.DeleteBuffer(old.Ebo); }
+				if (_merge.Remove(key, out var old)) { Gl.DeleteBuffer(old.Vbo); Gl.DeleteBuffer(old.Ebo); if (old.Lbo != 0) Gl.DeleteBuffer(old.Lbo); }
 				return;
 			}
-			if (!_merge.TryGetValue(key, out var mb)) mb = new MergeBuf { Vbo = Gl.GenBuffer(), Ebo = Gl.GenBuffer() };
-			mb.Count = sc.I.Count; mb.Rev = ++_mergeUploads; mb.Bytes = (sc.V.Count + sc.I.Count) * 4;
+			if (!_merge.TryGetValue(key, out var mb)) { mb = new MergeBuf { Vbo = Gl.GenBuffer(), Ebo = Gl.GenBuffer() }; NewUpload(); }
+			mb.Count = sc.I.Count;
+			for (int i = mb.Count - 3; i >= 0; i -= 3) { sc.I.Add(sc.I[i]); sc.I.Add(sc.I[i + 1]); sc.I.Add(sc.I[i + 2]); }
+			mb.Rev = ++_mergeUploads; mb.Bytes = (sc.V.Count + sc.I.Count) * 4;
 			var v = sc.V;
 			float mnx = float.MaxValue, mny = float.MaxValue, mnz = float.MaxValue, mxx = float.MinValue, mxy = float.MinValue, mxz = float.MinValue;
 			for (int i = 0; i < v.Count; i += STRIDE) {
@@ -149,14 +155,16 @@ namespace OpenTaiko {
 			UploadBuffer<float>(BufferTargetARB.ArrayBuffer, (ReadOnlySpan<float>)CollectionsMarshal.AsSpan(v), BufferUsageARB.DynamicDraw);
 			Gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, mb.Ebo);
 			UploadBuffer<uint>(BufferTargetARB.ElementArrayBuffer, (ReadOnlySpan<uint>)CollectionsMarshal.AsSpan(sc.I), BufferUsageARB.DynamicDraw);
+			if (IsArray(key.tex)) SendLayerNumbers(ref mb);
+			else if (_scene?._texLimit > 0) (mb.Su, mb.Sv) = SizeOf(CollectionsMarshal.AsSpan(v), CollectionsMarshal.AsSpan(sc.I)[..mb.Count]);
 			_merge[key] = mb;
 		}
-		private unsafe void DrawMerged(in MergeBuf mb, bool shadow = false) {
+		private unsafe void DrawMerged(in MergeBuf mb, bool shadow = false, bool back = false) {
 			Bind3D(mb.Vbo);
 			Gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, mb.Ebo);
-			if (shadow) _counts.Shadows.Add(mb.Count);
+			if (shadow) { _counts.Shadows.Add(mb.Count); _counts.Triangles += mb.Count / 3; }
 			else CountDraw(ref _counts.Merged, mb.Count);
-			Gl.DrawElements(PrimitiveType.Triangles, (uint)mb.Count, DrawElementsType.UnsignedInt, (void*)0);
+			Gl.DrawElements(PrimitiveType.Triangles, (uint)mb.Count, DrawElementsType.UnsignedInt, (void*)(back ? (nint)mb.Count * sizeof(uint) : 0));
 		}
 		/// <summary>Append an object's textured primitives whose texture id is a key of <paramref name="into"/> to that
 		/// texture's lists: the same vertices as the per-object buffer, with a quad's two shared corners stored once.</summary>
@@ -196,12 +204,12 @@ namespace OpenTaiko {
 
 		// drop the merged buffers and everything that refers to objects (the next frame rebuilds them)
 		private void ClearMerge() {
-			foreach (var mb in _merge.Values) { Gl.DeleteBuffer(mb.Vbo); Gl.DeleteBuffer(mb.Ebo); }
+			foreach (var mb in _merge.Values) { Gl.DeleteBuffer(mb.Vbo); Gl.DeleteBuffer(mb.Ebo); if (mb.Lbo != 0) Gl.DeleteBuffer(mb.Lbo); }
 			_merge.Clear(); _mergeCache.Clear(); _buckets.Clear(); _dirtyKeys.Clear(); _dirtyList.Clear(); _mergeVis.Clear();
 			_scratch.Clear(); _emitInto.Clear();
 			_mergeRevSeen = int.MinValue; _settleAt = int.MaxValue;
 			_opaque.Clear(); _trans.Clear(); _overlay.Clear(); _screenTex.Clear(); _casters.Clear(); _tq.Clear(); _tqPlanes.Clear();
-			_shadowBuckets.Clear(); _shadowObjs.Clear(); _shadowValid = false;
+			_shadowBuckets.Clear(); _shadowCuts.Clear(); _texHoles.Clear(); _shadowObjs.Clear(); _shadowValid = false;
 			_shadowDyn.Clear(); _shadowStaticValid = false;
 		}
 	}

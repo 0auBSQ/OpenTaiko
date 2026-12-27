@@ -3,6 +3,8 @@
 
 local rad, sin, cos, max, huge = math.rad, math.sin, math.cos, math.max, math.huge
 
+local Light = require("World.OWM3d.light")
+
 local ModelIcon = {}
 ModelIcon.__index = ModelIcon
 
@@ -12,12 +14,14 @@ local live = setmetatable({}, { __mode = "k" })   -- weak: disposeAll never keep
 -- newFrame() each update caps first renders per frame; draw() returns false while waiting
 -- without newFrame calls icons render at once
 ModelIcon.budget = 5
+ModelIcon.linear = false
 local frameLeft = math.huge
 function ModelIcon.newFrame() frameLeft = ModelIcon.budget end
 function ModelIcon:ready() return self._rendered and not self._disposed end
 
 -- opts: file, res (128), yaw (45), pitch (-22), fov (28), margin (1.08)
 -- bg = {r,g,b,a} (nil = transparent), sun = {dx,dy,dz,r,g,b}, anim = index (posed at t=0)
+-- linear = light in linear (GPU icons only; nil = ModelIcon.linear)
 function ModelIcon.new(opts)
     opts = opts or {}
     local self = setmetatable({}, ModelIcon)
@@ -33,6 +37,9 @@ function ModelIcon.new(opts)
     self.cpu = opts.cpu                            -- CPU raster (needed for ShareCanvasAs)
     self.faceThin = opts.faceThin                  -- wall items: look along the thin axis
     self.autoFrame = opts.autoFrame                -- pick the front 3/4 yaw with the largest footprint
+    self.linear = opts.linear
+    self.smooth = opts.smooth
+    self.pose = opts.pose                          -- function(scene, model, obj, anim), nil = Pose
     self._rendered = false
     self._disposed = false
     live[self] = true
@@ -108,7 +115,16 @@ function ModelIcon:_render()
         scene:SetMode(self.cpu and "raster_cpu" or "raster")
         scene:SetThreads(2)
         scene:SetLighting(true)
-        scene:SetAmbient(0.52, 0.52, 0.58)
+        local s = self.sun
+        local ar, ag, ab, sr, sg, sb = 0.52, 0.52, 0.58, 0.9, 0.86, 0.78
+        if s then sr, sg, sb = s[4], s[5], s[6] end
+        local linear = self.linear
+        if linear == nil then linear = ModelIcon.linear end
+        if linear and not self.cpu and scene.SetLinearLight then
+            scene:SetLinearLight(true)
+            ar, ag, ab, sr, sg, sb = Light.sun(ar, ag, ab, sr, sg, sb)
+        end
+        scene:SetAmbient(ar, ag, ab)
         local cx, cy, cz, dist
         if self.populate then
             -- builder icon
@@ -138,7 +154,9 @@ function ModelIcon:_render()
 
         local obj = scene:NewObject()
         local ai = self.anim or -1
-        model:Pose(scene, obj, ai, 0, 0, 0, 0, 0, 1)
+        if self.smooth and model.SetSmoothShading then model:SetSmoothShading(true) end
+        if self.pose then self.pose(scene, model, obj, ai)
+        else model:Pose(scene, obj, ai, 0, 0, 0, 0, 0, 1) end
         dist = fitDistance(corners, self.yaw, self.pitch, self.fov, self.margin)
         end
 
@@ -151,9 +169,8 @@ function ModelIcon:_render()
         scene:SetCameraPosition(cx - fx * dist, cy - fy * dist, cz - fz * dist)
 
         -- key light over the camera's shoulder
-        local s = self.sun
-        if s then scene:SetSun(s[1], s[2], s[3], s[4], s[5], s[6])
-        else scene:SetSun(-fx + 0.35, 0.9, -fz + 0.2, 0.9, 0.86, 0.78) end
+        if s then scene:SetSun(s[1], s[2], s[3], sr, sg, sb)
+        else scene:SetSun(-fx + 0.35, 0.9, -fz + 0.2, sr, sg, sb) end
 
         local bg = self.bg
         if bg then scene:Clear(bg[1], bg[2], bg[3], bg[4] or 255)

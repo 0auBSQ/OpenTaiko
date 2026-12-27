@@ -57,6 +57,7 @@ end
 local function quadFlat(a, b, c, d, mat)
     local id = scene:NewObject()
     scene:ObjAddQuadFlat(id, a[1], a[2], a[3], b[1], b[2], b[3], c[1], c[2], c[3], d[1], d[2], d[3])
+    scene:ObjSetPass(id, 0, 255, 255, 255, 255)   -- white: the material's colour alone
     if mat then scene:ObjSetMaterial(id, mat) end
     objs[#objs + 1] = id
     return id
@@ -83,20 +84,26 @@ local function texCube(x, y, z, s, topTex, sideTex, botTex, mat)
     quadTex({x1,y,z},{x1,y,z1},{x1,y1,z1},{x1,y1,z}, sideTex, 1, 1, mat)  -- +x
 end
 
-local function diffuse(r, g, b)
-    local m = scene:NewMaterial(); scene:MatSetType(m, "diffuse"); scene:MatSetAlbedo(m, r, g, b); return m
+-- linear rgb to the display colour of CreateMaterial
+local function shown(r, g, b)
+    local c = { r, g, b }
+    for i = 1, 3 do local v = c[i]; c[i] = v <= 0.0031308 and v * 12.92 or 1.055 * v ^ (1 / 2.4) - 0.055 end
+    return c
+end
+local function diffuse(r, g, b, bumps)
+    return scene:CreateMaterial { color = shown(r, g, b), specular = 0, rayPattern = bumps or "none" }
+end
+local function glossy(r, g, b, rough, bumps)
+    return scene:CreateMaterial { color = shown(r, g, b), roughness = rough, rayPattern = bumps or "none" }
 end
 local function metal(r, g, b, rough)
-    local m = scene:NewMaterial(); scene:MatSetType(m, "metal"); scene:MatSetAlbedo(m, r, g, b)
-    scene:MatSetRoughness(m, rough or 0.0); return m
+    return scene:CreateMaterial { color = shown(r, g, b), metalness = 1, roughness = rough or 0 }
 end
 local function glass(ior)
-    local m = scene:NewMaterial(); scene:MatSetType(m, "glass"); scene:MatSetAlbedo(m, 0.96, 0.98, 1.0)
-    scene:MatSetIOR(m, ior or 1.5); return m
+    return scene:CreateMaterial { color = shown(0.96, 0.98, 1.0), transmission = 1, roughness = 0, ior = ior or 1.5 }
 end
 local function emissive(r, g, b, strength)
-    local m = scene:NewMaterial(); scene:MatSetType(m, "emissive"); scene:MatSetEmission(m, r, g, b, strength)
-    return m
+    return scene:CreateMaterial { color = { 0, 0, 0 }, emissive = shown(r, g, b), emissiveStrength = strength }
 end
 
 local function applyCamera()
@@ -131,9 +138,7 @@ local function buildMuseum()
     -- lamp emission: 9 plus a strength-70 point light spread over the sphere
     -- (point light strength s = emissive sphere of radius r at s / (pi r^2))
     local mEmis  = emissive(1.0, 0.84, 0.34, 9.0 + 70.0 / (math.pi * sr * sr))
-    local mWood  = scene:NewMaterial()
-    scene:MatSetType(mWood, "diffuse"); scene:MatSetAlbedo(mWood, 0.46, 0.28, 0.13)
-    scene:MatSetNormalMap(mWood, "wood")
+    local mWood  = glossy(0.46, 0.28, 0.13, 0.4, "wood")
 
     local pillars = {
         { -d, -d, mGlass }, {  d, -d, mAlu }, {  d,  d, mEmis }, { -d,  d, mWood },
@@ -160,7 +165,7 @@ local function buildMaterials()
     quadFlat({-12,0,-7},{12,0,-7},{12,9,-7},{-12,9,-7}, diffuse(0.55, 0.57, 0.62))  -- back wall
 
     local r = 0.95
-    scene:AddSphere(-4.0, r, 0, r, diffuse(0.85, 0.20, 0.20))
+    scene:AddSphere(-4.0, r, 0, r, glossy(0.85, 0.20, 0.20, 0.25))
     scene:AddSphere(-2.0, r, 0, r, metal(0.95, 0.95, 0.97, 0.0))
     scene:AddSphere( 0.0, r, 0, r, metal(0.95, 0.78, 0.40, 0.28))
     scene:AddSphere( 2.0, r, 0, r, glass(1.5))
@@ -239,16 +244,12 @@ local function buildBlocks()
     scene:AddBox(gx, 0, -s / 2, gx + s, s, s / 2, glass(1.5))
 
     -- tin block: tin texture on a metal material
-    local mTin = scene:NewMaterial()
-    scene:MatSetType(mTin, "metal"); scene:MatSetAlbedo(mTin, 0.80, 0.81, 0.84)
-    scene:MatSetRoughness(mTin, 0.04); scene:MatSetTexture(mTin, TIN)
+    local mTin = scene:CreateMaterial { colorMap = TIN, metalness = 1, roughness = 0.04 }
     local tx = x0 + step * 2
     texCube(tx, 0, -s / 2, s, TIN, TIN, TIN, mTin)
 
     -- wood block: wood normal map (analytic box)
-    local mWood = scene:NewMaterial()
-    scene:MatSetType(mWood, "diffuse"); scene:MatSetAlbedo(mWood, 0.46, 0.28, 0.13)
-    scene:MatSetNormalMap(mWood, "wood")
+    local mWood = glossy(0.46, 0.28, 0.13, 0.4, "wood")
     local wx = x0 + step * 3
     scene:AddBox(wx, 0, -s / 2, wx + s, s, s / 2, mWood)
 
@@ -311,17 +312,12 @@ local function buildNormalMaps()
 
     scene:AddPlane(0, 0, 0, 0, 1, 0, diffuse(0.55, 0.55, 0.58))
 
-    local function bumped(r, g, b, preset)
-        local m = diffuse(r, g, b); scene:MatSetNormalMap(m, preset); return m
-    end
-    scene:AddSphere(-3.4, 1.0, 0, 1.0, bumped(0.50, 0.30, 0.14, "wood"))
-    scene:AddSphere(-1.1, 1.0, 0, 1.0, bumped(0.55, 0.55, 0.60, "perlin"))
-    scene:AddSphere( 1.2, 1.0, 0, 1.0, bumped(0.30, 0.45, 0.75, "waves"))
+    scene:AddSphere(-3.4, 1.0, 0, 1.0, diffuse(0.50, 0.30, 0.14, "wood"))
+    scene:AddSphere(-1.1, 1.0, 0, 1.0, diffuse(0.55, 0.55, 0.60, "perlin"))
+    scene:AddSphere( 1.2, 1.0, 0, 1.0, diffuse(0.30, 0.45, 0.75, "waves"))
 
     -- brick panel: albedo texture + tangent-space normal-map texture
-    local mBrick = scene:NewMaterial()
-    scene:MatSetType(mBrick, "diffuse"); scene:MatSetTexture(mBrick, BRICK_ALB)
-    scene:MatSetNormalMapTexture(mBrick, BRICK_NRM)
+    local mBrick = scene:CreateMaterial { colorMap = BRICK_ALB, normalMap = BRICK_NRM, normalGreenDown = true, roughness = 0.8 }
     quadTex({2.6,0.1,0},{4.8,0.1,0},{4.8,2.3,0},{2.6,2.3,0}, BRICK_ALB, 1, 1, mBrick)
 
     scene:AddLight(-2, 5, 4, 1, 1, 0.98, 75.0)
@@ -520,7 +516,10 @@ function draw()
     txt(fontMid, "Raytracer " .. sceneName, 24, 16, 255, 255, 255)
     txt(fontSmall, "samples: " .. scene:GetSampleCount() .. "  (hold still to converge)", 24, 52, 220, 230, 245)
     -- backend readout: GPU compute or CPU fallback, per-sample GPU cost
-    txt(fontSmall, scene:GetRaytracerStatus(), 24, 80, 180, 255, 200)
+    local status = scene:GetRaytracerStatus()
+    local built = status:match("^preparing ray tracing (.*)")
+    if built then txt(fontSmall, "Preparing ray tracing " .. built, 24, 80, 255, 225, 150)
+    else txt(fontSmall, status, 24, 80, 180, 255, 200) end
     txt(fontSmall, "WASD move   Space/LCtrl up·down   Shift faster   hold L-click + drag to look   1-8 scenes   Esc quit",
         24, SCREEN_H - 40, 220, 220, 225)
 end

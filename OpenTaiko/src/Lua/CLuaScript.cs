@@ -415,17 +415,18 @@ end
 			// New Lua Module API
 			var ltf = new LuaTextureFunc(TextureList, dir);
 			var lsf = new LuaSoundFunc(SoundList, dir) { HoldExempt = BgmPlaysDuringReveal };
+			var models = new LuaModelFunc(dir);
 
 			LuaScript["TEXTURE"] = ltf;
 			LuaScript["CANVAS"] = new LuaCanvasFunc(CanvasList);
 			LuaScript["GRAPHICS"] = new LuaGraphicsFunc();   // true scissor clip for scrolling UI panels
-			LuaScript["SCENE3D"] = new Lua3DSceneFunc(Scene3DList);
+			LuaScript["SCENE3D"] = new Lua3DSceneFunc(Scene3DList, dir) { Models = models };
 			LuaScript["PHYSICS"] = new LuaPhysicsFunc();
 			LuaScript["GLOBALCAMERA"] = new LuaGlobalCamera();
 			LuaScript["NET"] = new LuaNetworking();   // P2P online core (OpenTaiko Online protocol)
 			LuaScript["COLLIDERS"] = new LuaCollidersFunc();   // general collider shapes (raycast / overlap)
 			LuaScript["PATHFIND"] = new LuaPathfindFunc();     // weighted nav graph + A*
-			LuaScript["MODEL"] = new LuaModelFunc(dir);
+			LuaScript["MODEL"] = models;
 			LuaScript["SOUND"] = lsf;
 			LuaScript["VIDEO"] = new LuaVideoFunc(VideoList, dir);
 			LuaScript["AVIUTL2"] = new LuaAviUtl2Func(AviUtl2List, dir);   // AviUtl2 projects (.aup2), played like a video

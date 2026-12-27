@@ -21,7 +21,7 @@ A.SCREEN  = { taiko = 250, retro = 251 }
 A.PICTURE = { nokon = 246, bol = 247 }   -- Textures/Screens/*.png, loaded in FILE_TEX
 -- solid-colour texture ids for the box builders
 A.COL = { wood = 210, gray = 211, dark = 212, screen = 213, metal = 214, red = 215, white = 216, black = 217,
-          green = 230, leaf = 231, fabric = 232, cream = 233, gold = 234, posterA = 235, posterB = 236, canvasArt = 237 }
+          green = 230, leaf = 231, fabric = 232, cream = 233, gold = 234, posterA = 235, posterB = 236, canvasArt = 237, frame = 238 }
 
 local function rgb(r, g, b)
     local function cl(v) return floor(v < 0 and 0 or (v > 255 and 255 or v)) end
@@ -80,6 +80,7 @@ function A.buildTextures(scene)
     solid(scene, A.COL.metal, 98, 102, 112)
     solid(scene, A.COL.red, 170, 74, 74)
     solid(scene, A.COL.white, 234, 234, 228)
+    solid(scene, A.COL.frame, 204, 212, 216)
     solid(scene, A.COL.black, 26, 26, 32)
     solid(scene, A.COL.green, 74, 132, 74)
     solid(scene, A.COL.leaf, 96, 168, 88)
@@ -115,6 +116,7 @@ end
 -- normal file: normal map (DirectX convention) at id + NORMAL_OFFSET
 local NORMAL_OFFSET = 100
 A.NORMAL_OF = {}   -- texture id → its normal map's id, once registered
+A.NORMAL_FILE = {}
 local FILE_TEX = {
     { file = "Textures/Surfaces/woodfloor.png", id = 200, normal = "Textures/Surfaces/woodfloor_normal.png" },   -- A.TEX.wood
     { file = "Textures/Surfaces/plaster.png",   id = 202, normal = "Textures/Surfaces/plaster_normal.png" },     -- A.TEX.wall
@@ -128,6 +130,7 @@ local FILE_TEX = {
     { file = "Textures/Screens/nokon.png",      id = 246 },   -- Nokon portrait (picture wall item)
     { file = "Textures/Screens/bol.png",        id = 247 },   -- Bol portrait (picture wall item)
 }
+for _, e in ipairs(FILE_TEX) do A.NORMAL_FILE[e.id] = e.normal end
 -- decoded once per stage session; each scene only re-registers (upload)
 -- CreateTextureSync per icon scene is a multi-second stall
 local fileCache = nil

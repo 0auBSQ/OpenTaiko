@@ -12,11 +12,14 @@ namespace OpenTaiko {
 		// use this so a repeated paste/stamp does not hammer glReadPixels every call.
 		private byte[]? _pixCache;
 		private int _pcW, _pcH;
+		private bool _pixRead;   // asked for before: worth keeping
+		internal bool HasFile => _texture?.ImageReloader(1, 1) != null;
 		internal byte[]? GetCachedPixels(out int w, out int h, bool retain = true) {
 			if (_pixCache != null) { w = _pcW; h = _pcH; return _pixCache; }
 			var pixels = _texture?.ReadImageRGBA(out _pcW, out _pcH);   // from the file when it has one: no need to wait for the upload
 			w = _pcW; h = _pcH;
-			if (retain) _pixCache = pixels;
+			if (retain || _pixRead) _pixCache = pixels;
+			_pixRead = true;
 			return pixels;
 		}
 

@@ -1,0 +1,233 @@
+#version 310 es
+// volumetric fog: light and density per cell, or summed along the view with SUM
+precision highp float; precision highp int;
+precision highp sampler3D; precision highp sampler2DArray; precision highp image3D;
+layout(rgba16f, binding = 0) writeonly uniform highp image3D uTo;
+layout(std140) uniform Volume {
+    vec4 uGrid;             // cells along x, y, z; reach
+    vec4 uFog;              // density, ground, 1/height, start
+    vec4 uTint;             // colour, forward scattering
+    vec4 uShare;            // surroundings, sun, lamps, last frame
+    vec4 uTurn;             // place in the cell, picture of the surroundings in display values
+    vec4 uUse;              // sun shadow (0 none, 1 map, 2 cascades), local volumes, probes, orthographic
+    vec4 uNoise;            // strength, 1/size, a scene without lights
+    vec4 uDrift;            // shift of the noise
+    vec4 uWas[4];           // last camera, scale x; right, scale y; up; forward
+    vec4 uLocal[192];       // six a volume: rows of the box, colour + density, kind + softness + noise + 1/size, shift
+};
+// cells lie closer near the camera
+float depthOf(float s){ s /= uGrid.z; return uGrid.w * (uUse.w > 0.5 ? s : s * s); }
+
+#ifdef SUM
+layout(local_size_x = 8, local_size_y = 8) in;
+uniform sampler3D uFrom;
+uniform vec4 uRay;          // half the picture at distance 1
+void main(){
+    ivec3 at = ivec3(gl_GlobalInvocationID.xy, 0), size = ivec3(uGrid.xyz);
+    if (at.x >= size.x || at.y >= size.y) return;
+    vec2 q = ((vec2(at.xy) + 0.5) / uGrid.xy * 2.0 - 1.0) * uRay.xy;
+    float slope = uUse.w > 0.5 ? 1.0 : length(vec3(q, 1.0)), left = 1.0, near = 0.0;
+    vec3 sum = vec3(0.0);
+    for (at.z = 0; at.z < size.z; at.z++) {
+        vec4 v = texelFetch(uFrom, at, 0);
+        float far = depthOf(float(at.z + 1)), len = (far - near) * slope, t = exp(-v.a * len);
+        sum += v.rgb * (left * (v.a * len > 1e-3 ? (1.0 - t) / v.a : len));
+        left *= t; near = far;
+        imageStore(uTo, at, vec4(sum, 1.0 - left));
+    }
+}
+#else
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+//#curve
+//#frame
+#ifdef SHADE
+#define CASCADES
+#define LAMP_SHADOWS
+//#shade
+uniform sampler2DArray uSunMaps;
+uniform highp sampler2D uLampMap;
+#endif
+//#clusters
+uniform sampler3D uPast;
+uniform sampler3D uProbes;
+uniform highp sampler2D uSunMap;
+uniform sampler2DArray uImages;
+uniform sampler2DArray uAround;
+shared vec3 gAround;
+
+// lit part of four texels around p, in texels
+float lit4(vec4 d, vec2 p, float ref){
+    vec4 s = step(vec4(ref), d); vec2 f = fract(p - 0.5);
+    return mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y);
+}
+float mapLight(highp sampler2D map, vec2 p, vec2 lo, vec2 hi, float ref){
+    ivec2 a = ivec2(clamp(floor(p - 0.5), lo, hi)), b = ivec2(clamp(floor(p + 0.5), lo, hi));
+    return lit4(vec4(texelFetch(map, a, 0).r, texelFetch(map, ivec2(b.x, a.y), 0).r, texelFetch(map, ivec2(a.x, b.y), 0).r, texelFetch(map, b, 0).r), p, ref);
+}
+float sunLight(vec3 wp){
+    if (uUse.x < 0.5) return 1.0;
+#ifdef SHADE
+    if (uUse.x > 1.5) {
+        float left = 1.0, sum = 0.0;
+        for (int c = 0; c < 4; c++) {
+            if (float(c) >= uCascadeSet.x) break;
+            vec4 k = uCascadeP[c];
+            vec3 p = (uCascadeVP[c] * vec4(wp, 1.0)).xyz * 0.5 + 0.5; vec2 q = abs(p.xy * 2.0 - 1.0);
+            float e = max(q.x, q.y) / k.w;
+            if (e >= 1.0 || p.z >= 1.0) continue;
+            float ref = p.z - k.x * 0.5 / k.z, n = 1.0 / uCascadeSet.w; p.xy *= n;
+            ivec2 a = ivec2(clamp(floor(p.xy - 0.5), 0.0, n - 1.0)), b = ivec2(clamp(floor(p.xy + 0.5), 0.0, n - 1.0));
+            float s = lit4(vec4(texelFetch(uSunMaps, ivec3(a, c), 0).r, texelFetch(uSunMaps, ivec3(b.x, a.y, c), 0).r, texelFetch(uSunMaps, ivec3(a.x, b.y, c), 0).r, texelFetch(uSunMaps, ivec3(b, c), 0).r), p.xy, ref);
+            float w = left * clamp((1.0 - e) / uCascadeSet.y, 0.0, 1.0);
+            sum += w * s; left -= w;
+            if (left < 0.002) break;
+        }
+        return sum + left;
+    }
+#endif
+    vec3 p = (uLightVP * vec4(wp, 1.0)).xyz * 0.5 + 0.5; vec2 q = abs(p.xy * 2.0 - 1.0);
+    float edge = max(q.x, q.y), n = 1.0 / uShadowTexel;
+    if (edge >= 1.0 || p.z >= 1.0) return 1.0;
+    float s = mapLight(uSunMap, p.xy * n, vec2(0.0), vec2(n - 1.0), p.z - 0.0008);
+    return mix(s, 1.0, uShadowF.y > 0.0 ? clamp((edge - 1.0 + uShadowF.y) / uShadowF.y, 0.0, 1.0) : 0.0);
+}
+float lampLit(int t, vec3 wp){
+#ifdef SHADE
+    if (t < 0) return 1.0;
+    vec3 d = wp - uTileP[t].xyz, a = abs(d);
+    if (uTileP[t].w > 0.5) t += a.x >= a.y && a.x >= a.z ? (d.x > 0.0 ? 0 : 1) : a.y >= a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);
+    vec4 c = uTileVP[t] * vec4(wp, 1.0);
+    if (c.w <= 0.0) return 1.0;
+    vec2 p = c.xy / c.w * 0.5 + 0.5;
+    if (min(p.x, p.y) < 0.0 || max(p.x, p.y) > 1.0) return 1.0;
+    vec4 at = uTileRect[t] / uLampSet.x, k = uTileQ[t];
+    float depth = c.w * 1024.0;     // the matrices are scaled
+    return mapLight(uLampMap, at.xy + p * at.zw, at.xy, at.xy + at.zw - 1.0, k.y + k.z / max(depth * (1.0 - 1.5 * k.x), 0.001));
+#else
+    return 1.0;
+#endif
+}
+// 1 = the same in every direction. c: 1 = towards the light
+float phase(float c){ float g = uTint.w, k = 1.0 + g * g - 2.0 * g * c; return (1.0 - g * g) / max(k * sqrt(k), 1e-4); }
+
+vec3 lampLight(vec3 wp, vec3 view){
+    vec3 sum = vec3(0.0); ivec3 b = blockOf(wp);
+    int n = min(uBlockN.x + b.y, 256);
+    for (int k = 0; k < n; k++) {
+        int at = uBlockAt.z + 6 * (k < uBlockN.x ? k : blockEntry(b.x + k - uBlockN.x));
+        vec4 q = blockTexel(at), c = blockTexel(at + 1), dir = blockTexel(at + 2);
+        vec3 dp = q.xyz - wp; float d2 = dot(dp, dp), x = d2 * q.w, w = 1.0 - x * x;
+        if (x >= 1.0) continue;
+        int f = int(c.w + 0.5), kind = f & 3;
+        vec4 cone = blockTexel(at + 5);
+        if ((f & 16) != 0 && (int(cone.z) & 1) == 0) continue;
+        vec3 L = dp * inversesqrt(max(d2, 1e-8)); float toward = -dot(L, dir.xyz);
+        if (kind == 2) {
+            // its size seen from here
+            if (toward <= 0.0) continue;
+            vec4 r = blockTexel(at + 3); vec3 u = blockTexel(at + 4).xyz;
+            float area = 4.0 * length(r.xyz) * length(u) * toward;
+            c.rgb *= w * w * 0.31830989 * area / (d2 + area * 0.15915494);
+            if ((f & 8) != 0) c.rgb *= toLinear(textureLod(uImages, vec3(0.5, 0.5, r.w), 16.0).rgb);
+        } else {
+            if (kind == 1) {
+                float e = clamp(toward * cone.x + cone.y, 0.0, 1.0);
+                if (e <= 0.0) continue;
+                c.rgb *= e * e;
+                if ((f & 8) != 0) {
+                    vec4 r = blockTexel(at + 3); vec3 u = blockTexel(at + 4).xyz;
+                    c.rgb *= toLinear(textureLod(uImages, vec3(0.5 - 0.5 * vec2(dot(dp, r.xyz), -dot(dp, u)) / max(-dot(dp, dir.xyz), 1e-4), r.w), 2.0).rgb);
+                }
+            }
+            c.rgb *= w * w / (1.0 + d2 * (q.w > 0.0 ? 32.0 * q.w : 1.0));
+        }
+        if ((f & 4) != 0) c.rgb *= lampLit(int(dir.w), wp);
+        sum += c.rgb * phase(dot(view, L));
+    }
+    return sum;
+}
+
+float hash(ivec3 p){
+    uvec3 q = uvec3(p & 255);       // repeats after 256
+    uint h = (q.x | q.y << 8 | q.z << 16) * 2654435769u;
+    h = (h ^ (h >> 15)) * 2246822519u; h = (h ^ (h >> 13)) * 3266489917u;
+    return float((h ^ (h >> 16)) & 65535u) / 65535.0;
+}
+float grain(vec3 p){
+    vec3 f = fract(p); ivec3 i = ivec3(floor(p)); f = f * f * (3.0 - 2.0 * f);
+    vec4 a = vec4(hash(i), hash(i + ivec3(1, 0, 0)), hash(i + ivec3(0, 1, 0)), hash(i + ivec3(1, 1, 0)));
+    vec4 b = vec4(hash(i + ivec3(0, 0, 1)), hash(i + ivec3(1, 0, 1)), hash(i + ivec3(0, 1, 1)), hash(i + ivec3(1, 1, 1)));
+    a = mix(a, b, f.z); a.xy = mix(a.xz, a.yw, f.x);
+    return mix(a.x, a.y, f.y);
+}
+// factor of the density, 1 on average
+float puffs(vec3 p, float strength){
+    if (strength <= 0.0) return 1.0;
+    float n = grain(p) * 0.65 + grain(p * 2.0 + 17.0) * 0.35;
+    return max(1.0 + strength * (smoothstep(0.25, 0.75, n) * 2.0 - 1.0), 0.0);
+}
+// as in airfog.glsl
+float airSum(float y){ float h = y - uFog.y; return h <= 0.0 ? h : (1.0 - exp(-h * uFog.z)) / uFog.z; }
+
+vec3 onPlane(vec2 at, float z){ vec2 c = (at / uGrid.xy * 2.0 - 1.0) / vec2(uSx, uSy) * (uW.x * z + uW.y); return uR * c.x + uU * c.y; }
+vec3 around(vec2 uv){ vec3 c = textureLod(uAround, vec3(uv, 7.0), 0.0).rgb; return uTurn.w > 0.5 ? toLinear(c) : c; }
+
+void main(){
+    // mean of the surroundings, once a group
+    if (gl_LocalInvocationIndex == 0u) {
+        gAround = uNoise.z > 0.5 ? vec3(1.0) : uAmb;
+        if (uNoise.z < 0.5 && uEnvP.z > 0.0 && uEnvP.w > 0.0)
+            gAround = mix(uAmb, (around(vec2(0.5, 0.02)) + around(vec2(0.5, 0.98)) + around(vec2(0.125, 0.5)) + around(vec2(0.375, 0.5)) + around(vec2(0.625, 0.5)) + around(vec2(0.875, 0.5))) / 6.0 * uEnvP.z, uEnvP.w);
+    }
+    memoryBarrierShared(); barrier();
+    ivec3 cell = ivec3(gl_GlobalInvocationID), size = ivec3(uGrid.xyz);
+    if (any(greaterThanEqual(cell, size))) return;
+    vec3 at = vec3(cell) + 0.5;
+    bool ortho = uUse.w > 0.5;
+    vec3 side = onPlane(at.xy, 1.0), from = ortho ? uCam + side : uCam, ray = ortho ? uF : uF + side;
+    float slope = length(ray); ray /= slope;
+    // the part between the start and the reach, both round
+    float r0 = depthOf(float(cell.z)) * slope, r1 = depthOf(float(cell.z + 1)) * slope, a = max(r0, uFog.w), b = min(r1, uGrid.w);
+    vec4 now = vec4(0.0);
+    if (b > a) {
+        float y0 = from.y + ray.y * a, y1 = from.y + ray.y * b, dy = y1 - y0;
+        float even = max(y0, y1) <= uFog.y ? 1.0 : abs(dy) > 0.02 ? (airSum(y1) - airSum(y0)) / dy : exp(-max((y0 + y1) * 0.5 - uFog.y, 0.0) * uFog.z);
+        vec3 in3 = at + uTurn.xyz;
+        float z = clamp(depthOf(in3.z), a / slope, b / slope);
+        vec3 wp = uCam + uF * z + onPlane(in3.xy, z), view = ortho ? uF : normalize(wp - uCam);
+        float d = uFog.x * even * puffs(wp * uNoise.y + uDrift.xyz, uNoise.x), more = d, less = 0.0;
+        vec3 tint = uTint.rgb * d;
+        for (int i = 0; i < 32; i++) {
+            if (float(i) >= uUse.y) break;
+            vec4 p1 = vec4(wp, 1.0), look = uLocal[i * 6 + 4];
+            vec3 p = vec3(dot(uLocal[i * 6], p1), dot(uLocal[i * 6 + 1], p1), dot(uLocal[i * 6 + 2], p1));
+            float e = look.x > 0.5 ? length(p) : max(abs(p.x), max(abs(p.y), abs(p.z)));
+            if (e >= 1.0) continue;
+            vec4 own = uLocal[i * 6 + 3];
+            float v = own.w * smoothstep(0.0, 1.0, min((1.0 - e) / max(look.y, 1e-3), 1.0)) * puffs(wp * look.w + uLocal[i * 6 + 5].xyz, look.z);
+            if (v > 0.0) { more += v; tint += own.rgb * v; } else less -= v;
+        }
+        float dense = max(more - less, 0.0);
+        if (dense > 0.0) {
+            vec3 light = gAround;
+            if (uUse.z > 0.5) { vec4 p = textureLod(uProbes, at / uGrid.xyz, 0.0); light = light * (1.0 - p.a) + p.rgb; }
+            light *= uShare.x;
+            float sun = dot(uSunDir, uSunDir);
+            if (uShare.y > 0.0 && uSunCol.r + uSunCol.g + uSunCol.b > 0.0 && sun > 0.0)
+                light += uSunCol * (0.25 * uShare.y * phase(dot(view, uSunDir) * inversesqrt(sun)) * sunLight(wp));
+            if (uShare.z > 0.0) light += lampLight(wp, view) * (0.25 * uShare.z);
+            now = vec4(tint * light * (dense / more), dense) * ((b - a) / (r1 - r0));
+        }
+    }
+    if (uShare.w > 0.0) {
+        float z = depthOf(at.z);
+        vec3 r = uCam + uF * z + onPlane(at.xy, z) - uWas[0].xyz;
+        float was = dot(r, uWas[3].xyz);
+        if (was > 0.0) {
+            vec3 p = vec3(vec2(dot(r, uWas[1].xyz) * uWas[0].w, dot(r, uWas[2].xyz) * uWas[1].w) / (ortho ? 1.0 : was) * 0.5 + 0.5, ortho ? was / uGrid.w : sqrt(was / uGrid.w));
+            if (all(greaterThanEqual(p, vec3(0.0))) && all(lessThanEqual(p, vec3(1.0)))) now = mix(now, textureLod(uPast, p, 0.0), uShare.w);
+        }
+    }
+    imageStore(uTo, cell, min(now, vec4(60000.0)));
+}
+#endif

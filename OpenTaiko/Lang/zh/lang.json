@@ -122,6 +122,13 @@
 		"SETTINGS_SYSTEM_SKIN_DESC": "从 System 文件夹中选择皮肤。（安装皮肤时请将皮肤文件夹放入 System 文件夹中，重启游戏并在此选择）",
 		"SETTINGS_SYSTEM_RESOLUTION": "渲染分辨率",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "以皮肤分辨率的倍数渲染，再放大到窗口。较低的值在低配机上更流畅（不够清晰）。更改后会重新加载皮肤。",
+		"SETTINGS_SYSTEM_QUALITY3D": "3D 画质",
+		"SETTINGS_SYSTEM_QUALITY3D_DESC": "设置支持此选项的 3D 场景的画质。自动会根据显卡选择合适的档位。",
+		"SETTINGS_SYSTEM_QUALITY3D_AUTO": "自动",
+		"SETTINGS_SYSTEM_QUALITY3D_LOW": "低",
+		"SETTINGS_SYSTEM_QUALITY3D_MEDIUM": "中",
+		"SETTINGS_SYSTEM_QUALITY3D_HIGH": "高",
+		"SETTINGS_SYSTEM_QUALITY3D_ULTRA": "极高",
 
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "播放歌曲",

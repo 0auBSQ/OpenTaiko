@@ -12,6 +12,7 @@
   - [音符と判定のパックの追加](guides/notes-skins.md)
   - [譜面のアンロック要素](guides/unlockables.md)
   - [アンロック要素リファレンス](guides/unlockables-reference.md)
+  - [3D マテリアルとリニアライト](guides/3d-materials.md) <span class="badge-exp">実験的</span>
 
 - 提供モジュール
   - [概要](modules/README.md)

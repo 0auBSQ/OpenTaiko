@@ -122,6 +122,13 @@
 		"SETTINGS_SYSTEM_SKIN_DESC": "System 폴더에 있는 스킨들을 고르세요..",
 		"SETTINGS_SYSTEM_RESOLUTION": "렌더 해상도",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "스킨 해상도의 배율로 렌더링하여 창에 확대합니다. 낮은 값은 저사양에서 더 빠릅니다(덜 선명). 변경하면 스킨을 다시 불러옵니다.",
+		"SETTINGS_SYSTEM_QUALITY3D": "3D 품질",
+		"SETTINGS_SYSTEM_QUALITY3D_DESC": "이 설정을 지원하는 3D 스테이지의 그래픽 품질입니다. 자동은 그래픽 카드에 맞는 품질을 선택합니다.",
+		"SETTINGS_SYSTEM_QUALITY3D_AUTO": "자동",
+		"SETTINGS_SYSTEM_QUALITY3D_LOW": "낮음",
+		"SETTINGS_SYSTEM_QUALITY3D_MEDIUM": "보통",
+		"SETTINGS_SYSTEM_QUALITY3D_HIGH": "높음",
+		"SETTINGS_SYSTEM_QUALITY3D_ULTRA": "최고",
 
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "곡 재생",

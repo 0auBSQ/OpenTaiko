@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using FDK;
 using NLua;
+using Silk.NET.OpenGLES;
 
 namespace OpenTaiko {
 	/// <summary>
@@ -12,7 +14,7 @@ namespace OpenTaiko {
 	/// single texture.
 	/// </summary>
 	public class LuaCanvas : LuaTexture, IDisposable {
-		internal byte[] _buf;         // RGBA, top-left origin
+		private byte[] _pix;          // RGBA, top-left origin
 		internal readonly int _w;     // GL pixel buffer size (may be reduced by the render-scale)
 		internal readonly int _h;
 		internal readonly int _logW;  // LOGICAL display size (what Lua sees + how the surface is presented)
@@ -24,6 +26,46 @@ namespace OpenTaiko {
 		internal int _writes;
 		// the CPU copy was let go after an upload (Upload with release = true); the next edit starts a new one
 		private bool _released;
+
+		// areas of one colour, oldest first: written to the buffer and the texture when needed
+		private readonly record struct Fill(int X0, int Y0, int X1, int Y1, uint Colour);
+		private const int MaxFills = 64;
+		private readonly List<Fill> _fills = new();
+		private int _onCpu, _onGpu;          // fills the buffer and the texture hold
+		private volatile bool _behind;       // the buffer lacks some
+		/// <summary>Bytes uploaded and areas cleared on the GPU so far.</summary>
+		internal long _sentBytes, _gpuClears;
+
+		// writers without MarkDirty: pending fills go into the upload
+		internal byte[] _buf {
+			get {
+				NotOpaque();
+				if (_behind || _onGpu < _fills.Count) lock (_fills) { FillsToDirty(); Settle(); }
+				return _pix;
+			}
+		}
+		/// <summary>The buffer, for a caller that marks what it changes.</summary>
+		internal byte[] Pixels() { Settle(); return _pix; }
+
+		// every pixel has alpha 255, as far as the calls tell
+		internal bool Opaque { get; private set; }
+		// colour of the last fill of the whole canvas, null after any other write
+		internal uint? Flat { get; private set; }
+		private int _solidFrom, _solidTo;   // rows filled opaque since
+		private void NotOpaque() { Opaque = false; Flat = null; _solidFrom = _solidTo = 0; }
+		private void Filled(int x0, int y0, int x1, int y1, uint colour, int a) {
+			bool wide = x0 == 0 && x1 == _w, whole = wide && y0 == 0 && y1 == _h;
+			if ((byte)a < 255) NotOpaque();
+			else if (wide && !Opaque) {
+				bool joins = y0 <= _solidTo && y1 >= _solidFrom;
+				_solidFrom = joins ? Math.Min(_solidFrom, y0) : y0;
+				_solidTo = joins ? Math.Max(_solidTo, y1) : y1;
+				Opaque = _solidFrom == 0 && _solidTo == _h;
+			}
+			Flat = whole ? colour : null;
+		}
+		/// <summary>Another writer replaced the whole picture.</summary>
+		internal void Replaced(bool opaque) { NotOpaque(); Opaque = opaque; }
 
 		public override int Width => Loaded ? _logW : -1;
 		public override int Height => Loaded ? _logH : -1;
@@ -38,7 +80,7 @@ namespace OpenTaiko {
 			_h = Math.Max(1, pixelH);
 			_logW = Math.Max(1, logicalW);
 			_logH = Math.Max(1, logicalH);
-			_buf = new byte[_w * _h * 4];          // all zero → fully transparent
+			_pix = new byte[_w * _h * 4];          // all zero → fully transparent
 			_texture = new CTexture(_w, _h);
 			_texture.tUpdateColor4(new(1f, 1f, 1f, 1f));  // no tint
 			_texture.tUpdateOpacity(255);
@@ -49,6 +91,7 @@ namespace OpenTaiko {
 
 		internal void MarkDirty(int x0, int y0, int x1, int y1) {
 			_writes++;
+			Flat = null;
 			if (!_dirty) {
 				_dx0 = x0; _dy0 = y0; _dx1 = x1; _dy1 = y1; _dirty = true;
 			} else {
@@ -62,10 +105,54 @@ namespace OpenTaiko {
 		#region Pixel editing
 		// a released canvas (see Upload) edits a new transparent buffer, uploaded whole on the next Upload
 		private void EnsureBuf() {
-			if (!_released) return;
-			_buf = new byte[_w * _h * 4];
-			_released = false;
-			MarkDirty(0, 0, _w - 1, _h - 1);
+			if (_released) ClearTransparent();
+			Settle();
+		}
+
+		private void Settle() {
+			if (!_behind) return;
+			lock (_fills) {
+				if (!_behind) return;
+				if (_pix.Length == 0) _pix = new byte[_w * _h * 4];
+				var all = MemoryMarshal.Cast<byte, uint>(_pix.AsSpan());
+				for (; _onCpu < _fills.Count; _onCpu++) {
+					var f = _fills[_onCpu];
+					int n = f.X1 - f.X0 + 1;
+					if (n == _w) all.Slice(f.Y0 * _w, n * (f.Y1 - f.Y0 + 1)).Fill(f.Colour);
+					else for (int y = f.Y0; y <= f.Y1; y++) all.Slice(y * _w + f.X0, n).Fill(f.Colour);
+				}
+				_behind = false;
+			}
+		}
+
+		private void FillsToDirty() {
+			int writes = _writes;
+			uint? flat = Flat;
+			for (; _onGpu < _fills.Count; _onGpu++) { var f = _fills[_onGpu]; MarkDirty(f.X0, f.Y0, f.X1, f.Y1); }
+			_writes = writes;
+			Flat = flat;
+		}
+
+		private bool AddFill(int x0, int y0, int x1, int y1, uint colour) {
+			// fills under this one are done with
+			for (int i = _fills.Count - 1; i >= 0; i--) {
+				var f = _fills[i];
+				if (f.X0 < x0 || f.Y0 < y0 || f.X1 > x1 || f.Y1 > y1) continue;
+				_fills.RemoveAt(i);
+				if (i < _onCpu) _onCpu--;
+				if (i < _onGpu) _onGpu--;
+			}
+			if (_fills.Count >= MaxFills) {
+				_behind = _onCpu < _fills.Count;
+				Settle();
+				if (_onGpu < _fills.Count) return false;
+				_fills.Clear(); _onCpu = _onGpu = 0;
+			}
+			_fills.Add(new(x0, y0, x1, y1, colour));
+			_behind = true;
+			_writes++;
+			if (_dirty && _dx0 >= x0 && _dy0 >= y0 && _dx1 <= x1 && _dy1 <= y1) _dirty = false;
+			return true;
 		}
 
 		/// <summary>Set one pixel. r,g,b,a are 0-255. Out-of-range coords are ignored.</summary>
@@ -73,7 +160,8 @@ namespace OpenTaiko {
 			if ((uint)x >= (uint)_w || (uint)y >= (uint)_h) return;
 			EnsureBuf();
 			int o = (y * _w + x) * 4;
-			_buf[o] = (byte)r; _buf[o + 1] = (byte)g; _buf[o + 2] = (byte)b; _buf[o + 3] = (byte)a;
+			_pix[o] = (byte)r; _pix[o + 1] = (byte)g; _pix[o + 2] = (byte)b; _pix[o + 3] = (byte)a;
+			if ((byte)a < 255) NotOpaque();
 			MarkDirty(x, y, x, y);
 		}
 
@@ -83,16 +171,18 @@ namespace OpenTaiko {
 			int x0 = Math.Max(0, x), y0 = Math.Max(0, y);
 			int x1 = Math.Min(_w, x + w), y1 = Math.Min(_h, y + h);
 			if (x1 <= x0 || y1 <= y0) return;
-			EnsureBuf();
-			byte br = (byte)r, bg = (byte)g, bb = (byte)b, ba = (byte)a;
-			for (int yy = y0; yy < y1; yy++) {
-				int o = (yy * _w + x0) * 4;
-				for (int xx = x0; xx < x1; xx++) {
-					_buf[o] = br; _buf[o + 1] = bg; _buf[o + 2] = bb; _buf[o + 3] = ba;
-					o += 4;
-				}
+			bool whole = x0 == 0 && y0 == 0 && x1 == _w && y1 == _h;
+			if (whole) _released = false; else if (_released) ClearTransparent();
+			uint colour = MemoryMarshal.Read<uint>(stackalloc byte[] { (byte)r, (byte)g, (byte)b, (byte)a });
+			// a small edit of a finished buffer is cheaper as an upload
+			bool small = !_behind && (long)(x1 - x0) * (y1 - y0) * 16 < (long)_w * _h;
+			if (small || !AddFill(x0, y0, x1 - 1, y1 - 1, colour)) {
+				Settle();
+				var all = MemoryMarshal.Cast<byte, uint>(_pix.AsSpan());
+				for (int yy = y0; yy < y1; yy++) all.Slice(yy * _w + x0, x1 - x0).Fill(colour);
+				MarkDirty(x0, y0, x1 - 1, y1 - 1);
 			}
-			MarkDirty(x0, y0, x1 - 1, y1 - 1);
+			Filled(x0, y0, x1, y1, colour, a);
 		}
 
 		/// <summary>Fill a filled disc (radius in pixels). r,g,b,a are 0-255.</summary>
@@ -100,6 +190,7 @@ namespace OpenTaiko {
 			if (radius < 0) return;
 			EnsureBuf();
 			byte br = (byte)r, bg = (byte)g, bb = (byte)b, ba = (byte)a;
+			if (ba < 255) NotOpaque();
 			int r2 = radius * radius;
 			int y0 = Math.Max(0, cy - radius), y1 = Math.Min(_h - 1, cy + radius);
 			int minx = _w, miny = _h, maxx = -1, maxy = -1;
@@ -112,7 +203,7 @@ namespace OpenTaiko {
 				if (x1 < x0) continue;
 				int o = (yy * _w + x0) * 4;
 				for (int xx = x0; xx <= x1; xx++) {
-					_buf[o] = br; _buf[o + 1] = bg; _buf[o + 2] = bb; _buf[o + 3] = ba;
+					_pix[o] = br; _pix[o + 1] = bg; _pix[o + 2] = bb; _pix[o + 3] = ba;
 					o += 4;
 				}
 				if (x0 < minx) minx = x0;
@@ -182,6 +273,7 @@ namespace OpenTaiko {
 			int bx1 = Math.Min(_w - 1, (int)Math.Ceiling(maxX)), by1 = Math.Min(_h - 1, (int)Math.Ceiling(maxY));
 			if (bx1 < bx0 || by1 < by0) return;
 			EnsureBuf();
+			bool soft = false;
 
 			double inv = 1.0 / scale;
 			for (int py = by0; py <= by1; py++) {
@@ -197,16 +289,18 @@ namespace OpenTaiko {
 					if (sa == 0) continue;
 					int o = (py * _w + px) * 4;
 					if (sa >= 255) {
-						_buf[o] = src[so]; _buf[o + 1] = src[so + 1]; _buf[o + 2] = src[so + 2]; _buf[o + 3] = 255;
+						_pix[o] = src[so]; _pix[o + 1] = src[so + 1]; _pix[o + 2] = src[so + 2]; _pix[o + 3] = 255;
 					} else {
+						soft = true;
 						double a = sa / 255.0, ia = 1.0 - a;
-						_buf[o]     = (byte)(src[so]     * a + _buf[o]     * ia);
-						_buf[o + 1] = (byte)(src[so + 1] * a + _buf[o + 1] * ia);
-						_buf[o + 2] = (byte)(src[so + 2] * a + _buf[o + 2] * ia);
-						_buf[o + 3] = (byte)Math.Min(255, sa + _buf[o + 3] * ia);
+						_pix[o]     = (byte)(src[so]     * a + _pix[o]     * ia);
+						_pix[o + 1] = (byte)(src[so + 1] * a + _pix[o + 1] * ia);
+						_pix[o + 2] = (byte)(src[so + 2] * a + _pix[o + 2] * ia);
+						_pix[o + 3] = (byte)Math.Min(255, sa + _pix[o + 3] * ia);
 					}
 				}
 			}
+			if (soft) NotOpaque();   // blending may round 255 down
 			MarkDirty(bx0, by0, bx1, by1);
 		}
 
@@ -218,24 +312,75 @@ namespace OpenTaiko {
 		public void CopyFrom(LuaCanvas other) {
 			if (other == null || other._released || other._w != _w || other._h != _h) return;
 			EnsureBuf();
-			Array.Copy(other._buf, _buf, _buf.Length);
+			Array.Copy(other.Pixels(), _pix, _pix.Length);
+			Replaced(other.Opaque);
 			MarkDirty(0, 0, _w - 1, _h - 1);
 		}
 
 		/// <summary>Reset the whole canvas to transparent.</summary>
 		public void ClearTransparent() {
-			if (_released) { EnsureBuf(); return; }
-			Array.Clear(_buf, 0, _buf.Length);
-			MarkDirty(0, 0, _w - 1, _h - 1);
+			_released = false;
+			AddFill(0, 0, _w - 1, _h - 1, 0);
+			Filled(0, 0, _w, _h, 0, 0);
+		}
+
+		/// <summary>Reset to a new canvas and free the buffer.</summary>
+		internal void Renew() {
+			ClearTransparent();
+			_pix = Array.Empty<byte>();
+			SetScale(1f, 1f); SetOpacity(1f); SetColor(1f, 1f, 1f);
 		}
 
 		/// <summary>Push pending pixel edits to the GPU (only the changed region). No-op if clean.</summary>
 		public void Upload() {
-			if (_dirty && _texture != null) {
-				_texture.UpdatePixelBufferRegion(_buf, _w, _h,
+			if (_texture == null) return;
+			if (_onGpu < _fills.Count) {
+				bool whole = _dirty && _dx0 <= 0 && _dy0 <= 0 && _dx1 >= _w - 1 && _dy1 >= _h - 1;
+				if (whole) _onGpu = _fills.Count;
+				else if (!ClearOnGpu()) FillsToDirty();
+			}
+			if (_dirty) {
+				Settle();
+				_texture.UpdatePixelBufferRegion(_pix, _w, _h,
 					_dx0, _dy0, _dx1 - _dx0 + 1, _dy1 - _dy0 + 1);
+				_sentBytes += 4L * (_dx1 - _dx0 + 1) * (_dy1 - _dy0 + 1);
 				_dirty = false;
 			}
+			if (!_behind) { _fills.Clear(); _onCpu = _onGpu = 0; }
+		}
+
+		private static uint s_clearFbo;
+		private static GL? s_clearGl;
+		// pending fills as GPU clears; false = needs an upload
+		private unsafe bool ClearOnGpu() {
+			if (_texture!.Pointer == 0 || GraphicsInfo.Major == 2 || Environment.CurrentManagedThreadId != Game.MainThreadID) return false;
+			var gl = Game.Gl;
+			if (s_clearGl != gl) { s_clearGl = gl; s_clearFbo = gl.GenFramebuffer(); }
+			uint back = (uint)gl.GetInteger(GLEnum.DrawFramebufferBinding);
+			bool cut = gl.IsEnabled(EnableCap.ScissorTest);
+			Span<int> box = stackalloc int[4];
+			gl.GetInteger(GLEnum.ScissorBox, box);
+			gl.BindFramebuffer(FramebufferTarget.DrawFramebuffer, s_clearFbo);
+			gl.FramebufferTexture2D(FramebufferTarget.DrawFramebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, _texture.Pointer, 0);
+			bool ok = gl.CheckFramebufferStatus(FramebufferTarget.DrawFramebuffer) == GLEnum.FramebufferComplete;
+			if (ok) {
+				gl.Enable(EnableCap.ScissorTest);
+				for (; _onGpu < _fills.Count; _onGpu++) {
+					var f = _fills[_onGpu];
+					gl.Scissor(f.X0, f.Y0, (uint)(f.X1 - f.X0 + 1), (uint)(f.Y1 - f.Y0 + 1));
+					uint colour = f.Colour;
+					byte* c = (byte*)&colour;
+					float* v = stackalloc float[] { c[0] / 255f, c[1] / 255f, c[2] / 255f, c[3] / 255f };
+					gl.ClearBuffer(BufferKind.Color, 0, v);
+					_gpuClears++;
+				}
+				gl.Scissor(box[0], box[1], (uint)box[2], (uint)box[3]);
+				if (!cut) gl.Disable(EnableCap.ScissorTest);
+			}
+			// detach, or the deleted texture stays alive
+			gl.FramebufferTexture2D(FramebufferTarget.DrawFramebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, 0, 0);
+			gl.BindFramebuffer(FramebufferTarget.DrawFramebuffer, back);
+			return ok;
 		}
 
 		/// <summary>Upload with options (all optional): extendEdges = true runs <see cref="ExtendEdges"/> first; release = true
@@ -245,7 +390,8 @@ namespace OpenTaiko {
 			if (options != null && options["extendEdges"] is true) ExtendEdges();
 			Upload();
 			if (options != null && options["release"] is true && !_released && !_dirty && _texture != null) {
-				_buf = Array.Empty<byte>();
+				_fills.Clear(); _onCpu = _onGpu = 0; _behind = false;
+				_pix = Array.Empty<byte>();
 				_released = true;
 			}
 		}
@@ -269,11 +415,11 @@ namespace OpenTaiko {
 					_        => 0L,
 				};
 				int b4 = i * 4;
-				if (p < 0) { _buf[b4] = 0; _buf[b4 + 1] = 0; _buf[b4 + 2] = 0; _buf[b4 + 3] = 0; continue; }  // cutout texel
-				_buf[b4]     = (byte)((p >> 16) & 0xFF);
-				_buf[b4 + 1] = (byte)((p >> 8) & 0xFF);
-				_buf[b4 + 2] = (byte)(p & 0xFF);
-				_buf[b4 + 3] = 255;
+				if (p < 0) { _pix[b4] = 0; _pix[b4 + 1] = 0; _pix[b4 + 2] = 0; _pix[b4 + 3] = 0; NotOpaque(); continue; }  // cutout texel
+				_pix[b4]     = (byte)((p >> 16) & 0xFF);
+				_pix[b4 + 1] = (byte)((p >> 8) & 0xFF);
+				_pix[b4 + 2] = (byte)(p & 0xFF);
+				_pix[b4 + 3] = 255;
 			}
 			MarkDirty(0, 0, _w - 1, _h - 1);
 			Upload();
@@ -325,6 +471,11 @@ namespace OpenTaiko {
 			return st;
 		}
 
+		// "over" never lowers the alpha
+		private void Shaped(in ShapeStyle st) {
+			if (st.Mode == ShapeMode.Cut || st.Mode == ShapeMode.Replace && Math.Min(st.A0, st.A1) < 255) NotOpaque();
+		}
+
 		// how much of a pixel a shape covers, from the signed distance of the pixel's centre to its edge
 		private static double Coverage(double d, double soft) {
 			if (soft <= 1) return Math.Clamp(0.5 - d, 0, 1);
@@ -335,10 +486,10 @@ namespace OpenTaiko {
 		// blends colour (0..255 channels) into pixel o, covering `cov` of it
 		private void BlendPixel(int o, double r, double g, double b, double a, double cov, ShapeMode mode) {
 			double sa = a / 255.0 * cov;
-			double da = _buf[o + 3] / 255.0;
+			double da = _pix[o + 3] / 255.0;
 			if (mode == ShapeMode.Cut) {
 				if (sa <= 0) return;
-				_buf[o + 3] = (byte)Math.Round(Math.Clamp(da * (1 - sa), 0, 1) * 255);
+				_pix[o + 3] = (byte)Math.Round(Math.Clamp(da * (1 - sa), 0, 1) * 255);
 				return;
 			}
 			double oa, or, og, ob;
@@ -346,23 +497,23 @@ namespace OpenTaiko {
 				// a coverage-weighted swap, in premultiplied colour so the edge keeps the shape's colour
 				double fa = a / 255.0;
 				oa = da + (fa - da) * cov;
-				if (oa <= 0) { _buf[o + 3] = 0; return; }
-				or = (_buf[o] * da + (r * fa - _buf[o] * da) * cov) / oa;
-				og = (_buf[o + 1] * da + (g * fa - _buf[o + 1] * da) * cov) / oa;
-				ob = (_buf[o + 2] * da + (b * fa - _buf[o + 2] * da) * cov) / oa;
+				if (oa <= 0) { _pix[o + 3] = 0; return; }
+				or = (_pix[o] * da + (r * fa - _pix[o] * da) * cov) / oa;
+				og = (_pix[o + 1] * da + (g * fa - _pix[o + 1] * da) * cov) / oa;
+				ob = (_pix[o + 2] * da + (b * fa - _pix[o + 2] * da) * cov) / oa;
 			} else {
 				if (sa <= 0) return;
-				if (sa >= 0.999) { _buf[o] = (byte)Math.Round(r); _buf[o + 1] = (byte)Math.Round(g); _buf[o + 2] = (byte)Math.Round(b); _buf[o + 3] = 255; return; }
+				if (sa >= 0.999) { _pix[o] = (byte)Math.Round(r); _pix[o + 1] = (byte)Math.Round(g); _pix[o + 2] = (byte)Math.Round(b); _pix[o + 3] = 255; return; }
 				double k = da * (1 - sa);
 				oa = sa + k;
-				or = (r * sa + _buf[o] * k) / oa;
-				og = (g * sa + _buf[o + 1] * k) / oa;
-				ob = (b * sa + _buf[o + 2] * k) / oa;
+				or = (r * sa + _pix[o] * k) / oa;
+				og = (g * sa + _pix[o + 1] * k) / oa;
+				ob = (b * sa + _pix[o + 2] * k) / oa;
 			}
-			_buf[o] = (byte)Math.Round(Math.Clamp(or, 0, 255));
-			_buf[o + 1] = (byte)Math.Round(Math.Clamp(og, 0, 255));
-			_buf[o + 2] = (byte)Math.Round(Math.Clamp(ob, 0, 255));
-			_buf[o + 3] = (byte)Math.Round(Math.Clamp(oa, 0, 1) * 255);
+			_pix[o] = (byte)Math.Round(Math.Clamp(or, 0, 255));
+			_pix[o + 1] = (byte)Math.Round(Math.Clamp(og, 0, 255));
+			_pix[o + 2] = (byte)Math.Round(Math.Clamp(ob, 0, 255));
+			_pix[o + 3] = (byte)Math.Round(Math.Clamp(oa, 0, 1) * 255);
 		}
 
 		// fills every pixel near the box (x0,y0)-(x1,y1) by the coverage of `sdf` (signed distance, negative inside)
@@ -372,6 +523,7 @@ namespace OpenTaiko {
 			int px1 = Math.Min(_w - 1, (int)Math.Ceiling(x1 + grow)), py1 = Math.Min(_h - 1, (int)Math.Ceiling(y1 + grow));
 			if (px1 < px0 || py1 < py0) return;
 			EnsureBuf();
+			Shaped(st);
 			for (int py = py0; py <= py1; py++) {
 				double cy = py + 0.5;
 				RowColour(st, cy, out double r, out double g, out double b, out double a);
@@ -493,6 +645,7 @@ namespace OpenTaiko {
 			int py0 = Math.Max(0, (int)Math.Floor(minY)), py1 = Math.Min(_h - 1, (int)Math.Ceiling(maxY));
 			if (px1 < px0 || py1 < py0) return;
 			EnsureBuf();
+			Shaped(st);
 			const int SUB = 5;   // rows sampled inside each pixel row; across a row the coverage is exact
 			var acc = new double[px1 - px0 + 2];
 			var cross = new List<double>();
@@ -533,24 +686,25 @@ namespace OpenTaiko {
 		/// colour instead of a dark fringe.</summary>
 		public void ExtendEdges() {
 			EnsureBuf();
+			FillsToDirty();
 			int x0 = 0, y0 = 0, x1 = _w - 1, y1 = _h - 1;
 			if (_dirty) { x0 = Math.Max(0, _dx0 - 1); y0 = Math.Max(0, _dy0 - 1); x1 = Math.Min(_w - 1, _dx1 + 1); y1 = Math.Min(_h - 1, _dy1 + 1); }
 			int bx0 = _w, by0 = _h, bx1 = -1, by1 = -1;
 			for (int y = y0; y <= y1; y++) {
 				for (int x = x0; x <= x1; x++) {
 					int o = (y * _w + x) * 4;
-					if (_buf[o + 3] != 0) continue;
+					if (_pix[o + 3] != 0) continue;
 					double sr = 0, sg = 0, sb = 0, sw = 0;
 					for (int ny = Math.Max(0, y - 1); ny <= Math.Min(_h - 1, y + 1); ny++) {
 						for (int nx = Math.Max(0, x - 1); nx <= Math.Min(_w - 1, x + 1); nx++) {
 							int no = (ny * _w + nx) * 4;
-							int na = _buf[no + 3];
+							int na = _pix[no + 3];
 							if (na == 0) continue;
-							sr += _buf[no] * na; sg += _buf[no + 1] * na; sb += _buf[no + 2] * na; sw += na;
+							sr += _pix[no] * na; sg += _pix[no + 1] * na; sb += _pix[no + 2] * na; sw += na;
 						}
 					}
 					if (sw <= 0) continue;
-					_buf[o] = (byte)Math.Round(sr / sw); _buf[o + 1] = (byte)Math.Round(sg / sw); _buf[o + 2] = (byte)Math.Round(sb / sw);
+					_pix[o] = (byte)Math.Round(sr / sw); _pix[o + 1] = (byte)Math.Round(sg / sw); _pix[o + 2] = (byte)Math.Round(sb / sw);
 					if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
 				}
 			}
@@ -561,7 +715,8 @@ namespace OpenTaiko {
 		#region Dispose
 		protected override void Dispose(bool disposing) {
 			if (!_disposedValue) {
-				_buf = Array.Empty<byte>();
+				_pix = Array.Empty<byte>();
+				_fills.Clear(); _onCpu = _onGpu = 0; _behind = false;
 				_released = false;
 			}
 			base.Dispose(disposing);

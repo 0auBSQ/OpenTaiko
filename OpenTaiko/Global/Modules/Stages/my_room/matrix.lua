@@ -141,7 +141,7 @@ function M.tick(dt)
         if inst and inst.parts and scene and scene.ObjSetEmissive then
             for _, p in ipairs(inst.parts) do
                 local g = M.glowNow(p.material, it)
-                pcall(function() scene:ObjSetEmissive(p.obj, g[1], g[2], g[3]) end)
+                pcall(function() scene:ObjSetEmissive(p.obj, ctx.glow(g[1], g[2], g[3])) end)
             end
         end
         local def = lightDefs[it]

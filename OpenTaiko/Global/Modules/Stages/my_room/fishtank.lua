@@ -24,6 +24,13 @@ local floor, sin, cos, random = math.floor, math.sin, math.cos, math.random
 -- ctx: room(), scene(), propInstFor(it)
 function FT.init(c) ctx = c end
 
+-- kept over visits
+local pictures = {}
+local function picture(n)
+    pictures[n] = pictures[n] or TEXTURE:CreateTexture("Textures/FishTank/" .. n .. ".png")
+    return pictures[n]
+end
+
 local function spriteId(i) return FIRST_SPRITE + i end
 
 -- once per scene
@@ -31,10 +38,10 @@ local function registerSprites(scene)
     if spritesFor == scene then return true end
     local ok = pcall(function()
         for i, n in ipairs(FISH) do
-            scene:RegisterSpriteFromTexture(spriteId(i), TEXTURE:CreateTexture("Textures/FishTank/" .. n .. ".png"))
+            scene:RegisterSpriteFromTexture(spriteId(i), picture(n))
         end
         for i, n in ipairs(KELP) do
-            scene:RegisterSpriteFromTexture(spriteId(20 + i), TEXTURE:CreateTexture("Textures/FishTank/" .. n .. ".png"))
+            scene:RegisterSpriteFromTexture(spriteId(20 + i), picture(n))
         end
     end)
     if ok then spritesFor = scene end
@@ -47,7 +54,7 @@ local function newSchool()
         s.fish[i] = {
             sprite = ((i - 1) % #FISH) + 1,
             x = WATER.x0 + 0.15 + (WATER.x1 - WATER.x0 - 0.3) * random(),
-            y = WATER.y0 + 0.2 + (WATER.y1 - WATER.y0 - 0.35) * random(),
+            y = WATER.y0 + 0.16 + (WATER.y1 - WATER.y0 - 0.5) * random(),     -- the lid hides the rest
             z = WATER.z0 + 0.2 + (WATER.z1 - WATER.z0 - 0.4) * random(),
             dir = (random() < 0.5) and -1 or 1,
             speed = 0.25 + 0.25 * random(),
@@ -171,7 +178,7 @@ function FT.refresh()
         local o = waterObj(inst)
         if o and scene and scene.ObjSetEmissive then
             local g = FT.glowNow(it, "Water")
-            pcall(function() scene:ObjSetEmissive(o, g[1], g[2], g[3]) end)
+            pcall(function() scene:ObjSetEmissive(o, ctx.glow(g[1], g[2], g[3])) end)
         end
     end)
 end

@@ -2,8 +2,10 @@
 -- My Room data model, with its OWM3d geometry build and (de)serialization
 
 local A = require("assets")
+local Mat = require("materials")
 local TVMod = require("tv")           -- TV.SCREEN_EMISSIVE
 local IsoMap = require("World.OWM3d.isomap")
+local Look = require("look")
 local MIG = require("migration")       -- save-table migrations
 local ITEMS = require("Locale.i18n").texts("items")   -- lang/<code>/items.json
 local cos, sin, pi, floor = math.cos, math.sin, math.pi, math.floor
@@ -79,12 +81,12 @@ WALL_BUILDERS.window = function(world, f, y)
     local ow = (Room.CATALOG.window and Room.CATALOG.window.wallW) or 2
     local y0 = y + (Room.WIN_Y0 - Room.MOUNT_Y.low)
     local h = Room.WIN_Y1 - Room.WIN_Y0
-    local fc, d = A.COL.white, 0.16
+    local fc, d = A.COL.frame, 0.16
     local back = -d * 0.5                                                             -- the frame straddles the wall
-    wb(world, f, y0, 0, h, back, ow + 0.16, 0.1, d, fc, 1.0, 0.85)                   -- top bar
-    wb(world, f, y0, 0, -0.1, back, ow + 0.16, 0.1, d, fc, 1.0, 0.85)                -- bottom bar
-    wb(world, f, y0, -ow * 0.5, -0.1, back, 0.12, h + 0.2, d, fc, 1.0, 0.8)          -- left bar
-    wb(world, f, y0, ow * 0.5, -0.1, back, 0.12, h + 0.2, d, fc, 1.0, 0.8)           -- right bar
+    wb(world, f, y0, 0, h, back, ow + 0.12, 0.1, d, fc, 1.0, 0.85)                   -- top bar
+    wb(world, f, y0, 0, -0.1, back, ow + 0.12, 0.1, d, fc, 1.0, 0.85)                -- bottom bar
+    wb(world, f, y0, -ow * 0.5, 0, back, 0.12, h, d, fc, 1.0, 0.8)                   -- left bar
+    wb(world, f, y0, ow * 0.5, 0, back, 0.12, h, d, fc, 1.0, 0.8)                    -- right bar
     wb(world, f, y0, 0, 0, -0.05, 0.05, h, 0.1, fc, 0.95, 0.8)                       -- vertical mullion
     wb(world, f, y0, 0, h * 0.5, -0.05, ow, 0.05, 0.1, fc, 0.95, 0.8)                -- horizontal mullion
     if world.icon then wb(world, f, y0, 0, 0, -0.01, ow, h, 0.02, A.COL.screen, 1.0, 1.0) end
@@ -1073,8 +1075,9 @@ function Room:buildMap(world)
     scene:ObjBegin(world.floorObj)
     scene:ObjBegin(world.wallObj)
     scene:ObjBegin(world.prop3dObj)
+    Mat.shellBegin(world)
     world._boxTarget = world.prop3dObj
-    -- unlit walls: the back (-z) and right (-x) walls would shade differently under the sun
+    -- unlit in display light: both walls the same shade
     -- (platform skirts on this object carry baked shade factors)
     scene:ObjSetLit(world.wallObj, false)
 
@@ -1088,7 +1091,7 @@ function Room:buildMap(world)
                 -- flooring retextures the tile; default wood
                 local fid = self.floorDeco[c .. "," .. r]
                 local ftex = (fid and A.surfaceTex(scene, "floor", fid)) or A.TEX.wood
-                scene:ObjAddQuadTex(world.floorObj, x0, FY, z0, x0, FY, z0 + 1, x0 + 1, FY, z0 + 1, x0 + 1, FY, z0, ftex, 1, 1, 1.0)
+                scene:ObjAddQuadTex(Mat.shellObj(world, world.floorObj, "floor", fid), x0, FY, z0, x0, FY, z0 + 1, x0 + 1, FY, z0 + 1, x0 + 1, FY, z0, ftex, 1, 1, 1.0)
                 phys:addQuad(x0, FY, z0, x0, FY, z0 + 1, x0 + 1, FY, z0 + 1, x0 + 1, FY, z0)
                 -- side skirts where the platform edge is exposed (not backed by a wall cell)
                 local edges = {
@@ -1111,23 +1114,26 @@ function Room:buildMap(world)
 
     -- walls: per-tile paintable quads from the ground up (they cover the platform edge behind them)
     local wallTop = FY + Room.WALL_H
+    local paint = nil                                        -- of the tile being built
     local function wallQuad(x0, z0, x1, z1, y0, y1, tex)
         local len = math.sqrt((x1 - x0) ^ 2 + (z1 - z0) ^ 2)
-        scene:ObjAddQuadTex(world.wallObj, x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0, tex, len, y1 - y0, 1.0)
+        scene:ObjAddQuadTex(Mat.shellObj(world, world.wallObj, "wall", paint), x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0, tex, len, y1 - y0, 1.0)
     end
     local zb = gh - 1                                        -- back wall plane (interior back edge)
     for c = 0, self.iw - 1 do
-        local tex = A.surfaceTex(scene, "paint", self.wallPaint["back:" .. c]) or A.TEX.wall
+        paint = self.wallPaint["back:" .. c]
+        local tex = A.surfaceTex(scene, "paint", paint) or A.TEX.wall
         if self:windowAt(c, 0) then                          -- window column: split around the opening
-            wallQuad(c, zb, c + 1, zb, 0, FY + Room.WIN_Y0, tex)
-            wallQuad(c, zb, c + 1, zb, FY + Room.WIN_Y1, wallTop, tex)
+            wallQuad(c + 1, zb, c, zb, 0, FY + Room.WIN_Y0, tex)
+            wallQuad(c + 1, zb, c, zb, FY + Room.WIN_Y1, wallTop, tex)
         else
-            wallQuad(c, zb, c + 1, zb, 0, wallTop, tex)
+            wallQuad(c + 1, zb, c, zb, 0, wallTop, tex)
         end
         phys:addBox(c, 0, zb, c + 1, wallTop, zb + 1)        -- solid even under the window sill
     end
     for r = 1, self.ih do                                    -- right wall, per interior row
-        local tex = A.surfaceTex(scene, "paint", self.wallPaint["right:" .. r]) or A.TEX.wall
+        paint = self.wallPaint["right:" .. r]
+        local tex = A.surfaceTex(scene, "paint", paint) or A.TEX.wall
         local z0 = gh - 1 - r
         if self:windowAt(self.iw, r) then                    -- window row: split around the opening
             wallQuad(self.iw, z0, self.iw, z0 + 1, 0, FY + Room.WIN_Y0, tex)
@@ -1251,11 +1257,12 @@ local function tryModel(world, id, cx, cz, yaw, cat, baseY, it)
     end
     local inst = nil
     local ok = pcall(function()
-        inst = world.models:add{ file = "Models/" .. stem .. ".glb", x = cx, y = baseY or FY, z = cz,
+        inst = world.models:add{ file = "Models/" .. stem .. ".glb", smooth = Mat.smooth(id), x = cx, y = baseY or FY, z = cz,
                                  yaw = yaw, collide = "none", anchor = "bounds", parts = parts }
     end)
     if not ok or inst == nil then GLB_STATE[stem] = "missing"; return nil end
     GLB_STATE[stem] = "ok"
+    Mat.model(world, inst, id, cat)
     Room.poseFitted(inst, cx, cz, yaw, cat, baseY)
     return inst
 end
@@ -1280,11 +1287,12 @@ function Room.addGhostModel(world, id)
     if GLB_STATE[stem] == "missing" then return nil end
     local inst = nil
     local ok = pcall(function()
-        inst = world.models:add{ file = "Models/" .. stem .. ".glb", x = 0, y = -100, z = 0,
+        inst = world.models:add{ file = "Models/" .. stem .. ".glb", x = 0, y = -100, z = 0, smooth = Mat.smooth(id),
                                  collide = "none", anchor = "bounds" }
     end)
     if not ok or inst == nil then GLB_STATE[stem] = "missing"; return nil end
     GLB_STATE[stem] = "ok"
+    Mat.model(world, inst, id, Room.CATALOG[id], true)
     return inst
 end
 
@@ -1378,11 +1386,24 @@ function Room:buildOneProp(world, phys, gh, it, baseY, stacked)
     end
 end
 
+-- glow of a lit shade; linear light: over the bloom limit
+local LAMP_GLOW, LAMP_GLOW_LINEAR = { 0.9, 0.72, 0.36 }, { 1.28, 1.05, 0.27 }
+function Room.lampGlow(world)
+    local g = world.linearLight and LAMP_GLOW_LINEAR or LAMP_GLOW
+    return g[1], g[2], g[3]
+end
+-- arcade screens
+function Room.screenGlow(world)
+    if world._screenObj and world.scene.ObjSetEmissive then world.scene:ObjSetEmissive(world._screenObj, world:glow(0.45, 0.45, 0.45, false)) end
+end
+
 -- floor lamp look, lit or off (on build and on toggle)
 function Room.lampLook(world, it, inst)
     local isLit = it.lit ~= false
     if world.scene.ObjSetEmissive then
-        if isLit then world.scene:ObjSetEmissive(inst.obj, 0.9, 0.72, 0.36)
+        if isLit then
+            local r, g, b = Room.lampGlow(world)
+            world.scene:ObjSetEmissive(inst.obj, world:glow(r, g, b, true))
         else world.scene:ObjSetEmissive(inst.obj, 0, 0, 0) end
     end
     if world.scene.ObjSetTint then
@@ -1446,7 +1467,7 @@ function Room:buildProps(world, keep)
     if world._screenObj == nil then
         world._screenObj = world.scene:NewObject()
         world.scene:ObjSetLit(world._screenObj, false)
-        if world.scene.ObjSetEmissive then world.scene:ObjSetEmissive(world._screenObj, 0.45, 0.45, 0.45) end
+        Room.screenGlow(world)
     end
     world.scene:ObjBegin(world._screenObj)
     -- pass 1: floor-standing items (records every surface's real top Y)
@@ -1558,14 +1579,15 @@ function Room:wallGlbInstanceFor(world, it)
     local inst = self._wallGlb[it]
     if inst == nil then
         local ok = pcall(function()
-            inst = world.models:add{ file = "Models/" .. g.file .. ".glb", x = 0, y = -100, z = 0,
+            inst = world.models:add{ file = "Models/" .. g.file .. ".glb", x = 0, y = -100, z = 0, smooth = Mat.smooth(it.id),
                                      collide = "none", anchor = "bounds" }
         end)
         if not ok or inst == nil then GLB_STATE[g.file] = "missing"; return nil end
         GLB_STATE[g.file] = "ok"
-        -- unlit: the back wall's normal faces away from the sun (lit GLBs went black there)
-        for _, o in ipairs(inst.objs or {}) do world.scene:ObjSetLit(o, false) end
         self._wallGlb[it] = inst
+        Mat.model(world, inst, it.id, Room.CATALOG[it.id])
+        -- unlit in display light: the back wall's normal faces away from the sun (lit GLBs went black there)
+        for _, o in ipairs(inst.objs or {}) do world.scene:ObjSetLit(o, Look.on()) end
     end
     return inst
 end
@@ -1617,7 +1639,8 @@ function Room:windowLights()
         if cat and cat.window then
             local f = self:wallItemFrame(it.id, it.c, it.r)
             out[#out + 1] = { x = f.ax + f.nx * 0.7, y = FY + 1.9, z = f.az + f.nz * 0.7,
-                              r = 0.75, g = 0.85, b = 1.0, intensity = 0.4, range = 5.5 }
+                              r = 0.75, g = 0.85, b = 1.0, intensity = 0.4, range = 5.5,
+                              ax = f.ax, az = f.az, nx = f.nx, nz = f.nz }
         end
     end
     return out

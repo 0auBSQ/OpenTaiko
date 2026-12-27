@@ -12,6 +12,7 @@
   - [Noten- en beoordelingspakketten toevoegen](guides/notes-skins.md)
   - [Ontgrendelvoorwaarden voor charts](guides/unlockables.md)
   - [Referentie voor ontgrendelvoorwaarden](guides/unlockables-reference.md)
+  - [3D-materialen en lineair licht](guides/3d-materials.md) <span class="badge-exp">Experimenteel</span>
 
 - Meegeleverde modules
   - [Overzicht](modules/README.md)

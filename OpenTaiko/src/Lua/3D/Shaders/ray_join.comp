@@ -1,0 +1,48 @@
+#version 310 es
+precision highp float;
+precision highp int;
+// rays of this frame joined with the earlier ones
+layout(local_size_x=8, local_size_y=8) in;
+//#ray_guide
+uniform highp sampler2D uGuide, uBack, uNew, uPast;
+uniform vec4 uJoin;   // most frames, earlier frames there are, how strict old values are, 1 = 0 stands for nothing found
+uniform int uPhase;
+layout(rgba16f, binding=0) writeonly uniform highp image2D uOut;
+void main(){
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= uGrid.x || p.y >= uGrid.y) return;
+    vec4 g = texelFetch(uGuide, p, 0), b = texelFetch(uBack, p, 0);
+    if (g.x <= 0.0) { imageStore(uOut, p, vec4(uJoin.w > 0.5 ? 0.0 : 1.0)); return; }
+    vec3 N = guideNormal(g.y);
+    vec4 m1 = vec4(0.0), m2 = vec4(0.0), any = vec4(0.0); float n = 0.0, all = 0.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        ivec2 q = p + ivec2(x, y);
+        if (q.x < 0 || q.y < 0 || q.x >= uGrid.x || q.y >= uGrid.y || !tracedIn(q, uPhase)) continue;
+        vec4 c = texelFetch(uNew, q, 0), h = texelFetch(uGuide, q, 0);
+        any += c; all += 1.0;
+        if (h.x <= 0.0 || abs(h.x - g.x) > 0.1 * g.x || dot(guideNormal(h.y), N) < 0.7) continue;
+        m1 += c; m2 += c * c; n += 1.0;
+    }
+    bool own = tracedIn(p, uPhase);
+    vec4 mid = n > 0.0 ? m1 / n : any / max(all, 1.0), now = own ? texelFetch(uNew, p, 0) : mid;
+    vec2 at = vec2(p) + b.xy, base = floor(at), k = at - base;
+    vec4 was = vec4(0.0); float sum = 0.0; int good = int(b.z + 0.5);
+    for (int i = 0; i < 4; i++) {
+        if ((good & (1 << i)) == 0) continue;
+        ivec2 o = ivec2(i & 1, i >> 1);
+        float w = (o.x == 1 ? k.x : 1.0 - k.x) * (o.y == 1 ? k.y : 1.0 - k.y) + 1e-4;
+        was += texelFetch(uPast, ivec2(base) + o, 0) * w; sum += w;
+    }
+    float known = min(b.w - 1.0, uJoin.y);
+    if (sum > 0.0 && known >= 1.0) {
+        was /= sum;
+        if (n > 2.5) {
+            vec4 wide = sqrt(max(m2 / n - mid * mid, vec4(0.0))) + 0.04;
+            was = mix(was, clamp(was, mid - wide, mid + wide), uJoin.z);
+        }
+        float share = 1.0 / (min(known, uJoin.x) + 1.0);
+        if (!own) share = known < 4.0 ? share * 0.5 : 0.0;
+        now = mix(was, now, share);
+    }
+    imageStore(uOut, p, now);
+}

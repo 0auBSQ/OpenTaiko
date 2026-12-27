@@ -131,6 +131,9 @@ public static class CConfigOptionBuilder {
 			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_RESOLUTION"), L("SETTINGS_SYSTEM_RESOLUTION_DESC"),
 				labels, cur, idx => { idx = Math.Clamp(idx, 0, res.Count - 1); cfg.fRenderScale = (float)res[idx].val; }));
 		}
+		O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_QUALITY3D"), L("SETTINGS_SYSTEM_QUALITY3D_DESC"),
+			new[] { L("SETTINGS_SYSTEM_QUALITY3D_AUTO"), L("SETTINGS_SYSTEM_QUALITY3D_LOW"), L("SETTINGS_SYSTEM_QUALITY3D_MEDIUM"), L("SETTINGS_SYSTEM_QUALITY3D_HIGH"), L("SETTINGS_SYSTEM_QUALITY3D_ULTRA") },
+			cfg.nQuality3D, idx => cfg.nQuality3D = idx));
 		// One framerate control per platform: iOS caps FPS (60 vs the display's max), desktop toggles VSync.
 		if (OperatingSystem.IsIOS() || OperatingSystem.IsAndroid())
 			O.Add(CLuaConfigOption.Choice_(SYS, secDisplay,L("SETTINGS_SYSTEM_FRAMERATE"), L("SETTINGS_SYSTEM_FRAMERATE_DESC"),

@@ -13,6 +13,7 @@ local DayNight  = require("World.OWM3d.daynight")
 local Weather   = require("World.OWM3d.weather")
 local Water     = require("World.OWM3d.water")
 local Particles = require("World.OWM3d.particles")
+local Light     = require("World.OWM3d.light")
 
 local World = {}
 World.__index = World
@@ -61,6 +62,7 @@ function World.new(o)
     scene:SetCameraNear(0.05)
     scene:SetFog(false, 0, 0, 0, 0, 0)
     self.scene = scene
+    self.dispA, self.dispS = { 0.40, 0.40, 0.46 }, { 0.85, 0.82, 0.72 }   -- ambient and sun as display numbers
 
     self.diorama = nil
     self.fogOn, self.fogNear, self.fogFar = true, 22, 120
@@ -178,7 +180,68 @@ function World:setLight(yawDeg, pitchDeg)
     self.scene:ObjSetTint(self.shadowObj, 0, 0, 0)
     self.scene:SetGroundSpriteLight(self.lightDx, self.lightDz, math.min(self.lightInvTan, 3.2))
     local ca = math.cos(el)
-    self.scene:SetSun(-self.lightDx * ca, math.sin(el), -self.lightDz * ca, 0.85, 0.82, 0.72)
+    local a, d = self.dispA, { -self.lightDx * ca, math.sin(el), -self.lightDz * ca }
+    self.sunDir = d
+    local _, _, _, r, g, b = self:lightNumbers(a[1], a[2], a[3], 0.85, 0.82, 0.72, self.daynight and self.daynight.nightF)
+    self.scene:SetSun(d[1], d[2], d[3], r, g, b)
+end
+
+-- ==== Linear light ====
+-- lights as linear numbers: call it right after World.new; false without engine support
+-- lights the stage sends to the scene itself go through World.OWM3d.light
+function World:setLinearLight(on)
+    local scene, dn = self.scene, self.daynight
+    if scene.SetLinearLight == nil then return false end
+    on = on and true or false
+    if on == (self.linearLight or false) then return true end
+    self.linearLight = on
+    scene:SetLinearLight(on)
+    self.models:sendGlows()
+    if dn then dn._lightGrid, dn._lightsDirty = nil, true end
+    -- before the first daynight update: the light of World.new
+    if self.lit and not (dn and dn.dayF) then
+        local a, s, d = self.dispA, self.dispS, self.sunDir
+        local ar, ag, ab, sr, sg, sb = self:lightNumbers(a[1], a[2], a[3], s[1], s[2], s[3], 0)
+        scene:SetAmbient(ar, ag, ab)
+        scene:SetSun(d[1], d[2], d[3], sr, sg, sb)
+    end
+    return true
+end
+
+-- glow for ObjSetEmissive; lit: the object takes light
+function World:glow(r, g, b, lit)
+    if not self.linearLight then return r, g, b end
+    return Light.glow(r, g, b, lit)
+end
+
+-- world.lightTune = { day = { amb, sun }, night = { amb, sun }, point }: factors on linear numbers, nil = 1
+local function tuned(tune, key, nightF)
+    local d, n = tune.day and tune.day[key] or 1, tune.night and tune.night[key] or 1
+    return d + (n - d) * (nightF or 0)
+end
+
+-- display ambient and sun -> numbers for the scene
+-- interiors: the stage writes dispA, the lamps are converted over it
+function World:lightNumbers(ar, ag, ab, sr, sg, sb, nightF)
+    local a, s = self.dispA, self.dispS
+    a[1], a[2], a[3] = ar, ag, ab
+    s[1], s[2], s[3] = sr, sg, sb
+    if not self.linearLight then return ar, ag, ab, sr, sg, sb end
+    ar, ag, ab, sr, sg, sb = Light.sun(ar, ag, ab, sr, sg, sb)
+    local tune = self.lightTune
+    if tune then
+        local ka, ks = tuned(tune, "amb", nightF), tuned(tune, "sun", nightF)
+        ar, ag, ab, sr, sg, sb = ar * ka, ag * ka, ab * ka, sr * ks, sg * ks, sb * ks
+    end
+    return ar, ag, ab, sr, sg, sb
+end
+
+-- lamp colour and intensity -> numbers for AddLightRanged and SetLightColor
+function World:lampNumbers(r, g, b, k)
+    if not self.linearLight then return r, g, b, k end
+    local a = self.dispA
+    r, g, b = Light.point(r, g, b, k or 1, a[1], a[2], a[3])
+    return r, g, b, self.lightTune and self.lightTune.point or 1
 end
 
 -- ==== Post and fog ====
@@ -190,6 +253,59 @@ function World:setFog(on, near, far)
     self.fogOn = on and true or false
     if near then self.fogNear = near end
     if far then self.fogFar = far end
+end
+-- keys of SetHeightFog; nil = off. Without a colour it takes the one of the distance fog
+function World:setHeightFog(values)
+    if self.scene.SetHeightFog == nil then return false end
+    self.scene:SetHeightFog(values)
+    return true
+end
+-- keys of SetVolumetricFog; nil = off. False without engine support
+function World:setVolumetricFog(values)
+    if self.scene.SetVolumetricFog == nil then return false end
+    self.scene:SetVolumetricFog(values)
+    return true
+end
+-- options of rays.lua, focus.lua and air.lua; nil = off. They return the object, nil without engine support
+local function effect(self, key, name, opts)
+    if self[key] then self[key]:dispose(); self[key] = nil end
+    if opts == nil then return nil end
+    local o = { linear = self.linearLight or false }
+    for k, v in pairs(opts) do o[k] = v end
+    self[key] = require("World.OWM3d." .. name).new(self.scene, o)
+    return self[key]
+end
+function World:setRays(opts)
+    local rays = effect(self, "rays", "rays", opts)
+    local d, s = self.sunDir, self.dispS
+    if rays and d then rays:setSun(d[1], d[2], d[3], s[1], s[2], s[3]) end
+    return rays
+end
+-- without a distance it follows the target of the camera
+function World:setFocus(opts)
+    self.focusFixed = opts and opts.distance ~= nil
+    return effect(self, "focus", "focus", opts)
+end
+-- the day cycle moves its sun and takes its light
+function World:setAir(opts)
+    local o = opts and { numbers = "display" }   -- the day cycle converts them
+    for k, v in pairs(opts or {}) do o[k] = v end
+    local air = effect(self, "air", "air", o)
+    -- a solid sky stays, the day cycle installs the air after it
+    if self.solidSky then
+        if self.blackSky then self.scene:SetBlackSky(true)
+        elseif self.scene.SetSkyShader then self.scene:SetSkyShader("") end
+    end
+    if self.daynight then self.daynight._skyInstalled = air ~= nil and not self.solidSky end
+    return air
+end
+-- options of watersurface.lua. render() keeps its mirror up to date; dispose() on the result takes it away
+function World:addWaterSurface(opts)
+    local w = require("World.OWM3d.watersurface").new(self.scene, opts)
+    if w == nil then return nil end
+    self.waterSurfaces = self.waterSurfaces or {}
+    table.insert(self.waterSurfaces, w)
+    return w
 end
 function World:setTerrainLook(look) return require("World.OWM3d.terrain").setLook(self, look) end
 function World:setGrassTile(tile) return require("World.OWM3d.terrain").setGrass(self, tile) end
@@ -318,6 +434,14 @@ function World:drawSky()
     if self.scene.SetSkyColors then
         self:setting("sky", self.scene.SetSkyColors, pal.hor[1], pal.hor[2], pal.hor[3], pal.zen[1], pal.zen[2], pal.zen[3])
     end
+    if self.air and self.scene:SkyShaderActive() then
+        local l, c = self.air.light, self.airSky or { top = {}, hor = {} }
+        for i = 1, 3 do c.hor[i], c.top[i] = l.fog[i] * 255, l.zenith[i] * 255 end
+        self.airSky, self.curSky = c, c
+        self:setting("sky", self.scene.SetSkyColors, l.horizon[1], l.horizon[2], l.horizon[3], l.zenith[1], l.zenith[2], l.zenith[3])
+        self.air:update(self.RW / self.RH, self.cam.fov)
+        return
+    end
     -- GPU sky shader: skip the 2D bands
     if self.scene.SkyShaderActive and self.scene:SkyShaderActive() and self.daynight and self.daynight.sunX then
         local cover = 0.45 * (self.weather and self.weather.rain or 0)
@@ -343,6 +467,13 @@ function World:render()
         self.water:update(self.waterDt or 0)
         self.waterDt = 0
     end
+    if self.waterSurfaces then
+        local h = self.curSky and self.curSky.hor or {}
+        for i = #self.waterSurfaces, 1, -1 do
+            local w = self.waterSurfaces[i]
+            if w.disposed then table.remove(self.waterSurfaces, i) else w:update(h[1], h[2], h[3]) end
+        end
+    end
     local d = self.cam.dist or 0
     if self.fogOn and self.curSky then
         local h = self.curSky.hor
@@ -356,6 +487,7 @@ function World:render()
         if g then self:setting("SetDiorama", self.scene.SetDiorama, true, g.tilt, g.sat, g.vig, g.bloom)
         else self:setting("SetDiorama", self.scene.SetDiorama, false, 0, 1, 0, 0) end
     end
+    if self.focus and not self.focusFixed and self.cam.dist then self.focus:set(self.cam._boomDist or self.cam.dist) end
     if self._grassTile and self.scene.GrassTileFocus then self.scene:GrassTileFocus(self.cam.tx, self.cam.tz) end
     if self.scene.SetShadowFocus then
         local f = self.shadowFocus   -- { x, y, z } from the stage; nil = camera target

@@ -1,377 +1,382 @@
 #version 310 es
 precision highp float;
 precision highp int;
+// one job per program: JOB_TRACE, JOB_COST or LIVE
+#ifdef LIVE
 layout(local_size_x=8, local_size_y=8) in;
-// GLES forbids readwrite on rgba32f images -- ping-pong a readonly previous + a writeonly output image.
-// rgb is the radiance sum, a the number of samples in it.
-layout(rgba32f, binding=0) readonly  uniform highp image2D uPrev;
-layout(rgba32f, binding=1) writeonly uniform highp image2D uOut;
+#else
+layout(local_size_x=64) in;
+#endif
 
-// Geo: [bottom-level BVH nodes of every object][object-space triangles]. Top: [primitives][instances][top-level
-// BVH nodes]. Aux: [materials][lights][texture slots]. GLES 3.1 only guarantees 4 compute storage blocks
-// (ANGLE/D3D11 maps SSBOs to UAVs), so the data stays in 3: 5 separate SSBOs failed to link on ANGLE.
-layout(std430, binding=1) readonly buffer Geo { float geo[]; };
-layout(std430, binding=2) readonly buffer Top { float top[]; };
-layout(std430, binding=3) readonly buffer Aux { float aux[]; };
-uniform highp sampler2D uAtlas;
+// uNodes: trees, 3 texels a node (WideTree). uTris: corner, edges, area, slot, shade. uUvs: 2 texels a triangle, then the corner normals
+// uItems: what the tree over the scene holds, 4 texels each (RtScene.ITEM)
+uniform highp usampler2D uNodes;
+uniform highp sampler2D uTris, uUvs, uItems;
+ivec2 cell(int i){ return ivec2(i&4095,i>>12); }
+uvec4 nodeAt(int i){ return texelFetch(uNodes,cell(i),0); }
+vec4 triAt(int i){ return texelFetch(uTris,cell(i),0); }
+vec4 uvAt(int i){ return texelFetch(uUvs,cell(i),0); }
+vec4 itemAt(int i){ return texelFetch(uItems,cell(i),0); }
+// Top: [materials][lights][texture slots][emissive spheres][emissive triangles][primitives][instances]
+layout(std430, binding=1) readonly buffer Top { vec4 top[]; };
 
-uniform vec3 uEye, uR, uU, uF;
-uniform int uW, uH, uSPP, uReset, uHalf, uRowOff, uTraceY0, uTraceY1;
-uniform float uScale;
-uniform int uTriOff, uNumInst, uInstOff, uTlasOff;
-uniform int uNumPrim, uNumMat, uNumLight, uNumRect, uLightOff, uRectOff;
+const int TRI=5, NODE=2, INST=10, PRM=3, MTL=8, LGT=4, RECT=2, GLOW=2, TGLOW=4, STK=48;
+const float BOX_SLACK=1.000001, DET_EPS=0.0000001, NOHIT=1e30;
+const int DEPTH=64;   // nodes on the way down, scene and object together
+const float PI=3.14159265358979;
+const float LAMP_ROUGH=0.1;       // metals from this roughness on show the lamps
+const float SOFT_METAL=0.5;       // least GGX roughness of those after a diffuse point, first sample. Fades: sharp ones make white dots
+const float MIN_LIGHT_D2=1e-4;   // light samples nearer than 1 cm count as 1 cm away
+uniform int uW, uH, uStep, uTilesX, uPix, uRowOff;   // a strip: uPix pixels in tiles of 8x8, every uStep-th pixel
+uniform int uInstOff, uPrimOff, uGlowOff;   // offsets in vec4
+uniform int uLoose, uBoxed;   // items every ray tries, items in the tree
+uniform int uNumPrim, uNumMat, uNumLight, uNumGlow, uNumRect, uLightOff, uRectOff;
+uniform int uTriGlowOff, uNumTriGlow;
+uniform int uSPP, uReset, uMaxD, uOne;
+uniform vec3 uEye, uR, uU, uF; uniform float uScale; uniform int uOrtho;
 uniform vec3 uSkyB, uSkyT; uniform float uSkyStrength;
 uniform vec3 uSunDir, uSunCol, uAmb;   // directional sun (direction toward it), ambient light from every direction
 
-const int TRI=18, NODE=8, INST=38, PRM=16, MTL=12, LGT=6, RECT=6, MAXD=8, STK=48;
-const float BOX_SLACK=1.000001, DET_EPS=0.0000001, NOHIT=1e30;
-const float PI=3.14159265358979;
-const float MIN_LIGHT_D2=1e-4;   // light samples nearer than 1 cm count as 1 cm away
-#ifdef HAS_SDF
-const vec4 GEM[33]=vec4[33](vec4(0.0,0.0,1.0,0.42),vec4(0.545,0.0,0.838,0.62),vec4(0.385373196,0.385373196,0.838,0.62),vec4(0.0,0.545,0.838,0.62),vec4(-0.385373196,0.385373196,0.838,0.62),vec4(-0.545,0.0,0.838,0.62),vec4(-0.385373196,-0.385373196,0.838,0.62),vec4(0.0,-0.545,0.838,0.62),vec4(0.385373196,-0.385373196,0.838,0.62),vec4(1.0,0.0,0.0,0.5),vec4(0.923879533,0.382683432,0.0,0.5),vec4(0.707106781,0.707106781,0.0,0.5),vec4(0.382683432,0.923879533,0.0,0.5),vec4(0.0,1.0,0.0,0.5),vec4(-0.382683432,0.923879533,0.0,0.5),vec4(-0.707106781,0.707106781,0.0,0.5),vec4(-0.923879533,0.382683432,0.0,0.5),vec4(-1.0,0.0,0.0,0.5),vec4(-0.923879533,-0.382683432,0.0,0.5),vec4(-0.707106781,-0.707106781,0.0,0.5),vec4(-0.382683432,-0.923879533,0.0,0.5),vec4(0.0,-1.0,0.0,0.5),vec4(0.382683432,-0.923879533,0.0,0.5),vec4(0.707106781,-0.707106781,0.0,0.5),vec4(0.923879533,-0.382683432,0.0,0.5),vec4(0.594054539,0.246065447,-0.766,0.5),vec4(0.246065447,0.594054539,-0.766,0.5),vec4(-0.246065447,0.594054539,-0.766,0.5),vec4(-0.594054539,0.246065447,-0.766,0.5),vec4(-0.594054539,-0.246065447,-0.766,0.5),vec4(-0.246065447,-0.594054539,-0.766,0.5),vec4(0.246065447,-0.594054539,-0.766,0.5),vec4(0.594054539,-0.246065447,-0.766,0.5));
-#endif
+// pixel of invocation k
+ivec2 pixelOf(int k){ int t=k/64; return ivec2((t%uTilesX)*8+(k&7), (t/uTilesX)*8+((k>>3)&7))*uStep+ivec2(0,uRowOff); }
 
-// prim: the analytic primitive hit, or -1
-struct Hit { float t; vec3 p; vec3 n; int mat; bool hasUV; vec2 uv; int tex; float shade; vec3 fall; int ti; int inst; int prim; };
-
+//#curve
+//#light
 uint hashu(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
-float nextd(inout uint s){ s^=s<<13; s^=s>>17; s^=s<<5; return float(s & 0xffffffu)/16777216.0; }
+// Owen scramble of numbers with their bits in reverse order
+uvec4 owen(uvec4 x, uvec4 s){ x^=x*0x3d20adeau; x+=s; x*=(s>>16)|1u; x^=x*0x05526c56u; x^=x*0x53a22864u; return x; }
+uint pix, num;   // pixel key, index of the sample
+vec4 ux, uy;     // the bounce's numbers, 0..1: point on a light, pick and roulette, way out, place in the pixel
+void draw(int b){   // four Sobol points, scrambled for every pixel and bounce
+    uvec4 s=(uvec4(0u,1u,2u,3u)+uint(b)*4u)*0x9e3779b9u+pix;
+    s^=s>>16; s*=0x7feb352du; s^=s>>15; s*=0x846ca68bu; s^=s>>16;
+    uvec4 x=bitfieldReverse(owen(uvec4(bitfieldReverse(num)),s)), y=x;
+    y^=(y>>1)&0x55555555u; y^=(y>>2)&0x33333333u; y^=(y>>4)&0x0f0f0f0fu; y^=(y>>8)&0x00ff00ffu; y^=(y>>16)&0x0000ffffu;
+    ux=vec4(bitfieldReverse(owen(x,s*0x2c1b3c6du))>>8)/16777216.0; uy=vec4(bitfieldReverse(owen(y,s*0x297a2d39u))>>8)/16777216.0;
+}
 // normalize that gives a zero vector back unchanged instead of NaN, like the CPU tracer's Norm
 vec3 safeNorm(vec3 v){ float l2=dot(v,v); return l2>1e-36 ? v*inversesqrt(l2) : v; }
 // self-intersection offset at p: 1e-4 near the origin, growing with the coordinates as the float spacing does
 float rayEps(vec3 p){ return max(1e-4, 1e-5*max(abs(p.x),max(abs(p.y),abs(p.z)))); }
 
-vec3 sky(vec3 d){ float t=clamp(0.5*(d.y+1.0),0.0,1.0); return mix(uSkyB,uSkyT,t)*uSkyStrength; }
-
-bool emissiveMat(int m){ return m>=0 && m<uNumMat && int(aux[m*MTL])==3; }
-// atlas slot id holds a registered texture
-bool hasRect(int id){ return id>=0 && id<uNumRect && aux[uRectOff+id*RECT+2]>=1.0 && aux[uRectOff+id*RECT+3]>=1.0; }
-// texel 0..n-1 for texture coordinate u with repeat wrap (the CPU tracer's WrapTexel)
+// a material: 0 colour, kind (0 surface, 2 lets light through, 3 only glows, 4 unlit); 1 roughness, ior, share let through, F90; 2 glow, its map;
+// 3 slots of colour and normal map, pattern + flags (4 from NewMaterial, 8 clear, not bent), orm map; 4 F0, coat; 5 coat roughness, 0, normal scale (< 0: green down), metal; 6, 7 uv rows
+// uv of the maps
+#ifdef HAS_UVX
+vec2 moved(int m, vec2 uv){ vec3 q=vec3(uv,1.0); return vec2(dot(top[m*MTL+6].xyz,q),dot(top[m*MTL+7].xyz,q)); }
+#else
+vec2 moved(int m, vec2 uv){ return uv; }
+#endif
+// slot id holds a registered texture
+bool hasRect(int id){ return id>=0 && id<uNumRect && top[uRectOff+id*RECT].z>=1.0; }
+#ifdef HAS_TEX
+uniform highp sampler2DArray uAtlas;
+// texel of uv in rect r, with repeat wrap
 int wrapTexel(float u, int n){ return clamp(int((u-floor(u))*float(n)), 0, n-1); }
-vec3 sampleAlbedo(int id, vec2 uv){
-    int b=uRectOff+id*RECT;
-    int x=wrapTexel(uv.x,int(aux[b+2])), y=wrapTexel(uv.y,int(aux[b+3]));
-    vec3 c=texelFetch(uAtlas, ivec2(int(aux[b])+x, int(aux[b+1])+y), 0).rgb;
-    return pow(max(c,vec3(0.0)), vec3(2.2));
-}
+ivec2 texel(vec4 r, vec2 uv){ return ivec2(r.xy)+ivec2(wrapTexel(uv.x,int(r.z)), wrapTexel(uv.y,int(r.w))); }
+#endif
+struct Rec { float t; int inst; int tri; float u; float v; int prim; };
+vec2 triUv(int k, float u, float v){ vec4 a=uvAt(k*2); vec2 c=uvAt(k*2+1).xy; return a.xy*(1.0-u-v)+a.zw*u+c*v; }
 
-bool boxHit(vec3 o, vec3 d, vec3 bmin, vec3 bmax, float tmin, float tmax, out float t, out vec3 n){
-    t=0.0; n=vec3(0.0);
-    float tx1=(bmin.x-o.x)/d.x, tx2=(bmax.x-o.x)/d.x;
-    float tlo=min(tx1,tx2), thi=max(tx1,tx2); int axis=0; float sgn=(tx1>tx2)?1.0:-1.0;
-    float ty1=(bmin.y-o.y)/d.y, ty2=(bmax.y-o.y)/d.y;
-    float tylo=min(ty1,ty2), tyhi=max(ty1,ty2);
-    if(tylo>tlo){ tlo=tylo; axis=1; sgn=(ty1>ty2)?1.0:-1.0; }
-    thi=min(thi,tyhi);
-    float tz1=(bmin.z-o.z)/d.z, tz2=(bmax.z-o.z)/d.z;
-    float tzlo=min(tz1,tz2), tzhi=max(tz1,tz2);
-    if(tzlo>tlo){ tlo=tzlo; axis=2; sgn=(tz1>tz2)?1.0:-1.0; }
-    thi=min(thi,tzhi);
-    if(thi<tlo||thi<tmin) return false;
-    bool ent=tlo>tmin;
-    float tt=ent?tlo:thi;
-    if(tt<=tmin||tt>=tmax) return false;
-    t=tt; float sg=ent?sgn:-sgn;
-    n = (axis==0)?vec3(sg,0.0,0.0):((axis==1)?vec3(0.0,sg,0.0):vec3(0.0,0.0,sg));
-    return true;
+#ifdef HAS_SDF
+// own shapes
+// ---- SDF primitives (Kind 3 torus, Kind 4 presets), each marched inside its own bounding sphere ----
+// distance at q from the middle of a primitive with sizes a
+float primSDF(int kind, vec3 a, int preset, vec3 q){
+#ifdef OWN_SHAPES
+    if(preset>=16) return ownSDF(preset,q,a);
+#endif
+    int axis=1; if(kind==3){ axis=int(a.z); preset=2; }
+    float A=a.x, B=a.y, l=length(q);
+    if(preset<3){
+        if(preset==1){ float r=0.15*A; vec3 k=abs(q)-(a-r); return length(max(k,0.0))+min(max(k.x,max(k.y,k.z)),0.0)-r; }
+        if(preset==2){ vec3 w=axis==0?q.yzx:axis==2?q:q.xzy; return length(vec2(length(w.xy)-A,w.z))-B; }
+    } else if(preset<5){
+        if(preset==3){ q.y-=clamp(q.y,-A,A); return length(q)-B; }
+        vec3 g=q/max(A,1e-3); return max((abs(dot(sin(g),cos(g.yzx)))-0.25)*A*0.5, l-A*2.2);   // a gyroid in a ball
+    } else {
+        vec3 p=abs(q);
+        if(preset==5) return (p.x+p.y+p.z-A)*0.57735026;
+        if(preset==6){   // a cut gem: 1 table, 8 crown, 16 girdle and 8 pavilion facets, folded to one of each
+            float s=max(A,1e-3), z=q.z/s, m=max(p.x,p.y)/s, n=min(p.x,p.y)/s;
+            float c8=max(m,(m+n)*0.707106781), c16=m*0.923879533+n*0.382683432;   // the nearest facet every 45 degrees, and between two
+            return A*max(max(z-0.42, 0.545*c8+0.838*z-0.62), max(max(c8,c16)-0.5, 0.643*c16-0.766*z-0.5));
+        }
+    }
+    return l-A;
 }
+#endif
 
-// ---- BVH traversal (RtScene.ClosestTri / AnyTri on the CPU, line by line) ----
+// ---- rays through the trees ----
 // 1/d with no zero component, so a slab test never multiplies 0 by infinity
 float safeInv(float v){ return 1.0/(v>=0.0 ? max(v,1e-20) : min(v,-1e-20)); }
 vec3 invDir(vec3 d){ return vec3(safeInv(d.x),safeInv(d.y),safeInv(d.z)); }
-// entry distance of the ray into the box, or NOHIT when it misses it within [tmin, tmax]
-float slab(vec3 bmin, vec3 bmax, vec3 o, vec3 id, float tmin, float tmax){
-    vec3 t0=(bmin-o)*id, t1=(bmax-o)*id;
-    vec3 lo=min(t0,t1), hi=max(t0,t1);
-    float a=max(max(lo.x,lo.y),max(lo.z,tmin)), c=min(min(hi.x,hi.y),min(hi.z,tmax));
-    return a<=c*BOX_SLACK ? a : NOHIT;
+#ifdef HAS_GLASS
+bool thru;   // the ray goes on through glass
+vec3 vis;    // what is left of it
+float gCos;   // of the last triangle hit
+// one glass face with the cosine c. own: colour of the object, x < 0 = none
+void glassFace(int m, vec3 own, float c){
+    vec4 q=top[m*MTL+1]; vis*=q.z;
+    int flags=int(top[m*MTL+3].z); if(flags>=8) return;
+    vec3 col=top[m*MTL].xyz; if(own.x>=0.0) col=(flags&4)!=0 ? own : col*own;
+    float r0=(q.y-1.0)/(q.y+1.0), x=1.0-min(abs(c),1.0), x2=x*x;
+    vis*=col*((1.0-r0*r0)*(1.0-x2*x2*x));
 }
-// box test of node n of the bottom levels (Geo) and of the top level (Top)
-float geoSlab(int n, vec3 o, vec3 id, float tmin, float tmax){ int b=n*NODE; return slab(vec3(geo[b],geo[b+1],geo[b+2]), vec3(geo[b+3],geo[b+4],geo[b+5]), o, id, tmin, tmax); }
-float topSlab(int n, vec3 o, vec3 id, float tmin, float tmax){ int b=uTlasOff+n*NODE; return slab(vec3(top[b],top[b+1],top[b+2]), vec3(top[b+3],top[b+4],top[b+5]), o, id, tmin, tmax); }
-// Moller-Trumbore against triangle k (object space; d need not be unit length, dl is its length), t in (tmin, tmax)
-bool triHit(int k, vec3 o, vec3 d, float dl, float tmin, float tmax, out float t, out float u, out float v){
-    int b=uTriOff+k*TRI;
-    vec3 e1=vec3(geo[b+3],geo[b+4],geo[b+5]), e2=vec3(geo[b+6],geo[b+7],geo[b+8]);
+#endif
+bool triHit(int k, vec3 o, vec3 d, float dl, float tmin, float tmax, out float t, out float u, out float v, out float slot){
+    vec4 a0=triAt(k*3), a1=triAt(k*3+1), a2=triAt(k*3+2);
+    vec3 e1=vec3(a0.w,a1.xy), e2=vec3(a1.zw,a2.x);
     vec3 pv=cross(d,e2); float det=dot(e1,pv);
-    t=0.0; u=0.0; v=0.0;
-    if(abs(det)<=DET_EPS*dl*geo[b+17]) return false;
+    t=0.0; u=0.0; v=0.0; slot=a2.z;
+    if(abs(det)<=DET_EPS*dl*a2.y) return false;
     float idet=1.0/det;
-    vec3 tv=o-vec3(geo[b],geo[b+1],geo[b+2]); u=dot(tv,pv)*idet; if(u<0.0||u>1.0) return false;
+    vec3 tv=o-a0.xyz; u=dot(tv,pv)*idet; if(u<0.0||u>1.0) return false;
     vec3 qv=cross(tv,e1); v=dot(d,qv)*idet; if(v<0.0||u+v>1.0) return false;
     t=dot(e2,qv)*idet;
+#ifdef HAS_GLASS
+    gCos=det/(dl*a2.y);
+#endif
     return t>tmin && t<tmax;
 }
-// the world ray in instance ib's own space
-vec3 instPoint(int ib, vec3 p){ return vec3(top[ib]*p.x+top[ib+1]*p.y+top[ib+2]*p.z+top[ib+3], top[ib+4]*p.x+top[ib+5]*p.y+top[ib+6]*p.z+top[ib+7], top[ib+8]*p.x+top[ib+9]*p.y+top[ib+10]*p.z+top[ib+11]); }
-vec3 instDir(int ib, vec3 d){ return vec3(top[ib]*d.x+top[ib+1]*d.y+top[ib+2]*d.z, top[ib+4]*d.x+top[ib+5]*d.y+top[ib+6]*d.z, top[ib+8]*d.x+top[ib+9]*d.y+top[ib+10]*d.z); }
+// hit (u, v) of triangle k is a hole of slot s: alpha under cut, or an unregistered sprite
 #ifdef HAS_CUT
-// whether the hit at barycentrics (u, v) of triangle k lands on a hole of its texture or sprite: a texel whose alpha
-// is under cut (the instance's alpha cut), or any texel of a sprite that is not registered
-bool cutOut(int k, float u, float v, float cut){
-    int b=uTriOff+k*TRI; int slot=int(geo[b+16]);
+bool cutOut(int k, float s, float u, float v, float cut, int inst){
+    if(cut<0.0) return false;
+    float map=top[uInstOff+inst*INST+9].w; int slot=int(map>=0.0?map:s);
     if(slot<0 || slot>=uNumRect) return false;
-    int r=uRectOff+slot*RECT; float mode=aux[r+4];
+    int r=uRectOff+slot*RECT; float mode=top[r+1].x;
     if(mode<0.5) return false;
     if(mode>1.5) return true;
-    if(aux[r+2]<1.0 || aux[r+3]<1.0) return false;
-    float w=1.0-u-v;
-    vec2 uv=vec2(geo[b+9]*w+geo[b+11]*u+geo[b+13]*v, geo[b+10]*w+geo[b+12]*u+geo[b+14]*v);
-    int x=wrapTexel(uv.x,int(aux[r+2])), y=wrapTexel(uv.y,int(aux[r+3]));
-    return texelFetch(uAtlas, ivec2(int(aux[r])+x, int(aux[r+1])+y), 0).a < cut;
+    vec4 q=top[r];
+    if(q.z<1.0) return false;
+    vec2 uv=triUv(k,u,v); if(map>=0.0) uv=moved(int(top[uInstOff+inst*INST+5].w),uv);
+    return texelFetch(uAtlas, ivec3(texel(q,uv),int(top[r+1].z)), 0).a < cut;
 }
 #else
-bool cutOut(int k, float u, float v, float cut){ return false; }
+bool cutOut(int k, float s, float u, float v, float cut, int inst){ return false; }
 #endif
 
-// The nearest triangle a world ray hits with t in (tmin, tbest): on a hit tbest becomes its distance and hInst,
-// hTri, hu, hv name it. One stack serves both levels: the build keeps the top level within 16 levels and every
-// object's tree within 32, so it never overflows.
-bool closestTri(vec3 o, vec3 d, float tmin, inout float tbest, out int hInst, out int hTri, out float hu, out float hv){
-    hInst=-1; hTri=-1; hu=0.0; hv=0.0;
-    if(uNumInst==0) return false;
-    int st[STK]; int sp=0, node=0;
-    vec3 id=invDir(d);
-    while(true){
-        int b=uTlasOff+node*NODE;
-        int cnt=int(top[b+7]);
-        if(cnt>0){
-            int first=int(top[b+6]);
-            for(int k=0;k<cnt;k++){
-                int ib=uInstOff+(first+k)*INST;
-                vec3 lo=instPoint(ib,o), ld=instDir(ib,d), lid=invDir(ld);
-                float dl=length(ld);
-                int nb=int(top[ib+21]), tb=int(top[ib+22]);
-                float cut=top[ib+37];
-                if(geoSlab(nb,lo,lid,tmin,tbest)>=NOHIT) continue;
-                int bas=sp, bn=0;
-                while(true){
-                    int c=(nb+bn)*NODE;
-                    int bc=int(geo[c+7]), bf=int(geo[c+6]);
-                    if(bc>0){
-                        for(int j=0;j<bc;j++){
-                            float tt,uu,vv;
-                            if(triHit(tb+bf+j,lo,ld,dl,tmin,tbest,tt,uu,vv) && !cutOut(tb+bf+j,uu,vv,cut)){ tbest=tt; hInst=first+k; hTri=tb+bf+j; hu=uu; hv=vv; }
-                        }
-                    } else {
-                        float d1=geoSlab(nb+bf,lo,lid,tmin,tbest), d2=geoSlab(nb+bf+1,lo,lid,tmin,tbest);
-                        int n1=bf, n2=bf+1;
-                        if(d2<d1){ float x=d1; d1=d2; d2=x; n1=bf+1; n2=bf; }
-                        if(d1<NOHIT){
-                            if(d2<NOHIT && sp<STK) st[sp++]=n2;
-                            bn=n1; continue;
-                        }
-                    }
-                    if(sp==bas) break;
-                    bn=st[--sp];
-                }
-            }
-        } else {
-            int l=int(top[b+6]);
-            float d1=topSlab(l,o,id,tmin,tbest), d2=topSlab(l+1,o,id,tmin,tbest);
-            int n1=l, n2=l+1;
-            if(d2<d1){ float x=d1; d1=d2; d2=x; n1=l+1; n2=l; }
-            if(d1<NOHIT){
-                if(d2<NOHIT && sp<STK) st[sp++]=n2;
-                node=n1; continue;
-            }
-        }
-        if(sp==0) break;
-        node=st[--sp];
-    }
-    return hInst>=0;
-}
-
-// Whether a world ray hits any triangle with t in (tmin, tmax). The holes of textures and sprites let it through,
-// and with passEmis so do instances with an emissive material (on a ray toward a light they stand for).
-bool anyTri(vec3 o, vec3 d, float tmin, float tmax, bool passEmis){
-    if(uNumInst==0) return false;
-    int st[STK]; int sp=0, node=0;
-    vec3 id=invDir(d);
-    while(true){
-        int b=uTlasOff+node*NODE;
-        int cnt=int(top[b+7]);
-        if(cnt>0){
-            int first=int(top[b+6]);
-            for(int k=0;k<cnt;k++){
-                int ib=uInstOff+(first+k)*INST;
-                if(passEmis && emissiveMat(int(top[ib+23]))) continue;
-                vec3 lo=instPoint(ib,o), ld=instDir(ib,d), lid=invDir(ld);
-                float dl=length(ld);
-                int nb=int(top[ib+21]), tb=int(top[ib+22]);
-                float cut=top[ib+37];
-                if(geoSlab(nb,lo,lid,tmin,tmax)>=NOHIT) continue;
-                int bas=sp, bn=0;
-                while(true){
-                    int c=(nb+bn)*NODE;
-                    int bc=int(geo[c+7]), bf=int(geo[c+6]);
-                    if(bc>0){
-                        for(int j=0;j<bc;j++){
-                            float tt,uu,vv;
-                            if(triHit(tb+bf+j,lo,ld,dl,tmin,tmax,tt,uu,vv) && !cutOut(tb+bf+j,uu,vv,cut)) return true;
-                        }
-                    } else {
-                        bool h1=geoSlab(nb+bf,lo,lid,tmin,tmax)<NOHIT, h2=geoSlab(nb+bf+1,lo,lid,tmin,tmax)<NOHIT;
-                        if(h1 || h2){
-                            if(h1 && h2 && sp<STK) st[sp++]=bf+1;
-                            bn=h1 ? bf : bf+1; continue;
-                        }
-                    }
-                    if(sp==bas) break;
-                    bn=st[--sp];
-                }
-            }
-        } else {
-            int l=int(top[b+6]);
-            bool h1=topSlab(l,o,id,tmin,tmax)<NOHIT, h2=topSlab(l+1,o,id,tmin,tmax)<NOHIT;
-            if(h1 || h2){
-                if(h1 && h2 && sp<STK) st[sp++]=l+1;
-                node=h1 ? l : l+1; continue;
-            }
-        }
-        if(sp==0) break;
-        node=st[--sp];
-    }
-    return false;
-}
-
+#ifdef JOB_COST
+int gSteps=0;   // box and triangle tests
+#endif
 #ifdef HAS_SDF
-// ---- SDF primitives (Kind 3 torus, Kind 4 presets), each marched inside its own bounding sphere ----
-float torusSDF(vec3 q, float R, float r, int axis){
-    float a,b;
-    if(axis==0){ a=sqrt(q.y*q.y+q.z*q.z)-R; b=q.x; }
-    else if(axis==2){ a=sqrt(q.x*q.x+q.y*q.y)-R; b=q.z; }
-    else { a=sqrt(q.x*q.x+q.z*q.z)-R; b=q.y; }
-    return sqrt(a*a+b*b)-r;
-}
-float gemSDF(vec3 q, float A){
-    float s=1.0/max(A,1e-3); vec3 p=q*s; float d=-1e30;
-    for(int i=0;i<33;i++){ vec4 f=GEM[i]; d=max(d, f.x*p.x+f.y*p.y+f.z*p.z-f.w); }
-    return d*A;
-}
-float primSDF(int b, vec3 p){
-    vec3 c=vec3(top[b+1],top[b+2],top[b+3]); vec3 q=p-c;
-    int kind=int(top[b]); float A=top[b+4], B=top[b+5], C=top[b+6];
-    if(kind==3) return torusSDF(q,A,B,int(C));
-    int preset=int(top[b+13]);
-    if(preset==1){ float r=0.15*A; float dx=abs(q.x)-(A-r), dy=abs(q.y)-(B-r), dz=abs(q.z)-(C-r);
-        float ox=max(dx,0.0),oy=max(dy,0.0),oz=max(dz,0.0);
-        return sqrt(ox*ox+oy*oy+oz*oz)+min(max(dx,max(dy,dz)),0.0)-r; }
-    if(preset==2) return torusSDF(q,A,B,1);
-    if(preset==3){ float yy=q.y; if(yy>A) yy-=A; else if(yy<-A) yy+=A; else yy=0.0; return sqrt(q.x*q.x+yy*yy+q.z*q.z)-B; }
-    if(preset==4){ float f=1.0/max(A,1e-3); float g=sin(q.x*f)*cos(q.y*f)+sin(q.y*f)*cos(q.z*f)+sin(q.z*f)*cos(q.x*f);
-        float shell=(abs(g)-0.25)*A*0.5; float bound=length(q)-A*2.2; return max(shell,bound); }
-    if(preset==5){ float m=abs(q.x)+abs(q.y)+abs(q.z)-A; return m*0.57735026; }
-    if(preset==6) return gemSDF(q,A);
-    return length(q)-A;
-}
-// sphere-trace the primitive at b between where the ray enters and leaves its bounding sphere, clipped to [tmin, tmax)
-bool marchPrim(int b, vec3 o, vec3 d, float tmin, float tmax, out float tHit){
+// sphere-trace the primitive between where the ray enters and leaves its bounding sphere, clipped to [tmin, tmax)
+bool marchPrim(vec4 v0, vec4 v1, vec2 v2, bool glass, vec3 o, vec3 d, float tmin, float tmax, out float tHit){
     tHit=0.0;
-    vec3 oc=o-vec3(top[b+1],top[b+2],top[b+3]); float R=top[b+15];
+    vec3 oc=o-v0.yzw; float R=v2.y;
     float bb=dot(oc,d), disc=bb*bb-(dot(oc,oc)-R*R);
     if(disc<0.0) return false;
     float sq=sqrt(disc);
     float t=max(tmin,-bb-sq), t1=min(tmax,-bb+sq);
+#ifdef OWN_SHAPES
+    if(v2.x>=16.0){   // inside its box
+        vec3 id=invDir(d), a=(-v1.xyz-oc)*id, b=(v1.xyz-oc)*id, lo=min(a,b), hi=max(a,b);
+        t=max(max(tmin,lo.x),max(lo.y,lo.z)); t1=min(min(tmax,hi.x),min(hi.y,hi.z));
+    }
+#endif
     if(t>=t1) return false;
     // +1 outside the solid, -1 when the ray starts inside it (a refracted ray in the glass diamond): stepping by
     // sign*dist always advances toward the next boundary
-    float s0=(primSDF(b,o+d*t)<0.0)?-1.0:1.0;
-    for(int i=0;i<160 && t<t1;i++){
-        float dist=primSDF(b,o+d*t);
-        if(abs(dist)<1e-4*(1.0+t)){ tHit=t; return true; }
-        t+=s0*dist;
-    }
-    return false;
-}
-// tetrahedral gradient of the primitive's SDF: four samples
-vec3 primNormal(int b, vec3 p){
-    const float e=5e-4;
-    vec3 k0=vec3(1.0,-1.0,-1.0), k1=vec3(-1.0,-1.0,1.0), k2=vec3(-1.0,1.0,-1.0), k3=vec3(1.0,1.0,1.0);
-    return safeNorm(k0*primSDF(b,p+k0*e)+k1*primSDF(b,p+k1*e)+k2*primSDF(b,p+k2*e)+k3*primSDF(b,p+k3*e));
-}
-// the nearest SDF surface in [tmin, tmax), its normal and material
-bool marchHit(vec3 o, vec3 d, float tmin, float tmax, out float tHit, out vec3 n, out int mat){
-    tHit=0.0; n=vec3(0.0); mat=-1; int hb=-1;
-    for(int i=0;i<uNumPrim;i++){
-        int b=i*PRM; if(int(top[b])<3) continue;
-        float t; if(marchPrim(b,o,d,tmin,tmax,t)){ tmax=t; tHit=t; hb=b; }
-    }
-    if(hb<0) return false;
-    n=primNormal(hb,o+d*tHit); mat=int(top[hb+14]); return true;
-}
-// shadow rays: with passEmis, SDF shapes with an emissive material let them through
-bool marchAny(vec3 o, vec3 d, float tmin, float tmax, bool passEmis){
-    for(int i=0;i<uNumPrim;i++){
-        int b=i*PRM; if(int(top[b])<3 || (passEmis && emissiveMat(int(top[b+14])))) continue;
-        float t; if(marchPrim(b,o,d,tmin,tmax,t)) return true;
+    float s0=1.0;
+    float was=1.0;
+    int most=min(uNumPrim*160,160);   // not a constant: the D3D compiler unrolls those
+    for(int i=0;i<most;i++){
+        float dist=primSDF(int(v0.x),v1.xyz,int(v2.x),oc+d*t);
+        if(i==0 && dist<0.0) s0=-1.0;
+        if(abs(dist)<1e-4*(1.0+t)){
+#ifdef HAS_GLASS
+            if(glass){   // through this face and on
+                glassFace(int(v1.w), vec3(-1.0), i==0 ? 1.0 : (was-dist)/was);
+                s0=-s0; dist=s0*8e-4*(1.0+t);
+            } else
+#endif
+            { tHit=t; return true; }
+        }
+        was=dist; t+=s0*dist; if(t>=t1) return false;
     }
     return false;
 }
 #endif
-
-bool closest(vec3 o, vec3 d, float tmin, inout Hit h){
-    bool hit=false;
-    int hi, ht; float hu, hv;
-    if(closestTri(o,d,tmin,h.t,hi,ht,hu,hv)){
-        int ib=uInstOff+hi*INST, b=uTriOff+ht*TRI;
-        hit=true; h.p=o+d*h.t;
-        vec3 n=cross(vec3(geo[b+3],geo[b+4],geo[b+5]), vec3(geo[b+6],geo[b+7],geo[b+8]));
-        // the object-space normal through the inverse transpose; the sign keeps the world winding of a mirroring transform
-        h.n=safeNorm((vec3(top[ib],top[ib+1],top[ib+2])*n.x + vec3(top[ib+4],top[ib+5],top[ib+6])*n.y
-            + vec3(top[ib+8],top[ib+9],top[ib+10])*n.z)*top[ib+27]);
-        h.mat=int(top[ib+23]); h.fall=vec3(top[ib+24],top[ib+25],top[ib+26]);
-        h.shade=geo[b+15]; h.tex=int(geo[b+16]); h.hasUV=hasRect(h.tex);
-        float w=1.0-hu-hv;
-        h.uv=vec2(geo[b+9]*w+geo[b+11]*hu+geo[b+13]*hv, geo[b+10]*w+geo[b+12]*hu+geo[b+14]*hv);
-        h.ti=ht; h.inst=hi; h.prim=-1;
+#ifdef HAS_PRIM
+// shape i, its numbers at item texel b. True when it is the nearest so far; glass on the way of a shadow ray only takes its share
+bool primHit(int b, int i, int flags, vec3 o, vec3 d, float tmin, bool any, inout Rec r){
+    vec4 v0=itemAt(b), v1=itemAt(b+1);
+    int kind=int(v0.x); vec3 oc=o-v0.yzw;
+    float tt=0.0; bool glass=false;
+#ifdef HAS_GLASS
+    glass=any && thru && (flags&2)!=0;
+    vec2 at=vec2(0.0), c=vec2(0.0);   // the faces the ray crosses and its cosines there
+#endif
+    if(kind==0){
+        float bb=dot(oc,d), disc=bb*bb-(dot(oc,oc)-v1.x*v1.x); if(disc<0.0) return false;
+        float sq=sqrt(disc); tt=-bb-sq;
+#ifdef HAS_GLASS
+        at=vec2(tt,-bb+sq); c=vec2(sq/v1.x);
+#endif
+        if(tt<=tmin) tt=-bb+sq;
+    } else if(kind==1){
+        float den=dot(d,v1.xyz); if(abs(den)<1e-9) return false;
+        tt=-dot(oc,v1.xyz)/den;
+#ifdef HAS_GLASS
+        at.x=tt; c.x=den;
+#endif
+    } else if(kind==2){
+        vec3 t0=-oc/d, t1=(v1.xyz-o)/d;   // a box: its two corners
+        vec3 lo=min(t0,t1), hi=max(t0,t1);
+        float a=max(lo.x,max(lo.y,lo.z)), z=min(hi.x,min(hi.y,hi.z));
+        if(z<a||z<tmin) return false;
+#ifdef HAS_GLASS
+        at=vec2(a,z); c=vec2(a==lo.x?d.x:a==lo.y?d.y:d.z, z==hi.x?d.x:z==hi.y?d.y:d.z);
+#endif
+        tt=a>tmin?a:z;
     }
-    for(int i=0;i<uNumPrim;i++){
-        int b=i*PRM; int kind=int(top[b]); vec3 c=vec3(top[b+1],top[b+2],top[b+3]);
-        if(kind==0){
-            float rad=top[b+4]; vec3 oc=o-c; float bb=dot(oc,d), cc=dot(oc,oc)-rad*rad; float disc=bb*bb-cc; if(disc<0.0) continue;
-            float sq=sqrt(disc); float tt=-bb-sq; if(tt<=tmin) tt=-bb+sq; if(tt<=tmin||tt>=h.t) continue;
-            h.t=tt; hit=true; h.p=o+d*tt; h.n=safeNorm((h.p-c)/rad); h.mat=int(top[b+14]); h.hasUV=false; h.tex=-1; h.ti=-1; h.inst=-1; h.prim=i;
-        } else if(kind==1){
-            vec3 nrm=vec3(top[b+4],top[b+5],top[b+6]); float den=dot(d,nrm); if(abs(den)<1e-9) continue;
-            float tt=dot(c-o,nrm)/den; if(tt<=tmin||tt>=h.t) continue;
-            h.t=tt; hit=true; h.p=o+d*tt; h.n=nrm; h.mat=int(top[b+14]); h.hasUV=false; h.tex=-1; h.ti=-1; h.inst=-1; h.prim=i;
-        } else if(kind==2){
-            vec3 bmin=vec3(top[b+7],top[b+8],top[b+9]), bmax=vec3(top[b+10],top[b+11],top[b+12]);
-            float tt; vec3 bn;
-            if(boxHit(o,d,bmin,bmax,tmin,h.t,tt,bn)){ h.t=tt; hit=true; h.p=o+d*tt; h.n=bn; h.mat=int(top[b+14]); h.hasUV=false; h.tex=-1; h.ti=-1; h.inst=-1; h.prim=i; }
+#ifdef HAS_SDF
+    else if(!marchPrim(v0,v1,itemAt(b+2).xy,glass,o,d,tmin,r.t,tt)) return false;
+#endif
+#ifdef HAS_GLASS
+    if(glass && kind<3){ for(int j=0;j<2;j++) if(at[j]>tmin && at[j]<r.t) glassFace(int(v1.w),vec3(-1.0),c[j]); return false; }
+#endif
+    if((tt<=tmin && kind<3) || tt>=r.t) return false;   // an SDF hit may be at tmin
+    r.t=tt; r.prim=i; r.inst=-1;
+    return true;
+}
+#endif
+
+vec4 bytes(uint x){ return vec4((uvec4(x)>>uvec4(0u,8u,16u,24u))&255u); }
+// nearest hit before r.t, or any; pass skips what glows
+// a group of inner nodes waits in one number: the first child, 1 bit for the order, 4 for the children left
+void walk(vec3 o, vec3 d, float tmin, bool any, bool pass, inout Rec r){
+    if(uLoose+uBoxed==0) return;
+    uint st[DEPTH]; int sp=0, bas=0;
+    uint group=0u, topGroup=0u, left=0u, topLeft=0u;      // left: items or triangles of the node to test, from first on
+    int next=uBoxed>0?0:-1, topNext=-1, first=0, topFirst=0, inst=0;
+    bool low=false, glass=false;                          // low: inside the object inst
+    vec3 lo=o, ld=d, id=invDir(d), lid=id; float dl=1.0, cut=-1.0;
+#ifdef HAS_PRIM
+    int loose=0;
+#endif
+    while(true){
+#ifdef HAS_PRIM
+        if(loose<uLoose && left==0u){ first=loose; left=uLoose-loose>31?0x7fffffffu:(1u<<uint(uLoose-loose))-1u; loose+=31; }   // before the tree
+#endif
+        if(left!=0u){
+            int k=first+findLSB(left); left&=left-1u;
+#ifdef JOB_COST
+            gSteps++;
+#endif
+            vec4 w=itemAt(k*4+3); int flags=int(w.w), what=int(w.y);
+            if(pass && (flags&1)!=0) continue;
+#ifdef HAS_PRIM
+            if(what<0){ if(primHit(k*4,-1-what,flags,o,d,tmin,any,r) && any) return; continue; }
+#endif
+            vec4 m0=itemAt(k*4), m1=itemAt(k*4+1), m2=itemAt(k*4+2), o1=vec4(o,1.0);
+            lo=vec3(dot(m0,o1),dot(m1,o1),dot(m2,o1)); ld=vec3(dot(m0.xyz,d),dot(m1.xyz,d),dot(m2.xyz,d));
+            lid=invDir(ld); dl=length(ld); cut=w.z; inst=what; low=true; bas=sp;
+#ifdef HAS_GLASS
+            glass=any && thru && (flags&2)!=0;
+#endif
+            topLeft=left; topFirst=first; topGroup=group; topNext=next;
+            left=0u; group=0u; next=int(w.x);
+        } else if(next<0){
+            if((group&15u)==0u){
+                if(sp==bas){
+                    if(!low) return;
+                    low=false; bas=0; lo=o; ld=d; lid=id;
+                    left=topLeft; first=topFirst; group=topGroup; next=topNext;
+                    if(left==0u && next<0 && (group&15u)==0u && sp==0) return;
+                    continue;
+                }
+                group=st[--sp];
+            }
+            int c=(group&16u)!=0u ? findMSB(group&15u) : findLSB(group&15u);
+            group&=~(1u<<c); next=int(group>>5)+c;
+        }
+        // the four children of a node, then the triangles in it
+        uvec4 q0=nodeAt(next*3), q1=nodeAt(next*3+1), q2=nodeAt(next*3+2);
+#ifdef JOB_COST
+        gSteps+=4;
+#endif
+        vec3 s=uintBitsToFloat(((uvec3(q0.w)>>uvec3(0u,8u,16u))&255u)<<23)*lid, a=(uintBitsToFloat(q0.xyz)-lo)*lid;
+        vec4 x0=bytes(q1.x)*s.x+a.x, y0=bytes(q1.y)*s.y+a.y, z0=bytes(q1.z)*s.z+a.z;
+        vec4 x1=bytes(q1.w)*s.x+a.x, y1=bytes(q2.x)*s.y+a.y, z1=bytes(q2.y)*s.z+a.z;
+        vec4 near=max(max(min(x0,x1),min(y0,y1)),max(min(z0,z1),vec4(tmin)));
+        vec4 far4=min(min(max(x0,x1),max(y0,y1)),min(max(z0,z1),vec4(r.t)));
+        uvec4 hit=uvec4(lessThanEqual(near,far4*BOX_SLACK));
+        uvec4 kind=(uvec4((q2.z>>24)|((q2.w>>24)<<8))>>uvec4(0u,3u,6u,9u))&7u, n=max(kind,uvec4(1u))-1u;
+        uvec4 bits=(((uvec4(1u)<<n)-1u)<<uvec4(0u,n.x,n.x+n.y,n.x+n.y+n.z))*hit;
+        left=bits.x|bits.y|bits.z|bits.w; first=int(q2.w&0xffffffu); next=-1;
+        bvec4 inner=equal(kind*hit,uvec4(1u));
+        if(inner.x||inner.y||inner.z||inner.w){
+            vec4 dist=mix(vec4(2.0*NOHIT),near,inner); float m=min(min(dist.x,dist.y),min(dist.z,dist.w));
+            int c=dist.x==m?0:dist.y==m?1:dist.z==m?2:3; uint ax=q0.w>>24;
+            if((group&15u)!=0u && sp<DEPTH) st[sp++]=group;
+            uint child=q2.z&0xffffffu;
+            uvec4 on=uvec4(inner);
+            group=(child<<5)|((ax==0u?ld.x:ax==1u?ld.y:ld.z)<0.0?16u:0u)|((on.x|(on.y<<1)|(on.z<<2)|(on.w<<3))&~(1u<<c));
+            next=int(child)+c;
+        }
+        while(low && left!=0u){
+            int k=first+findLSB(left); left&=left-1u;
+#ifdef JOB_COST
+            gSteps++;
+#endif
+            float tt,uu,vv,slot;
+            if(triHit(k,lo,ld,dl,tmin,r.t,tt,uu,vv,slot) && !cutOut(k,slot,uu,vv,cut,inst)){
+#ifdef HAS_GLASS
+                if(glass){   // the object's own colour, else the material's
+                    int ib=uInstOff+inst*INST;
+                    glassFace(int(top[ib+5].w),vec3(top[ib+7].w,top[ib+8].xy),gCos);
+                } else
+#endif
+                { r.t=tt; r.inst=inst; r.prim=-1; r.tri=k; r.u=uu; r.v=vv; if(any) return; }
+            }
         }
     }
-#ifdef HAS_SDF
-    float mt; vec3 mn; int mm;
-    if(marchHit(o,d,tmin,h.t,mt,mn,mm)){ h.t=mt; hit=true; h.p=o+d*mt; h.n=mn; h.mat=mm; h.hasUV=false; h.tex=-1; h.ti=-1; h.inst=-1; h.prim=-1; }
-#endif
-    return hit;
 }
 
-// Shadow-ray test toward a light, t in (tmin, tmax). With passEmis, emissive surfaces let it through: toward a point
-// light or an emissive sphere they stand for the light itself, so a lamp can sit inside its bulb. The sun's ray
-// passes false: emissive surfaces cast sun shadows.
-bool occluded(vec3 o, vec3 d, float tmin, float tmax, bool passEmis){
-    if(anyTri(o,d,tmin,tmax,passEmis)) return true;
-    for(int i=0;i<uNumPrim;i++){
-        int b=i*PRM; int kind=int(top[b]);
-        if(passEmis && emissiveMat(int(top[b+14]))) continue;
-        if(kind==0){ vec3 c=vec3(top[b+1],top[b+2],top[b+3]); float rad=top[b+4]; vec3 oc=o-c; float bb=dot(oc,d), cc=dot(oc,oc)-rad*rad; float disc=bb*bb-cc; if(disc<0.0) continue; float sq=sqrt(disc); float tt=-bb-sq; if(tt<=tmin) tt=-bb+sq; if(tt>tmin&&tt<tmax) return true; }
-        else if(kind==1){ vec3 nrm=vec3(top[b+4],top[b+5],top[b+6]); float den=dot(d,nrm); if(abs(den)<1e-9) continue; float tt=dot(vec3(top[b+1],top[b+2],top[b+3])-o,nrm)/den; if(tt>tmin&&tt<tmax) return true; }
-        else if(kind==2){ vec3 bmin=vec3(top[b+7],top[b+8],top[b+9]), bmax=vec3(top[b+10],top[b+11],top[b+12]); float tt; vec3 bn; if(boxHit(o,d,bmin,bmax,tmin,tmax,tt,bn)) return true; }
-    }
-#ifdef HAS_SDF
-    if(marchAny(o,d,tmin,tmax,passEmis)) return true;
-#endif
-    return false;
-}
-
+#if defined(JOB_TRACE) || defined(LIVE_HIT)
 // an orthonormal pair perpendicular to the unit vector w
 void frame(vec3 w, out vec3 u, out vec3 v){ vec3 a=(abs(w.x)>0.9)?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0); u=safeNorm(cross(a,w)); v=cross(w,u); }
 // v turned to the side of nf: unchanged above the surface, mirrored across it below
 vec3 above(vec3 v, vec3 nf){ float k=dot(v,nf); return k>0.0 ? v : v-nf*(2.0*k); }
+
+// ---- one path ----
+vec3 o, d, thr, p, n, nf, wo;   // p, n, nf, wo: the last point that tried the lights, its shading normal, surface normal and way back
+vec3 kd;                        // its colour for light sent every way
+float dir;                      // density of the bounce it sent out
+#ifdef HAS_METAL
+vec3 fa, fb;                    // colour of its highlight seen straight on, and what a flat angle adds
+float al, pS;                   // GGX roughness, share of the bounces that take the highlight
+bool sharp;                     // too smooth to show lamps
+uniform highp sampler2D uLut;   // share of light sent back: scale, bias
+vec2 lutAt(float nv, float a){ return textureLod(uLut, vec2(nv,sqrt(a))*0.984375+0.0078125, 0.0).xy; }
+#endif
+#ifdef HAS_COAT
+float aC, pC, kC; bool sharpC;  // the same for its coat; kC: strength
+#endif
+float tmin;
+bool spot, lamps, soft, lit, shadow, pass;  // spot: a point that tries the lights. lamps: they shared the bounce's work. soft: it was a diffuse one. lit: a diffuse point on the path, so rays that escape bring the ambient light
+int bounce;
+Rec r;
+#ifdef HAS_TEX
+uniform int uMips;    // some textures have smaller copies
+float wide, spread;   // width of the ray and what it gains per length
+#define BLUR(x) spread=max(spread,x);
+#else
+#define BLUR(x)
+#endif
+
+// russian roulette
+bool cull(float u){
+    if(bounce<3) return false;
+    float q=max(thr.x,max(thr.y,thr.z));
+    if(q>=1.0) return false;
+    if(u>=q) return true;
+    thr*=1.0/max(q,1e-4);
+    return false;
+}
+
 // 1 - cos of the half angle of the cone that the sphere (c, r) fills seen from p; 0 from inside it
 float coneOmc(vec3 p, vec3 c, float r){
     vec3 v=c-p; float d2=dot(v,v), r2=r*r;
@@ -379,74 +384,345 @@ float coneOmc(vec3 p, vec3 c, float r){
     float s2=r2/d2; return s2/(1.0+sqrt(1.0-s2));
 }
 
-// Next-event estimation for a diffuse hit at p with shading normal n and surface normal nf on the ray's side (e: the
-// offset at p): the point lights, the sun, and one direction toward each emissive sphere, drawn uniformly in the cone
-// the sphere fills and weighted against the cosine bounce that can reach it too (power heuristic, see bounceWeight).
-vec3 directLight(vec3 p, vec3 n, vec3 nf, float e, inout uint seed){
-    vec3 sum=vec3(0.0), po=p+nf*e;
-    for(int i=0;i<uNumLight;i++){
-        int b=uLightOff+i*LGT; vec3 lp=vec3(aux[b],aux[b+1],aux[b+2]);
-        vec3 to=lp-p; float dist=length(to); if(dist<1e-6) continue;
-        vec3 l=to/dist; float ndl=dot(n,l); if(ndl<=0.0 || dot(nf,l)<=0.0) continue;
-        if(occluded(po, l, e, dist-20.0*e, true)) continue;
-        float inv=ndl/(PI*max(dist*dist,MIN_LIGHT_D2));
-        sum += vec3(aux[b+3],aux[b+4],aux[b+5])*inv;
-    }
-    if(uSunCol.x+uSunCol.y+uSunCol.z>0.0){   // the sun: a direction, its shadow ray runs to infinity
-        float ndl=dot(n,uSunDir);
-        if(ndl>0.0 && dot(nf,uSunDir)>0.0 && !occluded(po, uSunDir, e, NOHIT, false)) sum += uSunCol*ndl;
-    }
-    for(int i=0;i<uNumPrim;i++){
-        int b=i*PRM; int m=int(top[b+14]);
-        if(int(top[b])!=0 || !emissiveMat(m)) continue;
-        vec3 c=vec3(top[b+1],top[b+2],top[b+3]); float r=top[b+4];
-        float omc=coneOmc(p,c,r); if(omc<=0.0) continue;
-        vec3 w=safeNorm(c-p), tu, tv; frame(w,tu,tv);
-        float om=nextd(seed)*omc, ph=2.0*PI*nextd(seed), st=sqrt(max(0.0,om*(2.0-om)));
-        vec3 l=safeNorm(tu*(st*cos(ph))+tv*(st*sin(ph))+w*(1.0-om));
-        float ndl=dot(n,l); if(ndl<=0.0 || dot(nf,l)<=0.0) continue;
-        vec3 oc=p-c; float bq=dot(oc,l), tl=-bq-sqrt(max(bq*bq-(dot(oc,oc)-r*r),0.0));
-        if(occluded(po, l, e, tl-e, true)) continue;
-        // emission * (cos/PI) / pdf, times the light's weight pl^2/(pl^2+pb^2), with q = pb/pl
-        float q=2.0*ndl*omc;
-        sum += vec3(aux[m*MTL+6],aux[m*MTL+7],aux[m*MTL+8])*(q/(1.0+q*q));
-    }
-    return sum;
+// Smith's Lambda for GGX roughness a and a direction at cosine c to the normal
+float smithLambda(float c, float a){ float c2=max(c*c,1e-12); return 0.5*(sqrt(1.0+a*a*(1.0-c2)/c2)-1.0); }
+float pow5(float x){ float y=x*x; return y*y*x; }
+#ifdef HAS_METAL
+// a highlight of GGX roughness a for light from l, times the cosine and the light's weight against the bounce
+float gloss(vec3 l, vec3 h, float a, float part, float share){
+    float nv=max(dot(n,wo),1e-4), nh=dot(n,h), a2=a*a, q=(nh*a2-nh)*nh+1.0, lv=smithLambda(nv,a);
+    float k=a2/(4.0*PI*nv*q*q), w=part*share*k/(1.0+lv);
+    return k/((1.0+lv+smithLambda(dot(n,l),a))*(1.0+w*w));
 }
-// The share of the emission that a cosine bounce from the diffuse vertex (pp, normals pn, pnf) in direction d finds
-// on primitive i, when directLight there sampled it too (an emissive sphere): pb^2/(pb^2+pl^2). 1 for a direction
-// directLight cannot draw.
-float bounceWeight(int i, vec3 pp, vec3 pn, vec3 pnf, vec3 d){
-    int b=i*PRM;
-    if(int(top[b])!=0) return 1.0;
-    float omc=coneOmc(pp,vec3(top[b+1],top[b+2],top[b+3]),top[b+4]), ndl=dot(pn,d);
-    if(omc<=0.0 || ndl<=0.0 || dot(pnf,d)<=0.0) return 1.0;
-    float q=2.0*ndl*omc;
-    return q*q/(1.0+q*q);
+#endif
+// light from l that the last point sends back, times the cosine. share: 1 / density of l among the lights when a bounce
+// finds the light too, else 0: a part's weight is pl^2/(pl^2+pb^2). dim: for the diffuse part
+vec3 lobe(vec3 l, float share, float dim){
+    vec3 c=vec3(0.0); float part=1.0, v=dot(n,l)/PI;
+#ifdef HAS_METAL
+    vec3 h=safeNorm(wo+l); float x=pow5(1.0-clamp(dot(wo,h),0.0,1.0));
+    if(pS>0.0 && !sharp) c=(fa+fb*x)*gloss(l,h,al,pS,share);
+    part-=pS;
+#ifdef HAS_COAT
+    if(pC>0.0 && !sharpC) c+=kC*(0.04+0.96*x)*gloss(l,h,aC,pC,share);
+    part-=pC;
+#endif
+    if(part<1e-5) return c;
+#endif
+    float q=part*v*share;
+    return c+kd*(v*dim/(1.0+q*q));
 }
 
-#ifdef HAS_NMAP
-uint vhash(int x,int y,int z){ int v=x*374761393+y*668265263+z*1274126177; uint h=uint(v); h=(h^(h>>13))*1274126177u; return (h^(h>>16))&0xffffffu; }
-float vhashf(int x,int y,int z){ return float(vhash(x,y,z))/16777216.0; }
-float noise3(vec3 p){
-    int xi=int(floor(p.x)),yi=int(floor(p.y)),zi=int(floor(p.z));
-    float fx=p.x-float(xi),fy=p.y-float(yi),fz=p.z-float(zi);
-    float sx=fx*fx*(3.0-2.0*fx),sy=fy*fy*(3.0-2.0*fy),sz=fz*fz*(3.0-2.0*fz);
-    float c000=vhashf(xi,yi,zi),c100=vhashf(xi+1,yi,zi),c010=vhashf(xi,yi+1,zi),c110=vhashf(xi+1,yi+1,zi);
-    float c001=vhashf(xi,yi,zi+1),c101=vhashf(xi+1,yi,zi+1),c011=vhashf(xi,yi+1,zi+1),c111=vhashf(xi+1,yi+1,zi+1);
-    float x00=mix(c000,c100,sx),x10=mix(c010,c110,sx),x01=mix(c001,c101,sx),x11=mix(c011,c111,sx);
-    float y0=mix(x00,x10,sy),y1=mix(x01,x11,sy);
-    return mix(y0,y1,sz)*2.0-1.0;
+// b plus a way from the cap of the unit sphere around b that n sees (Dupuy and Benyoub 2023)
+vec3 cap(vec3 b, vec2 u){
+    float bz=dot(b,n), z=(1.0-u.x)*(1.0+bz)-bz, s=sqrt(max(1.0-z*z,0.0)), a=2.0*PI*u.y;
+    vec3 c=vec3(s*cos(a),s*sin(a),z), k=vec3(n.xy,n.z+(n.z>=0.0?1.0:-1.0));
+    c.z*=sign(k.z); c=k*(dot(k,c)/abs(k.z))-c;   // turned from the z axis to n
+    return c+b;
 }
-float fbm(vec3 p){ return noise3(p)*0.5+noise3(p*2.03)*0.25+noise3(p*4.01)*0.125; }
+#ifdef HAS_METAL
+// a microfacet of GGX roughness a that wo sees
+vec3 facet(vec2 u, float a){
+    float nv=max(dot(n,wo),1e-4); vec3 h=cap(safeNorm(n*nv+a*(wo-n*nv)),u), hz=n*dot(n,h);
+    return safeNorm(hz+a*(h-hz));
+}
+#endif
+#ifdef HAS_ENV
+// uEnvMap: the picture, linear. uEnvCells: 128x64 cells of it, end and start of a cell's part of its row, density; below them
+// the same for the rows. uEnvP: cos and sin of its turn, strength (< 0: off), share of the diffuse light
+uniform highp sampler2D uEnvMap, uEnvCells; uniform vec4 uEnvP;
+vec2 envUv(vec3 d){
+    d.xz=vec2(uEnvP.x*d.x-uEnvP.y*d.z, uEnvP.y*d.x+uEnvP.x*d.z);
+    if(abs(d.x)+abs(d.z)<1e-6) d.x=1.0;
+    return vec2(atan(d.z,d.x)*0.15915494+0.5, acos(clamp(d.y,-1.0,1.0))*0.31830989);
+}
+vec3 envAt(vec2 uv){ return textureLod(uEnvMap,uv,0.0).rgb*uEnvP.z; }
+float envDensity(vec2 uv){ return texelFetch(uEnvCells,ivec2(min(uv*vec2(128.0,64.0),vec2(127.0,63.0))),0).b; }
+// the texel of row y whose part holds u, among n
+int envPick(int y, int n, inout float u){
+    int lo=0, hi=n-1;
+    while(lo<hi){ int m=(lo+hi)>>1; if(u<texelFetch(uEnvCells,ivec2(m,y),0).r) hi=m; else lo=m+1; }
+    vec2 q=texelFetch(uEnvCells,ivec2(lo,y),0).rg; u=clamp((u-q.g)/max(q.r-q.g,1e-9),0.0,1.0);
+    return lo;
+}
+#endif
+
+int li;
+float far, wsum, pk;
+vec2 ul;                 // the numbers for the point on it
+#ifdef HAS_GLASS
+bool area;               // the light is a surface a bounce can find
+#define AREA area=li>uNumLight+1;
+#else
+#define AREA
+#endif
+vec3 direct, lc, ld;     // light found at the point; the light being tried: what the point sends back of it, direction
+
+void start(ivec2 g, uint n0){   // n0: samples the pixel has
+    pix=hashu(uint(g.y*uW+g.x)); num=n0;
+    o=uEye; tmin=rayEps(o); thr=vec3(1.0); spot=false; lamps=false; soft=false; lit=false; shadow=false; bounce=0;
+#ifdef HAS_TEX
+    wide=uOrtho!=0?1.0/uScale:0.0; spread=uOrtho!=0?0.0:1.0/uScale;
+#endif
+}
+void aim(ivec2 g){
+    vec3 at=uR*((float(g.x)+ux.w-float(uW)*0.5)/uScale) + uU*(-(float(g.y)+uy.w-float(uH)*0.5)/uScale);
+    if(uOrtho!=0){ o+=at; tmin=rayEps(o); d=uF; } else d=safeNorm(at+uF);
+}
+void lights(){
+    o=p+nf*tmin; shadow=true; li=lamps?0:9999; wsum=0.0; direct=vec3(0.0);
+    ul=vec2(ux.x,uy.x); pk=ux.y;
+}
+
+int lampCount(){ return uNumLight+1+uNumGlow+min(uNumTriGlow,1); }
+// light i seen from the point: its direction, distance and what the point sends back of it, without shadow
+bool sampleLight(int i, out vec3 l, out float f, out vec3 k, out bool ps){
+    l=vec3(0.0); k=vec3(0.0); f=NOHIT; ps=false;
+    float share=1.0, dim=1.0;
+#ifdef HAS_ENV
+    if(i==lampCount()){   // a cell of the environment by its light, then a place in it
+        vec2 u=ul; int y=envPick(64,64,u.y), x=envPick(y,128,u.x);
+        float c=mix(cos(float(y)*PI/64.0),cos(float(y+1)*PI/64.0),u.y), a=((float(x)+u.x)/64.0-1.0)*PI, s=sqrt(max(1.0-c*c,0.0));
+        vec2 q=s*vec2(cos(a),sin(a));
+        l=vec3(uEnvP.x*q.x+uEnvP.y*q.y, c, uEnvP.x*q.y-uEnvP.y*q.x);
+        share=1.0/max(texelFetch(uEnvCells,ivec2(x,y),0).b,1e-9); k=envAt(envUv(l))*share; dim=uEnvP.w;
+    } else
+#endif
+    if(i<uNumLight){
+        vec4 v0=top[uLightOff+i*LGT], v1=top[uLightOff+i*LGT+1];
+        vec3 to=v0.xyz-p; float dist=length(to);
+        if(dist<1e-6 || (v0.w>0.0 && dist>=v0.w)) return false;
+        int kind=int(v1.w); vec4 v2=vec4(0.0), v3=vec4(0.0);
+        if(kind!=0){ v2=top[uLightOff+i*LGT+2]; v3=top[uLightOff+i*LGT+3]; }
+        if(kind==2){   // a point of the rectangle
+            float x=v0.w>0.0?dist*dist/(v0.w*v0.w):0.0, w=1.0-x*x;
+            to+=cross(v2.xyz,v3.xyz)*((2.0*ul.x-1.0)*v2.w)+v3.xyz*((2.0*ul.y-1.0)*v3.w); dist=length(to);
+            float c=dist<1e-6?0.0:-dot(v2.xyz,to)/dist;
+            if(c<=0.0) return false;
+            l=to/dist; f=dist-20.0*tmin; ps=true;
+            k=v1.xyz*(w*w*c*4.0*v2.w*v3.w/max(dist*dist,1e-6));
+        } else {
+        l=to/dist; f=dist-20.0*tmin; ps=true;
+#ifdef LINEAR_LIGHT
+        k=v1.xyz*(PI*lightFall(dist*dist,v0.w));
+#else
+        k=v1.xyz/max(dist*dist,MIN_LIGHT_D2);
+        if(v0.w>0.0){ float q=dist*dist/(v0.w*v0.w), w=1.0-q*q; k*=w*w; }
+#endif
+        if(kind==1){ float e=clamp(-dot(l,v2.xyz)*v2.w+v3.w,0.0,1.0); if(e<=0.0) return false; k*=e*e; }
+        }
+    } else if(i==uNumLight){   // the sun: its shadow ray runs to infinity and emissive surfaces stop it
+        l=uSunDir; k=uSunCol*PI;
+        if(uSunCol.x+uSunCol.y+uSunCol.z<=0.0) return false;
+    }
+#ifdef HAS_PRIM
+    else if(i<=uNumLight+uNumGlow){   // one direction toward an emissive sphere, drawn uniformly in the cone it fills
+        int b=uGlowOff+(i-uNumLight-1)*GLOW; vec3 ctr=top[b].xyz; float rad=top[b].w;
+        float omc=coneOmc(p,ctr,rad); if(omc<=0.0) return false;
+        vec3 w=safeNorm(ctr-p), tu, tv; frame(w,tu,tv);
+        float om=ul.x*omc, ph=2.0*PI*ul.y, st=sqrt(max(0.0,om*(2.0-om)));
+        l=safeNorm(tu*(st*cos(ph))+tv*(st*sin(ph))+w*(1.0-om));
+        vec3 oc=p-ctr; float bq=dot(oc,l); f=-bq-sqrt(max(bq*bq-(dot(oc,oc)-rad*rad),0.0))-20.0*tmin;
+        share=2.0*PI*omc; k=top[b+1].xyz*share;
+    }
+#endif
+#ifdef HAS_GLOW
+    else {   // a point on an emissive triangle, drawn by its share of all their light
+        float u=ul.x; int lo=0, hi=uNumTriGlow-1;
+        while(lo<hi){ int m=(lo+hi)>>1; if(u<top[uTriGlowOff+m*TGLOW].w) hi=m; else lo=m+1; }
+        int b=uTriGlowOff+lo*TGLOW; vec4 g0=top[b], g1=top[b+1], g2=top[b+2], g3=top[b+3];
+        u=clamp((u-g3.z)/max(g0.w-g3.z,1e-9),0.0,1.0);
+        vec3 to, gn; float gap;
+#ifdef HAS_SDF
+        if(g3.w==1.0){   // on a torus: around the ring by u, around the tube by ul.y
+            vec2 a=2.0*PI*vec2(u,ul.y); float ring=g1.x+g1.y*cos(a.y);
+            gn=vec3(cos(a.x)*cos(a.y),sin(a.x)*cos(a.y),sin(a.y));
+            to=vec3(cos(a.x)*ring,sin(a.x)*ring,g1.y*sin(a.y));
+            if(g1.z==0.0){ to=to.zxy; gn=gn.zxy; } else if(g1.z==1.0){ to=to.xzy; gn=gn.xzy; }
+            to+=g0.xyz-p; g3.y*=g1.x/ring; gap=20.0*tmin+3e-3*(1.0+length(to));
+            if(dot(gn,to)>=0.0) return false;
+        } else
+#endif
+        {
+            u=sqrt(u); to=g0.xyz+g1.xyz*(u*(1.0-ul.y))+g2.xyz*(u*ul.y); gap=2.0*max(tmin,rayEps(to)); to-=p; gn=safeNorm(cross(g1.xyz,g2.xyz));
+#ifdef HAS_PRIM
+            if(g3.w>1.0 && dot(gn,to)>=0.0){   // the far side of a box, seen only from inside
+                int q=uPrimOff+(int(g3.w)-2)*PRM;
+                if(any(lessThanEqual(o,top[q].yzw)) || any(greaterThanEqual(o,top[q+1].xyz))) return false;
+            }
+#endif
+        }
+        float d2=dot(to,to), dist=sqrt(d2);
+        if(dist<1e-6) return false;
+        l=to/dist;
+        float c=dot(gn,l); if(abs(c)<1e-6) return false;
+        f=dist-tmin*dot(gn,nf)/c-gap;   // the shadow ray starts tmin above p
+        share=abs(c)/(d2*g3.y); k=vec3(g1.w,g2.w,g3.x)*share;
+    }
+#endif
+    if(dot(n,l)<=0.0 || dot(nf,l)<=0.0) return false;
+    k*=lobe(l, i>uNumLight && bounce+1<uMaxD ? share : 0.0, dim);   // no bounce shares the work at the end
+    return true;
+}
+// the next light to try from the point; false after the last one
+bool nextLight(){
+    int total=lampCount();
+#ifdef HAS_ENV
+    if(uEnvP.z>0.0) total++;
+#endif
+    while(li<total){
+        vec3 l,k; float f; bool ps;
+        if(!sampleLight(li++,l,f,k,ps)) continue;
+        if(uOne==0){ ld=l; far=f; pass=ps; lc=k; AREA return true; }
+        float w=k.x+k.y+k.z; wsum+=w;   // keep one, by its share of the light so far
+        if(w<=0.0) continue;
+        float q=w/wsum;
+        if(pk<q){ ld=l; far=f; pass=ps; lc=k/w; pk/=q; AREA } else pk=(pk-q)/(1.0-q);
+    }
+    if(wsum<=0.0) return false;
+    lc*=wsum; wsum=0.0; return true;
+}
+// the share of a hit's emission that the bounce from the last point brings, when that point tried the same light: pb^2/(pb^2+pl^2)
+float bounceShare(vec3 ng, int inst, int prim){
+    if(!lamps) return 1.0;
+    float share=0.0;
+#ifdef HAS_PRIM
+    if(prim>=0){
+        vec4 v0=top[uPrimOff+prim*PRM], v1=top[uPrimOff+prim*PRM+1];
+        if(v0.x==0.0) share=2.0*PI*coneOmc(p,v0.yzw,v1.x);
+#ifdef HAS_GLOW
+        else {
+            float a=top[uPrimOff+prim*PRM+2].z;
+#ifdef HAS_SDF
+            if(v0.x==3.0){ vec3 q=o+d*r.t-v0.yzw; a*=v1.x/length(v1.z==0.0?q.yz:v1.z==2.0?q.xy:q.xz); }
+#endif
+            if(a>0.0) share=abs(dot(ng,d))/(r.t*r.t*a); }
+#endif
+    }
+#endif
+#ifdef HAS_GLOW
+    if(inst>=0){ float a=top[uInstOff+inst*INST+9].z; if(a>0.0) share=abs(dot(ng,d))/(r.t*r.t*a); }
+#endif
+    if(share<=0.0) return 1.0;
+    float q=dir*share;
+    return q*q/(1.0+q*q);
+}
+// the bounce off the last point; false when the path ends there
+bool leave(bool last){
+    shadow=false; lamps=true; soft=true;
+    vec2 u=vec2(ux.z,uy.z); float part=1.0;
+#ifdef HAS_METAL
+    vec3 ca=fa, cb=fb; float a=al, mine=0.0; bool blunt=!sharp;
+#ifdef HAS_COAT
+    if(u.x<pC){ mine=pC; ca=vec3(0.04*kC); cb=vec3(0.96*kC); a=aC; blunt=!sharpC; } else u.x-=pC;
+    part-=pC;
+    if(mine<=0.0)
+#endif
+    if(u.x<pS) mine=pS; else u.x-=pS;
+    part-=pS;
+    if(mine>0.0){   // off a microfacet
+        u.x/=mine;
+        vec3 m=facet(u,a); d=reflect(-wo,m);
+        float nv=max(dot(n,wo),1e-4), nl=dot(n,d), nh=dot(n,m), a2=a*a, q=(nh*a2-nh)*nh+1.0, lv=smithLambda(nv,a);
+        if(nl<=0.0) return false;
+        BLUR(a) dir=mine*a2/(4.0*PI*nv*(1.0+lv)*q*q); lamps=blunt; soft=false;
+        thr*=(ca+cb*pow5(1.0-clamp(dot(wo,m),0.0,1.0)))*((1.0+lv)/((1.0+lv+smithLambda(nl,a))*mine));
+        d=above(d,nf);
+        return !last && !cull(uy.y);
+    }
+    part=max(part,1e-5); u.x=min(u.x/part,1.0);
+#endif
+    d=safeNorm(cap(n,u)); dir=part*dot(n,d)/PI; d=above(d,nf);
+    thr*=kd/part; lit=true; BLUR(0.3)
+    return !last && !cull(uy.y);
+}
+void shoot(){
+    r.t=shadow?far:NOHIT; r.inst=-1; r.tri=-1; r.u=0.0; r.v=0.0; r.prim=-1;
+    vec3 q=shadow?ld:d; bool ps=shadow&&pass;
+#ifdef HAS_GLASS
+    vis=vec3(1.0); thru=!area;   // light of emissive surfaces comes through glass by the bounce
+#endif
+    walk(o,q,tmin,shadow,ps,r);
+}
+
+// light of a ray that leaves the scene
+vec3 sky(){
+    vec3 amb=lit?uAmb:vec3(0.0);   // the camera and its mirrors see the plain sky
+#ifdef HAS_ENV
+    if(uEnvP.z>=0.0){
+        vec2 uv=envUv(d); float k=soft?uEnvP.w:1.0;
+        if(lamps && uEnvP.z>0.0){ float q=dir/max(envDensity(uv),1e-9); q*=q; k*=q/(1.0+q); }
+        return envAt(uv)*k+amb*(1.0-uEnvP.w);
+    }
+#endif
+    float t=clamp(0.5*(d.y+1.0),0.0,1.0); return mix(uSkyB,uSkyT,t)*uSkyStrength+amb;
+}
+
+struct Hit { vec3 p; vec3 n; vec3 ns; int mat; bool hasUV; vec2 uv; int tex; float shade; vec3 fall; int ti; int inst; int prim; };
+#ifdef HAS_TEX
+float lod;            // log2 of the ray's width in uv
+vec3 texelOf(int id, vec2 uv){
+    vec4 q=top[uRectOff+id*RECT], e=top[uRectOff+id*RECT+1]; int page=int(e.z), read=int(e.w);
+    if(read==0) return texelFetch(uAtlas, ivec3(texel(q,uv),page), 0).rgb;
+    ivec2 at=ivec2(q.xy), n=ivec2(q.zw);
+    if(read>1){   // the smaller copies: to the right, each below the last
+        int l=clamp(int(lod+0.5*log2(q.z*q.w)+0.5),0,read>>1);
+        if(l>0){ at+=ivec2(n.x,n.y-(n.y>>(l-1))); n=max(n>>l,ivec2(1)); }
+    }
+    vec2 p=fract(uv)*vec2(n)-0.5, f=floor(p), w=p-f;
+    ivec2 a=ivec2(f), b=a+1; a+=n*ivec2(lessThan(a,ivec2(0))); b-=n*ivec2(greaterThanEqual(b,n));
+    vec3 c0=texelFetch(uAtlas,ivec3(at+a,page),0).rgb, c1=texelFetch(uAtlas,ivec3(at+ivec2(b.x,a.y),page),0).rgb;
+    vec3 c2=texelFetch(uAtlas,ivec3(at+ivec2(a.x,b.y),page),0).rgb, c3=texelFetch(uAtlas,ivec3(at+b,page),0).rgb;
+    return mix(mix(c0,c1,w.x),mix(c2,c3,w.x),w.y);
+}
+// exact: a material of CreateMaterial
+vec3 sampleAlbedo(int id, vec2 uv, bool exact){
+    vec3 c=texelOf(id,uv);
+#ifndef LINEAR_LIGHT
+    if(!exact) return pow(max(c,vec3(0.0)), vec3(2.2));
+#endif
+    return toLinear(c);
+}
+#else
+vec3 texelOf(int id, vec2 uv){ return vec3(1.0); }
+vec3 sampleAlbedo(int id, vec2 uv, bool exact){ return vec3(0.0); }
+#endif
+#ifdef HAS_SDF
+// tetrahedral gradient of the primitive's SDF: four samples
+vec3 primNormal(int b, vec3 p){
+    const float e=5e-4;
+    vec3 k0=vec3(1.0,-1.0,-1.0), k1=vec3(-1.0,-1.0,1.0), k2=vec3(-1.0,1.0,-1.0), k3=vec3(1.0,1.0,1.0);
+    vec4 v0=top[b], v1=top[b+1]; float pre=top[b+2].x; vec3 n=vec3(0.0);
+    int four=min(uNumPrim*4,4);   // not a constant: the D3D compiler unrolls those
+    for(int i=0;i<four;i++){ vec3 k=i==0?k0:i==1?k1:i==2?k2:k3; n+=k*primSDF(int(v0.x),v1.xyz,int(pre),p-v0.yzw+k*e); }
+    return safeNorm(n);
+}
+#endif
+#ifdef HAS_PATTERN
+// the hashes of four lattice points
+vec4 vhash(ivec4 x, ivec4 y, int z){ uvec4 h=uvec4(x*374761393+y*668265263+z*1274126177); h=(h^(h>>13))*1274126177u; return vec4((h^(h>>16))&0xffffffu)/16777216.0; }
+float noise3(vec3 p){
+    vec3 fl=floor(p), f=p-fl, s=f*f*(3.0-2.0*f); ivec3 i=ivec3(fl);
+    ivec4 x=i.x+ivec4(0,1,0,1), y=i.y+ivec4(0,0,1,1);
+    vec4 h=mix(vhash(x,y,i.z), vhash(x,y,i.z+1), s.z);
+    vec2 g=mix(h.xz, h.yw, s.x);
+    return mix(g.x,g.y,s.y)*2.0-1.0;
+}
+// the height at p, for the pattern kinds 1 and 3
 float heightField(vec3 p, int kind){
-    if(kind==1){ float rad=sqrt(p.x*p.x+p.z*p.z); return sin(rad*14.0+sin(p.y*3.0)*1.5)*0.05; }
-    if(kind==3){ return (sin(p.x*5.0)+sin(p.z*5.0+p.x*1.3)+sin((p.x+p.z)*3.5))*0.05; }
-    return fbm(p*2.2)*0.5;
+    if(kind==1) return sin(sqrt(p.x*p.x+p.z*p.z)*14.0+sin(p.y*3.0)*1.5)*0.05;
+    return (sin(p.x*5.0)+sin(p.z*5.0+p.x*1.3)+sin((p.x+p.z)*3.5))*0.05;
 }
 vec3 perturbNormal(vec3 p, vec3 n, int kind){
-    float e=0.04, amp=0.6; float f0=heightField(p,kind);
-    vec3 g=vec3((heightField(p+vec3(e,0.0,0.0),kind)-f0)/e,(heightField(p+vec3(0.0,e,0.0),kind)-f0)/e,(heightField(p+vec3(0.0,0.0,e),kind)-f0)/e);
+    float e=0.04, amp=0.6; vec4 h=vec4(0.0);   // heights at p and a step along each axis
+    bool pat=kind==1||kind==3; int turns=pat?4:12;
+    for(int j=0;j<turns;j++){   // the noise has three octaves
+        int i=pat?j:j&3, c=j>>2;
+        vec4 at=vec4(i==0,i==1,i==2,i==3);
+        vec3 q=p+at.yzw*e;
+        h+=at*(pat?heightField(q,kind):noise3(q*2.2*(c==0?1.0:c==1?2.03:4.01))*(c==0?0.25:c==1?0.125:0.0625));
+    }
+    vec3 g=(h.yzw-h.x)/e;
     vec3 gt=g-n*dot(g,n);
     return safeNorm(n-gt*amp);
 }
@@ -454,171 +730,300 @@ vec3 woodAlbedo(vec3 p, vec3 baseAlb){
     float rad=sqrt(p.x*p.x+p.z*p.z); float rings=sin(rad*14.0+sin(p.y*3.0)*1.5);
     float f=0.55+0.45*(rings*0.5+0.5); return baseAlb*f;
 }
-vec3 texNormalRaw(int id, vec2 uv){
-    int b=uRectOff+id*RECT;
-    int x=wrapTexel(uv.x,int(aux[b+2])), y=wrapTexel(uv.y,int(aux[b+3]));
-    vec3 c=texelFetch(uAtlas, ivec2(int(aux[b])+x, int(aux[b+1])+y), 0).rgb;
-    return c*2.0-1.0;
-}
-// the object-space vector v into the world through instance ib's transform
-vec3 instToWorld(int ib, vec3 v){ return vec3(top[ib+12]*v.x+top[ib+13]*v.y+top[ib+14]*v.z, top[ib+15]*v.x+top[ib+16]*v.y+top[ib+17]*v.z, top[ib+18]*v.x+top[ib+19]*v.y+top[ib+20]*v.z); }
-// tangent-space normal map on the front of the hit triangle (n: its winding normal): a tangent frame from the
-// triangle's edges and UV gradients (taken into the world by the instance's transform), the decoded RGB normal
-// rotated into it. Green runs along n x tangent, or down the image (the texture's v) for a map in the DirectX
-// convention (dx).
-vec3 texNormal(int inst, int tri, vec3 n, int texId, vec2 uv, bool dx){
+#endif
+#ifdef HAS_TEX
+vec3 instToWorld(int ib, vec3 v){ vec4 a=top[ib+3], b=top[ib+4]; return vec3(dot(a.xyz,v), dot(vec3(a.w,b.xy),v), dot(vec3(b.zw,top[ib+5].x),v)); }
+#endif
+#if defined(HAS_TEX) && defined(HAS_NMAP)
+// turn: 0 green along n x tangent, 1 down the image, -1 up the image
+vec3 texNormal(int inst, int tri, vec3 n, int texId, vec2 uv, int turn, float scale){
     if(!hasRect(texId)) return n;
-    int ib=uInstOff+inst*INST, b=uTriOff+tri*TRI;
-    vec3 e1=vec3(geo[b+3],geo[b+4],geo[b+5]), e2=vec3(geo[b+6],geo[b+7],geo[b+8]);
-    float du1=geo[b+11]-geo[b+9], dv1=geo[b+12]-geo[b+10], du2=geo[b+13]-geo[b+9], dv2=geo[b+14]-geo[b+10];
-    float det=du1*dv2-du2*dv1; if(abs(det)<1e-12) return n;
+    int ib=uInstOff+inst*INST;
+    vec4 a1=triAt(tri*3+1), a3=uvAt(tri*2);
+    vec3 e1=vec3(triAt(tri*3).w,a1.xy), e2=vec3(a1.zw,triAt(tri*3+2).x);
+    vec2 d1=a3.zw-a3.xy, d2=uvAt(tri*2+1).xy-a3.xy;
+    float det=d1.x*d2.y-d2.x*d1.y; if(abs(det)<1e-12) return n;
     float r=1.0/det;
-    vec3 tang=instToWorld(ib,(e1*dv2 - e2*dv1)*r);
+    vec3 tang=instToWorld(ib,(e1*d2.y - e2*d1.y)*r);
     tang=safeNorm(tang - n*dot(tang,n));
     vec3 bit=cross(n,tang);
-    if(dx){ vec3 bw=instToWorld(ib,(e2*du1 - e1*du2)*r); bit=safeNorm(bw - n*dot(bw,n) - tang*dot(bw,tang)); }
-    vec3 nm=texNormalRaw(texId, uv);
+    if(turn!=0){ vec3 bw=instToWorld(ib,(e2*d1.x - e1*d2.x)*r); bit=safeNorm(bw - n*dot(bw,n) - tang*dot(bw,tang))*float(turn); }
+    vec3 nm=(texelOf(texId, uv)*2.0-1.0)*vec3(scale,scale,1.0);
     return safeNorm(tang*nm.x + bit*nm.y + n*max(nm.z,0.05));
 }
 #endif
-
-vec3 cosineHemisphere(vec3 n, inout uint seed){
-    float r1=nextd(seed), r2=nextd(seed);
-    float r=sqrt(r1), phi=2.0*PI*r2;
-    float x=r*cos(phi), y=r*sin(phi), z=sqrt(max(0.0,1.0-r1));
-    vec3 u, v; frame(n,u,v);
-    return safeNorm(u*x+v*y+n*z);
+#ifdef HAS_SMOOTH
+uniform int uNormOff;
+// the corner normals of triangle k at the hit, on the side of the surface normal ng
+vec3 smoothNormal(int ib, int k, float u, float v, vec3 ng){
+    vec3 e=uvAt(uNormOff+k).xyz;
+    if(e.x<0.0) return ng;
+    vec3 a=floor(e/4096.0), b=e-a*4096.0, x=a/2047.5-1.0, y=b/2047.5-1.0, z=1.0-abs(x)-abs(y), t=max(-z,0.0);   // three octahedral normals
+    x-=t*sign(x); y-=t*sign(y);
+    vec3 w=vec3(1.0-u-v,u,v)*inversesqrt(x*x+y*y+z*z), m=vec3(dot(x,w),dot(y,w),dot(z,w));
+    m=safeNorm(top[ib].xyz*m.x+top[ib+1].xyz*m.y+top[ib+2].xyz*m.z);
+    return dot(m,ng)<0.0 ? -m : m;
 }
-// Smith's Lambda for GGX roughness a and a direction at cosine c to the normal
-float smithLambda(float c, float a){ float c2=max(c*c,1e-12); return 0.5*(sqrt(1.0+a*a*(1.0-c2)/c2)-1.0); }
-// A rough-metal bounce: a GGX microfacet normal drawn from those the view v (toward the eye, above n) sees (Heitz
-// 2018), and v mirrored about it. w is the bounce's weight G2/G1; 0 when the bounce leaves below n.
-vec3 ggxReflect(vec3 v, vec3 n, float a, inout uint seed, out float w){
-    vec3 t1, t2; frame(n,t1,t2);
-    vec3 vl=vec3(dot(v,t1),dot(v,t2),dot(v,n));
-    vec3 vh=safeNorm(vec3(a*vl.x,a*vl.y,vl.z));
-    float l2=vh.x*vh.x+vh.y*vh.y;
-    vec3 b1=l2>0.0 ? vec3(-vh.y,vh.x,0.0)*inversesqrt(l2) : vec3(1.0,0.0,0.0), b2=cross(vh,b1);
-    float r=sqrt(nextd(seed)), ph=2.0*PI*nextd(seed);
-    float p1=r*cos(ph), p2=r*sin(ph), s=0.5*(1.0+vh.z);
-    p2=(1.0-s)*sqrt(max(0.0,1.0-p1*p1))+s*p2;
-    vec3 nh=b1*p1+b2*p2+vh*sqrt(max(0.0,1.0-p1*p1-p2*p2));
-    vec3 m=safeNorm(vec3(a*nh.x,a*nh.y,max(nh.z,0.0)));
-    vec3 ll=reflect(-vl,m);
-    if(ll.z<=0.0){ w=0.0; return n; }
-    float lv=smithLambda(vl.z,a), lw=smithLambda(ll.z,a);
-    w=(1.0+lv)/(1.0+lv+lw);
-    return safeNorm(t1*ll.x+t2*ll.y+n*ll.z);
-}
+#endif
 
-// The hit's material: type, albedo (with the object's colour override or tint), emission (the material's plus the
-// object's emissive), roughness, IOR and normal map (normTex: a texture slot; dx: its green runs down the image).
-void resolve(Hit h, out int type, out vec3 alb, out vec3 emis, out float rough, out float ior, out int nmap, out int normTex, out bool dx){
-    type=0; rough=1.0; ior=1.5; nmap=0; normTex=-1; dx=false; emis=vec3(0.0); alb=vec3(0.8);
-    bool texd=false; float sh=1.0;
+struct Look { int kind; vec3 base, glow, f0; float rough, ior, through, f90, metal, coat, coatRough; bool clear; int pattern, normTex, turn; float scale; vec2 uv; };
+// the hit's material with its maps and the object's colours
+void resolve(Hit h, out Look m){
+    m.kind=0; m.rough=1.0; m.ior=1.5; m.through=0.0; m.f90=0.0; m.metal=0.0; m.coat=0.0; m.coatRough=0.0; m.clear=false; m.f0=vec3(0.0);
+    m.pattern=0; m.normTex=-1; m.turn=0; m.scale=1.0; m.uv=h.uv; m.glow=vec3(0.0); m.base=vec3(1.0);
+    bool own=false, plain=true;   // own: a material of CreateMaterial, times the object's colours. plain: no texture so far
+    float sh=1.0; int tex=-1; vec3 obj=vec3(1.0);
     if(h.mat>=0 && h.mat<uNumMat){
-        int b=h.mat*MTL;   // materials live at the start of the aux buffer (offset 0)
-        type=int(aux[b]); rough=aux[b+4]; ior=aux[b+5]; nmap=int(aux[b+10]); normTex=int(aux[b+11]);
-        emis=vec3(aux[b+6],aux[b+7],aux[b+8]);
-        int mtex=int(aux[b+9]);
-        if(h.hasUV && hasRect(mtex)){ alb=sampleAlbedo(mtex, h.uv); texd=true; }
-        else alb=vec3(aux[b+1],aux[b+2],aux[b+3]);   // no texture, or one that isn't registered: the material colour
-    } else if(hasRect(h.tex)){
-        sh=h.shade; alb=sampleAlbedo(h.tex, h.uv)*sh; texd=true;
-    } else {
-        alb=h.fall;
-    }
+        int b=h.mat*MTL; vec4 v0=top[b], v1=top[b+1], v2=top[b+2], v3=top[b+3], v4=top[b+4], v5=top[b+5];
+        int flags=int(v3.z); own=(flags&4)==0;
+        m.kind=int(v0.w); m.base=v0.xyz; m.rough=v1.x; m.ior=v1.y; m.through=v1.z; m.f90=v1.w; m.glow=v2.xyz; m.metal=v5.w;
+        m.f0=v4.xyz; m.coat=v4.w; m.coatRough=v5.x; m.clear=flags>=8; m.pattern=flags&3; m.normTex=int(v3.y);
+        if(own){
+            if(m.normTex>=0){ m.scale=abs(v5.z); m.turn=v5.z<0.0?1:-1; }
+            if(h.ti>=0){
+                tex=int(v3.x); if(tex>=0) m.uv=moved(h.mat,h.uv); else if(h.hasUV) tex=h.tex;
+                obj=h.fall;
+#ifdef HAS_MAPS
+                vec2 at=moved(h.mat,h.uv);
+                if(hasRect(int(v3.w))){ vec3 q=texelOf(int(v3.w),at); m.rough*=q.g; m.metal*=q.b; }
+                if(hasRect(int(v2.w))) m.glow*=sampleAlbedo(int(v2.w),at,true);
+#endif
+            }
+        } else if(h.hasUV) tex=int(v3.x);
+    } else if(h.hasUV){ sh=h.shade; tex=h.tex; }
+    else m.base=h.fall;
+    if(hasRect(tex)){ obj=sampleAlbedo(tex,m.uv,own)*sh; plain=false; }
+    else if(!own) obj=m.base;
     if(h.inst>=0){
         int ib=uInstOff+h.inst*INST;
-        if(top[ib+31]>=0.0) alb=vec3(top[ib+31],top[ib+32],top[ib+33])*sh;
-        else if(texd) alb*=vec3(top[ib+28],top[ib+29],top[ib+30]);
-        emis+=alb*vec3(top[ib+34],top[ib+35],top[ib+36]);
-        // the normal map SetTextureNormalMap gave the triangle's texture, when the material has none
-        if(normTex<0 && nmap==0 && hasRect(h.tex)){ int ns=int(aux[uRectOff+h.tex*RECT+5]); if(ns>=0){ normTex=ns; dx=true; } }
+        vec4 i7=top[ib+7], i8=top[ib+8];
+        if(i7.w>=0.0) obj=vec3(i7.w,i8.xy)*sh;
+        else if(!plain) obj*=i7.xyz;
+        m.base=own ? m.base*obj : obj;
+        m.glow+=m.base*vec3(i8.zw,top[ib+9].x);
+        if(!own && m.normTex<0 && m.pattern==0 && h.hasUV){ int ns=int(top[uRectOff+h.tex*RECT+1].y); if(ns>=0){ m.normTex=ns; m.turn=1; } }
+        if(m.normTex>=0 && own) m.uv=moved(h.mat,h.uv);
     }
+    if(m.kind==4) m.glow+=m.base;
 }
 
-vec3 trace(vec3 o, vec3 d, inout uint seed){
-    vec3 L=vec3(0.0), thr=vec3(1.0);
-    float tmin=rayEps(o);
-    // the last diffuse vertex, whose directLight sampled the emissive spheres: its point and normals
-    bool pd=false; vec3 pp=vec3(0.0), pn=vec3(0.0), pnf=vec3(0.0);
-    bool lit=false;   // a diffuse vertex on the path: rays escaping after it bring the ambient light
-    for(int bounce=0; bounce<MAXD; bounce++){
-        Hit h; h.t=NOHIT; h.ti=-1; h.inst=-1; h.prim=-1; h.mat=-1; h.hasUV=false; h.tex=-1; h.shade=1.0; h.fall=vec3(0.8); h.uv=vec2(0.0); h.p=vec3(0.0); h.n=vec3(0.0,1.0,0.0);
-        if(!closest(o,d,tmin,h)){ L+=thr*(sky(d) + (lit ? uAmb : vec3(0.0))); break; }   // the camera and its mirrors see the plain sky
-        int type,nmap,normTex; vec3 alb,emis; float rough,ior; bool dx;
-        resolve(h,type,alb,emis,rough,ior,nmap,normTex,dx);
-        vec3 ng=h.n; float cosI=-dot(d,ng); bool inside=cosI<0.0;
-        vec3 nf = inside ? -ng : ng;   // the surface normal on the ray's side: ray offsets and the side checks use it
-        vec3 n = nf;                   // the shading normal
-#ifdef HAS_NMAP
-        if(normTex>=0 && h.ti>=0){ n=texNormal(h.inst,h.ti,ng,normTex,h.uv,dx); if(inside) n=-n; }
-        else if(nmap!=0){ if(nmap==1) alb=woodAlbedo(h.p,alb); n=perturbNormal(h.p,nf,nmap); }
+void fetchHit(Rec r, vec3 o, vec3 d, out Hit h){
+    h.mat=-1; h.hasUV=false; h.tex=-1; h.shade=1.0; h.fall=vec3(0.8); h.uv=vec2(0.0); h.n=vec3(0.0,1.0,0.0); h.ns=h.n;
+    h.ti=-1; h.inst=-1; h.prim=r.prim; h.p=o+d*r.t;
+    if(r.inst>=0){
+        int ib=uInstOff+r.inst*INST;
+        vec4 a0=triAt(r.tri*3), a1=triAt(r.tri*3+1), a2=triAt(r.tri*3+2), i6=top[ib+6];
+        vec3 e1=vec3(a0.w,a1.xy), e2=vec3(a1.zw,a2.x), n=cross(e1,e2);
+        h.n=safeNorm((top[ib].xyz*n.x + top[ib+1].xyz*n.y + top[ib+2].xyz*n.z)*i6.w);
+        h.mat=int(top[ib+5].w); h.fall=i6.xyz;
+        h.shade=a2.w; h.tex=int(a2.z); h.hasUV=hasRect(h.tex);
+        vec4 u0=uvAt(r.tri*2); vec2 u1=uvAt(r.tri*2+1).xy;
+        h.uv=u0.xy*(1.0-r.u-r.v)+u0.zw*r.u+u1*r.v;
+#ifdef HAS_TEX
+        lod=0.0;
+        if(uMips!=0){   // by the area the triangle has in uv and in the world
+            vec2 g=u0.zw-u0.xy, k=u1-u0.xy; vec3 w=cross(instToWorld(ib,e1),instToWorld(ib,e2));
+            lod=0.5*log2(max(abs(g.x*k.y-g.y*k.x)*wide*wide/max(abs(dot(w,d)),1e-20),1e-20));
+        }
 #endif
-        L+=thr*emis*((pd && type==3 && h.prim>=0) ? bounceWeight(h.prim,pp,pn,pnf,d) : 1.0);
-        if(type==3) break;
-        vec3 p=h.p; float e=rayEps(p); tmin=e;
-        pd=false;
-        if(type==2){
-            float eta = inside ? ior : 1.0/ior;
-            float c=-dot(d,n);
-            if(c<=0.0){ n=nf; c=abs(cosI); }   // a bent normal facing away from the ray: the surface's own
-            float k=1.0-eta*eta*(1.0-c*c);
-            vec3 refl=above(reflect(d,n),nf);
-            if(k<0.0){ o=p+nf*e; d=refl; }
-            else {
-                float cosT=sqrt(k);
-                float r0=(eta-1.0)/(eta+1.0); r0*=r0;
-                float cs=(eta>1.0)?cosT:c;   // Schlick takes the cosine on the thinner side
-                float fr=r0+(1.0-r0)*pow(1.0-cs,5.0);
-                if(nextd(seed)<fr){ o=p+nf*e; d=refl; }
-                else { o=p-nf*e; d=-above(-safeNorm(d*eta + n*(eta*c-cosT)),nf); }
-            }
-            thr*=alb;
-        } else if(type==1){
-            if(dot(d,n)>=0.0) n=nf;   // a bent normal facing away from the ray: the surface's own
-            if(rough>0.0){
-                float w; d=ggxReflect(-d,n,max(rough*rough,1e-4),seed,w);
-                if(w<=0.0) break;
-                thr*=alb*w;
-            } else { d=reflect(d,n); thr*=alb; }
-            d=above(d,nf); o=p+nf*e;
-        } else {
-            L+=thr*alb*directLight(p,n,nf,e,seed);
-            d=above(cosineHemisphere(n,seed),nf);
-            pd=true; lit=true; pp=p; pn=n; pnf=nf;
-            o=p+nf*e; thr*=alb;
-        }
-        if(bounce>=3){
-            float q=max(thr.x,max(thr.y,thr.z));
-            if(q<1.0){ if(nextd(seed)>q) break; thr*=1.0/max(q,1e-4); }
-        }
+        h.ti=r.tri; h.inst=r.inst; h.prim=-1; h.ns=h.n;
+#ifdef HAS_SMOOTH
+        h.ns=smoothNormal(ib,r.tri,r.u,r.v,h.n);
+#endif
     }
-    return L;
+#ifdef HAS_PRIM
+    else {
+        int b=uPrimOff+r.prim*PRM; vec4 v0=top[b], v1=top[b+1]; int kind=int(v0.x);
+        h.mat=int(v1.w);
+        if(kind==0) h.n=safeNorm((h.p-v0.yzw)/v1.x);
+        else if(kind==1) h.n=v1.xyz;
+        else if(kind==2){
+            vec3 t0=(v0.yzw-o)/d, t1=(v1.xyz-o)/d, lo=min(t0,t1), hi=max(t0,t1), s=sign(t0-t1)+vec3(equal(t0,t1));
+            float a=max(lo.x,max(lo.y,lo.z)), z=min(hi.x,min(hi.y,hi.z));
+            if(abs(r.t-a)>abs(r.t-z)){ s=-s; lo=-hi; }   // the ray leaves the box here
+            h.n=lo.x>=max(lo.y,lo.z)?vec3(s.x,0.0,0.0):lo.y>=lo.z?vec3(0.0,s.y,0.0):vec3(0.0,0.0,s.z);
+        }
+#ifdef HAS_SDF
+        else { h.n=primNormal(b,h.p); h.prim=-1; }
+#endif
+        h.ns=h.n;
+    }
+#endif
 }
+
+// through the surface, or off it by the Fresnel share. False: thrown away
+bool glass(Look m, bool inside, float cosI, float pick){
+    vec3 refl; float e=tmin, back=1.0, on=1.0, eta=inside ? m.ior : 1.0/m.ior, ci=dot(n,wo);
+    if(ci<=0.0){ n=nf; ci=abs(cosI); }   // a bent normal facing away from the ray: the surface's own
+    vec3 f=n;
+#ifdef HAS_METAL
+    if(m.rough>0.0){
+        al=max(m.rough*m.rough,1e-4); f=facet(vec2(ux.z,uy.z),al); ci=max(dot(f,wo),0.0);
+        back=1.0+smithLambda(max(dot(n,wo),1e-4),al);
+    }
+#endif
+    float k=1.0-eta*eta*(1.0-ci*ci); refl=reflect(d,f);
+    bool off=k<0.0; float cosT=sqrt(max(k,0.0));
+    if(!off){
+        float r0=(eta-1.0)/(eta+1.0); r0*=r0;
+        off=pick<r0+(1.0-r0)*pow5(1.0-(eta>1.0?cosT:ci));   // Schlick takes the cosine on the thinner side
+    }
+    if(!off) refl=safeNorm(d*eta+f*(eta*ci-cosT));
+#ifdef HAS_METAL
+    if(m.rough>0.0){
+        float nl=dot(n,refl)*(off?1.0:-1.0); if(nl<=0.0) return false;
+        thr*=off ? back/(back+smithLambda(nl,al)) : 1.0/(1.0+smithLambda(nl,al));
+    }
+#endif
+    if(off){ o=p+nf*e; d=above(refl,nf); }
+    else { o=p-nf*e; d=-above(-refl,nf); thr*=m.base; }
+    return true;
+}
+
+// the surface at the hit: its light into add, then a point that tries the lights (spot) or the next ray. False when the path ends
+bool surface(out vec3 add){
+    spot=false;
+    if(r.inst<0 && r.prim<0){ add=thr*sky(); return false; }
+#ifdef HAS_TEX
+    wide+=spread*r.t;
+#endif
+    Hit h; fetchHit(r,o,d,h);
+    Look m; resolve(h,m);
+    vec3 ng=h.n; float cosI=-dot(d,ng); bool inside=cosI<0.0;
+    float share=bounceShare(ng,h.inst,m.kind==3&&h.inst<0?r.prim:-1);
+    nf = inside ? -ng : ng;   // the surface normal on the ray's side: ray offsets and the side checks use it
+    n = inside ? -h.ns : h.ns;   // the shading normal
+#if defined(HAS_NMAP) && defined(HAS_TEX)
+    if(m.normTex>=0 && h.ti>=0){ n=texNormal(h.inst,h.ti,h.ns,m.normTex,m.uv,m.turn,m.scale); if(inside) n=-n; }
+#endif
+#ifdef HAS_PATTERN
+    if(m.pattern!=0 && (m.normTex<0 || h.ti<0)){ if(m.pattern==1) m.base=woodAlbedo(h.p,m.base); n=perturbNormal(h.p,n,m.pattern); }
+#endif
+    add=thr*m.glow*share;
+    if(m.kind>=3) return false;
+    p=h.p; float e=rayEps(p); tmin=e; wo=-d; lamps=false; soft=false;
+#ifdef HAS_GLASS
+    if(m.through>0.0){
+        if(ux.y<m.through){
+            if(m.clear) o=p-nf*e;
+            else if(!glass(m,inside,cosI,ux.y/m.through)) return false;
+            return bounce+1<uMaxD && !cull(uy.y);
+        }
+        ux.y=(ux.y-m.through)/max(1.0-m.through,1e-6);
+    }
+#endif
+    kd=m.base*(1.0-m.metal);
+    if(m.metal>=1.0 && m.rough<=0.0 && m.coat<=0.0){   // a mirror
+        if(dot(d,n)>=0.0) n=nf;
+        thr*=m.base+(1.0-m.base)*pow5(1.0-clamp(dot(n,wo),0.0,1.0)); d=above(reflect(d,n),nf); o=p+nf*e;
+        return bounce+1<uMaxD && !cull(uy.y);
+    }
+    spot=lamps=true;
+#ifdef HAS_METAL
+    pS=0.0; sharp=false;
+    float shine=m.f90+m.metal; float nv=0.0, s=0.0, soften=SOFT_METAL*inversesqrt(sqrt(float(num+1u)));
+#ifdef HAS_COAT
+    pC=0.0; shine+=m.coat;
+#endif
+    if(shine>0.0){
+        if(dot(d,n)>=0.0) n=nf;   // a bent normal facing away from the ray: the surface's own
+        nv=max(dot(n,wo),1e-3);
+        sharp=m.rough<LAMP_ROUGH;   // smoother ones show the lights only as mirrors do
+        al=max(m.rough*m.rough, !sharp&&lit?soften:1e-4);
+        vec2 g=lutAt(nv,al);
+        vec3 f0=mix(m.f0,m.base,m.metal), f1=vec3(mix(m.f90,1.0,m.metal)), more=1.0+min(f0,vec3(1.0))*(1.0/max(g.x+g.y,1e-3)-1.0);
+        fa=f0*more; fb=(f1-f0)*more; kd*=max(1.0-m.f0*g.x-m.f90*g.y,vec3(0.0));
+        vec3 q=f0*g.x+f1*g.y; s=q.x+q.y+q.z;
+        float t=kd.x+kd.y+kd.z;
+        pS=s<=0.0 ? 0.0 : t<=0.0 ? 1.0 : clamp(s/(s+t),0.1,0.9);
+#ifdef HAS_COAT
+        kC=m.coat;
+        if(kC>0.0){
+            sharpC=m.coatRough<LAMP_ROUGH; aC=max(m.coatRough*m.coatRough, !sharpC&&lit?soften:1e-4);
+            g=lutAt(nv,aC); float f=kC*(0.04*g.x+g.y), left=1.0-f;
+            kd*=left; fa*=left; fb*=left;
+            pC=clamp(3.0*f/(3.0*f+left*(s+t)+1e-6),0.1,0.9); pS*=1.0-pC;
+        }
+#endif
+    }
+    lamps=!sharp || pS<0.999;
+#endif
+    return true;
+}
+#endif
+
+#ifndef LIVE
+// r32f: the only read-write image format in ES 3.1
+layout(r32f, binding=0) uniform highp image2D uSumR;
+layout(r32f, binding=1) uniform highp image2D uSumG;
+layout(r32f, binding=2) uniform highp image2D uSumB;
+layout(r32f, binding=3) uniform highp image2D uSumN;
+#endif
+
+#ifdef JOB_TRACE
+#ifdef HAS_COUNT
+layout(std430, binding=2) buffer Rays { uint rays[4]; };   // totals: camera, bounce, mirror, shadow
+#endif
 
 void main(){
-    ivec2 gid=ivec2(gl_GlobalInvocationID.xy)+ivec2(0,uRowOff);
-    if(gid.x>=uW || gid.y>=uH) return;
-    vec4 prev=(uReset!=0) ? vec4(0.0) : imageLoad(uPrev, gid);   // the first frame after a reset starts from zero
-    // rows outside this frame's band, and three pixels of every 2x2 block in a heavy scene's moving pass, keep their sum
-    if(gid.y<uTraceY0 || gid.y>=uTraceY1 || (uHalf!=0 && ((gid.x|gid.y)&1)!=0)){ imageStore(uOut, gid, prev); return; }
-    int px=gid.x, py=gid.y;
-    uint idx=uint(py*uW+px);
-    float hw=float(uW)*0.5, hh=float(uH)*0.5;
-    uint n0=uint(prev.a);
-    vec3 sum=vec3(0.0);
-    for(int sp=0; sp<uSPP; sp++){
-        uint si=n0+uint(sp)+1u;                         // 1-based sample index of this pixel (matches the CPU seed)
-        uint seed=hashu(idx*2654435761u ^ si*40503u) | 1u;   // xorshift stays at 0 from a 0 seed
-        float jx=nextd(seed), jy=nextd(seed);
-        float sx=(float(px)+jx-hw)/uScale;
-        float sy=-(float(py)+jy-hh)/uScale;
-        vec3 dir=safeNorm(uR*sx + uU*sy + uF);
-        vec3 c=trace(uEye, dir, seed);
-        float cs=c.x+c.y+c.z;
-        if(!isnan(cs) && !isinf(cs)) sum += c;   // a NaN would stay in the sum until the next reset
+    ivec2 g=pixelOf(int(gl_GlobalInvocationID.x));
+    bool inside=g.x<uW && g.y<uH;
+    vec4 a=vec4(0.0);
+    if(inside && uReset==0) a=vec4(imageLoad(uSumR,g).r,imageLoad(uSumG,g).r,imageLoad(uSumB,g).r,imageLoad(uSumN,g).r);
+    if(a.a<0.5) a=vec4(0.0);   // skipped so far: the colours are from before the reset
+    uint n0=uint(a.a), turns=0u, shadows=0u, mirrors=0u;
+    int drawn=-1, s=0, spp=inside?uSPP:0;
+    vec3 L=vec3(0.0), sum=vec3(0.0); bool on=false;
+    // one ray per turn: the path's own, or one toward a light
+    while(true){
+        if(!on){
+            float cs=L.x+L.y+L.z;
+            if(!isnan(cs) && !isinf(cs)) sum+=L;   // a NaN would stay in the sum until the next reset
+            if(s>=spp) break;
+            start(g,n0+uint(s)); s++; L=vec3(0.0); on=true; drawn=-1;
+        }
+        if(shadow && !nextLight()){
+            L+=thr*direct; on=leave(bounce>=uMaxD-1); bounce++;
+            if(!on) continue;
+        }
+        if(bounce!=drawn){ draw(bounce); drawn=bounce; if(bounce==0) aim(g); }
+        shoot(); turns++;
+        if(shadow){
+            shadows++;
+#ifdef HAS_GLASS
+            lc*=vis;
+#endif
+            if(r.inst<0 && r.prim<0) direct+=lc;
+            continue;
+        }
+        vec3 add; on=surface(add); L+=add;
+        if(on){ if(spot) lights(); else { bounce++; mirrors++; } }
     }
-    imageStore(uOut, gid, vec4(prev.rgb+sum, prev.a+float(uSPP)));
+    if(inside){
+        a+=vec4(sum,float(spp));
+        imageStore(uSumR,g,vec4(a.r)); imageStore(uSumG,g,vec4(a.g)); imageStore(uSumB,g,vec4(a.b)); imageStore(uSumN,g,vec4(a.a));
+        if(uReset!=0) for(int k=1;k<uStep*uStep;k++) imageStore(uSumN,g+ivec2(k%uStep,k/uStep),vec4(0.0));   // the pixels a moving pass skips
+#ifdef HAS_COUNT
+        atomicAdd(rays[0],uint(spp)); atomicAdd(rays[3],shadows); atomicAdd(rays[2],mirrors); atomicAdd(rays[1],turns-shadows-mirrors-uint(spp));
+#endif
+    }
 }
+#endif
+#ifdef JOB_COST
+// box and triangle tests of the camera ray: black 0, blue, green, red, white 256 or more
+void main(){
+    ivec2 g=pixelOf(int(gl_GlobalInvocationID.x));
+    if(g.x>=uW || g.y>=uH) return;
+    vec3 at=uR*((float(g.x)+0.5-float(uW)*0.5)/uScale) + uU*(-(float(g.y)+0.5-float(uH)*0.5)/uScale), eye=uEye, d=uF;
+    if(uOrtho!=0) eye+=at; else d=safeNorm(at+uF);
+    Rec r; r.t=NOHIT; r.inst=-1; r.tri=-1; r.u=0.0; r.v=0.0; r.prim=-1;
+    walk(eye,d,rayEps(eye),false,false,r);
+    float x=float(gSteps)/64.0;
+    vec3 c=x<1.0?vec3(0.0,0.0,x):x<2.0?vec3(0.0,x-1.0,2.0-x):x<3.0?vec3(x-2.0,3.0-x,0.0):vec3(1.0,min(x-3.0,1.0),min(x-3.0,1.0));
+    c=pow(c*0.98,vec3(2.2)); c/=1.0-c;   // the present pass undoes this
+    imageStore(uSumR,g,vec4(c.r)); imageStore(uSumG,g,vec4(c.g)); imageStore(uSumB,g,vec4(c.b)); imageStore(uSumN,g,vec4(1.0));
+}
+#endif
+#ifdef LIVE
+//#ray_live
+#endif

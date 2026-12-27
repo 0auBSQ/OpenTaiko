@@ -48,6 +48,12 @@ public abstract partial class Game : IDisposable {
 	/// <summary>True when the GL context is GLES 3.1+, i.e. compute shaders (the GPU renderer path)
 	/// are usable. False on the GLES 2.0 fallback, where the CPU renderers are used instead.</summary>
 	public static bool ComputeShadersAvailable { get; private set; }
+
+	// after Gl is set, before any shader is built
+	private static void DetectGraphics() {
+		GraphicsInfo.Detect(Gl, Context);
+		ComputeShadersAvailable = GraphicsInfo.Compute;
+	}
 	
 	private static string[] parameters = null!;
 	private static string GetParameterValue(string parameter = "", string parameter_full = "") {
@@ -624,17 +630,7 @@ public abstract partial class Game : IDisposable {
 		BlendHelper.SetBlend(BlendType.Normal);
 		CTexture.Init();
 
-		// Detect compute-shader capability (GLES 3.1+) so renderers can pick the GPU or CPU path;
-		// mirrors the desktop probe in Window_Load, which hosted contexts never run.
-		ComputeShadersAvailable = false;
-		try {
-			int glMaj = Gl.GetInteger(GLEnum.MajorVersion);
-			int glMin = Gl.GetInteger(GLEnum.MinorVersion);
-			ComputeShadersAvailable = glMaj > 3 || (glMaj == 3 && glMin >= 1);
-			if (ComputeShadersAvailable && !Context.TryGetProcAddress("glDispatchCompute", out _))
-				ComputeShadersAvailable = false;
-		} catch { ComputeShadersAvailable = false; }
-		Trace.TraceInformation($"Compute shaders available (hosted): {ComputeShadersAvailable}");
+		DetectGraphics();
 
 		Gl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 		this.ApplyViewport(new Vector2D<int>(viewportWidth, viewportHeight));
@@ -941,20 +937,7 @@ public abstract partial class Game : IDisposable {
 
 		Gl = GL.GetApi(Context);
 
-		// Detect compute-shader capability (GLES 3.1+) so renderers can pick the GPU or CPU path.
-		ComputeShadersAvailable = false;
-		try {
-			if (Context is AngleContext ac) {
-				ComputeShadersAvailable = ac.ContextMajor > 3 || (ac.ContextMajor == 3 && ac.ContextMinor >= 1);
-			} else {
-				int glMaj = Gl.GetInteger(GLEnum.MajorVersion);
-				int glMin = Gl.GetInteger(GLEnum.MinorVersion);
-				ComputeShadersAvailable = glMaj > 3 || (glMaj == 3 && glMin >= 1);
-			}
-			if (ComputeShadersAvailable && !Context.TryGetProcAddress("glDispatchCompute", out _))
-				ComputeShadersAvailable = false;
-		} catch { ComputeShadersAvailable = false; }
-		Trace.TraceInformation($"Compute shaders available: {ComputeShadersAvailable}");
+		DetectGraphics();
 
 		Gl.Enable(GLEnum.Blend);
 		BlendHelper.SetBlend(BlendType.Normal);

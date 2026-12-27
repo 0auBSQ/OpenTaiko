@@ -31,6 +31,13 @@ namespace OpenTaiko {
 		/// extra emits beyond the cap are dropped.</summary>
 		public void PsSetCap(int id, int cap) { var ps = Ps(id); if (ps != null) ps.Cap = cap < 0 ? 0 : cap; }
 
+		/// <summary>Multiply the light of a system's particles, 0 to 1000 (default 1). Only in scenes with a tone curve,
+		/// exposure or linear light.</summary>
+		public void PsSetGain(int id, double k) {
+			if (double.IsNaN(k)) throw new ArgumentException("PsSetGain: not a number");
+			if (Ps(id) is { } ps) ps.Gain = (float)Math.Clamp(k, 0, 1000);
+		}
+
 		/// <summary>Emit one particle. Colour r,g,b are 0-255; a0 is start opacity 0-1; size0→size1
 		/// is the billboard size (world units) over its life; additive!=0 glows (else alpha-blends).</summary>
 		public void PsEmit(int id, double x, double y, double z, double vx, double vy, double vz,

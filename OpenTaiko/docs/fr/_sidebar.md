@@ -12,6 +12,7 @@
   - [Ajouter des packs de notes et de jugements](guides/notes-skins.md)
   - [Déblocage de partitions](guides/unlockables.md)
   - [Référence des déblocages](guides/unlockables-reference.md)
+  - [Matériaux 3D et lumière linéaire](guides/3d-materials.md) <span class="badge-exp">Expérimental</span>
 
 - Modules fournis
   - [Vue d'ensemble](modules/README.md)

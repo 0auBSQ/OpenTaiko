@@ -13,6 +13,7 @@ namespace OpenTaiko {
 		private int _uMode, _uTex, _uCutout, _uTint, _uAlpha, _uFlat, _uRsh;
 		private int _uLit, _uSunDir, _uSunCol, _uAmb, _uNumLights, _uLightPosR, _uLightCol;
 		private int _uTag, _uBounds;
+		private int _uUnpack, _uUvUnpack, _uUv2Unpack, _uShadeL;       // packed vertices (vertex.glsl)
 		private int _uEmissive, _uWet, _uTimeW, _uRipple, _uRttFlip;   // stylized-world uniforms (emissive / wetness / clock / mirror ripple / RTT row order)
 		private int _uClip, _uFres, _uFlat2, _uDeepOn;                 // reflection clip plane + water fresnel/depth tint
 		private int _uFlatCol;                                         // per-object flat albedo override (recolour a routed GLB part)
@@ -21,7 +22,7 @@ namespace OpenTaiko {
 		private int _uUVAnim;                                                   // uv scroll + wobble (ObjSetUVScroll / ObjSetUVWarp)
 
 		// cached world-program uniform locations per variant; BindWorldProgram copies the active set into _u*
-		private struct WLoc { public FrameLoc Frame; public int Tag, Bounds, Model, NormalMat, PeerModel, PeerNormal, Mode, Tex, Cutout, Tint, Alpha, Flat, Rsh, Lit, SunDir, SunCol, Amb, NumLights, LightPosR, LightCol, LightVP, Shadow, ShadowTexel, Emissive, Wet, Time, Ripple, RttFlip, Clip, Fres, Flat2, DeepOn, Tex2, Tex3, Tex4, Splat, SplatSize, TexScale, FlatCol, NormOn, NormTex, UVAnim, ShadowCmp, ShadowF, SprLit, SprNear, SpriteWind, WindDir; }
+		private struct WLoc { public FrameLoc Frame; public int Tag, Bounds, Model, NormalMat, PeerModel, PeerNormal, Mode, Tex, Cutout, Tint, Alpha, Flat, Rsh, Lit, SunDir, SunCol, Amb, NumLights, LightPosR, LightCol, LightVP, Shadow, ShadowTexel, Emissive, Wet, Time, Ripple, RttFlip, Clip, Fres, Flat2, DeepOn, Tex2, Tex3, Tex4, Splat, SplatSize, TexScale, FlatCol, NormOn, NormTex, UVAnim, ShadowCmp, ShadowF, SprLit, SprNear, SpriteWind, WindDir, Unpack, UvUnpack, Uv2Unpack, ShadeL; }
 		private WLoc _locDef, _locSh;
 
 		// EXT world variants (shadow filter, sprite light): built on first use, bound only for those scenes
@@ -38,7 +39,7 @@ namespace OpenTaiko {
 		private uint _solidProg, _solidProgSh;
 		private WLoc _locSolid, _locSolidSh;
 		private bool _worldSolid, _solidProgFailed;
-		private uint WorldProg => _worldSolid ? (_worldShadow ? _solidProgSh : _solidProg) : _worldRoom ? (_worldShadow ? _roomSh : _room) : _worldExt ? (_worldShadow ? _progExtSh : _progExt) : (_worldShadow ? _progShadow : _prog);
+		private uint WorldProg => _prepass ? _preNow!.Id : _worldCopies != null ? _worldCopies.Id : _worldSkin ? SkinProg : _worldSolid ? (_worldShadow ? _solidProgSh : _solidProg) : _worldRoom ? (_worldShadow ? _roomSh : _room) : _worldExt ? (_worldShadow ? _progExtSh : _progExt) : (_worldShadow ? _progShadow : _prog);
 		private static string WorldVertex(bool instances) {
 			var vertex = Ascii(VS);
 			if (instances)
@@ -56,6 +57,7 @@ namespace OpenTaiko {
 			}
 			foreach (var o in _trans) if (o.Tag != 0) return false;
 			foreach (var o in _overlay) if (o.Tag != 0) return false;
+			foreach (var o in _lookObjs) if (o.Tag != 0 && o.PartLooks != null) return false;
 			foreach (var b in _sprBatches) if (b.Obj.Tag != 0) return false;
 			if (!EnsureRoom(s)) return false;
 			if (!s._rttPass) { _counts.Room = 1; _counts.RoomTagged = _roomTagged; }
@@ -64,7 +66,17 @@ namespace OpenTaiko {
 
 		internal void WarmRoomPrograms(Lua3DScene s, bool world, string window, string shaft, string marker) {
 			if (Gl == null) return;
+			UseColor(s);
+			UseShade(s);
 			ResetStyles(s);
+			if (GraphicsInfo.ParallelCompile) {
+				_wanted.Clear();
+				if (world && _room == 0 && !_roomFailed) WantRoom(s, "", true);
+				if (world && s._roomSolids && _solidProg == 0 && !_solidProgFailed) WantRoom(s, SOLIDS, true);
+				WantSurface(window); WantSurface(shaft); WantSurface(marker);
+				foreach (var build in _wanted) build.Start();
+				_wanted.Clear();
+			}
 			if (world && !_roomFailed && EnsureRoom(s) && s._roomSolids) EnsureSolids(s);
 			foreach (var p in _surfProgs.Values) p.Warm = false;
 			if (!string.IsNullOrEmpty(window)) SurfFor(window).Warm = true;
@@ -74,10 +86,9 @@ namespace OpenTaiko {
 
 		private void RoomPrograms(Lua3DScene s, string defines, out uint plain, out uint shadow, out WLoc loc, out WLoc locShadow) {
 			string vertex = WorldVertex(s._instanceProps);
-			string head = "#version 300 es\n#define EXT\n#define ROOM\n" + defines;
-			plain = StyleProgram(s, "world", vertex, Ascii(head + FS));
+			plain = StyleProgram(s, "world", vertex, RoomFragment(defines, false));
 			loc = QueryWLoc(plain);
-			shadow = StyleProgram(s, "world", vertex, Ascii(head + "#define SHADOWS\n" + FS));
+			shadow = StyleProgram(s, "world", vertex, RoomFragment(defines, true));
 			locShadow = QueryWLoc(shadow);
 		}
 
@@ -85,7 +96,7 @@ namespace OpenTaiko {
 			if (_solidProgFailed) return false;
 			if (_solidProg == 0) {
 				try {
-					RoomPrograms(s, "#define ROOM_SOLIDS\n", out _solidProg, out _solidProgSh, out _locSolid, out _locSolidSh);
+					RoomPrograms(s, SOLIDS, out _solidProg, out _solidProgSh, out _locSolid, out _locSolidSh);
 				} catch (Exception e) {
 					_solidProgFailed = true;
 					LastShaderError = "room solids: " + e.Message;
@@ -108,21 +119,20 @@ namespace OpenTaiko {
 			return true;
 		}
 
-		private void EnsureExt(Lua3DScene s) {
-			if (_extMade || !_extOk) return;
+		private void EnsureExt(Lua3DScene s, bool shadow) {
+			if (!_extOk || _extMade && (shadow ? _progExtSh : _progExt) != 0) return;
 			try {
-				string vertex = WorldVertex(_scene?._instanceProps == true);
-				_progExt = StyleProgram(s, "world", vertex, Ascii("#version 300 es\n#define EXT\n" + FS));
-				_locExt = QueryWLoc(_progExt);
-				_progExtSh = StyleProgram(s, "world", vertex, Ascii("#version 300 es\n#define SHADOWS\n#define EXT\n" + FS));
-				_locExtSh = QueryWLoc(_progExtSh);
+				if (!_extMade) _progExt = _progExtSh = 0;
+				uint program = StyleProgram(s, "world", WorldVertex(_scene?._instanceProps == true), ExtFragment(shadow));
+				if (shadow) { _progExtSh = program; _locExtSh = QueryWLoc(program); }
+				else { _progExt = program; _locExt = QueryWLoc(program); }
 				_extMade = true;
 			} catch (Exception e) {
-				_extOk = false; LastShaderError = "world ext: " + e.Message;
+				_extOk = _extMade = false; LastShaderError = "world ext: " + e.Message;
 				System.Diagnostics.Trace.TraceError("Extended world programs failed, using the plain ones: " + e);
 			}
 		}
-		private void USprLit(float v) { if (_worldExt && v != _cSprLit) { _cSprLit = v; Gl.Uniform1(_uSprLit, v); } }
+		private void USprLit(float v) { if (_worldExt && v != _cSprLit) { _cSprLit = v; Uniform1(_uSprLit, v); } }
 
 		// Last values sent to the bound world program's per-draw uniforms, so a draw skips the ones that did not
 		// change. Reset whenever a world program is bound: programs are shared between scenes.
@@ -133,7 +143,7 @@ namespace OpenTaiko {
 		private double[]? _cModel;   // the transform last sent, by reference (nothing changes a transform during a pass)
 
 		// the shader sources (src/Lua/3D/Shaders, embedded in the assembly)
-		private static string VS => ShaderSources.Get("world.vert");
+		private static string VS => ShaderSources.Full("world.vert");
 		// Lit/textured world FS. Compiled TWICE: as-is (default — no shadow code) and with `#define SHADOWS`
 		// prepended (adds the sun depth-map sampling). The `#version` is prepended at compile time so the define
 		// can sit right after it. A separate VARIANT — not a `uShadowOn` uniform branch — is what keeps the shadow
@@ -141,30 +151,30 @@ namespace OpenTaiko {
 		private static string FS => ShaderSources.Get("world.frag");
 
 		// shadow depth pass — opaque casters (terrain/objects): write depth from the light's POV
-		private static string VSD => ShaderSources.Get("depth.vert");
-		private static string FSD => ShaderSources.Get("depth.frag");
+		private static string VSD => ShaderSources.Full("depth.vert");
+		private static string FSD => ShaderSources.Full("depth.frag");
 		// shadow depth pass — alpha-tested casters (the character sprites, textured object batches): the cut-out texels cast nothing
-		private static string VSDS => ShaderSources.Get("depth_sprite.vert");
-		private static string FSDS => ShaderSources.Get("depth_sprite.frag");
+		private static string VSDS => ShaderSources.Full("depth_sprite.vert");
+		private static string FSDS => ShaderSources.Full("depth_sprite.frag");
 
-		private static string VSP => ShaderSources.Get("particle.vert");
+		private static string VSP => ShaderSources.Full("particle.vert");
 		// distance fog: alpha-blended particles fade to the fog colour, additive glows fade out (fog toward black)
 		private static string FSP => ShaderSources.Get("particle.frag");
-		private static string VSPOST => ShaderSources.Get("fullscreen.vert");
-		private static string VSSKY => ShaderSources.Get("sky.vert");
-		private static string FSPOST => ShaderSources.Get("post.frag");
-		private static string FSOUTLINE => ShaderSources.Get("outline.frag");
+		private static string VSPOST => ShaderSources.Full("fullscreen.vert");
+		private static string VSSKY => ShaderSources.Full("sky.vert");
+		private static string FSPOST => ShaderSources.Full("post.frag");
+		private static string FSOUTLINE => ShaderSources.Full("outline.frag");
 		// 'Diorama' grade: SCREEN-SPACE tilt-shift (sharp middle band, blur ramping to the
 		// top/bottom — only the edge bands pay the 4 taps, the centre is 1 tap) + saturation/contrast/vignette.
 		// No depth sample, so it's cheap and needs no special FBO.
-		private static string FSDIORAMA => ShaderSources.Get("diorama.frag");
+		private static string FSDIORAMA => ShaderSources.Full("diorama.frag");
 		// grass: one instance per blade (foot pos, height, phase, shade), its six corners from gl_VertexID; the VS
 		// billboards each blade around its foot with the camera right axis, sways the top with two crossed sines, and
 		// shrinks blades toward zero between uFade.x..uFade.y so the field pops nothing at the draw distance.
-		private static string VSGRASS => ShaderSources.Get("grass.vert");
+		private static string VSGRASS => ShaderSources.Full("grass.vert");
 		private static string FSGRASS => ShaderSources.Get("grass.frag");
-		private static string VS2D => ShaderSources.Get("overlay2d.vert");
-		private static string FS2D => ShaderSources.Get("overlay2d.frag");
+		private static string VS2D => ShaderSources.Full("overlay2d.vert");
+		private static string FS2D => ShaderSources.Full("overlay2d.frag");
 
 		// ANGLE's GLSL ES translator rejects ANY byte >127 (even inside // comments) -> the shader fails to
 		// compile -> EnsureGL throws -> the WHOLE GPU rasterizer silently falls back to the CPU one (no shadows,
@@ -196,26 +206,36 @@ namespace OpenTaiko {
 				SplatSize = g("uSplatSize"), TexScale = g("uTexScale"), FlatCol = g("uFlatCol"),
 				NormOn = g("uNormOn"), NormTex = g("uNormTex"), UVAnim = g("uUVAnim"),
 					ShadowCmp = g("uShadowCmp"), ShadowF = g("uShadowF"), SprLit = g("uSprLit"), SprNear = g("uSprNear"),
+				Unpack = g("uUnpack"), UvUnpack = g("uUvUnpack"), Uv2Unpack = g("uUv2Unpack"), ShadeL = g("uShadeL"),
 			};
 		}
 
 		// bind the chosen world variant AND point the active _u* fields at that program's locations, so every
 		// Gl.Uniform* in the draw code targets the bound program (locations are NOT guaranteed equal across variants)
-		private void BindWorldProgram(bool shadow, bool allowRoom = true, bool main = false) {
+		private static bool WantsExt(Lua3DScene s) => s._shadowSoft > 0 || s._shadowFade > 0 || s._spriteLitUsed || s._hooks.Count > 0 || s._spriteNear > 0;
+		private void BindWorldProgram(bool shadow, bool allowRoom = true, bool main = false, bool skins = false) {
 			_worldShadow = shadow && _shadowOk;
 			var sc = _scene;
 			_worldExt = false;
-			if (sc != null && (sc._shadowSoft > 0 || sc._shadowFade > 0 || sc._spriteLitUsed || sc._hooks.Count > 0 || sc._spriteNear > 0)) { EnsureExt(sc); _worldExt = _extMade; }
+			if (sc != null && !_prepass && WantsExt(sc)) { EnsureExt(sc, _worldShadow); _worldExt = _extMade; }
+			if (!_worldExt && !_prepass) {
+				if (_worldShadow) { EnsurePlain(true); _worldShadow = _shadowOk; }
+				if (!_worldShadow) EnsurePlain(false);
+			}
 			_worldRoom = allowRoom && _worldExt && sc!._roomShader && RoomProgram(sc);
 			_worldSolid = main && _worldRoom && sc!._roomSolids && SolidRoom(sc);
 			if (_worldSolid) _counts.RoomSolids = 1;
+			_worldSkin = skins && (_prepass || EnsureSkinWorld(sc!, SkinWorldAt));
 			UseProgram(WorldProg);
-			var L = _worldSolid ? (_worldShadow ? _locSolidSh : _locSolid) : _worldRoom ? (_worldShadow ? _locRoomSh : _locRoom) : _worldExt ? (_worldShadow ? _locExtSh : _locExt) : (_worldShadow ? _locSh : _locDef);
-			if (sc != null && sc._fieldWind) Gl.Uniform2(L.WindDir, sc._gtP[12], sc._gtP[13]);
+			if (_worldSkin) SkinUnits(SkinNow);
+			var L = _prepass ? _preNow!.Loc : _worldCopies != null ? _worldCopies.Loc : _worldSkin ? _skinWorldLocs[SkinWorldAt] : _worldSolid ? (_worldShadow ? _locSolidSh : _locSolid) : _worldRoom ? (_worldShadow ? _locRoomSh : _locRoom) : _worldExt ? (_worldShadow ? _locExtSh : _locExt) : (_worldShadow ? _locSh : _locDef);
+			if (sc != null && sc._fieldWind) Uniform2(L.WindDir, sc._gtP[12], sc._gtP[13]);
 			_uTag = L.Tag; _uBounds = L.Bounds;
-			Gl.Uniform1(_uTag, 0);
-			Gl.Uniform4(_uBounds, 0f, 0f, 0f, 0f);
-			_uSpriteWind = L.SpriteWind; _windAmp = _windSpeed = 0; Gl.Uniform4(_uSpriteWind, 0f, 0f, 0f, 0f);
+			Uniform1(_uTag, 0);
+			Uniform4(_uBounds, 0f, 0f, 0f, 0f);
+			_uUnpack = L.Unpack; _uUvUnpack = L.UvUnpack; _uUv2Unpack = L.Uv2Unpack; _uShadeL = L.ShadeL;
+			Uniform4(_uUnpack, 0f, 0f, 0f, 0f);
+			_uSpriteWind = L.SpriteWind; _windAmp = _windSpeed = 0; Uniform4(_uSpriteWind, 0f, 0f, 0f, 0f);
 			_uFrame = L.Frame; _uModel = L.Model; _uNormalMat = L.NormalMat;
 			_uPeerModel = L.PeerModel; _uPeerNormal = L.PeerNormal;
 			_uMode = L.Mode; _uTex = L.Tex; _uCutout = L.Cutout; _uTint = L.Tint; _uAlpha = L.Alpha; _uFlat = L.Flat;
@@ -230,13 +250,13 @@ namespace OpenTaiko {
 			_uNormOn = L.NormOn; _uUVAnim = L.UVAnim;
 			_uShadowCmp = L.ShadowCmp; _uShadowF = L.ShadowF; _uSprLit = L.SprLit;
 			if (_worldExt) {
-				Gl.Uniform1(_uSprLit, 0f); _cSprLit = 0f;
-				Gl.Uniform1(L.SprNear, sc!._spriteNear);
+				Uniform1(_uSprLit, 0f); _cSprLit = 0f;
+				Uniform1(L.SprNear, sc!._spriteNear);
 			}
-			Gl.Uniform1(L.NormTex, 6);   // normal maps sit on texture unit 6
+			Uniform1(L.NormTex, 6);   // normal maps sit on texture unit 6
 			ResetUniformCache();
 			UNormOn(0);
-			Gl.Uniform4(_uUVAnim, 0f, 0f, 0f, 0f); _cUvAnim = false;
+			Uniform4(_uUVAnim, 0f, 0f, 0f, 0f); _cUvAnim = false;
 		}
 
 		// ── per-draw uniforms of the world program, sent only when they change (see _cMode) ──
@@ -244,57 +264,76 @@ namespace OpenTaiko {
 			_cMode = _cCutout = _cLit = _cNormOn = int.MinValue;
 			_cTr = _cTg = _cTb = _cAlpha = _cEr = _cEg = _cEb = _cFr = _cFg = _cFb = _cKr = _cKg = _cKb = _cKa = float.NaN;
 			_cIdent = false; _cModel = null;
+			_cPart = -1;
+		}
+		// grid and shade of a packed object, then the uv grid of each part
+		private int _cPart;   // part last sent for this object
+		private void SendMesh(SceneObject o) {
+			SendUnpack(_uUnpack, o);
+			ModelPlacement.Light(o.ShadeYaw, out double x, out double y, out double z);
+			Uniform4(_uShadeL, (float)x, (float)y, (float)z, o.MeshShade ? 1f : 0f);
+			_cPart = -1;
+		}
+		private void SendPart(SceneObject o, int part, bool cells) {
+			if (part == _cPart) return;
+			_cPart = part;
+			ref var p = ref o.Mesh!.Parts[part];
+			SendUv(_uUvUnpack, p, cells);
+			Uniform4(_uUv2Unpack, p.U2o, p.V2o, p.Uv2Step, 0f);
+			if (_skinBound != null) SendSkin(SkinNow, o, part);
 		}
 		// the uv animation of one object; zero is sent only to clear a previous object's animation
-		private void UUVAnim(SceneObject o) {
-			bool on = o.UvDu != 0 || o.UvDv != 0 || o.UvWarp > 0;
+		private void UUVAnim(SceneObject o, bool still = false) {
+			if (still) { _cUvAnim = false; Uniform4(_uUVAnim, 0f, 0f, 0f, 0f); return; }
+			bool on = o.UvMoves;
 			if (!on && !_cUvAnim) return;
 			_cUvAnim = on;
-			Gl.Uniform4(_uUVAnim, (float)o.UvDu, (float)o.UvDv, (float)o.UvWarp, (float)o.UvWarpFreq);
+			Uniform4(_uUVAnim, (float)o.UvDu, (float)o.UvDv, (float)o.UvWarp, (float)o.UvWarpFreq);
 		}
 		private void USpriteWind(SceneObject? o) {
 			float amp = o?.Kind == 3 ? o.SwayAmp : 0;
 			float speed = amp == 0 ? 0 : o!.SwaySpeed;
 			if (amp == _windAmp && speed == _windSpeed) return;
 			_windAmp = amp; _windSpeed = speed;
+			if (_prepass) PreWind(amp, speed);
 			var scene = _scene!;
 			float time = (float)scene._shaderTime;
-			Gl.Uniform4(_uSpriteWind, amp, scene._fieldWind ? time : speed * time, scene._fieldWind ? speed : 0f, scene._heldFlutter ? 1f : 0f);
+			Uniform4(_uSpriteWind, amp, scene._fieldWind ? time : speed * time, scene._fieldWind ? speed : 0f, scene._heldFlutter ? 1f : 0f);
 		}
 		private void UMode(int v) {
 			if (v == _cMode) return;
 			if (_cMode == 2) USpriteWind(null);
-			_cMode = v; Gl.Uniform1(_uMode, v);
+			_cMode = v; Uniform1(_uMode, v);
 		}
-		private void UCutout(int v) { if (v != _cCutout) { _cCutout = v; Gl.Uniform1(_uCutout, v); } }
-		private void ULit(int v) { if (v != _cLit) { _cLit = v; Gl.Uniform1(_uLit, v); } }
-		private void UNormOn(int v) { if (v != _cNormOn) { _cNormOn = v; Gl.Uniform1(_uNormOn, v); } }
-		private void UAlpha(float v) { if (v != _cAlpha) { _cAlpha = v; Gl.Uniform1(_uAlpha, v); } }
+		private void UCutout(int v) { if (v != _cCutout) { _cCutout = v; Uniform1(_uCutout, v); } }
+		private void ULit(int v) { if (v != _cLit) { _cLit = v; Uniform1(_uLit, v); } }
+		private void UNormOn(int v) { if (v != _cNormOn) { _cNormOn = v; Uniform1(_uNormOn, v); } }
+		private void UAlpha(float v) { if (v != _cAlpha) { _cAlpha = v; Uniform1(_uAlpha, v); } }
 		private void UTint(float r, float g, float b) {
-			if (r != _cTr || g != _cTg || b != _cTb) { _cTr = r; _cTg = g; _cTb = b; Gl.Uniform3(_uTint, r, g, b); }
+			if (r != _cTr || g != _cTg || b != _cTb) { _cTr = r; _cTg = g; _cTb = b; Uniform3(_uTint, r, g, b); }
 		}
 		private void UEmissive(float r, float g, float b) {
-			if (r != _cEr || g != _cEg || b != _cEb) { _cEr = r; _cEg = g; _cEb = b; Gl.Uniform3(_uEmissive, r, g, b); }
+			if (r != _cEr || g != _cEg || b != _cEb) { _cEr = r; _cEg = g; _cEb = b; Uniform3(_uEmissive, r, g, b); }
 		}
 		private void UFlat(float r, float g, float b) {
-			if (r != _cFr || g != _cFg || b != _cFb) { _cFr = r; _cFg = g; _cFb = b; Gl.Uniform3(_uFlat, r, g, b); }
+			if (r != _cFr || g != _cFg || b != _cFb) { _cFr = r; _cFg = g; _cFb = b; Uniform3(_uFlat, r, g, b); }
 		}
 		private void UFlatCol(float r, float g, float b, float a) {
-			if (r != _cKr || g != _cKg || b != _cKb || a != _cKa) { _cKr = r; _cKg = g; _cKb = b; _cKa = a; Gl.Uniform4(_uFlatCol, r, g, b, a); }
+			if (r != _cKr || g != _cKg || b != _cKb || a != _cKa) { _cKr = r; _cKg = g; _cKb = b; _cKa = a; Uniform4(_uFlatCol, r, g, b, a); }
 		}
 		// the model matrix and its normal matrix; null = identity
 		private void UModel(double[]? t) {
 			if (t == null) {
 				if (_cIdent) return;
 				_cIdent = true; _cModel = null;
-				Gl.UniformMatrix4(_uModel, 1, false, (ReadOnlySpan<float>)_ident);
-				Gl.UniformMatrix3(_uNormalMat, 1, false, (ReadOnlySpan<float>)_ident3);
+				UniformMatrix4(_uModel, 1, false, (ReadOnlySpan<float>)_ident);
+				UniformMatrix3(_uNormalMat, 1, false, (ReadOnlySpan<float>)_ident3);
 				return;
 			}
 			if (ReferenceEquals(t, _cModel)) return;
 			_cIdent = false; _cModel = t;
-			Gl.UniformMatrix4(_uModel, 1, false, (ReadOnlySpan<float>)ModelMatrix(t));
-			Gl.UniformMatrix3(_uNormalMat, 1, false, (ReadOnlySpan<float>)NormalMatrix(t, _nmtx));
+			UniformMatrix4(_uModel, 1, false, (ReadOnlySpan<float>)ModelMatrix(t));
+			UniformMatrix3(_uNormalMat, 1, false, (ReadOnlySpan<float>)NormalMatrix(t, _nmtx));
 		}
 
 		// The GLSL programs are byte-identical for every GpuRasterizer and stay valid for the whole GL
@@ -305,12 +344,10 @@ namespace OpenTaiko {
 		// recreated (the old handle is no longer a program), so context loss stays correct.
 		private static readonly Dictionary<string, uint> s_progCache = new();
 		private uint CachedProg(string vs, string fs) {   // instance method: Gl is a per-instance handle to the shared context
-			string key = vs + " " + fs;
-			if (s_progCache.TryGetValue(key, out var p) && p != 0 && Gl.IsProgram(p)) return p;
-			_counts.Compiles++;
-			p = ShaderHelper.CreateShaderProgramFromSource(vs, fs);
-			s_progCache[key] = p;
-			return p;
+			string key = SourceKey(vs, fs);
+			if (IsBuilt(key)) return s_progCache[key];
+			return s_progCache[key] = Take(SharedBuilds, key, vs, fs);
 		}
+		private bool IsBuilt(string key) => s_progCache.TryGetValue(key, out uint p) && p != 0 && Gl.IsProgram(p);
 	}
 }

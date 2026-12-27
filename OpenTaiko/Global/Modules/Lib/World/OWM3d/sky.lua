@@ -260,7 +260,9 @@ end
 
 -- attach the shader once; Sky.update runs per frame
 function Sky.install(scene)
-    if scene.SetSkyShader then scene:SetSkyShader(Sky.SOURCE) end
+    if not scene.SetSkyShader then return end
+    if scene.SetToneMap then scene:SetSkyShader(Sky.SOURCE, { opaque = true })   -- writes alpha 1
+    else scene:SetSkyShader(Sky.SOURCE) end
 end
 function Sky.detach(scene)
     if scene.SetSkyShader then scene:SetSkyShader("") end

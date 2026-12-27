@@ -5,7 +5,7 @@ using Xunit;
 
 namespace OpenTaikoTests {
 	// Path tracer helpers that run without GL: the repeat-wrapped texel lookup, the shared scene snapshot's two-level
-	// BVH against brute force, the GPU texture atlas packer and the SDF bounding spheres.
+	// BVH against brute force, the SDF bounding spheres and light against closed formulas.
 	public class RaytracerTests {
 		[Theory]
 		[InlineData(0.0, 16, 0)]
@@ -54,7 +54,7 @@ namespace OpenTaikoTests {
 				}
 			}
 			public RtScene Update(RtScene rt) {
-				rt.Update(Objects, new List<ScenePrimitive>(), new List<SceneMaterial>(), new List<SceneLight>(), new Dictionary<int, TexEntry>());
+				rt.Update(Objects, new List<ScenePrimitive>(), new List<Material>(), new List<SceneLight>(), new Dictionary<int, TexEntry>());
 				return rt;
 			}
 		}
@@ -179,22 +179,6 @@ namespace OpenTaikoTests {
 			CompareWithBruteForce(s, rt, 500);
 		}
 
-		[Fact]
-		public void AtlasPackerPlacesEveryRectInsideWithoutOverlap() {
-			var r = new Random(7);
-			int m = 60;
-			var pw = new int[m]; var ph = new int[m]; var px = new int[m]; var py = new int[m];
-			for (int i = 0; i < m; i++) { pw[i] = 1 << r.Next(2, 8); ph[i] = r.Next(4, 200); }
-			Assert.True(GpuRaytracer.Pack(pw, ph, m, 2048, px, py, out int aw, out int ah));
-			Assert.InRange(aw, 1, 2048); Assert.InRange(ah, 1, 2048);
-			for (int i = 0; i < m; i++) {
-				Assert.True(px[i] >= 0 && py[i] >= 0 && px[i] + pw[i] <= aw && py[i] + ph[i] <= ah);
-				for (int j = 0; j < i; j++)
-					Assert.False(px[i] < px[j] + pw[j] && px[j] < px[i] + pw[i] && py[i] < py[j] + ph[j] && py[j] < py[i] + ph[i]);
-			}
-			Assert.False(GpuRaytracer.Pack(new[] { 4096 }, new[] { 16 }, 1, 2048, px, py, out _, out _));   // wider than the limit
-		}
-
 		// ── holes of textures and sprites ──
 		private static bool Hits(RtScene rt, double ox, double oy, double oz, double dx, double dy, double dz) {
 			double t = RtScene.NoHit;
@@ -210,7 +194,7 @@ namespace OpenTaikoTests {
 			var objects = new Dictionary<int, SceneObject> { [1] = q };
 			var tex = new Dictionary<int, TexEntry> { [7] = new TexEntry { Pix = new[] { unchecked((int)0x80FF0000), 0x0000FF00 }, W = 2, H = 1, Rev = 1 } };
 			var rt = new RtScene();
-			rt.Update(objects, new List<ScenePrimitive>(), new List<SceneMaterial>(), new List<SceneLight>(), tex);
+			rt.Update(objects, new List<ScenePrimitive>(), new List<Material>(), new List<SceneLight>(), tex);
 			Assert.True(rt.HasCutout);
 			Assert.False(Hits(rt, -0.5, 0, 5, 0, 0, -1));
 			Assert.True(Hits(rt, 0.5, 0, 5, 0, 0, -1));
@@ -228,7 +212,7 @@ namespace OpenTaikoTests {
 				[3] = new TexEntry { Pix = new[] { 0x00FFFFFF, unchecked((int)0xFFFFFFFF), unchecked((int)0x80FFFFFF), unchecked((int)0xFFFFFFFF) }, W = 2, H = 2, Rev = 1 },
 			};
 			var rt = new RtScene();
-			void Update(double[] cam) => rt.Update(objects, new List<ScenePrimitive>(), new List<SceneMaterial>(), new List<SceneLight>(),
+			void Update(double[] cam) => rt.Update(objects, new List<ScenePrimitive>(), new List<Material>(), new List<SceneLight>(),
 				new Dictionary<int, TexEntry>(), sprites, cam);
 
 			Update(new double[] { 1, 0, 0, 0, 1, 0 });   // facing +z: the sprite spans x -1..1, y 0..2 (the image's top at y 2)
@@ -265,7 +249,7 @@ namespace OpenTaikoTests {
 			// a 2x2 quad in the z = 0 plane with an emissive material
 			var q = new SceneObject { Kind = 0, N = 1, D = new double[] { -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, 1, 1, 1 }, GeomVersion = 1, Material = 0 };
 			var rt = new RtScene();
-			rt.Update(new Dictionary<int, SceneObject> { [1] = q }, new List<ScenePrimitive>(), new List<SceneMaterial> { new SceneMaterial { Type = 3 } },
+			rt.Update(new Dictionary<int, SceneObject> { [1] = q }, new List<ScenePrimitive>(), new List<Material> { new Material(null, 0) { RayKind = 3 } },
 				new List<SceneLight>(), new Dictionary<int, TexEntry>());
 			Assert.True(rt.AnyTri(0, 0, 5, 0, 0, -1, 1e-4, RtScene.NoHit, false));
 			Assert.False(rt.AnyTri(0, 0, 5, 0, 0, -1, 1e-4, RtScene.NoHit, true));
@@ -292,6 +276,203 @@ namespace OpenTaikoTests {
 					Assert.True(Raytracer.Sdf(p, x * k, y * k, z * k) > 0, $"kind {p.Kind} preset {p.SdfPreset}: surface outside the bound");
 				}
 			}
+		}
+
+		// ── light, against closed formulas ──
+		private static Lua3DScene Dark() { var s = new Lua3DScene(); s.SetSky(0, 0, 0, 0, 0, 0, 0); return s; }
+		private static int Material(Lua3DScene s, string type, double r, double g, double b, double rough = 0) {
+			int m = s.NewMaterial(); s.MatSetType(m, type); s.MatSetAlbedo(m, r, g, b); s.MatSetRoughness(m, rough); return m;
+		}
+		private static void Near(double want, double got, double share, string what = "") => Assert.True(Math.Abs(got - want) <= share * Math.Abs(want), $"{what} {got} instead of {want}");
+		// straight down on the floor at (x, z)
+		private static (double R, double G, double B) Floor(Lua3DScene s, double x, double z, int n = 16, bool linear = true) => Raytracer.Probe(s, x, 0.5, z, 0, -1, 0, n, linear);
+		private static double Fall(double d2, double r) { double x = r > 0 ? d2 / (r * r) : 0, w = Math.Max(1 - x * x, 0); return r > 0 ? w * w / (1 + 32 * x) : 1 / (d2 + 1); }
+
+		[Theory]
+		[InlineData(true, 6)]
+		[InlineData(true, 0)]
+		[InlineData(false, 0)]
+		public void MatteFloorAtNinePoints(bool linear, double range) {
+			using var s = Dark();
+			s.AddPlane(0, 0, 0, 0, 1, 0, Material(s, "diffuse", 0.8, 0.5, 0.2));
+			s.SetSun(1, 1, 0, 0.6, 0.7, 0.9); s.SetAmbient(0.1, 0.15, 0.2);
+			s.AddLightRanged(0.5, 2, -0.25, 1, 0.8, 0.6, 3, range);
+			for (int i = 0; i < 9; i++) {
+				double x = i % 3 * 1.5 - 1.5, z = i / 3 * 1.5 - 1.5, d2 = (x - 0.5) * (x - 0.5) + 4 + (z + 0.25) * (z + 0.25), sun = Math.Sqrt(0.5);
+				double lamp = 3 * 2 / Math.Sqrt(d2) * (linear ? Fall(d2, range) : 1 / (Math.PI * d2));
+				var (r, g, b) = Floor(s, x, z, 16, linear);
+				Near(0.8 * (0.1 + 0.6 * sun + lamp), r, 0.001, $"point {i}");
+				Near(0.5 * (0.15 + 0.7 * sun + 0.8 * lamp), g, 0.001, $"point {i}");
+				Near(0.2 * (0.2 + 0.9 * sun + 0.6 * lamp), b, 0.001, $"point {i}");
+			}
+		}
+
+		[Fact]
+		public void RoughMetalFloorShowsTheLampAtFivePoints() {
+			using var s = Dark();
+			s.AddPlane(0, 0, 0, 0, 1, 0, Material(s, "metal", 0.95, 0.9, 0.8, 0.4));
+			s.AddLightRanged(0, 2, -2, 1, 1, 1, 2, 10);
+			for (int i = 0; i < 5; i++) {
+				double x = i * 0.3 - 0.4, z = i * 0.2 - 0.5;   // seen from (0, 2, 2)
+				double[] v = Unit(-x, 2, 2 - z), l = Unit(-x, 2, -2 - z), h = Unit(v[0] + l[0], v[1] + l[1], v[2] + l[2]);
+				double a2 = Math.Pow(0.4, 4), nv = v[1], nl = l[1], q = h[1] * h[1] * (a2 - 1) + 1;
+				double view = 0.5 / (nl * Math.Sqrt(nv * nv * (1 - a2) + a2) + nv * Math.Sqrt(nl * nl * (1 - a2) + a2));
+				double lamp = 2 * Fall(x * x + 4 + (2 + z) * (2 + z), 10) * nl;
+				var (ex, ey) = RtMaterialTests.Reflected(nv, 0.4);
+				double flat = Math.Pow(1 - (v[0] * h[0] + v[1] * h[1] + v[2] * h[2]), 5), want = lamp * a2 / (q * q) * view;   // pi D V: a white surface facing the lamp shows its number
+				double Metal(double c) => want * (c + (1 - c) * flat) * (1 + c * (1 / (ex + ey) - 1));
+				var (r, g, _) = Raytracer.Probe(s, 0, 2, 2, x, -2, z - 2, 16, true);
+				Near(Metal(0.95), r, 0.001, $"point {i}");
+				Near(Metal(0.9), g, 0.001, $"point {i}");
+			}
+		}
+		private static double[] Unit(double x, double y, double z) { double l = Math.Sqrt(x * x + y * y + z * z); return new[] { x / l, y / l, z / l }; }
+
+		[Theory]
+		[InlineData("sphere", 2)]
+		[InlineData("plane", 1)]
+		[InlineData("box", 2)]
+		[InlineData("roundbox", 2)]
+		[InlineData("quads", 2)]
+		[InlineData("own colour", 2)]
+		public void GlassLetsLampAndSunThrough(string shape, int faces) {
+			using var s = Dark();
+			s.AddPlane(0, 0, 0, 0, 1, 0, Material(s, "diffuse", 1, 1, 1));
+			int glass = Material(s, "glass", 0.9, 0.6, 0.3); s.MatSetIOR(glass, 1.5);
+			s.AddLight(0, 3, 0, 1, 1, 1, 1); s.SetRaytraceSetting("bounces", 1);
+			s.SetSun(0, 1, 0, 0.5, 0.5, 0.5);
+			var bare = Floor(s, 0, 0);
+			switch (shape) {
+				case "sphere": s.AddSphere(0, 1.5, 0, 0.4, glass); break;
+				case "plane": s.AddPlane(0, 1.5, 0, 0, 1, 0, glass); break;
+				case "box": s.AddBox(-1, 1, -1, 1, 2, 1, glass); break;
+				case "roundbox": s.AddSDF("roundbox", 0, 1.5, 0, 0.5, 0.4, 0.5, glass); break;
+				default: {
+					int id = s.NewObject(); s.ObjSetMaterial(id, glass); s.ObjBegin(id);
+					foreach (double y in new[] { 1.0, 2 }) s.ObjAddQuadFlat(id, -1, y, -1, 1, y, -1, 1, y, 1.5, -1, y, 1.5);
+					if (shape == "own colour") { s.MatSetAlbedo(glass, 0.1, 0.2, 0.9); s.ObjSetColor(id, Shown(0.9), Shown(0.6), Shown(0.3)); }
+					break;
+				}
+			}
+			var seen = Floor(s, 0, 0);
+			double k = Math.Pow(0.96, faces);
+			Near(bare.R * k * Math.Pow(0.9, faces), seen.R, 0.01, shape);
+			Near(bare.B * k * Math.Pow(0.3, faces), seen.B, 0.01, shape);
+		}
+
+		private static double Shown(double c) => 1.055 * Math.Pow(c, 1 / 2.4) - 0.055;
+
+		[Theory]
+		[InlineData("quad")]
+		[InlineData("box")]
+		[InlineData("flat box")]
+		public void GlowingSurfacesLightTheFloor(string shape) {
+			using var s = Dark();
+			s.AddPlane(0, 0, 0, 0, 1, 0, Material(s, "diffuse", 0.8, 0.8, 0.8));
+			int lit = Material(s, "emissive", 1, 1, 1); s.MatSetEmission(lit, 1, 0.5, 0.25, 4);
+			if (shape == "box") s.AddBox(-0.6, 1, -0.3, 0.6, 1.2, 0.3, lit);
+			else if (shape == "flat box") s.AddBox(-0.6, 1, -0.3, 0.6, 1, 0.3, lit);
+			else { int id = s.NewObject(); s.ObjSetMaterial(id, lit); s.ObjBegin(id); s.ObjAddQuadFlat(id, -0.6, 1, -0.3, 0.6, 1, -0.3, 0.6, 1, 0.3, -0.6, 1, 0.3); }
+			// a rectangle seen from a point under its middle: four times one quarter
+			double a = 0.6, b = 0.3, p = Math.Sqrt(1 + a * a), q = Math.Sqrt(1 + b * b);
+			double form = 4 / (2 * Math.PI) * (a / p * Math.Atan(b / p) + b / q * Math.Atan(a / q));
+			var (r, g, _) = Floor(s, 0, 0, 1024);
+			Near(0.8 * 4 * form, r, 0.01);
+			Near(0.8 * 2 * form, g, 0.01);
+		}
+
+		[Theory]
+		[InlineData(0)]
+		[InlineData(1)]
+		[InlineData(2)]
+		public void AGlowingTorusLightsTheFloor(int axis) {
+			using var s = Dark();
+			s.AddPlane(0, 0, 0, 0, 1, 0, Material(s, "diffuse", 1, 1, 1));
+			int lit = Material(s, "emissive", 1, 1, 1); s.MatSetEmission(lit, 1, 1, 1, 1);
+			s.AddTorus(0.3, 1.2, 0.1, 0.5, 0.15, axis, lit);
+			var pr = s._primitives[1];
+			// every direction of a cosine bounce, stepped to the surface
+			int hits = 0; const int n = 160;
+			for (int i = 0; i < n * n; i++) {
+				double u = (i % n + 0.5) / n, f = 2 * Math.PI * (i / n + 0.5) / n, dx = Math.Sqrt(u) * Math.Cos(f), dz = Math.Sqrt(u) * Math.Sin(f), dy = Math.Sqrt(1 - u);
+				for (double t = 0; t < 3;) { double d = Raytracer.Sdf(pr, dx * t, dy * t, dz * t); if (d < 1e-4) { hits++; break; } t += d; }
+			}
+			Near(hits / (double)(n * n), Floor(s, 0, 0, 4096).R, 0.015, $"axis {axis}");
+		}
+
+		[Fact]
+		public void GlowListHoldsEverySharedLightOnce() {
+			using var s = Dark();
+			int lit = Material(s, "emissive", 1, 1, 1); s.MatSetEmission(lit, 1, 2, 3, 1);
+			int id = s.NewObject(); s.ObjSetMaterial(id, lit); s.ObjBegin(id);
+			s.ObjAddQuadFlat(id, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0);
+			s.ObjSetTransform16(id, 2, 0, 0, 5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+			s.AddBox(0, 0, 0, 1, 2, 3, lit); s.AddTorus(0, 5, 0, 1, 0.25, 1, lit);
+			var rt = new RtScene(); rt.Update(s);
+			Assert.Equal(2 + 12 + 1, rt.NumGlow);
+			double from = 0, area = 0;
+			for (int i = 0; i < rt.NumGlow; i++) {
+				var g = rt.Glow.AsSpan(i * RtScene.TGLOW, RtScene.TGLOW);
+				Assert.Equal(from, g[14], 1e-6); Assert.True(g[3] > g[14]);
+				double mine = g[15] == 1 ? 4 * Math.PI * Math.PI * g[4] * g[5] : 0.5 * Math.Sqrt(Math.Pow(g[5] * g[10] - g[6] * g[9], 2) + Math.Pow(g[6] * g[8] - g[4] * g[10], 2) + Math.Pow(g[4] * g[9] - g[5] * g[8], 2));
+				Assert.Equal(mine * g[13], g[3] - g[14], 1e-5);   // share = area times density
+				area += mine; from = g[3];
+			}
+			Assert.Equal(1, from, 1e-6);
+			Assert.Equal(2 + 22 + Math.PI * Math.PI, area, 1e-3);
+			Assert.Equal(rt.Glow[13], rt.Top[rt.InstOff + 38], 1e-6);
+			rt.ClearChanges(); rt.Update(s); Assert.False(rt.Changed);
+			s.MatSetEmission(lit, 1, 2, 3, 0); rt.Update(s);
+			Assert.True(rt.GlowChanged); Assert.Equal(0, rt.NumGlow); Assert.Equal(0, rt.Top[rt.InstOff + 38]);
+		}
+
+		[Fact]
+		public void CornerNormalsSurviveTheirPacking() {
+			var r = new Random(11);
+			var vn = new double[200 * 12];
+			for (int i = 0; i < 600; i++) { var n = Unit(r.NextDouble() - 0.5, r.NextDouble() - 0.5, r.NextDouble() - 0.5); if (i < 6) n = new double[] { i / 2 == 0 ? 1 - i % 2 * 2 : 0, i / 2 == 1 ? 1 - i % 2 * 2 : 0, i / 2 == 2 ? 1 - i % 2 * 2 : 0 }; for (int c = 0; c < 3; c++) vn[i * 4 + 1 + c] = n[c]; }
+			var s = new Soup(); var o = s.Tris(1, 200, 0, 0, 0); o.VN = vn; o.VnOn = true;
+			var rt = s.Update(new RtScene());
+			Assert.True(rt.NormOff > 0);
+			var want = new HashSet<int>(); double worst = 0;
+			for (int k = 0; k < 200; k++) for (int c = 0; c < 3; c++) {
+				var (x, y, z) = RtScene.UnpackNormal(rt.Geo[rt.NormOff + k * RtScene.NRM + c]);
+				double best = 9; int at = -1;
+				for (int i = 0; i < 600; i++) { double d = Math.Sqrt(Math.Pow(vn[i * 4 + 1] - x, 2) + Math.Pow(vn[i * 4 + 2] - y, 2) + Math.Pow(vn[i * 4 + 3] - z, 2)); if (d < best) { best = d; at = i; } }
+				Assert.Equal(c, at % 3); want.Add(at); worst = Math.Max(worst, best);
+			}
+			Assert.True(want.Count >= 595, $"{want.Count} corners");
+			Assert.InRange(worst, 0, 0.0012);   // 0.07 degrees
+			o.VnOn = false; o.GeomVersion++; s.Update(rt);
+			Assert.Equal(0, rt.NormOff);
+		}
+
+		[Fact]
+		public void SamplesFillEveryCellOnce() {
+			// 64 samples: one in each of 64 columns, rows and 8x8 cells
+			var u = new double[8];
+			foreach (uint pixel in new[] { 0u, 77u, 0xdeadbeefu }) foreach (int bounce in new[] { 0, 5 }) for (int start = 0; start < 256; start += 64) {
+				var seen = new HashSet<(int, int, int)>();
+				for (uint i = 0; i < 64; i++) {
+					Raytracer.Draw(pixel, (uint)start + i, bounce, u);
+					for (int k = 0; k < 4; k++) {
+						double x = u[k], y = u[k + 4];
+						Assert.InRange(x, 0, 0.99999999); Assert.InRange(y, 0, 0.99999999);
+						Assert.True(seen.Add((k, 0, (int)(x * 64)))); Assert.True(seen.Add((k, 1, (int)(y * 64)))); Assert.True(seen.Add((k, 2, (int)(x * 8) * 8 + (int)(y * 8))));
+					}
+				}
+			}
+		}
+
+		[Fact]
+		public void ShowProgramFollowsTheColourState() {
+			string plain = GpuRaytracer.PresentSource(0), linear = GpuRaytracer.PresentSource(2), curve = GpuRaytracer.PresentSource(2 | 3 << 2);
+			foreach (string s in new[] { plain, linear, curve, GpuRaytracer.PresentSource(-2) }) { Assert.StartsWith("#version 300 es\n", s); Assert.DoesNotContain("//#", s); }
+			Assert.DoesNotContain("#define", plain[..plain.IndexOf("void main")]);
+			Assert.StartsWith("#version 300 es\n#define LINEAR_LIGHT\nprecision", linear);
+			Assert.StartsWith("#version 300 es\n#define LINEAR_LIGHT\n#define TONE 2\nprecision", curve);
+			Assert.Contains("#define LINEAR_LIGHT\n", GpuRaytracer.PlainSource(1, 2048));
+			Assert.Equal(GpuRaytracer.PlainSource(2, 0), GpuRaytracer.PlainSource(2, 4064));   // the cost view needs none of the light parts
 		}
 	}
 }

@@ -259,6 +259,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 	public bool bEnableVSync;
 	public int nWindowMode;   // 0 = Windowed, 1 = Fullscreen (exclusive), 2 = Borderless Fullscreen
 	public float fRenderScale = 1.0f;   // skin render-scale multiplier in (0,1]; internal render res = skin Resolution × this
+	public int nQuality3D;   // 0 = Auto, 1 = Low, 2 = Medium, 3 = High, 4 = Ultra
 	public bool bIgnoreSongUnlockables;
 	public int nWindowBaseXPosition; // #30675 2013.02.04 ikanick add
 	public int nWindowBaseYPosition;
@@ -1222,6 +1223,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.WriteLine("; Render scale (0-1): internal render resolution = skin resolution × this, upscaled to the window.");
 		sw.WriteLine("RenderScale={0}", this.fRenderScale.ToString(System.Globalization.CultureInfo.InvariantCulture));
 		sw.WriteLine();
+		sw.WriteLine("; 3D quality, read by the 3D stages that support it. (0:Auto, 1:Low, 2:Medium, 3:High, 4:Ultra)");
+		sw.WriteLine("Quality3D={0}", this.nQuality3D);
+		sw.WriteLine();
 		sw.WriteLine("; ウインドウモード時の画面幅"); // #23510 2010.10.31 yyagi add
 		sw.WriteLine("; A width size in the window mode."); //
 		sw.WriteLine("WindowWidth={0}", this.nWindowWidth); //
@@ -2137,6 +2141,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			case "RenderScale":
 				if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var _rs))
 					this.fRenderScale = Math.Clamp(_rs, 0.05f, 1.0f);
+				break;
+			case "Quality3D":
+				this.nQuality3D = CConversion.ParseIntInRange(value, 0, 4, this.nQuality3D);
 				break;
 			case "WindowX":
 				this.nWindowBaseXPosition = CConversion.ParseIntInRange(

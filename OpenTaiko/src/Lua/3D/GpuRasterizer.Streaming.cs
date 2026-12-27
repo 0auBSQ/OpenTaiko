@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Silk.NET.OpenGLES;
@@ -18,12 +19,19 @@ namespace OpenTaiko {
 		internal long Bytes => (_spare?.LongLength ?? 0) * 4;
 	}
 
-	internal sealed class TravelAllocations {
+	internal sealed class TravelAllocations((string Name, string Part)[] groups) {
 		internal readonly long Start = GC.GetTotalAllocatedBytes(true);
 		internal readonly long Main = GC.GetAllocatedBytesForCurrentThread();
-		internal long Worker, Materials, Village, Blocks, Files, Warm, Deferred, Residency, Reads, Discards, Adds, Preloads;
+		internal long Worker, Materials, Blocks, Files, Warm, Deferred, Residency, Reads, Discards, Adds, Preloads;
 		internal long ResidencyStart;
 		internal static long Now => GC.GetAllocatedBytesForCurrentThread();
+		// material files, by memory group; any thread
+		private readonly long[] _decoded = new long[groups.Length];
+		internal void Decoded(string file, long bytes) {
+			Interlocked.Add(ref Materials, bytes);
+			for (int i = 0; i < groups.Length; i++) if (Lua3DScene.InGroup(file, groups[i].Part)) Interlocked.Add(ref _decoded[i], bytes);
+		}
+		internal string DecodedText() => string.Concat(groups.Select((g, i) => $"{g.Name}DecodeBytes={_decoded[i]} "));
 	}
 
 	public partial class Lua3DScene {
@@ -40,12 +48,12 @@ namespace OpenTaiko {
 		/// <summary>start or finish a diagnostic allocation interval, with nested worker totals in bytes.</summary>
 		public string TravelAllocationsReport(bool start, LuaModelFunc? models = null) {
 			var a = _travel;
-			_travel = start ? new() : null;
+			_travel = start ? new(MemoryGroups()) : null;
 			if (models != null) models.Travel = _travel;
 			if (start || a == null) return "";
 			long total = GC.GetTotalAllocatedBytes(true) - a.Start, main = TravelAllocations.Now - a.Main;
 			return $"allocatedBytes={total} mainBytes={main} modelPreloadBytes={a.Preloads} workerBytes={a.Worker} readsN={a.Reads} discardedN={a.Discards} " +
-				$"materialBatchBytes={a.Materials} villageDecodeBytes={a.Village} blockReadBytes={a.Blocks} fileReloadBytes={a.Files} " +
+				$"materialBatchBytes={a.Materials} {a.DecodedText()}blockReadBytes={a.Blocks} fileReloadBytes={a.Files} " +
 				$"warmSpritesBytes={a.Warm} deferredUploadBytes={a.Deferred} residencyBytes={a.Residency} propAddsN={a.Adds}";
 		}
 
@@ -115,7 +123,7 @@ namespace OpenTaiko {
 			var material = e.Material;
 			var sizes = e.Sizes;
 			var reload = e.Reload;
-			var file = e.Source;
+			var file = e.Fmt == 0 && !e.OnDemand ? e.Source : null;   // ReadFile drops alpha
 			int w = e.W, h = e.H;
 			var blocks = e.Opaque.HasValue && s._blockFolder != null ? e.ReadBlocks : null;
 			(int[]?, TextureBlocks?, string?) Read() {
@@ -169,7 +177,7 @@ namespace OpenTaiko {
 				_readyImages.RemoveAt(i);
 				var entry = ready.entry;
 				if (entry.Rev != ready.rev || entry.Dormant || (entry.Pix == null && entry.Blocks == null)) continue;
-				if ((ready.sprite ? _glSprite : _glTex).ContainsKey(ready.id) || (ready.sprite && _atlas.Tex != 0 && _atlasKey.id == ready.id)) continue;
+				if ((ready.sprite ? _glSprite.ContainsKey(ready.id) : _glTex.Holds(ready.id)) || (ready.sprite && _atlas.Tex != 0 && _atlasKey.id == ready.id)) continue;
 				if (s._decodes != null) entry.MissedPrefetch = s._imageCover;
 				if (s._travel != null) s._travel.Discards++;
 				entry.EvictPixels();

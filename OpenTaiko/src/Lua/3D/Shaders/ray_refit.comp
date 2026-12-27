@@ -1,0 +1,47 @@
+#version 310 es
+precision highp float;
+precision highp int;
+// boxes of a posed model's tree, one level a dispatch, the deepest first
+layout(local_size_x=64) in;
+layout(std430, binding=1) readonly buffer Tris { uint tri[]; };   // behind the triangles: 4 a node (kinds of the children, first inner child, first triangle, axis), then nodes by level
+layout(std430, binding=3) buffer Boxes { float box[]; };          // of the triangles, then of the nodes
+layout(rgba32ui, binding=0) writeonly uniform highp uimage2D uNodes;
+uniform ivec4 uAt;     // first node, first triangle, triangles, nodes
+uniform ivec2 uPart;   // first of the level, how many
+ivec2 cell(int i){ return ivec2(i & 4095, i >> 12); }
+void main(){
+    int k = int(gl_GlobalInvocationID.x);
+    if (k >= uPart.y) return;
+    int nodes = uAt.z * 5, me = int(tri[nodes + uAt.w * 4 + uPart.x + k]), b = nodes + me * 4;
+    uint kinds = tri[b]; int child = int(tri[b + 1]), item = int(tri[b + 2]);
+    vec3 lows[4], highs[4], lo = vec3(1e30), hi = vec3(-1e30);
+    int n = 0;
+    for (int i = 0; i < 4; i++) {
+        lows[i] = vec3(1e30); highs[i] = vec3(-1e30);
+        int kind = int((kinds >> uint(i * 3)) & 7u);
+        if (kind == 0) break;
+        int from = kind == 1 ? (uAt.z + child + i) * 6 : item * 6, count = kind == 1 ? 1 : kind - 1;
+        if (kind > 1) item += count;
+        for (int j = 0; j < count; j++) {
+            int q = from + j * 6;
+            lows[i] = min(lows[i], vec3(box[q], box[q + 1], box[q + 2])); highs[i] = max(highs[i], vec3(box[q + 3], box[q + 4], box[q + 5]));
+        }
+        lo = min(lo, lows[i]); hi = max(hi, highs[i]); n++;
+    }
+    int at = (uAt.z + me) * 6;
+    box[at] = lo.x; box[at + 1] = lo.y; box[at + 2] = lo.z; box[at + 3] = hi.x; box[at + 4] = hi.y; box[at + 5] = hi.z;
+    // the numbers of WideTree.Pack
+    vec3 size = max(max((hi - lo) / 254.0, max(abs(lo), abs(hi)) / 1048576.0), vec3(1e-30));
+    uvec3 raw = floatBitsToUint(size), e = clamp((raw >> 23) + uvec3(notEqual(raw & 0x7fffffu, uvec3(0u))), uvec3(1u), uvec3(254u));
+    vec3 q = uintBitsToFloat(e << 23), base = lo - q * 0.5;
+    uvec3 a = uvec3(0u), z = uvec3(0u);
+    for (int i = 0; i < 4; i++) {
+        if (i >= n) break;
+        a |= uvec3(clamp(floor((lows[i] - base) / q - 0.25), 0.0, 255.0)) << uint(i * 8);
+        z |= uvec3(clamp(ceil((highs[i] - base) / q + 0.25), 0.0, 255.0)) << uint(i * 8);
+    }
+    int to = (uAt.x + me) * 3;
+    imageStore(uNodes, cell(to), uvec4(floatBitsToUint(base), e.x | (e.y << 8) | (e.z << 16) | (tri[b + 3] << 24)));
+    imageStore(uNodes, cell(to + 1), uvec4(a, z.x));
+    imageStore(uNodes, cell(to + 2), uvec4(z.yz, uint(child + uAt.x) | ((kinds & 255u) << 24), (tri[b + 2] + uint(uAt.y)) | ((kinds >> 8) << 24)));
+}

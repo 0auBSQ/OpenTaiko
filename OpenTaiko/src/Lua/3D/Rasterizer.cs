@@ -179,7 +179,7 @@ namespace OpenTaiko {
 		}
 
 		private void Project(int m) {
-			double hw = s._w * 0.5, hh = s._h * 0.5, scale = s._scale;
+			double hw = s._w * 0.5, hh = s._h * 0.5, scale = s.PerspectiveScale;
 			for (int i = 0; i < m; i++) {
 				double iz = 1.0 / _oz[i];
 				_sx[i] = hw + _ox[i] * iz * scale;
@@ -262,6 +262,7 @@ namespace OpenTaiko {
 			var lights = s._lights;
 			for (int j = 0; j < _objLights.Count; j++) {
 				var L = lights[_objLights[j]];
+				if (L.Linear) L = s.DisplayLight(L);
 				double dx = L.X - wx, dy = L.Y - wy, dz = L.Z - wz;
 				double d2 = dx * dx + dy * dy + dz * dz;
 				double att;
@@ -303,6 +304,7 @@ namespace OpenTaiko {
 			bool sphere = o.Transform != null && o.WorldSphere(out scx, out scy, out scz, out sr);
 			for (int i = 0; i < lights.Count; i++) {
 				var L = lights[i];
+				if (L.Kind != 0 || !L.Reaches(1)) continue;
 				if (L.Range > 0 && sphere) {
 					double dx = L.X - scx, dy = L.Y - scy, dz = L.Z - scz, reach = L.Range + sr;
 					if (dx * dx + dy * dy + dz * dz >= reach * reach) continue;
@@ -324,6 +326,15 @@ namespace OpenTaiko {
 			if (_wa > 0) { _vu[i] += _wa * Math.Sin(wz * _wf + _wt * 1.3); _vv[i] += _wa * Math.Cos(wx * _wf + _wt * 1.1); }
 		}
 
+		// colour, glow and opacity of a material, as display values
+		private void TakeLook(Material m, ref int alpha) {
+			void One(int i, ref double k, ref double e) {
+				k *= LightConvert.ToDisplay(m.Color[i]);
+				e += LightConvert.ToDisplay(m.Emissive[i]) / Math.Max(k, 0.05);   // the glow is multiplied by k again
+			}
+			One(0, ref _kR, ref _eR); One(1, ref _kG, ref _eG); One(2, ref _kB, ref _eB);
+			if (m.Blends) alpha = (int)Math.Round(alpha * m.Opacity * (1 - 0.8 * m.Transmission));
+		}
 		public void Build(SceneObject o) {
 			var d = o.D; var t = o.Transform;
 			_screenT = o.ScreenTex;
@@ -336,13 +347,16 @@ namespace OpenTaiko {
 			if (_screenT) { _eR = _eG = _eB = 0; } else { _eR = o.EmR; _eG = o.EmG; _eB = o.EmB; }
 			// the tint multiplies textured surfaces, unless the colour override replaces their texels
 			if (o.Kind == 1 || _recol) { _kR = _kG = _kB = 1; } else { _kR = o.TintR; _kG = o.TintG; _kB = o.TintB; }
+			var look = o.HasLook ? o.Look : null;
+			int map = look?.MapOn(0) == true ? look.Maps[0].Tex : -1, alpha = o.A;
+			if (look != null) TakeLook(look, ref alpha);
 			bool objLit = _lit && o.Lit;
 			if (objLit) GatherObjLights(o); else _objLights.Clear();
 			bool perVertex = objLit && _objLights.Count > 0;   // per-vertex only where a torch reaches
 			if (o.Kind == 0) {                                  // textured quads
 				for (int i = 0; i < o.N; i++) {
 					int k = i * PrimLayout.TexQuadStride;
-					if (!s.TryTex((int)d[k + PrimLayout.TexQuadTex], out var te)) continue;
+					if (!s.TryTex(map >= 0 ? map : (int)d[k + PrimLayout.TexQuadTex], out var te)) continue;
 					int[] tex = te.Pix!; int tw = te.W, th = te.H;
 					double uMax = d[k + PrimLayout.TexQuadUMax], vMax = d[k + PrimLayout.TexQuadVMax], shade = d[k + PrimLayout.TexQuadShade];
 					Xform(t, d[k],   d[k+1], d[k+2],  out double wx0, out double wy0, out double wz0);
@@ -371,7 +385,7 @@ namespace OpenTaiko {
 					_gour = fg;
 					int m = Clip(4); if (m < 3) continue;
 					Project(m);
-					for (int tri = 1; tri < m - 1; tri++) AddTexTri(0, tri, tri+1, tex, tw, th, shade, o.A, fg, flR, flG, flB);
+					for (int tri = 1; tri < m - 1; tri++) AddTexTri(0, tri, tri+1, tex, tw, th, shade, alpha, fg, flR, flG, flB);
 				}
 			} else if (o.Kind == 1) {                           // flat quads (water)
 				byte br, bg, bb;
@@ -410,7 +424,7 @@ namespace OpenTaiko {
 				var vn = o.VnOn ? o.VN : null;                  // smooth shading: a shade and a normal per corner
 				for (int i = 0; i < o.N; i++) {
 					int k = i * PrimLayout.TexTriStride;
-					if (!s.TryTex((int)d[k + PrimLayout.TexTriTex], out var te)) continue;
+					if (!s.TryTex(map >= 0 ? map : (int)d[k + PrimLayout.TexTriTex], out var te)) continue;
 					int[] tex = te.Pix!; int tw = te.W, th = te.H; double shade = d[k + PrimLayout.TexTriShade];
 					Xform(t, d[k],    d[k+1],  d[k+2],  out double wx0, out double wy0, out double wz0);
 					Xform(t, d[k+5],  d[k+6],  d[k+7],  out double wx1, out double wy1, out double wz1);
@@ -448,7 +462,7 @@ namespace OpenTaiko {
 					_gour = fg;
 					int m = Clip(3); if (m < 3) continue;
 					Project(m);
-					for (int tri = 1; tri < m - 1; tri++) AddTexTri(0, tri, tri+1, tex, tw, th, shade, o.A, fg, flR, flG, flB);
+					for (int tri = 1; tri < m - 1; tri++) AddTexTri(0, tri, tri+1, tex, tw, th, shade, alpha, fg, flR, flG, flB);
 				}
 			} else if (o.Kind == 3) {                           // billboarded alpha sprites (2D-in-3D)
 				for (int i = 0; i < o.N; i++) {
@@ -460,7 +474,7 @@ namespace OpenTaiko {
 					// billboard basis: 2 = full (camera right/up), 1 = Y-axis (face camera, upright; 2D-in-3D), else fixed XY
 					double rx, ry, rz, ux, uy, uz;
 					if (bb == 2) { rx = s._Rx; ry = s._Ry; rz = s._Rz; ux = s._Ux; uy = s._Uy; uz = s._Uz; }
-					else if (bb == 1) { rx = s._Rx; ry = 0; rz = s._Rz; double rl = Math.Sqrt(rx * rx + rz * rz); if (rl > 1e-6) { rx /= rl; rz /= rl; } ux = 0; uy = 1; uz = 0; }
+					else if (bb == 1) { rx = s._Lx; ry = 0; rz = s._Lz; double rl = Math.Sqrt(rx * rx + rz * rz); if (rl > 1e-6) { rx /= rl; rz /= rl; } ux = 0; uy = 1; uz = 0; }
 					else if (bb == 3) { rx = s._GsLz; ry = 0; rz = -s._GsLx; ux = s._GsLx * s._GsLen; uy = 0; uz = s._GsLz * s._GsLen; }   // ground-flat cast shadow: lies on XZ, stretched along the light
 					else { rx = 1; ry = 0; rz = 0; ux = 0; uy = 1; uz = 0; }
 					double hw2 = w * 0.5;                                  // bottom-anchored: (cx,cy,cz) is the foot
@@ -544,9 +558,10 @@ namespace OpenTaiko {
 			if (s._scOn) Array.Clear(s._depth, s._scY0 * s._w, (s._scY1 - s._scY0 + 1) * s._w);   // a view render only reads its rectangle's rows
 			else Array.Clear(s._depth, 0, s._depth.Length);
 
+			s.CheckLooks(0);
 			_opaque.Clear(); _transp.Clear(); _overlay.Clear();
 			foreach (var o in s._objects.Values) {
-				if (!o.Visible || o.N == 0) continue;
+				if (!o.Visible || o.N == 0 || (o.Layers & s._cameraLayers) == 0) continue;
 				if (s._rttPass && (o.Overlay || o.ScreenTex)) continue;   // no viewmodels/mirrors inside RTT views
 				if (o.Overlay) { _overlay.Add(o); continue; }   // viewmodel: drawn last, depth-cleared
 				bool bounded = o.WorldSphere(out double cx, out double cy, out double cz, out double radius);
@@ -554,7 +569,7 @@ namespace OpenTaiko {
 				if (s._scOn && bounded && OutsideScissor(s, cx, cy, cz, radius)) continue;   // a view render draws nothing outside its rectangle
 				double vx = cx - s._camX, vy = cy - s._camY, vz = cz - s._camZ;
 				o.Dist = vx * vx + vy * vy + vz * vz;   // an unbounded object sorts by its origin
-				if (o.Pass == 0) _opaque.Add(o); else _transp.Add(o);
+				if (o.Pass == 0 && !(o.HasLook && o.LookBlends)) _opaque.Add(o); else _transp.Add(o);
 			}
 			_opaque.Sort(_nearFirst);
 			_transp.Sort(_farFirst);
@@ -626,6 +641,7 @@ namespace OpenTaiko {
 			// Skipped inside RTT passes (reflections don't need it).
 			if (s._aa && !s._rttPass) ApplyAA(s);
 			s._canvas.MarkDirty(0, 0, s._w - 1, s._h - 1);
+			_opaque.Clear(); _transp.Clear(); _overlay.Clear();
 		}
 
 		// ── dedicated particle (point-sprite) pass ────────────────────────────
@@ -651,7 +667,7 @@ namespace OpenTaiko {
 			_ppN = 0;
 			var systems = s._particleSystems;
 			if (systems == null || systems.Count == 0) return;
-			double hw = s._w * 0.5, hh = s._h * 0.5, scale = s._scale, near = s._near;
+			double hw = s._w * 0.5, hh = s._h * 0.5, scale = s.PerspectiveScale, near = s._near;
 			int W = s._w, H = s._h;
 			double cxp = s._camX, cyp = s._camY, czp = s._camZ;
 			double Rx = s._Rx, Ry = s._Ry, Rz = s._Rz, Ux = s._Ux, Uy = s._Uy, Uz = s._Uz, Fx = s._Fx, Fy = s._Fy, Fz = s._Fz;
@@ -887,7 +903,7 @@ namespace OpenTaiko {
 			double xHi = x + r, xLo = x - r, yHi = y + r, yLo = y - r;
 			double rxMax = xHi >= 0 ? xHi / zn : xHi / zf, rxMin = xLo >= 0 ? xLo / zf : xLo / zn;
 			double ryMax = yHi >= 0 ? yHi / zn : yHi / zf, ryMin = yLo >= 0 ? yLo / zf : yLo / zn;
-			double hw = s._w * 0.5, hh = s._h * 0.5, sc = s._scale;
+			double hw = s._w * 0.5, hh = s._h * 0.5, sc = s.PerspectiveScale;
 			double sx0 = hw + rxMin * sc, sx1 = hw + rxMax * sc;   // screen y grows downwards: y up is a smaller row
 			double sy0 = hh - ryMax * sc, sy1 = hh - ryMin * sc;
 			return sx1 < s._scX0 - 2 || sx0 > s._scX1 + 3 || sy1 < s._scY0 - 2 || sy0 > s._scY1 + 3;

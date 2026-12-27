@@ -18,6 +18,8 @@ namespace OpenTaiko {
 		string AnimName(int i);
 		/// <summary>Duration in seconds of animation <paramref name="i"/> (0 if none).</summary>
 		double Duration(int i);
+		/// <summary>What the file holds and the loader drops, one kind per line; "" when nothing.</summary>
+		string Warnings();
 	}
 
 	/// <summary>The placement every model's Pose shares. The object's transform is T(x,y,z)·Ry(yaw)·S(|scale|),

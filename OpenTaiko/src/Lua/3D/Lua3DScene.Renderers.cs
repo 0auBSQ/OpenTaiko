@@ -47,8 +47,8 @@ namespace OpenTaiko {
 			else if (mode == "raytrace" || mode == "rt")                                                      // GPU compute path tracer (CPU fallback)
 				want = FDK.Game.ComputeShadersAvailable ? (_gpuRaytracer ??= Made(new GpuRaytracer())) : (IRenderer)(_raytracer ??= Made(new Raytracer()));
 			else if (mode == "raster_cpu") want = _rasterizer;     // force the CPU rasterizer (e.g. mirror surfaces)
-			else if (FDK.Game.ComputeShadersAvailable) want = (_gpuRasterizer ??= Made(new GpuRasterizer()));   // "raster"/"raster_gpu"/"gpu" → GPU (the default)
-			else want = _rasterizer;                               // CPU fallback when GLES 3.1 is unavailable
+			else if (FDK.GraphicsInfo.AtLeast(3, 0)) want = (_gpuRasterizer ??= Made(new GpuRasterizer()));   // "raster"/"raster_gpu"/"gpu" → GPU (the default)
+			else want = _rasterizer;                               // CPU fallback when GLES 3.0 is unavailable
 			if (want != _renderer) {
 				TraceUntraced();
 				SwitchRenderer(want);
@@ -56,13 +56,7 @@ namespace OpenTaiko {
 			}
 		}
 		private void SwitchRenderer(IRenderer next) {
-			if (_renderer == _gpuRasterizer) {
-				if (_depth.Length == 0) _depth = new float[_w * _h];
-				_reloadNeeded = false;
-				RestoreGeometry();
-				RestorePixels(_tex, "texture");
-				RestorePixels(_sprites, "sprite");
-			}
+			if (_renderer == _gpuRasterizer || (_renderer is GpuRaytracer { Previewed: true } && next != _gpuRasterizer)) EndPreview();
 			_renderer = next;
 			_renderer.Invalidate();
 		}
@@ -98,6 +92,7 @@ namespace OpenTaiko {
 		/// Call on map unload; everything re-creates lazily on the next frame that needs it.</summary>
 		public void ClearRenderCaches() {
 			if (_disposedValue) return;
+			TrimSizes(0);
 			foreach (var c in _rttCanvases.Values) c.Dispose();
 			_rttCanvases.Clear(); _rttDepths.Clear(); _rttBufs.Clear();
 			if (_clearMapCaches) _rttLast.Clear();
@@ -113,6 +108,7 @@ namespace OpenTaiko {
 			foreach (var e in _sprites.Values) if (e.Pix != null) sprites++;
 			int parts = 0;
 			foreach (var ps in _particleSystems) parts += ps.Count;
+			foreach (var e in _emitters) parts += e.Count;
 			return (texs, texBytes, sprites, _objects.Count, _grass.Count / 6, parts);
 		}
 
@@ -129,10 +125,19 @@ namespace OpenTaiko {
 		/// background (draw your sky/clear first) and does not Upload (call Upload after).</summary>
 		public void Render() {
 			if (_disposedValue) return;
+			_sizeFrame++;
+			_shownReady = false;
+			ResolveParents();
+			while (_spareSizes.Count > 0 && _sizeFrame - _spareSizes[^1].Used > SpareFrames) TrimSizes(_spareSizes.Count - 1);
 			// a renderer that takes over after a failure renders the same frame (at most one step per renderer in the chain)
 			for (int attempt = 0; attempt < 3; attempt++) {
 				try {
+					if (_orthoHeight > 0 && !_renderer.DrawsOrtho && !_orthoTold) {
+						_orthoTold = true;
+						System.Diagnostics.Trace.TraceWarning($"SetCameraOrtho: the {_renderer.Name} draws in perspective");
+					}
 					_renderer.Render(this);
+					_cameraCut = false;
 					// CPU path: the toon outline runs as a canvas post-op (GPU scenes ink it in-shader)
 					if (_outlineTh > 0 && !_gpuOwnsCanvas) ApplyOutline(_outlineR, _outlineG, _outlineB, (int)Math.Round(_outlineTh));
 					_renderFails = 0;
@@ -150,6 +155,7 @@ namespace OpenTaiko {
 		// -> CPU rasterizer) at once for a GL or driver failure, and after RenderFailLimit failed frames in a row
 		// for a data error, which would usually fail the same way on every renderer.
 		private const int RenderFailLimit = 10;
+		private bool _orthoTold;
 		private int _renderFails;                 // consecutive failed frames of the active renderer
 		private long _renderTraceAt;              // Environment.TickCount64 before which failures are only counted
 		private int _renderUntraced;              // failures counted since the last trace

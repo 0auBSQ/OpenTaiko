@@ -16,24 +16,24 @@ namespace OpenTaiko {
 		/// <summary>Process memory as "key=megabytes" pairs, without a scene.</summary>
 		public string MemoryReport() => Lua3DScene.ProcessReport();
 
-		private string Full(string relPath) => Path.IsPathRooted(relPath) ? relPath : Path.Combine(_dir, relPath);
-		private static bool IsGltf(string full) { string ext = Path.GetExtension(full).ToLowerInvariant(); return ext == ".glb" || ext == ".gltf"; }
+		private string Full(string relPath) => StageFiles.Any(_dir, relPath);
+		internal static bool IsGltf(string full) { string ext = Path.GetExtension(full).ToLowerInvariant(); return ext == ".glb" || ext == ".gltf"; }
 
 		/// <summary>Worker-thread read ahead of Load; false for non-glTF files.</summary>
-		public bool Preload(string relPath) {
-			try { string full = Full(relPath); return IsGltf(full) && File.Exists(full) && GltfModel.Preload(full, _sizes, Travel); }
+		public bool Preload(string relPath) => Preload(relPath, ModelOptions.None);
+		/// <summary>Preload with the options of the later Load.</summary>
+		public bool Preload(string relPath, NLua.LuaTable? options) => Preload(relPath, ModelOptions.Read(options, "Preload"));
+		private bool Preload(string relPath, ModelOptions options) {
+			try { string full = Full(relPath); return IsGltf(full) && File.Exists(full) && GltfModel.Preload(full, _sizes, Travel, options); }
 			catch (Exception) { return false; }
 		}
 
 		/// <summary>opt in to verified compressed mip chains from the stage texture cache.</summary>
-		public void SetCompressedImages(Lua3DScene scene, bool enabled) {
-			scene._formats = enabled && FDK.Game.Gl != null ? TextureBlocks.Probe(FDK.Game.Gl) : [];
-			scene._blockFolder = enabled ? Full("texture-cache") : null;
-			if (enabled) System.Diagnostics.Trace.TraceInformation("3d texture formats: " + string.Join(", ", scene._formats));
-		}
+		public void SetCompressedImages(Lua3DScene scene, bool enabled) => scene.UseTextureCache(enabled ? Full("texture-cache") : null);
 
 		internal TravelAllocations? Travel;
 		private ModelImagePlan? _sizes;
+		internal ModelImagePlan? Sizes => _sizes;
 
 		/// <summary>prefer adjacent .paint.png base colours.</summary>
 		public void SetPaintedImages(bool enabled) => _sizes = enabled ? new ModelImagePlan { Painted = true } : null;
@@ -53,40 +53,67 @@ namespace OpenTaiko {
 			foreach (var row in scales) {
 				// false keeps the image shared at its material resolution
 				object? value = placements[(object)row.Key];
-				int cap = value is null or false ? 2048 : Math.Clamp(Convert.ToInt32(value), 16, 2048);
+				int cap = value is null or false ? 4096 : Math.Clamp(Convert.ToInt32(value), 16, 4096);
 				plan.Include(Full(row.Key), row.Value, height, distance, fov, cap, density && value is false);
 			}
 			_sizes = plan;
 		}
 
-		public bool IsReady(string relPath) {
-			try { string full = Full(relPath); return IsGltf(full) && GltfModel.CacheState(full, _sizes) == 2; }
+		public bool IsReady(string relPath) => IsReady(relPath, ModelOptions.None);
+		public bool IsReady(string relPath, NLua.LuaTable? options) => IsReady(relPath, ModelOptions.Read(options, "IsReady"));
+		private bool IsReady(string relPath, ModelOptions options) {
+			try { string full = Full(relPath); return IsGltf(full) && GltfModel.CacheState(full, _sizes, options) == 2; }
 			catch (Exception) { return false; }
 		}
 
 		/// <summary>Drop a glTF file from the cache; delete its objects and Unregister first.</summary>
-		public void Evict(string relPath) {
-			try { string full = Full(relPath); if (IsGltf(full)) GltfModel.Evict(full, _sizes); }
+		public void Evict(string relPath) => Evict(relPath, ModelOptions.None);
+		/// <summary>Drop only what was loaded with these options.</summary>
+		public void Evict(string relPath, NLua.LuaTable? options) => Evict(relPath, ModelOptions.Read(options, "Evict"));
+		private void Evict(string relPath, ModelOptions options) {
+			try { string full = Full(relPath); if (IsGltf(full)) GltfModel.Evict(full, _sizes, options); }
 			catch (Exception) { }
 		}
 
-		public IModel? Load(string relPath) {
+		/// <summary>Plays the clips of a glTF model for one character; nil for another kind of model, LastError says why.</summary>
+		public ModelAnimator? CreateAnimator(IModel? model) {
+			_error = "";
+			if (model is GltfModel g) return new(g);
+			Fail(model == null ? "MODEL:CreateAnimator needs a model" : "MODEL:CreateAnimator needs a glTF model");
+			return null;
+		}
+
+		private string _error = "";
+		/// <summary>Why the last Load gave nil, "" when it gave a model.</summary>
+		public string LastError() => _error;
+		private IModel? Fail(string text, bool error = false) {
+			_error = text;
+			if (error) System.Diagnostics.Trace.TraceError(text); else System.Diagnostics.Trace.TraceWarning(text);
+			return null;
+		}
+
+		public IModel? Load(string relPath) => Load(relPath, ModelOptions.None);
+		/// <summary>Load a glTF file with options such as {maxSize = 1024, cull = true}; an unknown one is an error. Each set of
+		/// options is a model of its own.</summary>
+		public IModel? Load(string relPath, NLua.LuaTable? options) => Load(relPath, ModelOptions.Read(options, "Load"));
+		private IModel? Load(string relPath, ModelOptions options) {
+			_error = "";
 			try {
-				string full = Path.IsPathRooted(relPath) ? relPath : Path.Combine(_dir, relPath);
+				string full = Full(relPath);
 				string ext = Path.GetExtension(full).ToLowerInvariant();
 				switch (ext) {
 					case ".glb":
 					case ".gltf":
-						return GltfModel.Load(full, _sizes);
+						return GltfModel.Load(full, _sizes, options);
 					case ".obj":
 						return ObjModel.Load(full);
 					default:
-						System.Diagnostics.Trace.TraceWarning("MODEL: unsupported model extension '" + ext + "'");
-						return null;
+						return Fail("MODEL: unsupported model extension '" + ext + "'");
 				}
+			} catch (GltfModel.NeedsException e) {
+				return Fail($"MODEL {Path.GetFileName(relPath)}: {e.Message}", true);
 			} catch (Exception e) {
-				System.Diagnostics.Trace.TraceWarning("MODEL load failed: " + e.Message);
-				return null;
+				return Fail("MODEL load failed: " + e.Message);
 			}
 		}
 	}

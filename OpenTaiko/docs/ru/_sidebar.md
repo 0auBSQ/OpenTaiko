@@ -12,6 +12,7 @@
   - [Добавление наборов нот и оценок](guides/notes-skins.md)
   - [Разблокировка чартов](guides/unlockables.md)
   - [Справочник по разблокировке](guides/unlockables-reference.md)
+  - [3D-материалы и линейный свет](guides/3d-materials.md) <span class="badge-exp">Экспериментально</span>
 
 - Поставляемые модули
   - [Обзор](modules/README.md)

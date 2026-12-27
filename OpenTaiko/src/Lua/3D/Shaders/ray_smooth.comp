@@ -1,0 +1,29 @@
+#version 310 es
+precision highp float;
+precision highp int;
+// blur that keeps the edges of the guide
+layout(local_size_x=8, local_size_y=8) in;
+//#ray_guide
+uniform highp sampler2D uGuide, uBack, uTex;
+uniform vec4 uBlur;   // texels between samples, 1 = reflections, power of the normals
+layout(rgba16f, binding=0) writeonly uniform highp image2D uOut;
+void main(){
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= uGrid.x || p.y >= uGrid.y) return;
+    vec4 g = texelFetch(uGuide, p, 0), sum = texelFetch(uTex, p, 0);
+    float spread = uBlur.y > 0.5 ? smoothstep(0.03, 0.03 + 0.06 * uBlur.x, guideRough(g.z)) : 1.0;
+    if (g.x <= 0.0 || spread <= 0.0) { imageStore(uOut, p, sum); return; }
+    vec3 N = guideNormal(g.y), P = placeAt(pixelAt(p), g.x);
+    float all = 4.0 + min(texelFetch(uBack, p, 0).w, 32.0) * 0.125, far = 1.0 / (0.003 + 0.004 * g.x);
+    sum *= all;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        ivec2 q = p + ivec2(x, y) * int(uBlur.x);
+        if (x == 0 && y == 0 || q.x < 0 || q.y < 0 || q.x >= uGrid.x || q.y >= uGrid.y) continue;
+        vec4 h = texelFetch(uGuide, q, 0);
+        if (h.x <= 0.0) continue;
+        float w = (x == 0 || y == 0 ? 2.0 : 1.0) * spread * exp(-abs(dot(placeAt(pixelAt(q), h.x) - P, N)) * far) * pow(max(dot(guideNormal(h.y), N), 0.0), uBlur.z);
+        if (uBlur.y > 0.5) w *= max(1.0 - abs(guideRough(h.z) - guideRough(g.z)) * 8.0, 0.0);
+        sum += texelFetch(uTex, q, 0) * w; all += w;
+    }
+    imageStore(uOut, p, sum / all);
+}

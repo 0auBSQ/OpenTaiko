@@ -6,7 +6,7 @@ using Silk.NET.OpenGLES;
 namespace OpenTaiko {
 	// grass tile pass: card buffer wrapped around the focus
 	internal sealed partial class GpuRasterizer {
-		private static string VSGT => ShaderSources.Get("grasstile.vert");
+		private static string VSGT => ShaderSources.Full("grasstile.vert");
 		private static string FSGT => ShaderSources.Get("grasstile.frag");
 		private const int UNIT_GT_GROUND = 2, UNIT_GT_SPLAT = 5, UNIT_GT_HEIGHT = 10, UNIT_GT_MASK = 11;
 		private const int GT_STRIDE = 4;          // x, z, r1, r2
@@ -68,9 +68,7 @@ namespace OpenTaiko {
 			var have = root ? (shadow ? _gtRootSh : _gtRoot) : (shadow ? _gtSh : _gt);
 			if (have != null) return have;
 			try {
-				string head = "#version 300 es\n" + (shadow ? "#define SHADOWS\n" : "");
-				if (root) head += "#define ROOT_LIGHT\n";
-				var gp = new GtProg { Prog = StyleProgram(_scene!, "card", Ascii(head + VSGT), Ascii(head + FSGT)) };
+				var gp = new GtProg { Prog = StyleProgram(_scene!, "card", CardVertex(shadow, root), CardFragment(shadow, root)) };
 				int g(string n) => Gl.GetUniformLocation(gp.Prog, n);
 				gp.Frame = FrameLoc.Of(Gl, gp.Prog);
 				gp.Margin = g("uMargin[0]"); gp.Pad = g("uPad");
@@ -98,11 +96,7 @@ namespace OpenTaiko {
 
 		private unsafe void EnsureGrassTile(Lua3DScene s) {
 			if (_gtVao == 0) {
-				_gtVao = Gl.GenVertexArray(); _gtVbo = Gl.GenBuffer();
-				Gl.BindVertexArray(_gtVao);
-				Gl.EnableVertexAttribArray(0); Gl.VertexAttribFormat(0, 4, VertexAttribType.Float, false, 0); Gl.VertexAttribBinding(0, 0);
-				Gl.VertexBindingDivisor(0, 1);
-				Gl.BindVertexArray(0);
+				_gtVao = MakeVao(CardFormat, 1); _gtVbo = Gl.GenBuffer();
 				_gtBufSeen = -1;
 			}
 			if (_gtBufSeen != s._gtBufRev) {
@@ -157,7 +151,7 @@ namespace OpenTaiko {
 				int w = s._gtHW, h = s._gtHH;
 				if (_gtHeightTex == 0) _gtHeightTex = Gl.GenTexture();
 				BindTexture(_gtHeightTex);
-				_counts.TextureBytes += (long)w * h * 4;
+				CountTexture((long)w * h * 4);
 				fixed (float* p = hts) Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.R32f, (uint)w, (uint)h, 0, PixelFormat.Red, PixelType.Float, p);
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
@@ -268,35 +262,35 @@ namespace OpenTaiko {
 			if (tint == 0) tint = _neutralTint;
 			if (mask == 0) mask = _neutralTint;
 			UseProgram(gp.Prog);
-			SetCamera(gp.Frame, s); SetFog(gp.Frame, s);
+			SetCamera(gp.Frame, s); SetFog(gp.Frame, s, LitLinear);
 			SetSunAndLights(s, gp.SunDir, gp.SunCol, gp.Amb, gp.NumLights, gp.LightPosR, gp.LightCol);
 			SendLightGrid(gp.Prog, s._useLights);
-			Gl.Uniform1(gp.Time, (float)s._shaderTime);
+			Uniform1(gp.Time, (float)s._shaderTime);
 			if (s._grassTrim && s._blendGrass && _gtMargin != null) {
-				Gl.Uniform4(gp.Margin, 16u, (ReadOnlySpan<float>)_gtMargin);
-				Gl.Uniform1(gp.Pad, (float)(2.6 / s._scale));
+				Uniform4(gp.Margin, 16u, (ReadOnlySpan<float>)_gtMargin);
+				Uniform1(gp.Pad, (float)(2.6 / s._scale));
 				if (!s._rttPass) _counts.GrassTrim = 1;
-			} else Gl.Uniform1(gp.Pad, 0f);
-			Gl.Uniform1(gp.Bounds, s._grassBounds ? 1 : 0);
-			Gl.Uniform3(gp.Roots, s._blendGrass ? 1f : 0f, 0f, (float)s._wetness);
+			} else Uniform1(gp.Pad, 0f);
+			Uniform1(gp.Bounds, s._grassBounds ? 1 : 0);
+			Uniform3(gp.Roots, s._blendGrass ? 1f : 0f, 0f, (float)s._wetness);
 			BindStyle(s, gp.Prog);
-			Gl.Uniform4(gp.Vegetation, s._fieldWind ? 1f : 0f, 0f, s._heldFlutter ? 1f : 0f, s._grassClusters ? 1f : 0f);
-			Gl.Uniform4(gp.Tile, (float)s._gtFx, (float)s._gtFz, _gtSize, 1f / s._gtMapSize);
-			Gl.Uniform4(gp.Field, (float)(s._gtHW - 1), (float)(s._gtHH - 1), 1f / s._gtHCell, s._gtTexScale);
-			Gl.Uniform4(gp.SplatP, 1f / s._gtSplatW, 1f / s._gtSplatH, s._gtP[36], s._gtP[37]);
-			Gl.Uniform4(gp.P, 12u, (ReadOnlySpan<float>)s._gtP);
-			Gl.Uniform4(gp.Cell, 16u, (ReadOnlySpan<float>)s._gtCells);
-			Gl.Uniform4(gp.Terr, 6u, (ReadOnlySpan<float>)s._terrP);
+			Uniform4(gp.Vegetation, s._fieldWind ? 1f : 0f, 0f, s._heldFlutter ? 1f : 0f, s._grassClusters ? 1f : 0f);
+			Uniform4(gp.Tile, (float)s._gtFx, (float)s._gtFz, _gtSize, 1f / s._gtMapSize);
+			Uniform4(gp.Field, (float)(s._gtHW - 1), (float)(s._gtHH - 1), 1f / s._gtHCell, s._gtTexScale);
+			Uniform4(gp.SplatP, 1f / s._gtSplatW, 1f / s._gtSplatH, s._gtP[36], s._gtP[37]);
+			Uniform4(gp.P, 12u, (ReadOnlySpan<float>)s._gtP);
+			Uniform4(gp.Cell, 16u, (ReadOnlySpan<float>)s._gtCells);
+			Uniform4(gp.Terr, 6u, (ReadOnlySpan<float>)(LitLinear ? Decoded(s._terrP, 3, 5) : s._terrP));
 			var (ar, ag, ab) = TexAverage(s, s._gtGround);
-			Gl.Uniform3(gp.AvgGround, ar, ag, ab);
-			Gl.Uniform3(gp.AvgAtlas, s._gtAtlasAvg[0], s._gtAtlasAvg[1], s._gtAtlasAvg[2]);
-			Gl.Uniform1(gp.AtlasTex, 0); Gl.Uniform1(gp.Ground, UNIT_GT_GROUND); Gl.Uniform1(gp.Splat, UNIT_GT_SPLAT);
-			Gl.Uniform1(gp.TintMap, UNIT_TERR_TINT); Gl.Uniform1(gp.Height, UNIT_GT_HEIGHT); Gl.Uniform1(gp.Mask, UNIT_GT_MASK);
+			Uniform3(gp.AvgGround, ar, ag, ab);
+			Uniform3(gp.AvgAtlas, s._gtAtlasAvg[0], s._gtAtlasAvg[1], s._gtAtlasAvg[2]);
+			Uniform1(gp.AtlasTex, 0); Uniform1(gp.Ground, UNIT_GT_GROUND); Uniform1(gp.Splat, UNIT_GT_SPLAT);
+			Uniform1(gp.TintMap, UNIT_TERR_TINT); Uniform1(gp.Height, UNIT_GT_HEIGHT); Uniform1(gp.Mask, UNIT_GT_MASK);
 			if (_worldShadow) {
 				BindShadowCmp();
-				Gl.UniformMatrix4(gp.LightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
-				Gl.Uniform1(gp.ShadowCmp, UNIT_SHADOW_CMP); Gl.Uniform1(gp.ShadowTexel, 1.0f / SHADOW_SIZE);
-				Gl.Uniform3(gp.ShadowF, s._shadowSoft, s._shadowFade, s.ShadowStep);
+				UniformMatrix4(gp.LightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
+				Uniform1(gp.ShadowCmp, UNIT_SHADOW_CMP); Uniform1(gp.ShadowTexel, 1.0f / SHADOW_SIZE);
+				Uniform3(gp.ShadowF, s._shadowSoft, s._shadowFade, s.ShadowStep);
 			}
 			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_GT_GROUND); BindTexture(ground);
 			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_GT_SPLAT); BindTexture(splat);
@@ -304,18 +298,18 @@ namespace OpenTaiko {
 			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_GT_HEIGHT); BindTexture(_gtHeightTex);
 			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_GT_MASK); BindTexture(mask);
 			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(atlas);
-			Gl.BindVertexArray(_gtVao);
+			UseVao(_gtVao);
 			if (s._blendGrass) { Gl.Enable(EnableCap.Blend); GlPass.BlendOver(Gl); }
 			else Gl.Disable(EnableCap.Blend);
 			Gl.DepthMask(true);
 			foreach (var (start, count, _) in _gtRuns) {
 				if (count == 0) continue;
-				Gl.BindVertexBuffer(0, _gtVbo, (nint)(start * GT_STRIDE * sizeof(float)), (uint)(GT_STRIDE * sizeof(float)));
-				CountDraw(ref _counts.Grass, count * 4);
+				BindVertices(CardFormat, _gtVbo, start, GT_STRIDE);
+				CountDraw(ref _counts.Grass, count * 4, count * 2);
 				Gl.DrawArraysInstanced(PrimitiveType.TriangleStrip, 0, 4, (uint)count);
 			}
 			if (s._blendGrass) Gl.Disable(EnableCap.Blend);
-			UseProgram(WorldProg); Gl.BindVertexArray(_vao);
+			UseProgram(WorldProg); UseVao(_vao);
 		}
 
 		private void ClearGrassTile() {

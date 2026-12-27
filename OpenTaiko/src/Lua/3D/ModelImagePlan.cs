@@ -48,10 +48,10 @@ namespace OpenTaiko {
 		}
 
 		internal static int Limit(double diameter, int height, double distance, double fov) {
-			if (!(diameter > 0 && height > 0 && distance > diameter / 2 && fov > 0 && fov < 180)) return 2048;
+			if (!(diameter > 0 && height > 0 && distance > diameter / 2 && fov > 0 && fov < 180)) return 4096;
 			double focal = height / (2 * Math.Tan(fov * Math.PI / 360));
 			double pixels = diameter * focal / Math.Sqrt(distance * distance - diameter * diameter / 4);
-			return (int)Math.Clamp(Math.Ceiling(pixels), 16, 2048);
+			return (int)Math.Clamp(Math.Ceiling(pixels), 16, 4096);
 		}
 
 		internal bool Contains(string path) => _files.Contains(path);
@@ -165,7 +165,7 @@ namespace OpenTaiko {
 		}
 
 		// shared images use the highest required density
-		internal void Include(string path, double scale, int height, double distance, double fov, int cap = 2048, bool native = false) {
+		internal void Include(string path, double scale, int height, double distance, double fov, int cap = 4096, bool native = false) {
 			try {
 				path = Path.GetFullPath(path);
 				using var reader = new BinaryReader(File.OpenRead(path));

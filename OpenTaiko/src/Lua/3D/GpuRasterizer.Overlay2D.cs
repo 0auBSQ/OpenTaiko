@@ -11,13 +11,15 @@ namespace OpenTaiko {
 		// ── 2D overlay onto the canvas texture (crosshair/selection/etc. drawn after the 3D) ──────────
 		private unsafe void Begin2D(Lua3DScene s) {
 			if (_2dActive) return;
-			EnsureGL(); EnsureFbo(s);
-			_pass2d = GlPass.Begin(Gl);
-			GlPass.Target(Gl, _fbo, s._w, s._h);
+			EnsureGL();
+			Ensure2D();
+			_pass2d = GlPass.Begin(Gl); ForgetVao();
+			if (s._shownReady) BindShown(s._shown!);
+			else { EnsureTargets(s); GlPass.Target(Gl, _size.Fbo, s._w, s._h); }
 			Gl.Disable(EnableCap.DepthTest);
 			Gl.Enable(EnableCap.Blend); GlPass.BlendOver(Gl);
 			Gl.UseProgram(_prog2d); Gl.Uniform2(_uRes2d, (float)s._w, (float)s._h);
-			Gl.BindVertexArray(_vao2d);   // separate VAO so we don't disturb the 3D VAO's format
+			UseVao(_vao2d);   // separate VAO so we don't disturb the 3D VAO's format
 			Gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo2d);
 			Gl.EnableVertexAttribArray(0); Gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), (void*)0);
 			_2dActive = true;

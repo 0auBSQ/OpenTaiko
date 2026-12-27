@@ -10,5 +10,12 @@ return {
     Terrain   = require("World.OWM3d.terrain"),
     NPC       = require("World.OWM3d.npc"),
     ModelIcon = require("World.OWM3d.modelicon"),   -- 3D-model preview thumbnails
+    Light     = require("World.OWM3d.light"),
+    Bloom     = require("World.OWM3d.bloom"),
+    Rays      = require("World.OWM3d.rays"),    -- light shafts
+    Focus     = require("World.OWM3d.focus"),   -- depth of field
+    Air       = require("World.OWM3d.air"),     -- sky from the height of the sun
+    Water     = require("World.OWM3d.watersurface"),   -- water that sees the scene below it
+    Foliage   = require("World.OWM3d.foliage"),  -- plants for CreateScatter
     version   = 1,
 }

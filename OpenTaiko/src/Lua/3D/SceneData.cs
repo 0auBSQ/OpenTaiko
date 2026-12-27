@@ -6,19 +6,85 @@ namespace OpenTaiko {
 
 	/// <summary>A retained group of primitives (textured/flat quads, textured triangles).</summary>
 	internal sealed class SceneObject {
+		internal uint Layers = 1;     // visibility and light layers
+		internal int Id;
+		// as in uModel, written by the prepass: of frame LastFrame, and of the frame before it
+		internal float[]? LastModel, WasModel;
+		internal int LastFrame = int.MinValue;
+		internal int Parent = -1;
+		internal double[]? Local;     // transform in the space of the parent
+		internal bool OwnVisible = true;   // Visible without the parent's
+		internal LodSet? Lods;
+		internal CopySlot? Copy;
+		internal long AloneAt; internal int AloneOf;   // GeomVersion of an object that has too few copies
+		internal int Slot = -1, CellAt; internal IndexCell? Cell; internal bool Touched, OnlyMoved; internal int MovedAt = -1, Moves;   // SceneIndex
 		internal double[] Data = Array.Empty<double>();
 		internal bool Shared;
 		internal Action? ReloadGeometry;
-		internal GltfModel.BindPart[]? Indexed;
 		internal Func<double[]>? TerrainData;
+		internal Ground? Ground;      // of CreateTerrain, D holds a coarse copy
 		public double[] D {
-			get { ReloadGeometry?.Invoke(); return Data; }
+			get { if (Mesh != null) ExpandMesh(); else ReloadGeometry?.Invoke(); return Data; }
 			set { Data = value; }
 		}
 
+		// geometry of a packed mesh; Data and VN hold a copy only after a read of D
+		internal MeshGeometry? Mesh;
+		internal int[]? MeshParts;    // null = all
+		internal int[]? MeshTex;      // texture id per MeshPart.Texture
+		internal double ShadeYaw;
+		internal bool MeshMirror, MeshShade;   // MeshShade: lit from a fixed direction, as models
+		private volatile object? _expanded;
+		private sealed record Expansion(MeshGeometry Mesh, int Version, double Yaw, bool Mirror, bool Shade);
+		private bool IsExpanded => _expanded is Expansion e && ReferenceEquals(e.Mesh, Mesh) && e.Version == Mesh!.Version
+			&& e.Yaw == ShadeYaw && e.Mirror == MeshMirror && e.Shade == MeshShade;
+		private void ExpandMesh() {
+			if (IsExpanded) return;
+			lock (this) {   // the CPU renderer reads from several threads
+				if (IsExpanded) return;
+				Mesh!.Expand(this, MeshTex);
+				_expanded = new Expansion(Mesh, Mesh.Version, ShadeYaw, MeshMirror, MeshShade);
+			}
+		}
+		internal bool HoldsCopy => _expanded != null;
+		internal void DropExpanded() { if (_expanded == null) return; _expanded = null; Data = Array.Empty<double>(); VN = null; }
+
+		/// <summary>Whether the GPU rasterizer draws the packed mesh; otherwise it takes the triangles of D.</summary>
+		internal bool UsesMesh => Mesh != null && !HasNormal && !ScreenTex && SplatSprite < 0;
+
+		internal void SetMesh(MeshGeometry? mesh, int[]? textures, int[]? parts = null, bool mirror = false, bool shade = false) {
+			DetachGeometry(true);
+			Data = Array.Empty<double>(); VN = null; TerrainData = null; TerrainColumns = 0; Pose = null;
+			Mesh = mesh; MeshTex = textures; MeshParts = parts;
+			ShadeYaw = 0; MeshMirror = mirror; MeshShade = shade;
+			MeshChanged();
+		}
+		// after a change of the mesh or its parts
+		internal void MeshChanged() {
+			DropExpanded();
+			N = 0; VnOn = false;
+			if (Mesh != null) for (int i = 0; i < (MeshParts?.Length ?? Mesh.Parts.Length); i++) {
+				ref var part = ref Mesh.Parts[MeshParts?[i] ?? i];
+				N += part.Count / 3; VnOn |= part.Count > 0 && !part.Flat;
+			}
+			Kind = Mesh == null ? -1 : 2;
+			GeomVersion++;
+			FitMesh();
+		}
+		// bounds from the boxes of the parts
+		internal void FitMesh() {
+			if (BoundsSet) return;
+			HasBounds = Mesh != null && Mesh.Box(this, out MinX, out MinY, out MinZ, out MaxX, out MaxY, out MaxZ);
+			if (HasBounds) SetSphere();
+		}
+
 		internal void DetachGeometry(bool clear) {
+			if (Mesh != null) {
+				if (clear) DropExpanded(); else ExpandMesh();
+				Mesh = null; MeshParts = MeshTex = null; _expanded = null; FileLooks = null;
+			}
 			if (!clear) ReloadGeometry?.Invoke();
-			Indexed = null;
+			Ground = null;
 			if (Shared || ReloadGeometry != null) {
 				Data = clear ? Array.Empty<double>() : (double[])Data.Clone();
 				VN = clear ? null : (double[]?)VN?.Clone();
@@ -47,7 +113,33 @@ namespace OpenTaiko {
 		public double CenX, CenY, CenZ, Radius;   // bounding sphere, precomputed whenever the bounds change (cull hot path)
 		public bool HasNormal; public double Nx, Ny, Nz; // axis-aligned planar back-face cull
 		public double[]? Transform;    // null = identity (row-major 4x4 for models)
-		public int Material = -1;     // raytracer material id (-1 = use a default); rasterizer ignores
+		public int Material = -1;     // number of the material, -1 none. Numbers of NewMaterial are for the raytracer only
+		internal Material? Look;                 // drawn with this material
+		internal Material?[]? PartLooks;         // per Mesh.Parts, null: Look
+		internal System.Collections.Generic.Dictionary<string, float[]>? Params;   // ObjSetParam, over the material's
+		internal int ParamRev;
+		internal Material?[]? FileLooks;         // the same from the model file, under both
+		internal BakedSpot? Baked;               // place in the shown bake
+		internal Material?[]? BakeLooks;         // matte looks while a bake is shown, under all others
+		internal bool OnPage => Baked is { On: true } b && b.GeomVersion == GeomVersion;
+		internal ProbeSpot? Probe;               // light of the probes, last lookup
+		internal bool CastAsked;                 // ObjSetCastShadow(true): also blended materials cast
+		internal bool OwnShader => ScreenTex || SplatSprite >= 0 || SurfaceSrc != null || Kind is 3 or 4;
+		internal bool HasLook => (Look != null || PartLooks != null || FileLooks != null || BakeLooks != null) && !ScreenTex && SplatSprite < 0 && Kind is not (3 or 4);
+		internal Material? LookOf(int part) => (PartLooks != null && (uint)part < (uint)PartLooks.Length ? PartLooks[part] : null)
+			?? Look ?? (FileLooks != null && (uint)part < (uint)FileLooks.Length ? FileLooks[part] : null)
+			?? (BakeLooks != null && (uint)part < (uint)BakeLooks.Length ? BakeLooks[part] : null);
+		/// <summary>How far displacement maps of its materials move vertices, in model units.</summary>
+		internal double LookReach {
+			get {
+				if (Look == null && PartLooks == null || !HasLook) return 0;
+				double most = Look?.Reach ?? 0;
+				if (PartLooks != null) foreach (var m in PartLooks) most = System.Math.Max(most, m?.Reach ?? 0);
+				return most;
+			}
+		}
+		internal bool LookBlends => Look?.Blends == true || PartLooks != null && Array.Exists(PartLooks, m => m?.Blends == true)
+			|| Look == null && FileLooks != null && Array.Exists(FileLooks, m => m?.Blends == true);
 		public bool Lit = true;       // rasterizer forward lighting applies (false = render at shade only)
 		public bool CastShadow = true; // the object casts into the sun shadow map (false = UI markers/bubbles)
 		public float DepthBias;        // polygon-offset units (GPU): <0 pulls toward camera (decals on top), >0 pushes away. 0 = off
@@ -58,6 +150,7 @@ namespace OpenTaiko {
 		public bool ScreenTex;        // sample the texture by screen pixel, not UV (mirrors / portals)
 		public double RippleAmp, RippleFreq, RippleSpeed;   // screen-tex sample distortion (animated water reflection)
 		public double UvDu, UvDv;     // texture scroll in uv per second of the shader clock (SetTime); 0, 0 = still
+		internal bool UvMoves => UvDu != 0 || UvDv != 0 || UvWarp > 0;
 		public double UvWarp, UvWarpFreq;   // uv wobble: amplitude (uv) and world-space frequency; 0 amplitude = off
 		public double XrayAlpha;      // >0: sprites re-draw where occluded (depth-greater silhouette at this alpha)
 		public double FresnelF0 = -1; // screen-tex mirrors: per-pixel Schlick reflectivity (F0; <0 = legacy per-vertex shade)
@@ -65,6 +158,7 @@ namespace OpenTaiko {
 		public int SurfaceTex2 = -1;   // uTex2 texture id, -1 = none
 		public string? SurfaceSrc;     // screen-tex surfaces: optional CUSTOM fragment shader source
 		                              // (replaces the built-in ripple/fresnel path; null = built-in)
+		public bool SurfaceLinear;    // SurfaceSrc gives linear values
 		// TERRAIN SPLAT shading (GPU): blend 4 layer textures per pixel by a weight sprite instead
 		// of the per-quad dominant texture (smooth painted paths). SplatSprite < 0 = off.
 		public int TerrainColumns;
@@ -79,6 +173,8 @@ namespace OpenTaiko {
 		public double SpriteLit;      // sprites: 0..1 light share, 0 = full bright
 		public bool AfterPost;        // sprites: drawn after post, unshaded
 		public double Dist;           // scratch: squared distance to camera (set each Render)
+		internal int GeomSame;        // of those, changes that left the triangles as they are
+		internal int ShapeVersion => GeomVersion - GeomSame;
 		public int GeomVersion;       // bumped on ObjBegin and every ObjAdd*; GPU rasterizer re-uploads this object's VBO only when it changes
 		public PoseStamp? Pose;       // what a model's Pose last wrote here (null = not posed)
 		// smooth shading (textured triangles only): per triangle three corners of (shade, nx, ny, nz) in the object's
@@ -88,6 +184,7 @@ namespace OpenTaiko {
 		// GPU rasterizer: the GeomVersion it last saw, the frame that changed it and how many changes came a frame or
 		// two apart; GeomBusy keeps geometry the stage rebuilds every frame out of the static merge until it settles
 		public int GeomSeen = int.MinValue, GeomChangedAt, GeomStreak;
+		internal int TrimSeen = int.MinValue;   // geometry at the last look at spare room
 		public bool GeomBusy;
 
 		/// <summary>Whether the GPU rasterizer may merge this object into its static geometry: lit, opaque, textured
@@ -95,7 +192,7 @@ namespace OpenTaiko {
 		public bool MergeCandidate => (Kind == 0 || Kind == 2) && N > 0 && Visible && Pass == 0 && Transform == null && Lit
 			&& Tag == 0 && StyleAnchor < 0 && PostMask == 255 && !AfterOpaque && !Overlay && !ScreenTex && A == 255 && TintR == 1.0 && TintG == 1.0 && TintB == 1.0
 			&& EmR == 0.0 && EmG == 0.0 && EmB == 0.0 && FlatR < 0 && SplatSprite < 0 && CastShadow
-			&& UvDu == 0.0 && UvDv == 0.0 && UvWarp == 0.0;
+			&& UvDu == 0.0 && UvDv == 0.0 && UvWarp == 0.0 && Mesh == null && Ground == null && Look == null && PartLooks == null && Layers == 1 && Baked == null;
 
 		/// <summary>Whether a camera at (x, y, z) is behind this planar group's facing plane (ObjSetNormal), tested
 		/// against its bounds in its own space. False without a normal, or when the transform cannot be inverted.</summary>
@@ -139,7 +236,7 @@ namespace OpenTaiko {
 		/// centre is then its origin.</summary>
 		public bool WorldSphere(out double x, out double y, out double z, out double r) {
 			double cx = HasBounds ? CenX : 0, cy = HasBounds ? CenY : 0, cz = HasBounds ? CenZ : 0;
-			r = HasBounds ? Radius : 0;
+			r = HasBounds ? Radius + LookReach : 0;
 			var t = Transform;
 			if (t == null) { x = cx; y = cy; z = cz; return HasBounds; }
 			x = t[0] * cx + t[1] * cy + t[2] * cz + t[3];
@@ -239,6 +336,8 @@ namespace OpenTaiko {
 		public bool Smooth;           // the triangles were written with vertex normals (smooth shading)
 		public int[]? Route;          // target object per part, or null when every part went to the posed object
 		public int Version;           // the object's GeomVersion right after the Pose wrote it
+		public bool Packed;           // a packed mesh; Yaw is 0, the object's ShadeYaw has the turn
+		public MeshGeometry? Own; public object? Layout;   // the mesh made for this object alone, and what it was made from
 		// the placement matrices of the object's own parts at that Pose (Mats[0..MatsLen)), MatsLen -1 when unknown: a later
 		// Pose whose parts sit the same keeps the triangles even at another clip time
 		public double[]? Mats;
@@ -257,11 +356,30 @@ namespace OpenTaiko {
 		// behind needs only that part again. SubRev 0 = no such rectangle.
 		public int SubRev, SubX0, SubY0, SubX1, SubY1;
 		// only copy on the GPU (Pix null); Av*: its average colour
+		internal int FilterRev;       // steps of Rev that changed the filter alone
 		public bool GpuOnly; public float AvR = 0.5f, AvG = 0.5f, AvB = 0.5f;
 		public string? Source;
 		internal bool Outdoor, Dormant;
 		public Func<int[]?>? Reload;
+		internal bool OnDemand;       // Pix dropped after each upload, read again from Reload
+		internal int Fmt;             // 0 rgb with cut-out, 1 rgba (top byte of Pix: alpha ^ 128), 2 rgba half float
+		internal bool Data;           // numbers, not colours
+		internal int WrapU, WrapV;    // 0 repeat, 1 clamp, 2 mirror
+		internal bool TwoChannel;     // the uploaded copy holds red and green only
+		internal ushort[]? Half;      // Fmt 2, until the upload
+		internal Func<ushort[]?>? ReadHalf;
+		internal KtxFormat? Packed;   // format of a KTX2 file
+		private bool _unreadable;
+		internal bool FileOnly => Fmt == 2 || Packed != null;   // Pix only for CPU renderers
+		/// <summary>pixels for a CPU renderer, read from the file on first use.</summary>
+		internal bool ReadPix() {
+			if (Pix != null) return true;
+			if (!FileOnly && !OnDemand || _unreadable) return false;
+			_unreadable = !Restore();
+			return !_unreadable;
+		}
 		public (string Key, int Index)? Material;
+		internal StreamPicture? Small;   // SetTextureMemory
 		internal PendingImage? Pending;
 		internal TextureBlocks? Blocks;
 		internal Func<TextureBlocks?>? ReadBlocks;
@@ -270,8 +388,9 @@ namespace OpenTaiko {
 		internal bool Reported;
 		internal DecodeBuffers? DecodePool;
 		internal void ResetLoading() {
-			DecodePool = null;
+			DecodePool = null; Small = null;
 			Blocks = null; ReadBlocks = null; FailedCover = MissedPrefetch = -1; Reported = false;
+			Fmt = WrapU = WrapV = 0; Data = TwoChannel = _unreadable = OnDemand = false; Half = null; ReadHalf = null; Packed = null;
 		}
 		internal long LastUse;
 		internal bool? Opaque;
@@ -338,24 +457,30 @@ namespace OpenTaiko {
 	internal struct SceneLight {
 		public double X, Y, Z;
 		public double R, G, B;        // colour * intensity
-		public double Range;          // rasterizer: falloff radius (0 = inverse-square); raytracer ignores
-	}
-
-	/// <summary>Material for the raytracer (rasterizer ignores it).</summary>
-	internal sealed class SceneMaterial {
-		public int Type;              // 0 diffuse, 1 metal, 2 glass, 3 emissive
-		public double R = 0.8, G = 0.8, B = 0.8;   // albedo
-		public double Rough;          // 0 = sharp mirror/clear, 1 = fully rough
-		public double Ior = 1.5;      // glass index of refraction
-		public double ER, EG, EB;     // emission (already * strength)
-		public int TexId = -1;        // optional albedo texture
-		public int NormalMap;         // procedural normal: 0 none, 1 wood, 2 perlin, 3 waves
-		public int NormalTex = -1;    // optional tangent-space normal-map texture (overrides procedural)
+		public double Range;          // rasterizer: falloff radius (0 = inverse-square); path tracers use it with "ranges" only
+		internal bool Linear;         // numbers are linear light in every scene
+		internal Light? Handle;       // CreateLight, else null
+		internal LightMode Mode;      // what a shown bake holds of it
+		internal double Size;         // radius, for bakes
+		internal int Kind;            // 0 point, 1 spot, 2 rectangle
+		internal double Dx, Dy, Dz;   // unit direction of a spot or rectangle
+		internal double CosIn, CosOut;   // spot cone
+		internal uint Skip;           // bit set: objects of that layer are not lit
+		internal bool Shadow;         // asks for a tile of the atlas
+		internal int ShadowTile;      // first tile + 1, 0 = none
+		internal double Ux, Uy, Uz;   // unit up of its picture
+		internal double HalfW, HalfH; // rectangle
+		internal int Image;           // texture id + 1, 0 = none
+		/// <summary>Light at an angle: clamp(cos * scale + offset, 0, 1) squared.</summary>
+		internal readonly (double Scale, double Offset) Cone { get { double k = 1 / Math.Max(CosIn - CosOut, 1e-3); return (k, -CosOut * k); } }
+		internal readonly bool Reaches(uint layers) => (layers & ~Skip) != 0;
 	}
 
 	/// <summary>An analytic or SDF primitive (raytracer only).</summary>
 	internal sealed class ScenePrimitive {
 		// Kind: 0 sphere, 1 plane, 2 box (AABB), 3 torus, 4 SDF
+		internal SdfShape? Shape;     // of CreateShape, SdfPreset is OwnShape or more
+		internal const int OwnShape = 16;
 		public int Kind;
 		public double X, Y, Z;        // centre / plane point
 		public double A, B, C;        // sphere: A=radius; plane: normal; box: half-extents; torus: A=R,B=r,C=axis(0/1/2); sdf: scale xyz

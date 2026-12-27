@@ -8,14 +8,59 @@ namespace OpenTaiko {
 		/// geometry, transform, visibility, material, colours or alpha, materials, lights, primitives, textures, normal
 		/// maps, sprites); the tracers restart their progressive accumulation when it moves.</summary>
 		internal int _rtRevision;
+		internal const int CAMERA_EDIT = 1 << 20;   // the bits below count the other edits
 		// an edit that changes the raytraced image
-		private void RtEdit() { _rtRevision++; }
+		internal void RtEdit() { _rtRevision++; }
+
+		internal bool _rtOneLight = true, _rtRanges, _rtCostView;
+		internal int _rtBounces = Raytracer.MaxDepth;
+		internal double _rtBudget = 9.0;   // ms
+
+		/// <summary>One path tracer setting. "lights": "one" (one light per hit, picked by its share) or "all". "bounces": 1 to 8. "budget": GPU ms
+		/// per frame. "ranges": whether AddLightRanged ranges end the light. "view": "normal" or "cost" (BVH tests per pixel).</summary>
+		public void SetRaytraceSetting(string name, object value) {
+			if (_disposedValue) return;
+			string text = value as string ?? "";
+			double number = value is string or bool or null ? double.NaN : Convert.ToDouble(value);
+			ArgumentException Bad() => new($"Raytrace setting '{name}' cannot be '{value}'");
+			void Set<T>(ref T field, T to) { if (!Equals(field, to)) { field = to; RtEdit(); } }
+			switch (name) {
+				case "lights": Set(ref _rtOneLight, text switch { "one" => true, "all" => false, _ => throw Bad() }); break;
+				case "view": Set(ref _rtCostView, text switch { "cost" => true, "normal" => false, _ => throw Bad() }); break;
+				case "ranges": Set(ref _rtRanges, value is bool on ? on : throw Bad()); break;
+				case "bounces": Set(ref _rtBounces, number is >= 1 and <= Raytracer.MaxDepth ? (int)number : throw Bad()); break;
+				case "budget": _rtBudget = number is >= 0.5 and <= 1000 ? number : throw Bad(); break;
+				default: throw new ArgumentException($"Unknown raytrace setting '{name}'");
+			}
+		}
+
+		/// <summary>Rays of a recent frame by type, its GPU ms and the ms per million rays, as space separated key=value
+		/// pairs. "" without the GPU path tracer or before the first result. The first call starts the counting.</summary>
+		public string GetRaytraceCounters() => _renderer is GpuRaytracer g ? g.Counters() : "";
+
+		// the rasterizer's picture while the path tracer is not ready
+		internal void RenderPreview() {
+			int min = _gpuOnlyMin;
+			_gpuOnlyMin = 0;   // the tracer still needs the pixels
+			var (height, scale) = (_orthoHeight, _scale);
+			if (!_renderer.DrawsOrtho) (_scale, _orthoHeight) = (PerspectiveScale, 0);   // the view the tracer will show
+			try { (_gpuRasterizer ??= Made(new GpuRasterizer())).Render(this); }
+			finally { _gpuOnlyMin = _reflectGpuFailed ? 0 : min; (_orthoHeight, _scale) = (height, scale); }
+		}
+		// bring back what the rasterizer let go of
+		internal void EndPreview() {
+			if (_depth.Length == 0) _depth = new float[_w * _h];
+			_reloadNeeded = false;
+			RestoreGeometry();
+			RestorePixels(_tex, "texture");
+			RestorePixels(_sprites, "sprite");
+		}
 
 		// Used only by the Raytracer; the Rasterizer ignores all of this. Lua builds materials,
 		// point lights and analytic / SDF primitives, and tags objects with a material id.
 		// Every edit bumps _rtRevision so the path tracer resets its accumulation.
 
-		internal readonly List<SceneMaterial> _materials = new();
+		internal readonly List<Material> _materials = new();
 		internal readonly List<SceneLight> _lights = new();
 		internal readonly List<ScenePrimitive> _primitives = new();
 
@@ -33,58 +78,28 @@ namespace OpenTaiko {
 			_skyStrength = strength < 0 ? 0 : strength; RtEdit();
 		}
 
-		// ── Materials ───────────────────────────────────────────────────────────────────
-		/// <summary>Create a material (default: diffuse mid-grey); returns its id.</summary>
-		public int NewMaterial() { _materials.Add(new SceneMaterial()); RtEdit(); return _materials.Count - 1; }
-		private SceneMaterial? Mat(int id) => (id >= 0 && id < _materials.Count) ? _materials[id] : null;
-		/// <summary>"diffuse" | "metal" | "glass" | "emissive".</summary>
-		public void MatSetType(int id, string type) {
-			var m = Mat(id); if (m == null) return;
-			m.Type = type switch { "metal" => 1, "glass" => 2, "emissive" => 3, _ => 0 }; RtEdit();
-		}
-		/// <summary>Albedo / base colour (linear 0-1). For metal this tints the reflection.</summary>
-		public void MatSetAlbedo(int id, double r, double g, double b) { var m = Mat(id); if (m == null) return; m.R = r; m.G = g; m.B = b; RtEdit(); }
-		/// <summary>0 = sharp mirror / clear glass, 1 = fully rough.</summary>
-		public void MatSetRoughness(int id, double rough) { var m = Mat(id); if (m == null) return; m.Rough = rough < 0 ? 0 : (rough > 1 ? 1 : rough); RtEdit(); }
-		/// <summary>Glass index of refraction (e.g. 1.5 for crown glass, 1.33 water, 2.4 diamond).</summary>
-		public void MatSetIOR(int id, double ior) { var m = Mat(id); if (m == null) return; m.Ior = ior < 1 ? 1 : ior; RtEdit(); }
-		/// <summary>Emission colour (linear 0-1) × strength. Lights the scene via GI.</summary>
-		public void MatSetEmission(int id, double r, double g, double b, double strength) {
-			var m = Mat(id); if (m == null) return; m.ER = r * strength; m.EG = g * strength; m.EB = b * strength; RtEdit();
-		}
-		/// <summary>Optional albedo texture (a RegisterTexture id), sampled by uv. -1 = none.</summary>
-		public void MatSetTexture(int id, int texId) { var m = Mat(id); if (m == null) return; m.TexId = texId; RtEdit(); }
-		/// <summary>Procedural normal-map preset: "none" | "wood" | "perlin" | "waves".</summary>
-		public void MatSetNormalMap(int id, string preset) {
-			var m = Mat(id); if (m == null) return;
-			m.NormalMap = preset switch { "wood" => 1, "perlin" => 2, "waves" => 3, _ => 0 }; RtEdit();
-		}
-		/// <summary>Tangent-space normal-map texture (a RegisterTexture id, RGB = encoded normal).
-		/// Applies to textured geometry (triangles/quads with UVs); overrides the procedural preset.
-		/// Pass -1 to clear.</summary>
-		public void MatSetNormalMapTexture(int id, int texId) { var m = Mat(id); if (m == null) return; m.NormalTex = texId; RtEdit(); }
-
 		// ── Lights ──────────────────────────────────────────────────────────────────────
 		/// <summary>Add a point light at (x,y,z), colour (r,g,b) linear 0-1 × intensity. The
-		/// raytracer uses inverse-square falloff; the rasterizer (if lit) too.</summary>
+		/// raytracer uses inverse-square falloff; the rasterizer (if lit) too. With linear light both use lightFall.</summary>
 		public void AddLight(double x, double y, double z, double r, double g, double b, double intensity) {
 			_lights.Add(new SceneLight { X = x, Y = y, Z = z, R = r * intensity, G = g * intensity, B = b * intensity }); RtEdit();
 		}
 		/// <summary>Like <see cref="AddLight"/> but with a finite falloff radius (light reaches zero
 		/// at <paramref name="range"/>) — used by the rasterizer's forward lighting (e.g. voxel
-		/// torches). The raytracer ignores the range and uses inverse-square.</summary>
+		/// torches). The raytracer uses inverse-square, and ends it at the range with the "ranges" setting.</summary>
 		public void AddLightRanged(double x, double y, double z, double r, double g, double b, double intensity, double range) {
 			_lights.Add(new SceneLight { X = x, Y = y, Z = z, R = r * intensity, G = g * intensity, B = b * intensity, Range = range }); RtEdit();
 		}
 		/// <summary>update one light by zero-based insertion index since the last clear.</summary>
 		public void SetLightColor(int index, double r, double g, double b, double intensity) {
+			index = AddedLight(index);
 			if ((uint)index >= (uint)_lights.Count) return;
 			var light = _lights[index];
 			light.R = r * intensity; light.G = g * intensity; light.B = b * intensity;
 			_lights[index] = light;
 			RtEdit();
 		}
-		public void ClearLights() { _lights.Clear(); RtEdit(); }
+		public void ClearLights() { if (_heldLights == 0) _lights.Clear(); else _lights.RemoveAll(l => l.Handle == null); RtEdit(); }
 
 		// ── Primitives (analytic + SDF) ───────────────────────────────────────────────────
 		/// <summary>Sphere centred (cx,cy,cz) radius r with material <paramref name="mat"/> (r is kept above 0: a
@@ -118,6 +133,6 @@ namespace OpenTaiko {
 		}
 		public void ClearPrimitives() { _primitives.Clear(); RtEdit(); }
 		/// <summary>Reset the whole raytracer model (materials, lights, primitives) for a scene swap.</summary>
-		public void ClearRaytraceModel() { _materials.Clear(); _lights.Clear(); _primitives.Clear(); RtEdit(); }
+		public void ClearRaytraceModel() { ClearLooks(); _materials.Clear(); _lights.Clear(); _heldLights = 0; _primitives.Clear(); RtEdit(); }
 	}
 }

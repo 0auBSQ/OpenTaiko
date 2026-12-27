@@ -1,0 +1,331 @@
+# calls that released scripts make: object, member, numbers of arguments (- for a value that is only read)  # who
+SCENE3D CreateScene 2  # OWM3d, demo_particles, demo_rt, template character, vault water
+scene AddBox 7  # demo_rt
+scene AddLight 7  # demo_rt
+scene AddLightRanged 8  # OWM3d
+scene AddPlane 7  # demo_rt
+scene AddSDF 8  # demo_rt
+scene AddSphere 5  # demo_rt
+scene AddTorus 7  # demo_rt
+scene Clear 4  # OWM3d, template character
+scene ClearLights 0  # OWM3d
+scene ClearRaytraceModel 0  # demo_rt
+scene ClearRenderCaches 0  # OWM3d
+scene ClearTransparent 0  # OWM3d
+scene DeleteObject 1  # OWM3d, demo_particles, demo_rt, my_room
+scene Dispose 0  # OWM3d, my_room, pagoda, vault water
+scene Draw 2  # OWM3d, demo_particles, demo_rt, vault water
+scene DrawAtAnchor 3  # OWM3d
+scene DrawScaled 9  # template character
+scene FillRect 8  # OWM3d, demo_particles
+scene GetCameraForward 0  # OWM3d, demo_particles
+scene GetCameraFov 0  # OWM3d
+scene GetCameraPitch 0  # OWM3d
+scene GetCameraPosition 0  # OWM3d
+scene GetCameraRight 0  # OWM3d, demo_particles
+scene GetCameraUp 0  # OWM3d
+scene GetCameraYaw 0  # OWM3d
+scene GetMemoryStats 0  # OWM3d
+scene GetMode 0  # vault water
+scene GetRaytracerStatus 0  # demo_rt
+scene GetRendererStats 0  # OWM3d
+scene GetSampleCount 0  # demo_rt
+scene GetShaderError 0  # OWM3d
+scene GrassAdd 6  # OWM3d
+scene GrassClear 0  # OWM3d
+scene GrassFade 2  # OWM3d
+scene GrassRemoveRect 4  # OWM3d
+scene GrassSprite 1  # OWM3d
+scene GrassTileCell 3  # OWM3d
+scene GrassTileEnable 1  # OWM3d
+scene GrassTileFocus 2  # OWM3d
+scene GrassTileHeights 4  # OWM3d
+scene GrassTileMaps 9  # OWM3d
+scene GrassTileMaskSprite 1  # OWM3d
+scene GrassTileOwner 1  # OWM3d
+scene GrassTileParam 5  # OWM3d
+scene IsDisposed -  # vault water
+scene MakeCrystal 2  # OWM3d, demo_particles
+scene MakeSoftCircle 3  # OWM3d, demo_particles
+scene MatSetAlbedo 4  # demo_rt
+scene MatSetEmission 5  # demo_rt
+scene MatSetIOR 2  # demo_rt
+scene MatSetNormalMap 2  # demo_rt
+scene MatSetNormalMapTexture 2  # demo_rt
+scene MatSetRoughness 2  # demo_rt
+scene MatSetTexture 2  # demo_rt
+scene MatSetType 2  # demo_rt
+scene NewMaterial 0  # demo_rt
+scene NewObject 0  # OWM3d, demo_particles, demo_rt, my_room, template character
+scene NewParticleSystem 0  # OWM3d, demo_particles
+scene ObjAddQuadFlat 13  # OWM3d, demo_particles, demo_rt, my_room
+scene ObjAddQuadTex 17  # OWM3d, demo_rt, my_room
+scene ObjAddSprite 9  # OWM3d, my_room
+scene ObjAddSpriteQuad 15  # OWM3d, demo_particles, my_room
+scene ObjBegin 1  # OWM3d, demo_particles, my_room
+scene ObjSetBounds 7  # OWM3d, demo_particles
+scene ObjSetCastShadow 2  # OWM3d, my_room
+scene ObjSetColor 4  # OWM3d, my_room
+scene ObjSetEmissive 4  # OWM3d, my_room
+scene ObjSetFresnel 2  # OWM3d
+scene ObjSetLayers 2  # 3d.md
+scene ObjSetLit 2  # OWM3d, my_room, template character
+scene ObjSetLods 2  # 3d.md
+scene ObjSetMaterial 2,3  # demo_rt, 3d.md
+scene ObjSetParent 1,2  # 3d.md
+scene ObjSetPass 6  # OWM3d, demo_particles, my_room, template character
+scene ObjSetScreenTex 2  # OWM3d
+scene ObjSetScreenTexRipple 4  # OWM3d
+scene ObjSetTerrainMaps 4  # OWM3d
+scene ObjSetTerrainSplat 9  # OWM3d
+scene ObjSetTint 4  # OWM3d, demo_particles, my_room
+scene ObjSetUVScroll 3  # my_room
+scene ObjSetVisible 2  # OWM3d, demo_particles
+scene ObjSetWaterColors 4  # OWM3d
+scene PsBurst 22  # demo_particles
+scene PsClear 1  # OWM3d, demo_particles
+scene PsCount 1  # demo_particles
+scene PsEmit 17  # OWM3d, demo_particles
+scene PsSetCap 2  # OWM3d, demo_particles
+scene PsSetNextCurves 3  # OWM3d
+scene PsSetNextRotation 3  # OWM3d
+scene PsSetSprite 2  # OWM3d, demo_particles
+scene PsUpdate 2  # OWM3d, demo_particles
+scene CreateEmitter 1  # 3d.md
+scene UpdateEmitters 1  # 3d.md
+emitter Set 1,2  # 3d.md
+emitter MoveTo 3  # 3d.md
+emitter Update 1  # 3d.md
+emitter Emit 1  # 3d.md
+emitter Start 0  # 3d.md
+scene CreateScatter 1  # 3d.md
+scatter Set 1,2  # 3d.md
+scatter SetPoints 1  # 3d.md
+scatter Bend 1  # 3d.md
+scatter Dispose 0  # 3d.md
+scatter count -  # 3d.md
+scene CreateImpostor 1,2  # 3d.md
+impostor Redraw 0  # 3d.md
+impostor Dispose 0  # 3d.md
+impostor material -  # 3d.md
+impostor views -  # 3d.md
+impostor size -  # 3d.md
+impostor ready -  # 3d.md
+emitter Stop 0  # 3d.md
+emitter Clear 0  # 3d.md
+emitter Count -  # 3d.md
+emitter Running -  # 3d.md
+emitter Dispose 0  # 3d.md
+scene RegisterSpriteFromTexture 2  # OWM3d, my_room
+scene RegisterTexture 4  # demo_rt, my_room
+scene RegisterTextureFromImage 2  # OWM3d, my_room
+scene RegisterTextureTinted 5  # my_room
+scene Render 0  # OWM3d, demo_particles, demo_rt, template character, vault water
+scene RenderView 11  # OWM3d
+scene RenderViewReflect 10  # OWM3d
+scene SetAmbient 3  # OWM3d
+scene SetAntialias 1  # my_room
+scene SetAntialias 2  # 3d.md
+scene SetAmbientOcclusion 1  # 3d.md
+scene SetContactShadows 1  # 3d.md
+scene SetScreenReflections 1  # 3d.md
+scene SetMotionBlur 1  # 3d.md
+scene SetRayEffect 2  # 3d.md
+scene SetBlackSky 1  # OWM3d
+scene SetCameraAngles 2  # OWM3d, demo_particles, demo_rt, template character
+scene SetCameraFov 1  # OWM3d, demo_particles, demo_rt, template character
+scene SetCameraLayers 1  # 3d.md
+scene SetCameraNear 1  # OWM3d, demo_particles, demo_rt
+scene SetCameraPosition 3  # OWM3d, demo_particles, demo_rt, template character
+scene SetColor 3  # OWM3d, demo_particles, demo_rt, vault water
+scene SetColorGrade 4  # OWM3d
+scene SetDiorama 5  # OWM3d
+scene SetFog 6  # OWM3d, demo_particles, template character, vault water
+scene SetHeightFog 1  # 3d.md, OWM3d
+scene SetVolumetricFog 1  # 3d.md, OWM3d
+scene CreateFogVolume 1  # 3d.md
+fogVolume Set 1,2  # 3d.md
+fogVolume MoveTo 3  # 3d.md
+fogVolume Dispose 0  # 3d.md
+scene SetGroundSpriteLight 3  # OWM3d
+scene SetLightColor 5  # OWM3d
+scene SetLighting 1  # OWM3d, demo_particles, template character, vault water
+scene SetLinearLight 1  # OWM3d
+scene SetMode 1  # OWM3d, demo_particles, demo_rt, vault water
+scene SetOpacity 1  # OWM3d, demo_particles, demo_rt, vault water
+scene SetOutline 4  # template character
+scene SetPostShader 1  # OWM3d
+scene SetPostUniform 5  # OWM3d
+scene GetReflectionGpu 0  # OWM3d
+scene SetReflectionGpu 1  # OWM3d
+scene SetReflectionScale 1  # OWM3d
+scene SetScale 2  # OWM3d, demo_particles, demo_rt, vault water
+scene SetShadowArea 1  # my_room
+scene SetShadowCascades 1  # 3d.md
+scene SetShadowFilter 2  # OWM3d
+scene SetShadowFocus 3  # OWM3d
+scene SetShadows 1  # OWM3d
+scene SetSky 7  # demo_rt
+scene SetSkyColors 6  # OWM3d
+scene SetSkyShader 1  # OWM3d, vault water
+scene SetSkyUniform 5  # OWM3d, vault water
+scene SetSpriteFilter 2  # OWM3d
+scene SetSpriteRGBA 4  # OWM3d, demo_particles
+scene SetStyleHook 3,4  # OWM3d, 3d.md
+scene SetStyleUniform 2  # OWM3d
+scene SetSun 6  # OWM3d
+scene SetTerrainParam 5  # OWM3d
+scene CreateTerrain 1  # 3d.md
+scene SetTerrain 2  # 3d.md
+scene TerrainHeight 3  # 3d.md
+scene SetTextureFilter 2  # OWM3d, my_room
+scene SetTextureNormalMap 2  # my_room
+scene SetThreads 1  # OWM3d, demo_particles, demo_rt
+scene SetTime 1  # OWM3d, vault water
+scene SetWetness 1  # OWM3d
+scene ShareCanvasAs 1  # OWM3d
+scene SkyShaderActive 0  # OWM3d, vault water
+scene UnregisterSprite 1  # OWM3d
+scene UnregisterTexture 1  # OWM3d
+scene Upload 0  # OWM3d, demo_particles, demo_rt, template character, vault water
+scene WorldToScreen 3  # OWM3d
+MODEL CreateAnimator 1  # 3D animation
+MODEL Evict 1  # OWM3d
+MODEL IsReady 1  # OWM3d
+MODEL Load 1  # OWM3d, my_room, template character
+MODEL Preload 1  # OWM3d
+MODEL PurgeCache 0  # OWM3d
+model AnimCount 0  # OWM3d
+model BuildCollider 6  # OWM3d
+model Duration 1  # OWM3d, template character
+model GetBounds 0  # OWM3d, my_room
+model GetSmoothShading 0  # OWM3d
+model JointMatrix 3  # 3D animation
+model MaterialName 1  # OWM3d
+model MorphCount 0  # 3D animation
+model MorphName 1  # 3D animation
+model PartCount 0  # OWM3d
+model PartMaterial 1  # OWM3d
+model Pose 9  # OWM3d, template character
+model Register 1  # OWM3d, template character
+model SetPartObject 2  # OWM3d
+model SetSmoothShading 1  # OWM3d, template character
+model Unregister 1  # OWM3d
+animator AddEvent 3  # 3D animation
+animator Attach 3,4  # 3D animation
+animator Clip 0,1  # 3D animation
+animator Detach 2  # 3D animation
+animator Done 0,1  # 3D animation
+animator JointMatrix 1  # 3D animation
+animator NextEvent 0  # 3D animation
+animator Play 1,2  # 3D animation
+animator Pose 7  # 3D animation
+animator RootMotion 0,2  # 3D animation
+animator SetJointMatrix 2,17  # 3D animation
+animator SetLayer 2  # 3D animation
+animator SetMorph 2  # 3D animation
+animator SetRootMotion 1,2  # 3D animation
+animator SetSpeed 1  # 3D animation
+animator SetTime 1,2  # 3D animation
+animator SetWeight 2,3  # 3D animation
+animator Stop 0,1,2  # 3D animation
+animator Time 0,1  # 3D animation
+animator Update 1  # 3D animation
+PHYSICS NewWorld 0  # OWM3d
+world AddMesh 1  # OWM3d
+world AddQuad 12  # OWM3d
+world AddTri 9  # OWM3d
+world BeginGroup 1  # OWM3d
+world BeginStatic 0  # OWM3d
+world ClearStatic 0  # OWM3d
+world EndStatic 0  # OWM3d
+world GroundYAt 4  # OWM3d
+world NewCharacter 1  # OWM3d
+world NewMeshCollider 0  # OWM3d
+world Raycast 7  # OWM3d
+world RemoveBody 1  # OWM3d
+world SetGravity 3  # OWM3d
+world SetGroupEnabled 2  # OWM3d
+world StaticTriCount 0  # OWM3d
+world Step 1  # OWM3d
+body GetVx 0  # OWM3d
+body GetVy 0  # OWM3d
+body GetVz 0  # OWM3d
+body GetWallNx 0  # OWM3d
+body GetWallNz 0  # OWM3d
+body GetX 0  # OWM3d
+body GetY 0  # OWM3d
+body GetZ 0  # OWM3d
+body HitWall 0  # OWM3d
+body IsOnFloor 0  # OWM3d
+body SetCollisionLayer 1  # OWM3d
+body SetCollisionMask 1  # OWM3d
+body SetGravityEnabled 1  # OWM3d
+body SetPos 3  # OWM3d
+body SetSmoothContacts 1  # OWM3d
+body SetSnap 1  # OWM3d
+body SetVelocity 3  # OWM3d
+collider TriCount 0  # OWM3d
+HEIGHTMAP BuildTerrain 16  # OWM3d
+HEIGHTMAP Load 3  # OWM3d
+HEIGHTMAP LoadSplat 1  # OWM3d
+heights At 2  # OWM3d
+heights Release 0  # OWM3d
+heights Sample 2  # OWM3d
+splat At 2  # OWM3d
+splat H 0  # OWM3d
+splat RegisterSprite 2  # OWM3d
+splat Release 0  # OWM3d
+splat W 0  # OWM3d
+scene CreateMesh 1  # 3d.md
+scene ObjSetMesh 2  # 3d.md
+scene CreateTarget 1,2  # 3d.md, OWM3d bloom
+scene SetPostPass 2,3,4,5  # 3d.md, OWM3d bloom
+scene SetPassUniform 3,4,5,6  # 3d.md, OWM3d bloom
+scene RemovePostPass 1  # 3d.md, OWM3d bloom
+scene SetToneMap 1  # 3d.md, OWM3d bloom
+scene SetExposure 1  # 3d.md
+target name -  # 3d.md
+target texture -  # 3d.md
+target Dispose 0  # 3d.md, OWM3d bloom
+scene Warm 0,1  # 3d.md
+scene WarmProgress 0  # 3d.md
+scene Bake 1  # 3d.md
+scene LoadBake 1  # 3d.md
+job Step 1  # 3d.md
+job Progress 0  # 3d.md
+job Status 0  # 3d.md
+job Save 1  # 3d.md
+job Dispose 0  # 3d.md
+bake State 0  # 3d.md
+bake Check 0,1  # 3d.md
+bake Dispose 0  # 3d.md
+scene SetMemoryGroup 2  # 3d.md
+scene SetTextureMemory 1  # 3d.md
+scene SetTextureArrays 1  # 3d.md
+scene SetTransforms 2  # 3d.md
+scene PsSetGain 2  # 3d.md
+mesh SetVertices 1,2  # 3d.md
+mesh SetIndices 1  # 3d.md
+mesh BuildCollider 6  # 3d.md
+mesh GetBounds 0  # 3d.md
+mesh Dispose 0  # 3d.md
+mesh count -  # 3d.md
+mesh triangles -  # 3d.md
+scene CreateMaterial 1  # 3d.md
+scene LoadMaterial 1  # 3d.md
+scene ReloadMaterial 1  # 3d.md
+material Set 1,2  # 3d.md
+material Get 1  # 3d.md
+material Dispose 0  # 3d.md
+material SetCode 2  # 3d.md
+scene ObjSetParam 2,3,4,5,6  # 3d.md
+scene LoadShaderFile 1  # 3d.md
+scene CreateLight 1  # 3d.md
+scene SetLampShadows 1  # 3d.md
+scene SetSunMode 1,2  # 3d.md
+light Set 1,2  # 3d.md
+light Dispose 0  # 3d.md
+scene CreateDecal 1  # 3d.md
+decal Set 1,2  # 3d.md
+decal Dispose 0  # 3d.md

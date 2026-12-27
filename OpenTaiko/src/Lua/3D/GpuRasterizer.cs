@@ -5,7 +5,7 @@ using Silk.NET.OpenGLES;
 
 namespace OpenTaiko {
 	/// <summary>
-	/// GPU rasterizer for <see cref="Lua3DScene"/> on the hardware graphics pipeline (GLES 3.1
+	/// GPU rasterizer for <see cref="Lua3DScene"/> on the hardware graphics pipeline (GLES 3.0
 	/// vertex/fragment shaders + HW triangle raster, depth, blending) — replacing the CPU
 	/// <see cref="Rasterizer"/>. The per-pixel fill runs on the GPU; the CPU only assembles vertices,
 	/// and that work is RETAINED so a static scene re-uploads nothing per frame.
@@ -37,43 +37,22 @@ namespace OpenTaiko {
 		private bool _init;
 		private uint _prog, _vao, _spriteVbo;
 
-		private uint _fbo, _depthRb;
-		private int _fboW, _fboH; private uint _fboColorTex;
-
 		private int _frame, _pruneAt;
 
 		private void EnsureGL() {
 			if (_init) return;
-			_prog = CachedProg(Ascii(VS), Ascii("#version 300 es\n" + FS));
-			_prog2d = CachedProg(VS2D, FS2D);
-			_uRes2d = Gl.GetUniformLocation(_prog2d, "uRes"); _uColor2d = Gl.GetUniformLocation(_prog2d, "uColor");
+			// without parallel compile, all of them now and none during play
+			if (!GraphicsInfo.ParallelCompile) {
+				EnsurePlain(false); Ensure2D(); EnsurePlain(true); EnsureDepth();
+				EnsureParticles(); EnsurePost(); EnsureDiorama(); EnsureOutline();
+			}
 			_vbo2d = Gl.GenBuffer();
-			_locDef = QueryWLoc(_prog);
-			try {   // the lit shader's SHADOWS variant + the two depth-pass programs (degrade to no-shadows on failure)
-				_progShadow = CachedProg(Ascii(VS), Ascii("#version 300 es\n#define SHADOWS\n" + FS));
-				_locSh = QueryWLoc(_progShadow);
-				_progDepth = CachedProg(VSD, FSD);
-				_uDLightVP = Gl.GetUniformLocation(_progDepth, "uLightVP"); _uDModel = Gl.GetUniformLocation(_progDepth, "uModel");
-				_progDepthSpr = CachedProg(VSDS, FSDS);
-				_uDSLightVP = Gl.GetUniformLocation(_progDepthSpr, "uLightVP"); _uDSTex = Gl.GetUniformLocation(_progDepthSpr, "uTex");
-				_uDSModel = Gl.GetUniformLocation(_progDepthSpr, "uModel");
-			} catch (Exception e) { Trace.TraceError("Shadow programs failed: " + e); _shadowOk = false; }
-			BindWorldProgram(false);   // populate the active _u* set from the default variant
-			// 3D VAO uses separate attribute format (GLES 3.1): the vertex layout is fixed once here, so
-			// switching geometry buffers per draw is a single cheap glBindVertexBuffer (binding index 0).
-			_vao = Gl.GenVertexArray();
-			Gl.BindVertexArray(_vao);
-			Gl.EnableVertexAttribArray(0); Gl.VertexAttribFormat(0, 3, VertexAttribType.Float, false, 0); Gl.VertexAttribBinding(0, 0);
-			Gl.EnableVertexAttribArray(1); Gl.VertexAttribFormat(1, 2, VertexAttribType.Float, false, (uint)(3 * sizeof(float))); Gl.VertexAttribBinding(1, 0);
-			Gl.EnableVertexAttribArray(2); Gl.VertexAttribFormat(2, 1, VertexAttribType.Float, false, (uint)(5 * sizeof(float))); Gl.VertexAttribBinding(2, 0);
-			Gl.EnableVertexAttribArray(3); Gl.VertexAttribFormat(3, 3, VertexAttribType.Float, false, (uint)(6 * sizeof(float))); Gl.VertexAttribBinding(3, 0);
-			Gl.BindVertexArray(0);
+			_splitFormat = GraphicsInfo.AtLeast(3, 1);
+			_vao = MakeVao(MeshFormat, 0);
+			_vaoMesh = MakePackedVao(true); _vaoMeshPos = MakePackedVao(false);
 			_vao2d = Gl.GenVertexArray();   // 2D overlay (classic attrib pointers, set in Begin2D)
 			_spriteVbo = Gl.GenBuffer();
-			// particle program + its own VAO (pos3, uv2, rgba4)
-			_progP = CachedProg(VSP, FSP);
-			int P(string n) => Gl.GetUniformLocation(_progP, n);
-			_pFrame = FrameLoc.Of(Gl, _progP); _pTextured = P("uTextured"); _pTex = P("uTex"); _pAdd = P("uAdd");
+			// particles: pos3, uv2, rgba4
 			_vaoP = Gl.GenVertexArray(); _partVbo = Gl.GenBuffer();
 			Gl.BindVertexArray(_vaoP); Gl.BindBuffer(BufferTargetARB.ArrayBuffer, _partVbo);
 			unsafe {
@@ -82,17 +61,7 @@ namespace OpenTaiko {
 				Gl.EnableVertexAttribArray(2); Gl.VertexAttribPointer(2, 4, VertexAttribPointerType.Float, false, 9 * sizeof(float), (void*)(5 * sizeof(float)));
 			}
 			Gl.BindVertexArray(0);
-			// FXAA post program + an empty VAO (fullscreen triangle is generated from gl_VertexID)
-			_progPost = CachedProg(Ascii(VSPOST), Ascii(FSPOST));
-			_postTex = Gl.GetUniformLocation(_progPost, "uTex"); _postMode = Gl.GetUniformLocation(_progPost, "uMode"); _postRes = Gl.GetUniformLocation(_progPost, "uRes");
-			_progDiorama = CachedProg(Ascii(VSPOST), Ascii(FSDIORAMA));
-			_progOutline = CachedProg(Ascii(VSPOST), Ascii(FSOUTLINE));
-			_oTex = Gl.GetUniformLocation(_progOutline, "uTex"); _oRes = Gl.GetUniformLocation(_progOutline, "uRes");
-			_oColor = Gl.GetUniformLocation(_progOutline, "uColor"); _oThick = Gl.GetUniformLocation(_progOutline, "uThick");
-			_hTex = Gl.GetUniformLocation(_progDiorama, "uTex"); _hRes = Gl.GetUniformLocation(_progDiorama, "uRes");
-			_hTilt = Gl.GetUniformLocation(_progDiorama, "uTilt"); _hSat = Gl.GetUniformLocation(_progDiorama, "uSat"); _hVig = Gl.GetUniformLocation(_progDiorama, "uVig");
-			_hBloom = Gl.GetUniformLocation(_progDiorama, "uBloom");
-			_hExp = Gl.GetUniformLocation(_progDiorama, "uExposure"); _hGrade = Gl.GetUniformLocation(_progDiorama, "uGrade");
+			// empty: the full-screen triangle comes from gl_VertexID
 			_vaoPost = Gl.GenVertexArray();
 			_postSampler = Gl.GenSampler();
 			Gl.SamplerParameter(_postSampler, SamplerParameterI.MinFilter, (int)GLEnum.Nearest);
@@ -109,21 +78,11 @@ namespace OpenTaiko {
 			Gl.SamplerParameter(_postLinSampler, SamplerParameterI.MagFilter, (int)GLEnum.Linear);
 			Gl.SamplerParameter(_postLinSampler, SamplerParameterI.WrapS, (int)GLEnum.ClampToEdge);
 			Gl.SamplerParameter(_postLinSampler, SamplerParameterI.WrapT, (int)GLEnum.ClampToEdge);
-			// grass program + VAO: one instance per blade (pos3, height+phase 2, shade1), separate format so a draw of a
-			// run of cells only moves the buffer offset
+			// one instance per blade
 			_grassVbo = Gl.GenBuffer();
-			_vaoGrass = Gl.GenVertexArray();
-			Gl.BindVertexArray(_vaoGrass);
-			Gl.EnableVertexAttribArray(0); Gl.VertexAttribFormat(0, 3, VertexAttribType.Float, false, 0); Gl.VertexAttribBinding(0, 0);
-			Gl.EnableVertexAttribArray(1); Gl.VertexAttribFormat(1, 2, VertexAttribType.Float, false, (uint)(3 * sizeof(float))); Gl.VertexAttribBinding(1, 0);
-			Gl.EnableVertexAttribArray(2); Gl.VertexAttribFormat(2, 1, VertexAttribType.Float, false, (uint)(5 * sizeof(float))); Gl.VertexAttribBinding(2, 0);
-			Gl.VertexBindingDivisor(0, 1);
-			Gl.BindVertexArray(0);
+			_vaoGrass = MakeVao(BladeFormat, 1);
 			_init = true;
 		}
-
-		// point the 3D VAO (separate format) at a vertex buffer — one call per draw
-		private void Bind3D(uint vbo) => Gl.BindVertexBuffer(0, vbo, 0, (uint)(STRIDE * sizeof(float)));
 
 		/// <summary>Last sky/post shader compile error ("" when clean) — surfaced to Lua so a broken
 		/// stage shader is debuggable in-game instead of silently degrading.</summary>
@@ -132,63 +91,56 @@ namespace OpenTaiko {
 		public string Name => "GPU rasterizer";
 		public string Mode => "raster";
 		public bool DrawsSkyShader => true;
-
-		private unsafe void EnsureFbo(Lua3DScene s) {
-			uint colorTex = s._canvas.Pointer;
-			if (_fbo != 0 && _fboW == s._w && _fboH == s._h && _fboColorTex == colorTex && NeedsDepth == (_sceneDepth != 0)) return;
-			if (_fbo == 0) _fbo = Gl.GenFramebuffer();
-			Gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
-			Gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, colorTex, 0);
-			if (NeedsDepth) {
-				if (_depthRb != 0) { Gl.DeleteRenderbuffer(_depthRb); _depthRb = 0; }
-				if (_sceneDepth == 0) _sceneDepth = Gl.GenTexture();
-				Gl.ActiveTexture(TextureUnit.Texture0);
-				BindTexture(_sceneDepth);
-				Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.DepthComponent24, (uint)s._w, (uint)s._h, 0, PixelFormat.DepthComponent, PixelType.UnsignedInt, (void*)0);
-				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
-				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
-				BindTexture(0);
-			} else {
-				if (_sceneDepth != 0) { Gl.DeleteTexture(_sceneDepth); _sceneDepth = 0; }
-				if (_depthRb == 0) _depthRb = Gl.GenRenderbuffer();
-				Gl.BindRenderbuffer(RenderbufferTarget.Renderbuffer, _depthRb);
-				Gl.RenderbufferStorage(RenderbufferTarget.Renderbuffer, InternalFormat.DepthComponent24, (uint)s._w, (uint)s._h);
-			}
-			AttachDepth();
-			if (_fxaaFbo != 0) {
-				Gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fxaaFbo);
-				AttachDepth();
-				Gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
-			}
-			_fboW = s._w; _fboH = s._h; _fboColorTex = colorTex;
-		}
+		public bool DrawsOrtho => true;
 
 		private bool _logged;
 		public unsafe void Render(Lua3DScene s) {
 			if (!_logged) { _logged = true; Trace.TraceInformation("GpuRasterizer ACTIVE (hardware pipeline, merged + lit)"); }
+			StartPrograms(s);
 			EnsureGL();
 			End2D();   // 2D drawn after an earlier Render goes back to its target first
 			_frame++;
 			_stUploads = 0; _stUploadVerts = 0;
 			ReleaseGpuOnly(s);
-			var pass = GlPass.Begin(Gl);
-			try { DrawFrame(s); }
-			finally { pass.End(Gl); _countedProgram = 0; _last = _counts; _counts = default; }
+			var pass = GlPass.Begin(Gl); ForgetVao();
+			BeginTiming(s);
+			try { StepBakes(s); StepEnvironment(s); StepImpostors(s); StepRays(s); DrawFrame(s); if (s._shown != null && !s._rttPass) Upscale(s); }
+			finally { EndVolume(); EndTiming(); UnbindLamps(); pass.End(Gl); _countedProgram = 0; CloseCounts(); }
+			s._canvas.Replaced(KeepsOpaque(s));
 			s._gpuOwnsCanvas = true;
+			if (_waitMs + _startMs > 5) Trace.TraceInformation($"shaders: {_waits} taken, {_waitMs:F0} ms waited, {_startMs:F0} ms to start");
+			_waits = 0; _waitMs = _startMs = 0;
 
-			if (_frame >= _pruneAt) { _pruneAt = _frame + 120; Prune(s); }
+			if (_frame >= _pruneAt) {
+				_pruneAt = _frame + 120;
+				Prune(s);
+				PruneHdr();
+				PruneSamples();
+				PruneSoftDepth();
+				PruneSceneCopy();
+				PruneScreen();
+				PruneVolume();
+				PruneRays();
+				for (int i = _spareViews.Count - 1; i >= 0; i--)
+					if (_frame - _spareViews[i].Used > Lua3DScene.SpareFrames) { FreeView(_spareViews[i]); _spareViews.RemoveAt(i); }
+			}
 		}
 
 		// every pass of one frame into the canvas; the caller restores its GL state around it
 		private void DrawFrame(Lua3DScene s) {
 			if (s._profile) _profT0 = _profT = Stopwatch.GetTimestamp();
+			Time(Timed.Prepare);
+			long sent = s._canvas._sentBytes;
 			s._canvas.Upload();
+			_counts.CanvasBytes += s._canvas._sentBytes - sent;
 			PrepareEffects(s);
-			EnsureFbo(s);
+			EnsureTargets(s);
+			EnsureNamed(s);
 			_approaching.Clear();
 			_nearSprites.Clear();
 			if (!s._rttPass) {
 				if (_reads.Count > 0 || _readyImages.Count > 0) FinishReads(s);
+				if (s._texLimit > 0) StepStreams(s);
 				if (s._streamImages) {
 					var view = ViewFrustum.Of(s);
 					_fringe = _resetFringe ? 4 : Fringe(_lastView, view);
@@ -202,8 +154,12 @@ namespace OpenTaiko {
 			// ── SUN SHADOW MAP: depth from the light's POV. Casters = merged terrain, splat terrain, the other lit
 			// opaque objects (models, props) + the character sprites (alpha-tested silhouette). Skipped unless the
 			// scene opted in + is lit + has a sun, and redrawn only when what it shows changed.
-			bool shadows = s._shadows && s._useLights && (s._sunR + s._sunG + s._sunB) > 0.0 && !s._rttPass && EnsureShadowFbo();
-			if (shadows) {
+			_streamQuiet = true;
+			bool shadows = CastsShadows(s) && !s._rttPass && (Cascaded ? EnsureCascades(s) : EnsureShadows(s));
+			if ((_shade != 0) && !s._rttPass) Time(Timed.Shadow);
+			if (shadows && Cascaded) UpdateCascades(s);
+			else if (shadows) {
+				Time(Timed.Shadow);
 				BuildLightVP(s);
 				bool timing = s._profile && s._worldTimings;
 				long at = timing ? Stopwatch.GetTimestamp() : 0;
@@ -211,46 +167,78 @@ namespace OpenTaiko {
 				if (timing) _counts.PrepShadow = PrepTime(ref at);
 				UpdateShadowMap(s);
 			}
+			if ((_shade & SHADE_LAMPS) != 0 && !s._rttPass) UpdateLampShadows(s);
+			_streamQuiet = false;
 			Mark(s, 1);
+			Time(Timed.World);
 
-			GlPass.Target(Gl, _fbo, s._w, s._h);
+			GlPass.Target(Gl, _size.Fbo, s._w, s._h);
 			// procedural SKY pass (replaces the 2D gradient fill): DrawWorld draws it behind the opaque world, and the frame
 			// under it starts opaque black
 			if (!s._blackSky) EnsureSky(s);
 			bool opaque = s._blackSky || _skyOk;
-			_frameInTemp = opaque && FrameInTemp(s);
 			_postShadows = shadows;
-			if (NeedsDepth && !s._rttPass) {
-				EnsureFxaaTarget(s);
-				if (opaque && (HasOpaque != (_finalPasses.Count > 0))) _frameInTemp = !_frameInTemp;
-				GlPass.Target(Gl, _fbo, s._w, s._h);
+			_hdr = WantsHdr(s) && EnsureHdr(s, opaque);
+			_out = _hdr ? 1 : ToneInShaders ? 2 : 0;
+			EnsureSamples(s);
+			if (_hdr) {
+				// the resolve writes the target that lets the display passes end in the canvas
+				_frameInTemp = FrameInTemp(s) != Chains(_finalPasses);
+				if (Chains(_finalPasses) || _frameInTemp) EnsureTemp();
+				HdrBackground(s, opaque);
+			} else {
+				_frameInTemp = opaque && FrameInTemp(s);
+				bool first = Chains(_opaquePasses), then = Chains(_finalPasses);
+				if ((first || then) && !s._rttPass) {
+					EnsureTemp();
+					if (opaque && first != then) _frameInTemp = !_frameInTemp;
+					GlPass.Target(Gl, _size.Fbo, s._w, s._h);
+				}
+				if (_frameInTemp) { EnsureTemp(); GlPass.Target(Gl, _size.TempFbo, s._w, s._h); }
+				if (_samples > 0) SampleBackground(s, opaque);
+				else if (opaque) GlPass.ClearColorDepth(Gl, 0, 0, 0);
+				else GlPass.ClearDepth(Gl);
 			}
-			if (_frameInTemp) { EnsureFxaaTarget(s); GlPass.Target(Gl, _fxaaFbo, s._w, s._h); }
-			if (opaque) GlPass.ClearColorDepth(Gl, 0, 0, 0);
-			else GlPass.ClearDepth(Gl);
+			AimScreen(s);
+			AimVolume(s);
 			GlPass.DepthTested(Gl); Gl.DepthMask(true); Gl.Disable(EnableCap.CullFace);
-			BindWorldProgram(shadows, main: true); Gl.BindVertexArray(_vao);
+			BindWorldProgram(shadows, main: true); UseVao(_vao);
 			SetFrameUniforms(s);
+			if (_airPhase != 0) FillVolume(s);
+			if (_screen != 0 && !s._rttPass) RunPrepass(s, shadows);
 
 			int litScene = s._useLights ? 1 : 0;
 			DrawWorld(s, litScene, s._w, s._h, false);
 			UnbindShadowCmp();
+			_airPhase = 0;
+			JoinWorld(s);
+			if (_screen != 0 && !s._rttPass) KeepFrame(s);
 
 			// overlay pass: viewmodels over a freshly-cleared depth buffer → always on top of the world
 			if (_overlay.Count > 0) {
-				BindWorldProgram(false); Gl.BindVertexArray(_vao);   // viewmodels: no world shadows
+				Time(Timed.World);
+				BindWorldProgram(false); UseVao(_vao);   // viewmodels: no world shadows
 				SetFrameUniforms(s);                                 // this program may still hold another pass's camera
 				GlPass.ClearDepth(Gl);
 				Gl.Enable(EnableCap.DepthTest); Gl.Enable(EnableCap.Blend); GlPass.BlendCover(Gl);
 				foreach (var o in _overlay) DrawObj(s, o, litScene);
+				MarkOverlay(s);
 			}
 			Mark(s, 2);
+			Time(Timed.Post);
 			bool afterPost = AnyAfterPost(s);
-			if (!s._rttPass && _finalPasses.Count > 0) RunEffects(s, _finalPasses);
+			if (_samples > 0) { ResolveSamples(s, afterPost); KeepSeen(s); }
+			if (_hdr) {
+				if (_linearPasses.Count > 0) LinearGroup(s, _linearPasses);
+				if (s._autoExposure) Meter(s);
+				Resolve(s);
+			}
+			if (!s._rttPass && _finalPasses.Count > 0) RunFinal(s);
 			if (!afterPost) InvalidateDepth();   // nothing reads this frame's depth again: a tiler need not store it
 			PostChain(s);
-			if (afterPost) DrawAfterPost(s);
+			if (afterPost) { KeepFinished(s); DrawAfterPost(s); MarkFinished(s); }
 			if (s._deferUploads && !s._rttPass) {
+				Time(Timed.Prepare);
 				long start = s._travel != null ? TravelAllocations.Now : 0;
 				UploadApproaching(s);
 				if (s._travel != null) s._travel.Deferred += TravelAllocations.Now - start;
@@ -277,19 +265,25 @@ namespace OpenTaiko {
 			_view = ViewFrustum.Of(s);
 			_reach = 0;
 			_passSerial++;
+			_indexed = !s._deferUploads && s._index.Update(_frame) && s._index.Count == s._objects.Count;
 			bool timing = s._profile && s._worldTimings && !s._rttPass;
 			long at = timing ? Stopwatch.GetTimestamp() : 0;
 			BuildSprites(s);
 			if (timing) _counts.PrepSprites = PrepTime(ref at);
+			if (s._texArrays) UpdateArrays(s);
 			UpdateMerged(s);   // synchronous, per-bucket → no spike
 			if (timing) _counts.PrepMerged = PrepTime(ref at);
+			PrepareSkins(s);
 			GatherObjects(s);
+			NoteUses(s);
 			if (timing) _counts.PrepObjects = PrepTime(ref at);
 			BuildQueue(s);
 			if (timing) _counts.PrepQueue = PrepTime(ref at);
 			BuildParticles(s);
+			BuildEmitters(s);
 			GatherGrass(s);
 			GatherGrassTile(s);
+			GatherScatters(s);
 			if (timing) {
 				_counts.PrepField = PrepTime(ref at);
 				_counts.Objects = s._objects.Count;
@@ -298,7 +292,7 @@ namespace OpenTaiko {
 			// rounded up to a quarter octave, so the depth mapping (and any coplanar z-fight pattern) holds still while
 			// a particle or a walking sprite moves the farthest point a little
 			double far = Math.Max(_reach * 1.02 + 1.0, s._near + 1.0);
-			_far = Math.Min(FAR, Math.Pow(2, Math.Ceiling(Math.Log2(far) * 4) / 4));
+			_far = s._farSet > 0 ? Math.Max(s._farSet, s._near + 0.01) : Math.Min(FAR, Math.Pow(2, Math.Ceiling(Math.Log2(far) * 4) / 4));
 		}
 		private void Reach(double depth) { if (depth > _reach) _reach = depth; }
 		private void ReachPt(double x, double y, double z) => Reach(_view.Depth(x, y, z));
@@ -313,28 +307,33 @@ namespace OpenTaiko {
 		/// RTT targets and the grass VBO state. Programs, the main FBO, the shadow map and uploaded
 		/// textures/sprites survive (per-stage). Everything re-creates lazily next frame.</summary>
 		public void ClearTransient() {
-			if (_scene?._clearMapCaches == true) { _live.Clear(); _texAvg.Clear(); }
+			if (_scene?._clearMapCaches == true) _texAvg.Clear();
 			foreach (var c in _cache.Values) FreeBuffers(c);
 			_cache.Clear();
+			DropCopies(false);
+			FreePlants();
+			FreeMeshes();
 			ClearSpriteCasters();
 			ClearPalette();
-			foreach (var sp in _surfProgs.Values) { sp.Dead = true; if (sp.Prog != 0) Gl.DeleteProgram(sp.Prog); }
-			_surfProgs.Clear();
+			ClearSurfaces();
 			ClearMerge();
 			_tmp.Clear(); _tmp.TrimExcess();
 			ReleaseScratch();
 			_sprVerts.Clear(); _sprVerts.TrimExcess(); _sprBatches.Clear();
+			ClearScreen(false);
+			FreeRays();
 			_partGroup.Clear(); _partGroupTex.Clear(); _partRunOf.Clear(); _partRuns.Clear(); _partAll.Clear(); _partAll.TrimExcess();
 			_pRec = new PartRec[256]; _pFar = new uint[256]; _pOrd = new int[256]; _pN = 0; _runRank = new int[32];
-			foreach (var f in _rttFbos.Values) Gl.DeleteFramebuffer(f); _rttFbos.Clear();
-			foreach (var d in _rttDepth.Values) Gl.DeleteRenderbuffer(d); _rttDepth.Clear();
-			foreach (var t in _rttColor.Values) Gl.DeleteTexture(t); _rttColor.Clear();
-			_rttW = _rttH = 0; _rttRev++;
+			ClearViews();
+			FreeEnvironment();
+			ForgetBakes(true);
 			ClearGrass();
+			FreeGrounds();
+			_peakUploadBytes = _peakUploads = 0;
 		}
 
 		/// <summary>Cache counts for the memory readout.</summary>
-		public string Stats => $"glTex={_glTex.Count} glSprite={_glSprite.Count} rtt={_rttColor.Count} vbo={_cache.Count} merge={_merge.Count}";
+		public string Stats => $"glTex={_glTex.Count} glSprite={_glSprite.Count} rtt={_views.Count} vbo={_cache.Count} merge={_merge.Count}";
 
 		private static void ReleaseScratch() {
 			_uploadBuf = _mipBuf = null;
@@ -345,35 +344,42 @@ namespace OpenTaiko {
 		}
 
 		public void Invalidate() {
-			foreach (var sp in _surfProgs.Values) { sp.Dead = true; if (sp.Prog != 0) Gl.DeleteProgram(sp.Prog); }
-			_surfProgs.Clear();
+			DropBuilds();
+			DropTimers();
+			ClearSurfaces();
+			ClearResolves(true);
+			DropShown(); _progUp = 0;
 			if (_progUser != 0) { Gl.DeleteProgram(_progUser); _progUser = 0; }
 			_userPostRev = -1; _userPostOk = false;   // force a recompile against the (possibly new) GL context
-			if (_progSky != 0) { Gl.DeleteProgram(_progSky); _progSky = 0; }
-			_skyRev = -1; _skyOk = false;
+			ClearSky();
 			if (_noiseTex != 0) { Gl.DeleteTexture(_noiseTex); _noiseTex = 0; }
 			ClearGrass();                             // grass VBO re-uploads on next use
 			ReleaseEffects();
+			DropEnvironment();
+			ForgetBakes(true);
 			ClearOptIn();
-			if (_sceneDepth != 0) { Gl.DeleteTexture(_sceneDepth); _sceneDepth = 0; }
-			if (_fbo != 0) { Gl.DeleteFramebuffer(_fbo); _fbo = 0; }
-			if (_depthRb != 0) { Gl.DeleteRenderbuffer(_depthRb); _depthRb = 0; }
+			ClearScreen(true);
+			FreeRays();
+			ClearSizes();
+			FreeShade();
 			if (_shadowFbo != 0) { Gl.DeleteFramebuffer(_shadowFbo); _shadowFbo = 0; }
 			if (_shadowTex != 0) { Gl.DeleteTexture(_shadowTex); _shadowTex = 0; }
 			if (_shadowStaticFbo != 0) { Gl.DeleteFramebuffer(_shadowStaticFbo); _shadowStaticFbo = 0; }
 			if (_shadowStaticTex != 0) { Gl.DeleteTexture(_shadowStaticTex); _shadowStaticTex = 0; }
 			ClearSpriteCasters();
-			if (_fxaaFbo != 0) { Gl.DeleteFramebuffer(_fxaaFbo); _fxaaFbo = 0; }
-			if (_fxaaTex != 0) { Gl.DeleteTexture(_fxaaTex); _fxaaTex = 0; }
-			foreach (var f in _rttFbos.Values) Gl.DeleteFramebuffer(f); _rttFbos.Clear();
-			foreach (var d in _rttDepth.Values) Gl.DeleteRenderbuffer(d); _rttDepth.Clear();
-			foreach (var t in _rttColor.Values) Gl.DeleteTexture(t);
-			_rttColor.Clear(); _rttW = _rttH = 0; _rttRev++;
-			_fboW = _fboH = 0; _fboColorTex = 0; _fxaaW = _fxaaH = 0;
+			ClearViews();
 			foreach (var c in _cache.Values) FreeBuffers(c);
 			_cache.Clear();
+			DropCopies(true);
+			FreePlants(); FreeCards();
+			FreeMeshes();
 			ClearPalette();
 			ClearMerge();
+			FreeLooks();
+			FreeAir();
+			FreeVolume(); _volFailed = false;
+			FreeEmitters();
+			ForgetStreams(); FreeArrays(false);
 			foreach (var e in _glTex.Values) Gl.DeleteTexture(e.Tex);
 			foreach (var e in _glSprite.Values) Gl.DeleteTexture(e.Tex);
 			TrimTexturePool(0);
@@ -384,9 +390,14 @@ namespace OpenTaiko {
 		// Free EVERY GL resource, including the one-time programs/VAOs/buffers EnsureGL creates. Called
 		// from Lua3DScene.Dispose so a stage exit doesn't leak the renderer's GL objects.
 		public void Dispose() {
+			ForgetBakes(false);
 			if (!_init) { Invalidate(); return; }
 			Invalidate();
 			if (_vao != 0) Gl.DeleteVertexArray(_vao);
+			FreeArrays(false);
+			if (_vaoBaked != 0) { Gl.DeleteVertexArray(_vaoBaked); _vaoBaked = 0; }
+			if (_vaoMesh != 0) Gl.DeleteVertexArray(_vaoMesh);
+			if (_vaoMeshPos != 0) Gl.DeleteVertexArray(_vaoMeshPos);
 			if (_vao2d != 0) Gl.DeleteVertexArray(_vao2d);
 			if (_vaoP != 0) Gl.DeleteVertexArray(_vaoP);
 			if (_vaoPost != 0) Gl.DeleteVertexArray(_vaoPost);
@@ -402,8 +413,11 @@ namespace OpenTaiko {
 			// _progDiorama/_progOutline) are SHARED via s_progCache (compiled once for the whole
 			// context) — do NOT delete them here or the next scene's cache hit would be a dangling handle.
 			_vaoGrass = _grassVbo = _progGrass = 0;
+			_vaoMesh = _vaoMeshPos = 0;
 			_vao = _vao2d = _vaoP = _vaoPost = _spriteVbo = _vbo2d = _partVbo = 0;
 			_prog = _progShadow = _progDepth = _progDepthSpr = _prog2d = _progP = _progPost = _progDiorama = _progOutline = 0;
+			_bent = _depthMade = false; _restDepth = 0;
+			ResetSkins(); _skinOn = _worldSkin = false;
 			_init = false;
 		}
 	}

@@ -54,6 +54,7 @@ namespace OpenTaiko {
 		public Particle[] P = new Particle[256];
 		public int Count;
 		public int Cap = 4000;   // hard cap so a stray burst can't tank the framerate (raise via PsSetCap)
+		public float Gain = 1;   // on linear light (PsSetGain)
 		public int CurSprite = -1;   // sprite stamped onto particles emitted next (set via PsSetSprite)
 		// stamped onto the NEXT emits like CurSprite (PsSetNextRotation / PsSetNextCurves)
 		public double CurRot, CurRotVel;

@@ -44,6 +44,7 @@ namespace OpenTaiko {
 			var prev = _sprBatches[^1];
 			var p = prev.Obj;
 			if (prev.Start + prev.Count != start || prev.Tex != tex || prev.Cutout != cut ||
+				_scene?.LightProbes != null && o.SpriteLit > 0 ||
 				p.Kind != 4 || prev.Pass != 1 || p.AfterPost || p.XrayAlpha > 0 || p.A != o.A ||
 				p.Tag != o.Tag || p.SpriteLit != o.SpriteLit || p.TintR != o.TintR || p.TintG != o.TintG || p.TintB != o.TintB) return false;
 			prev.Count += count;
@@ -79,8 +80,8 @@ namespace OpenTaiko {
 		private void BuildSprites(Lua3DScene s) {
 			_sprVerts.Clear(); _sprBatches.Clear();
 			SunPerp(s, out double spx, out double spz);
-			foreach (var o in s._objects.Values) {
-				if ((o.Kind != 3 && o.Kind != 4) || o.N <= 0 || !o.Visible) continue;
+			foreach (var o in SpriteObjects(s)) {
+				if ((o.Kind != 3 && o.Kind != 4) || o.N <= 0 || !o.Visible || (o.Layers & s._cameraLayers) == 0) continue;
 				if (!SpriteGroupInView(o, s._GsLen)) {
 					if (!s._rttPass) _counts.Rejected++;
 					continue;
@@ -137,7 +138,7 @@ namespace OpenTaiko {
 					XfPt(t, d[k], d[k + 1], d[k + 2], out double cx, out double cy, out double cz);
 					double rx, ry, rz, ux, uy, uz;
 					if (bb == 2) { rx = s._Rx; ry = s._Ry; rz = s._Rz; ux = s._Ux; uy = s._Uy; uz = s._Uz; }
-					else if (bb == 1) { rx = s._Rx; ry = 0; rz = s._Rz; double rl = Math.Sqrt(rx * rx + rz * rz); if (rl > 1e-6) { rx /= rl; rz /= rl; } ux = 0; uy = 1; uz = 0; }
+					else if (bb == 1) { rx = s._Lx; ry = 0; rz = s._Lz; double rl = Math.Sqrt(rx * rx + rz * rz); if (rl > 1e-6) { rx /= rl; rz /= rl; } ux = 0; uy = 1; uz = 0; }
 					else if (bb == 3) { rx = s._GsLz; ry = 0; rz = -s._GsLx; ux = s._GsLx * s._GsLen; uy = 0; uz = s._GsLz * s._GsLen; }   // ground-flat cast shadow: lies on XZ, stretched along the light
 					else { rx = 1; ry = 0; rz = 0; ux = 0; uy = 1; uz = 0; }
 					double hw = w * 0.5, tx = ux * hgt, ty = uy * hgt, tz = uz * hgt;
@@ -179,13 +180,19 @@ namespace OpenTaiko {
 		}
 		// world-pass depth test, alpha blend; no depth write, light, shadow or fog; in the order added
 		private void DrawAfterPost(Lua3DScene s) {
-			GlPass.Target(Gl, _fbo, s._w, s._h);
+			GlPass.Target(Gl, _size.Fbo, s._w, s._h);
 			GlPass.DepthTested(Gl); GlPass.Transparent(Gl); Gl.Disable(EnableCap.CullFace);
-			BindWorldProgram(false); Gl.BindVertexArray(_vao);
-			SetCamera(_uFrame, s); Gl.Uniform1(_uTex, 0);
-			Gl.Uniform1(_uFrame.Fog, 0);
-			Gl.Uniform4(_uClip, 0f, 0f, 0f, -1e30f);
-			Gl.Uniform1(_uNumLights, 0);
+			BindWorldProgram(false); UseVao(_vao);
+			SetCamera(_uFrame, s); Uniform1(_uTex, 0);
+			SetOut(_uFrame.Out, 0);   // on the finished picture
+			Uniform1(_uFrame.Fog, 0);
+			if (_uFrame.Air >= 0) {   // density 0, 1/height 1, power 1, no grid
+				Array.Clear(_airWide); _airWide[5] = _airWide[11] = 1f;
+				Uniform4(_uFrame.Air, 6u, new ReadOnlySpan<float>(_airWide, 0, 24));
+				if (_uFrame.AirGrid >= 0) { Uniform1(_uFrame.AirGrid, UNIT_GRID); Uniform4(_uFrame.AirMore, 2u, new ReadOnlySpan<float>(_airWide, 24, 8)); }
+			}
+			Uniform4(_uClip, 0f, 0f, 0f, -1e30f);
+			Uniform1(_uNumLights, 0);
 			if (_worldExt) SendLightGrid(WorldProg, false);
 			UEmissive(0f, 0f, 0f); UFlatCol(0f, 0f, 0f, 0f);
 			Bind3D(_spriteVbo);
@@ -206,17 +213,17 @@ namespace OpenTaiko {
 			UModel(null);
 			UMode(2); UCutout(bt.Cutout); ULit(0);
 			USpriteWind(o);
-			USprLit((float)o.SpriteLit);
+			USprLit((float)o.SpriteLit); if (o.SpriteLit > 0) UAmb(_scene!, o);
 			if (bt.Normal != 0) {
 				Gl.ActiveTexture(TextureUnit.Texture6);
 				BindTexture(bt.Normal);
 				UNormOn(2);
 			}
-			if (o.Tag != 0) Gl.Uniform1(_uTag, o.Tag);
+			if (o.Tag != 0) Uniform1(_uTag, o.Tag);
 			UTint((float)o.TintR, (float)o.TintG, (float)o.TintB); UAlpha(o.A / 255.0f);
 			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(bt.Tex);
 			Triangles(ref _counts.Sprites, bt.Start, bt.Count);
-			if (o.Tag != 0) Gl.Uniform1(_uTag, 0);
+			if (o.Tag != 0) Uniform1(_uTag, 0);
 			if (bt.Normal != 0) UNormOn(0);
 		}
 	}

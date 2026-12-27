@@ -12,6 +12,7 @@
   - [Adding notes and judges packs](guides/notes-skins.md)
   - [Chart unlockables](guides/unlockables.md)
   - [Unlockables reference](guides/unlockables-reference.md)
+  - [3D materials and linear light](guides/3d-materials.md) <span class="badge-exp">Experimental</span>
 
 - Provided modules
   - [Overview](modules/README.md)

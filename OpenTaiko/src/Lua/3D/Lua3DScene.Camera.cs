@@ -13,6 +13,11 @@ namespace OpenTaiko {
 		internal double _near = 0.06;
 		internal double _scale = 1.0;
 		internal double _renderDist = 0.0;   // 0 = unlimited; else objects past this are culled
+		internal double _roll;                // degrees
+		internal double _Lx = 1, _Ly, _Lz;    // right axis without the roll, for upright sprites and grass
+		internal double _orthoHeight;         // world units from bottom to top, 0 = perspective
+		internal double _farSet;              // far plane, 0 = automatic
+		internal bool _cameraCut;             // the next frame starts without the earlier ones
 
 		// ── Scene-owned camera ────────────────────────────────────────────────────────
 		// The scene holds the camera state and derives the basis + projection scale itself,
@@ -21,7 +26,7 @@ namespace OpenTaiko {
 
 		/// <summary>Eye position in world space.</summary>
 		public void SetCameraPosition(double x, double y, double z) {
-			if (x != _camX || y != _camY || z != _camZ) _rtRevision++;
+			if (x != _camX || y != _camY || z != _camZ) _rtRevision += CAMERA_EDIT;
 			_camX = x; _camY = y; _camZ = z;
 		}
 
@@ -33,18 +38,59 @@ namespace OpenTaiko {
 			double y = yawDeg * Math.PI / 180.0, p = pitchDeg * Math.PI / 180.0;
 			double cy = Math.Cos(y), sy = Math.Sin(y), cp = Math.Cos(p), sp = Math.Sin(p);
 			double fx = sy * cp, fz = cy * cp, ux = -sy * sp, uz = -cy * sp;
+			double rx = cy, ry = 0, rz = -sy, uy = cp;
+			if (_roll != 0) {
+				double a = _roll * Math.PI / 180.0, c = Math.Cos(a), s = Math.Sin(a);
+				(rx, ux) = (rx * c - ux * s, ux * c + rx * s);
+				(ry, uy) = (-uy * s, uy * c);
+				(rz, uz) = (rz * c - uz * s, uz * c + rz * s);
+			}
 			// the basis is always rebuilt (RenderView may have flipped it); the tracers restart only when it moves
-			if (fx != _Fx || sp != _Fy || fz != _Fz || cy != _Rx || _Ry != 0 || -sy != _Rz || ux != _Ux || cp != _Uy || uz != _Uz) _rtRevision++;
+			if (fx != _Fx || sp != _Fy || fz != _Fz || rx != _Rx || ry != _Ry || rz != _Rz || ux != _Ux || uy != _Uy || uz != _Uz) _rtRevision += CAMERA_EDIT;
 			_Fx = fx;  _Fy = sp;  _Fz = fz;   // forward
-			_Rx = cy;  _Ry = 0;   _Rz = -sy;  // right
-			_Ux = ux;  _Uy = cp;  _Uz = uz;   // up
+			_Rx = rx;  _Ry = ry;  _Rz = rz;   // right
+			_Ux = ux;  _Uy = uy;  _Uz = uz;   // up
+			_Lx = cy;  _Ly = 0;   _Lz = -sy;
 		}
+
+		/// <summary>Tilt the camera about its view axis, in degrees, clockwise when positive. SetCameraAngles keeps it.</summary>
+		public void SetCameraRoll(double deg) {
+			if (!double.IsFinite(deg)) throw new ArgumentException("SetCameraRoll: not a number");
+			_roll = deg % 360;
+			SetCameraAngles(_yaw, _pitch);
+		}
+
+		/// <summary>Orthographic view, height in world units from the bottom to the top of the picture. 0 = perspective.</summary>
+		public void SetCameraOrtho(double height) {
+			if (!double.IsFinite(height)) throw new ArgumentException("SetCameraOrtho: not a number");
+			bool was = _orthoHeight > 0;
+			_orthoHeight = height <= 0 ? 0 : Math.Clamp(height, 0.001, 1e6);
+			if (was != _orthoHeight > 0) _rtRevision += CAMERA_EDIT;
+			SetCameraFov(_fov);
+		}
+
+		/// <summary>Far plane in world units, up to 100000. 0 = automatic.</summary>
+		public void SetCameraFar(double distance) {
+			if (double.IsNaN(distance)) throw new ArgumentException("SetCameraFar: not a number");
+			_farSet = distance <= 0 ? 0 : Math.Min(distance, 100000);
+		}
+
+		/// <summary>The next frame starts afresh: nothing is kept from the frames before. For a teleport or a new view.</summary>
+		public void CameraCut() { _cameraCut = true; ResetHistory(); _rtRevision += CAMERA_EDIT; }
+
+		// pixels per unit, in perspective at depth 1
+		private double LensScale => (_h * 0.5) / Math.Tan(_fov * 0.5 * Math.PI / 180.0);
+		private double ScaleNow => _orthoHeight > 0 ? _h / _orthoHeight : LensScale;
+		// for renderers without the orthographic view
+		internal double PerspectiveScale => _orthoHeight > 0 ? LensScale : _scale;
+		internal bool ShowsOrtho => _orthoHeight > 0 && _renderer.DrawsOrtho;
 
 		/// <summary>Vertical field of view in degrees; updates the projection scale.</summary>
 		public void SetCameraFov(double fovDeg) {
+			if (double.IsNaN(fovDeg)) return;
 			_fov = fovDeg < 1 ? 1 : (fovDeg > 179 ? 179 : fovDeg);
-			double scale = (_h * 0.5) / Math.Tan(_fov * 0.5 * Math.PI / 180.0);
-			if (scale != _scale) _rtRevision++;
+			double scale = ScaleNow;
+			if (scale != _scale) _rtRevision += CAMERA_EDIT;
 			_scale = scale;
 		}
 
@@ -58,14 +104,17 @@ namespace OpenTaiko {
 			public int W, H;
 			public double X, Y, Z, Yaw, Pitch, Fov, Scale;
 			public double Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
+			public double Roll, Lx, Ly, Lz;
 		}
 		private CameraState SaveCamera() => new() {
 			W = _w, H = _h, X = _camX, Y = _camY, Z = _camZ, Yaw = _yaw, Pitch = _pitch, Fov = _fov, Scale = _scale,
 			Rx = _Rx, Ry = _Ry, Rz = _Rz, Ux = _Ux, Uy = _Uy, Uz = _Uz, Fx = _Fx, Fy = _Fy, Fz = _Fz,
+			Roll = _roll, Lx = _Lx, Ly = _Ly, Lz = _Lz,
 		};
 		private void RestoreCamera(in CameraState c) {
 			_w = c.W; _h = c.H; _camX = c.X; _camY = c.Y; _camZ = c.Z; _yaw = c.Yaw; _pitch = c.Pitch; _fov = c.Fov; _scale = c.Scale;
 			_Rx = c.Rx; _Ry = c.Ry; _Rz = c.Rz; _Ux = c.Ux; _Uy = c.Uy; _Uz = c.Uz; _Fx = c.Fx; _Fy = c.Fy; _Fz = c.Fz;
+			_roll = c.Roll; _Lx = c.Lx; _Ly = c.Ly; _Lz = c.Lz;
 		}
 
 		/// <summary>Project a world point to scene-buffer pixel coords. Returns (x, y, depth); depth is
@@ -77,9 +126,9 @@ namespace OpenTaiko {
 			double cy = rx * _Ux + ry * _Uy + rz * _Uz;
 			double cz = rx * _Fx + ry * _Fy + rz * _Fz;
 			if (cz <= _near) return (0, 0, -1);
-			double iz = 1.0 / cz;
+			double iz = ShowsOrtho ? 1.0 : 1.0 / cz, scale = ShowsOrtho ? _scale : PerspectiveScale;
 			double inv = (_w != 0) ? (double)_logicalW / _w : 1.0;   // pixel → logical screen coords (render-scale)
-			return ((_w * 0.5 + cx * iz * _scale) * inv, (_h * 0.5 - cy * iz * _scale) * inv, cz);
+			return ((_w * 0.5 + cx * iz * scale) * inv, (_h * 0.5 - cy * iz * scale) * inv, cz);
 		}
 
 		/// <summary>Cull objects whose bounds lie entirely beyond this distance from the camera
@@ -103,8 +152,9 @@ namespace OpenTaiko {
 			if (cz < _near) return (0, 0, false);
 			double cx = rx * _Rx + ry * _Ry + rz * _Rz;
 			double cyv = rx * _Ux + ry * _Uy + rz * _Uz;
+			double div = ShowsOrtho ? 1.0 : cz, scale = ShowsOrtho ? _scale : PerspectiveScale;
 			double inv = (_w != 0) ? (double)_logicalW / _w : 1.0;   // pixel → logical screen coords (render-scale)
-			return ((_w * 0.5 + cx / cz * _scale) * inv, (_h * 0.5 - cyv / cz * _scale) * inv, true);
+			return ((_w * 0.5 + cx / div * scale) * inv, (_h * 0.5 - cyv / div * scale) * inv, true);
 		}
 	}
 }

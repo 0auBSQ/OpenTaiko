@@ -13,8 +13,8 @@ namespace OpenTaiko {
 		// standard world VS feeds the same varyings the built-in FS gets, so a custom water/mirror
 		// shader is a drop-in replacement for the built-in ripple/fresnel path.
 		// a compiled surface program; Dead once freed, so an object that kept it looks it up again
-		private sealed class SurfProg { public uint Prog; public FrameLoc Frame; public int Model, NormalMat, Tex, Time, User, Rsh, RttFlip, Alpha, Tint, Flat, SunDir, SunCol, Amb, SkyHor, SkyZen, Tex2, LightVP, Shadow, ShadowOn; public long Used; public bool Dead, Warm; }
-		private readonly Dictionary<string, SurfProg> _surfProgs = new();
+		private sealed class SurfProg { public uint Prog; public FrameLoc Frame; public int Model, NormalMat, Tex, Time, User, Rsh, RttFlip, Alpha, Tint, Flat, SunDir, SunCol, Amb, SkyHor, SkyZen, Tex2, LightVP, Shadow, ShadowOn; public long Used; public bool Dead, Warm, Linear; }
+		private readonly Dictionary<(string Src, bool Linear), SurfProg> _surfProgs = new();
 		private const int SURF_CAP = 16;   // distinct sources kept; past this the least recently used is freed, never one drawn this frame
 		private const string SURF_PRELUDE = "#version 300 es\nprecision highp float;\n" +
 			"in vec2 vUV; in float vShade; in float vCamZ; in vec3 vWorld; in vec3 vNormal;\n" +
@@ -64,23 +64,29 @@ namespace OpenTaiko {
 			return false;
 		}
 
-		internal void WarmSurface(string src) {
-			if (Gl != null) SurfFor(src);
+		internal void WarmSurface(Lua3DScene s, string src, bool linear) {
+			if (Gl == null) return;
+			UseColor(s);
+			SurfFor(src, linear);
+		}
+		private void ClearSurfaces() {
+			foreach (var sp in _surfProgs.Values) { sp.Dead = true; if (sp.Prog != 0) Gl.DeleteProgram(sp.Prog); }
+			_surfProgs.Clear();
 		}
 
-		private SurfProg SurfFor(string src) {
-			if (_surfProgs.TryGetValue(src, out var hit)) { hit.Used = _frame; return hit; }
+		private SurfProg SurfFor(string src, bool linear = false) {
+			if (_surfProgs.TryGetValue((src, linear), out var hit)) { hit.Used = _frame; return hit; }
 			if (_surfProgs.Count >= SURF_CAP) {   // full: free the least recently used source's program, unless all were drawn this frame
-				string? oldest = null; long least = _frame;
+				(string Src, bool Linear)? oldest = null; long least = _frame;
 				foreach (var kv in _surfProgs) if (!kv.Value.Warm && kv.Value.Used < least) { least = kv.Value.Used; oldest = kv.Key; }
-				if (oldest != null && _surfProgs.Remove(oldest, out var old)) { old.Dead = true; if (old.Prog != 0) Gl.DeleteProgram(old.Prog); }
+				if (oldest is { } last && _surfProgs.Remove(last, out var old)) { old.Dead = true; if (old.Prog != 0) Gl.DeleteProgram(old.Prog); }
 			}
-			var sp = new SurfProg { Used = _frame };
-			string full = src.Contains("#version") ? src : SURF_PRELUDE + src;
+			var sp = new SurfProg { Used = _frame, Linear = linear };
 			try {
-				_counts.Compiles++;
 				_counts.SurfaceCompiles++;
-				sp.Prog = ShaderHelper.CreateShaderProgramFromSource(Ascii(VS), Ascii(full));
+				string fragment = SurfaceSource(src, linear);
+				sp.Prog = OwnProgram(Ascii(VS), fragment);
+				CheckStage("surface", fragment);
 				int g(string nm) => Gl.GetUniformLocation(sp.Prog, nm);
 				sp.Frame = FrameLoc.Of(Gl, sp.Prog);
 				sp.Model = g("uModel"); sp.NormalMat = g("uNormalMat");
@@ -94,39 +100,41 @@ namespace OpenTaiko {
 				Trace.TraceError("ObjSetSurfaceShader: surface shader failed to compile, using the built-in path.\n" + e);
 				sp.Prog = 0;
 			}
-			_surfProgs[src] = sp;   // failures cache too (no per-frame recompile storm)
+			_surfProgs[(src, linear)] = sp;   // failures cache too (no per-frame recompile storm)
 			return sp;
 		}
 		// draw one surface through its custom program, then hand the pass back to the world program
 		private void DrawSurfaceCustom(Lua3DScene s, SceneObject o, ObjCache c, SurfProg sp, int texId, uint gt) {
 			UseProgram(sp.Prog);
 			SetCamera(sp.Frame, s);
-			Gl.UniformMatrix4(sp.Model, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
-			Gl.UniformMatrix3(sp.NormalMat, 1, false, (ReadOnlySpan<float>)(o.Transform == null ? _ident3 : NormalMatrix(o.Transform, _nmtx)));
-			Gl.Uniform1(sp.Tex, 0);
-			Gl.Uniform1(sp.Time, (float)s._shaderTime);
-			if (sp.User >= 0) Gl.Uniform4(sp.User, 4u, (ReadOnlySpan<float>)s._surfUser);
-			Gl.Uniform1(sp.Rsh, s._rttShift);
-			bool gpuT = _rttColor.ContainsKey(texId);
+			UniformMatrix4(sp.Model, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
+			UniformMatrix3(sp.NormalMat, 1, false, (ReadOnlySpan<float>)(o.Transform == null ? _ident3 : NormalMatrix(o.Transform, _nmtx)));
+			Uniform1(sp.Tex, 0);
+			Uniform1(sp.Time, (float)s._shaderTime);
+			if (sp.User >= 0) Uniform4(sp.User, 4u, (ReadOnlySpan<float>)s._surfUser);
+			Uniform1(sp.Rsh, ViewShift(s, texId));
+			bool gpuT = _views.ContainsKey(texId);
 			bool trueR = s._reflectTrue.Contains(texId);
-			Gl.Uniform1(sp.RttFlip, gpuT != trueR ? 1 : 0);
-			Gl.Uniform1(sp.Alpha, o.A / 255.0f);
-			Gl.Uniform3(sp.Tint, (float)o.TintR, (float)o.TintG, (float)o.TintB);
-			Gl.Uniform3(sp.Flat, (float)(o.R / 255.0), (float)(o.G / 255.0), (float)(o.B / 255.0));
+			Uniform1(sp.RttFlip, gpuT != trueR ? 1 : 0);
+			Uniform1(sp.Alpha, o.A / 255.0f);
+			Uniform3(sp.Tint, (float)o.TintR, (float)o.TintG, (float)o.TintB);
+			Uniform3(sp.Flat, (float)(o.R / 255.0), (float)(o.G / 255.0), (float)(o.B / 255.0));
 			SetFog(sp.Frame, s);
-			if (sp.SunDir >= 0) Gl.Uniform3(sp.SunDir, (float)s._sunX, (float)s._sunY, (float)s._sunZ);
-			if (sp.SunCol >= 0) Gl.Uniform3(sp.SunCol, (float)s._sunR, (float)s._sunG, (float)s._sunB);
-			if (sp.Amb >= 0) Gl.Uniform3(sp.Amb, (float)s._ambR, (float)s._ambG, (float)s._ambB);
-			if (sp.SkyHor >= 0) Gl.Uniform3(sp.SkyHor, s._skyCol[0], s._skyCol[1], s._skyCol[2]);
-			if (sp.SkyZen >= 0) Gl.Uniform3(sp.SkyZen, s._skyCol[3], s._skyCol[4], s._skyCol[5]);
+			if (sp.Linear) { SendAir(sp.Frame.Air, s, true); SendGrid(sp.Frame, s, true); }
+			if (sp.SunDir >= 0) Uniform3(sp.SunDir, (float)s._sunX, (float)s._sunY, (float)s._sunZ);
+			if (sp.SunCol >= 0) Uniform3(sp.SunCol, (float)(s._sunR * s.SunShare), (float)(s._sunG * s.SunShare), (float)(s._sunB * s.SunShare));
+			if (sp.Amb >= 0) Uniform3(sp.Amb, (float)s._ambR, (float)s._ambG, (float)s._ambB);
+			if (sp.SkyHor >= 0) Uniform3(sp.SkyHor, s._skyCol[0], s._skyCol[1], s._skyCol[2]);
+			if (sp.SkyZen >= 0) Uniform3(sp.SkyZen, s._skyCol[3], s._skyCol[4], s._skyCol[5]);
 			if (sp.Shadow >= 0) {   // unit 1 in a shadowed main pass
-				Gl.Uniform1(sp.Shadow, 1);
-				if (sp.LightVP >= 0) Gl.UniformMatrix4(sp.LightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
+				Uniform1(sp.Shadow, 1);
+				if (_worldShadow && Cascaded) { uint map = SunMap(); Gl.ActiveTexture(TextureUnit.Texture1); BindTexture(map); }
+				if (sp.LightVP >= 0) UniformMatrix4(sp.LightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
 			}
-			if (sp.ShadowOn >= 0) Gl.Uniform1(sp.ShadowOn, _worldShadow ? 1f : 0f);
+			if (sp.ShadowOn >= 0) Uniform1(sp.ShadowOn, _worldShadow ? 1f : 0f);
 			if (sp.Tex2 >= 0) {     // first texture when none
 				uint t2 = o.SurfaceTex2 >= 0 ? TexFor(s, o.SurfaceTex2) : 0;
-				Gl.Uniform1(sp.Tex2, UNIT_SURF_TEX2);
+				Uniform1(sp.Tex2, UNIT_SURF_TEX2);
 				Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_SURF_TEX2); BindTexture(t2 != 0 ? t2 : gt);
 			}
 			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt);
@@ -147,28 +155,29 @@ namespace OpenTaiko {
 			if (o.SurfaceSrc != null) {
 				// the program found for this object's source last time, unless the source changed or it was freed
 				var sp = c.Surf;
-				if (sp == null || sp.Dead || !ReferenceEquals(c.SurfSrc, o.SurfaceSrc)) { sp = SurfFor(o.SurfaceSrc); c.Surf = sp; c.SurfSrc = o.SurfaceSrc; }
+				if (sp == null || sp.Dead || sp.Linear != o.SurfaceLinear || !ReferenceEquals(c.SurfSrc, o.SurfaceSrc)) { sp = SurfFor(o.SurfaceSrc, o.SurfaceLinear); c.Surf = sp; c.SurfSrc = o.SurfaceSrc; }
 				else sp.Used = _frame;
 				if (sp.Prog != 0) { DrawSurfaceCustom(s, o, c, sp, texId, gt); return; }
 			}
 			Bind3D(c.Vbo);
 			UModel(o.Transform);
 			UMode(3); UCutout(0); ULit(0);
+			Uniform1(_uRsh, ViewShift(s, texId));
 			UTint((float)o.TintR, (float)o.TintG, (float)o.TintB);                        // mirror factor (fm)
 			UFlat((float)(o.R / 255.0), (float)(o.G / 255.0), (float)(o.B / 255.0));       // base colour under the mirror
 			UAlpha(o.A / 255.0f);
-			Gl.Uniform3(_uRipple, (float)o.RippleAmp, (float)o.RippleFreq, (float)o.RippleSpeed);   // water wobble (0 = flat mirror)
+			Uniform3(_uRipple, (float)o.RippleAmp, (float)o.RippleFreq, (float)o.RippleSpeed);   // water wobble (0 = flat mirror)
 			// flip convention: legacy captures need the row-order swap only on the GPU-FBO path; TRUE
 			// reflections (RenderViewReflect) are same-pixel-exact on the GPU path and need the swap
 			// only for the top-down CPU upload — i.e. the two flags XOR.
-			bool gpuTarget = _rttColor.ContainsKey(texId);
+			bool gpuTarget = _views.ContainsKey(texId);
 			bool trueReflect = s._reflectTrue.Contains(texId);
-			Gl.Uniform1(_uRttFlip, gpuTarget != trueReflect ? 1 : 0);
-			Gl.Uniform2(_uFres, (float)(o.FresnelF0 < 0 ? 0 : o.FresnelF0), o.FresnelF0 < 0 ? 0f : 1f);
+			Uniform1(_uRttFlip, gpuTarget != trueReflect ? 1 : 0);
+			Uniform2(_uFres, (float)(o.FresnelF0 < 0 ? 0 : o.FresnelF0), o.FresnelF0 < 0 ? 0f : 1f);
 			if (o.DeepR >= 0) {
-				Gl.Uniform1(_uDeepOn, 1);
-				Gl.Uniform3(_uFlat2, (float)(o.DeepR / 255.0), (float)(o.DeepG / 255.0), (float)(o.DeepB / 255.0));
-			} else Gl.Uniform1(_uDeepOn, 0);
+				Uniform1(_uDeepOn, 1);
+				Uniform3(_uFlat2, (float)(o.DeepR / 255.0), (float)(o.DeepG / 255.0), (float)(o.DeepB / 255.0));
+			} else Uniform1(_uDeepOn, 0);
 			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt);
 			int total = 0; foreach (var bt in c.Batches) total += bt.Count;
 			Triangles(ref _counts.Surfaces, 0, total);   // single mirror texture → one contiguous draw

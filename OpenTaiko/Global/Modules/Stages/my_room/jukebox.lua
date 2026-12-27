@@ -342,6 +342,7 @@ local function setScreenGlow(item, r, g, b, du)
     if inst == nil or inst.parts == nil then return end
     local scene = ctx.scene()
     if scene == nil or scene.ObjSetEmissive == nil then return end
+    r, g, b = ctx.glow(r, g, b)
     for _, p in ipairs(inst.parts) do
         pcall(function() scene:ObjSetEmissive(p.obj, r, g, b) end)
         if p.material == RAINBOW_PART and scene.ObjSetUVScroll then

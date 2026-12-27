@@ -129,7 +129,10 @@ function Models:add(o)
                 if p.emissive and scene.ObjSetEmissive then
                     local e = p.emissive
                     local s = e[4] or 1
-                    scene:ObjSetEmissive(po, (e[1] or 1) * s, (e[2] or 1) * s, (e[3] or 1) * s)
+                    local glow = { obj = po, r = (e[1] or 1) * s, g = (e[2] or 1) * s, b = (e[3] or 1) * s, lit = world.lit and not p.unlit }
+                    inst.glows = inst.glows or {}
+                    inst.glows[#inst.glows + 1] = glow
+                    scene:ObjSetEmissive(po, world:glow(glow.r, glow.g, glow.b, glow.lit))
                 end
                 if p.color and scene.ObjSetColor then
                     local col = p.color
@@ -229,6 +232,14 @@ function Models:update(dt)
             end
             inst:pose()
         end
+    end
+end
+
+-- part emissives again, after a change of the light rule
+function Models:sendGlows()
+    local world = self.world
+    for _, inst in ipairs(self.list) do
+        for _, e in ipairs(inst.glows or {}) do world.scene:ObjSetEmissive(e.obj, world:glow(e.r, e.g, e.b, e.lit)) end
     end
 end
 

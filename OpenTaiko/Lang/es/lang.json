@@ -122,6 +122,13 @@
 		"SETTINGS_SYSTEM_SKIN_DESC": "Elige una skin desde la carpeta de sistema.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Resolución de renderizado",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Renderiza el juego a una fracción de la resolución del skin, escalado a la ventana. Valores bajos van más rápido (menos nítido). Cambiarlo recarga el skin.",
+		"SETTINGS_SYSTEM_QUALITY3D": "Calidad 3D",
+		"SETTINGS_SYSTEM_QUALITY3D_DESC": "Nivel de detalle de las escenas 3D que lo admiten. Automática elige un nivel según tu tarjeta gráfica.",
+		"SETTINGS_SYSTEM_QUALITY3D_AUTO": "Automática",
+		"SETTINGS_SYSTEM_QUALITY3D_LOW": "Baja",
+		"SETTINGS_SYSTEM_QUALITY3D_MEDIUM": "Media",
+		"SETTINGS_SYSTEM_QUALITY3D_HIGH": "Alta",
+		"SETTINGS_SYSTEM_QUALITY3D_ULTRA": "Ultra",
 
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Alternar Reproducción de Canción",

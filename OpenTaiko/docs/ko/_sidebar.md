@@ -12,6 +12,7 @@
   - [노트와 판정 팩 추가하기](guides/notes-skins.md)
   - [채보 잠금 해제 요소](guides/unlockables.md)
   - [잠금 해제 요소 레퍼런스](guides/unlockables-reference.md)
+  - [3D 재질과 선형 광](guides/3d-materials.md) <span class="badge-exp">실험적</span>
 
 - 제공 모듈
   - [개요](modules/README.md)

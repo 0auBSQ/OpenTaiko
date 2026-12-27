@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FDK;
 using Silk.NET.OpenGLES;
 
 namespace OpenTaiko {
@@ -7,15 +8,40 @@ namespace OpenTaiko {
 	internal sealed partial class GpuRasterizer {
 		// one GL texture per scene texture/sprite id, kept for the id's life: a changed revision re-uploads into the
 		// same handle, so batches hold ids and resolve the handle at draw time
-		private struct GlTex { public uint Tex; public int Rev, W, H, Levels, BlockBase, BlockTotal; public bool Opaque; }   // Opaque: no cut-out texel
-		private readonly Dictionary<int, GlTex> _glTex = new();
+		private struct GlTex { public uint Tex; public int Rev, W, H, Levels, BlockBase, BlockTotal; public bool Opaque;   // Opaque: no cut-out texel
+			public uint Format;    // internal format, 0 rgba8
+			public int Filter;     // the sampling it has
+			public bool Display;   // srgb copy that still holds display values
+			public bool Fixed;     // storage that cannot be made anew in place
+		}
+		// copies as stored, beside them the srgb ones of material maps
+		private sealed class TexCopies : Dictionary<int, GlTex> {
+			internal readonly Dictionary<int, GlTex> Srgb = new();
+			internal bool Holds(int id) => ContainsKey(id) || Srgb.ContainsKey(id);
+			internal bool Holds(int id, int rev) => (TryGetValue(id, out var a) && a.Rev == rev) || (Srgb.TryGetValue(id, out var b) && b.Rev == rev);
+			internal new int Count => base.Count + Srgb.Count;
+			internal new IEnumerable<GlTex> Values { get { foreach (var t in base.Values) yield return t; foreach (var t in Srgb.Values) yield return t; } }
+			internal new void Clear() { base.Clear(); Srgb.Clear(); }
+			// one row per id with the bytes of both copies
+			public new IEnumerator<KeyValuePair<int, GlTex>> GetEnumerator() {
+				var plain = base.GetEnumerator();
+				while (plain.MoveNext()) {
+					var (id, t) = plain.Current;
+					if (Srgb.TryGetValue(id, out var m)) t = new GlTex { Tex = t.Tex, W = t.W, H = t.H, BlockBase = (int)(BaseBytes(t) + BaseBytes(m)), BlockTotal = (int)(Storage(t) + Storage(m)) };
+					yield return new(id, t);
+				}
+				foreach (var row in Srgb) if (!ContainsKey(row.Key)) yield return row;
+			}
+		}
+		private readonly TexCopies _glTex = new();
 		private readonly Dictionary<int, GlTex> _glSprite = new();
 		private readonly List<GlTex> _spareTextures = new();
 		private long _spareBytes;
 		private int _reuseCount;
 
-		private static long BaseBytes(GlTex t) => t.BlockBase > 0 ? t.BlockBase : 4L * t.W * t.H;
-		private static long Mips(GlTex t) => t.BlockBase > 0 ? t.BlockTotal - t.BlockBase : MipBytes(t.W, t.H, t.Levels);
+		private const uint SRGB8 = (uint)InternalFormat.Srgb8Alpha8, HALF4 = (uint)InternalFormat.Rgba16f;
+		private static long BaseBytes(GlTex t) => t.BlockBase > 0 ? t.BlockBase : (t.Format == HALF4 ? 8L : 4L) * t.W * t.H;
+		private static long Mips(GlTex t) => t.BlockBase > 0 ? t.BlockTotal - t.BlockBase : MipBytes(t.W, t.H, t.Levels) * (t.Format == HALF4 ? 2 : 1);
 		private static long Storage(GlTex t) => BaseBytes(t) + Mips(t);
 
 		internal void TrimTexturePool(long limit) {
@@ -29,16 +55,16 @@ namespace OpenTaiko {
 
 		private void Retire(GlTex t) {
 			const long limit = 24 << 20;
-			if (t.BlockBase > 0 || _scene?._reuseTextures != true || Storage(t) > limit) { Gl.DeleteTexture(t.Tex); return; }
+			if (t.BlockBase > 0 || t.Format == HALF4 || _scene?._reuseTextures != true || Storage(t) > limit) { Gl.DeleteTexture(t.Tex); return; }
 			_spareTextures.Add(t);
 			_spareBytes += Storage(t);
 			TrimTexturePool(limit);
 		}
 
-		private uint TakeTexture(int w, int h, int levels) {
+		private uint TakeTexture(int w, int h, int levels, uint format) {
 			for (int i = _spareTextures.Count - 1; i >= 0; i--) {
 				var item = _spareTextures[i];
-				if (item.W != w || item.H != h || item.Levels != levels) continue;
+				if (item.W != w || item.H != h || item.Levels != levels || item.Format != format) continue;
 				_spareTextures.RemoveAt(i);
 				_spareBytes -= Storage(item);
 				_reuseCount++;
@@ -113,10 +139,12 @@ namespace OpenTaiko {
 		private int _uploadedLevels;
 		private bool _uploadOpaque;          // cleared by an upload with a cut-out texel (TexFor sets it before uploading)
 
-		// upload into `tex` (a new texture when 0); an upload at the texture's current size replaces the pixels in place
-		private unsafe uint UploadTexture(uint tex, bool sameSize, int[] px, int w, int h, bool sprite, int filter = 0, int cut = 128, int cols = 1, int rows = 1, PendingImage? pending = null) {
+		// upload into `tex` (a new texture when 0); an upload at the texture's current size replaces the pixels in place.
+		// map: entry of a texture, for its alpha and wrap. srgb: the card decodes the colours
+		private unsafe uint UploadTexture(uint tex, bool sameSize, int[] px, int w, int h, bool sprite, int filter = 0, int cut = 128, int cols = 1, int rows = 1, PendingImage? pending = null, TexEntry? map = null, bool srgb = false) {
 			int n = w * h;
-			_counts.TextureBytes += (long)n * 4;
+			CountTexture((long)n * 4);
+			if (tex == 0) NewUpload();
 			var b = Scratch(ref _uploadBuf, n * 4, 16 << 20);
 			if (pending != null) {
 				pending.Expand(b.AsSpan(0, n * 4));
@@ -124,11 +152,11 @@ namespace OpenTaiko {
 			} else for (int i = 0; i < n; i++) {
 				int p = px[i];
 				b[i * 4] = (byte)(p >> 16); b[i * 4 + 1] = (byte)(p >> 8); b[i * 4 + 2] = (byte)p;
-				b[i * 4 + 3] = sprite ? (byte)(p >> 24) : (p < 0 ? (byte)0 : (byte)255);
+				b[i * 4 + 3] = sprite ? (byte)(p >> 24) : map?.Fmt == 1 ? (byte)((p >> 24) ^ 128) : (p < 0 ? (byte)0 : (byte)255);
 				if (p < 0) _uploadOpaque = false;
 			}
-			int aniso = filter == 3 ? 8 : filter >= 30 ? filter - 30 : 0;
-			if (aniso > 0) filter = 2;
+			int aniso = AnisoOf(filter);
+			if (filter > 2) filter = 2;
 			bool ownMips = sprite && filter == 2;
 			if (!AtlasLevelFits(w, h, cols, rows)) cols = rows = 1;
 			if (ownMips) SpreadColour(b, w, h, cols, rows);
@@ -140,26 +168,26 @@ namespace OpenTaiko {
 					for (int x = w, y = h; (x > 1 || y > 1) && ((cols == 1 && rows == 1) || AtlasLevelFits(x, y, cols, rows));
 						x = Math.Max(1, x / 2), y = Math.Max(1, y / 2)) levels++;
 				}
-				tex = TakeTexture(w, h, levels);
+				tex = TakeTexture(w, h, levels, srgb ? SRGB8 : 0);
 				sameSize = reuseMips = tex != 0;
 			}
 			if (tex == 0) { tex = Gl.GenTexture(); sameSize = false; }
 			BindTexture(tex);
 			fixed (byte* dp = b) {
 				if (sameSize) Gl.TexSubImage2D(TextureTarget.Texture2D, 0, 0, 0, (uint)w, (uint)h, PixelFormat.Rgba, PixelType.UnsignedByte, dp);
-				else Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.Rgba8, (uint)w, (uint)h, 0, PixelFormat.Rgba, PixelType.UnsignedByte, dp);
+				else Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)(srgb ? InternalFormat.Srgb8Alpha8 : InternalFormat.Rgba8), (uint)w, (uint)h, 0, PixelFormat.Rgba, PixelType.UnsignedByte, dp);
 			}
 			// sprites are whole images (billboards, grass blades, splat weights): clamp so a linear edge never
 			// samples the opposite border; textures tile
 			int wrap = sprite ? (int)GLEnum.ClampToEdge : (int)GLEnum.Repeat;
-			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, wrap);
-			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, wrap);
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, map == null ? wrap : WrapMode(map.WrapU));
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, map == null ? wrap : WrapMode(map.WrapV));
 			// SetTextureFilter opt-in: 1 linear, 2 trilinear mipmap (photo textures); default stays nearest (pixel art)
 			_uploadedLevels = 0;
+			SetAniso(aniso);
 			if (filter == 2) {
 				if (ownMips) SpriteMips(b, w, h, cut, cols, rows, reuseMips);
 				else { Gl.GenerateMipmap(TextureTarget.Texture2D); _uploadedLevels = 32; }
-				if (MaxAniso() > 1f) Gl.TexParameter(TextureTarget.Texture2D, (TextureParameterName)0x84FE, Math.Clamp((float)aniso, 1f, MaxAniso()));
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.LinearMipmapLinear);
 				Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Linear);
 			} else if (filter == 1) {
@@ -171,19 +199,34 @@ namespace OpenTaiko {
 			}
 			return tex;
 		}
-		// -1 = not queried, 0 = no anisotropic filtering
-		private static float s_maxAniso = -1;
-		private float MaxAniso() {
-			if (s_maxAniso >= 0) return s_maxAniso;
-			s_maxAniso = 0;
-			try {
-				int n = Gl.GetInteger(GLEnum.NumExtensions);
-				for (uint i = 0; i < n; i++)
-					if (Gl.GetStringS(StringName.Extensions, i) == "GL_EXT_texture_filter_anisotropic") { s_maxAniso = Gl.GetFloat((GLEnum)0x84FF); break; }
-			} catch (Exception) { s_maxAniso = 0; }
-			System.Diagnostics.Trace.TraceInformation("GpuRasterizer: anisotropic filtering " + (s_maxAniso > 1 ? "up to " + s_maxAniso + "x" : "not available"));
-			return s_maxAniso;
+		private static int WrapMode(int wrap) => (int)(wrap == 1 ? GLEnum.ClampToEdge : wrap == 2 ? GLEnum.MirroredRepeat : GLEnum.Repeat);
+		private void Wrap(TexEntry e) {
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, WrapMode(e.WrapU));
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, WrapMode(e.WrapV));
 		}
+
+		private unsafe GlTex UploadHalf(ushort[] px, TexEntry e) {
+			var t = new GlTex { Tex = Gl.GenTexture(), W = e.W, H = e.H, Format = HALF4, Filter = e.Filter, Opaque = e.Opaque != false };
+			BindTexture(t.Tex);
+			CountTexture(BaseBytes(t));
+			NewUpload();
+			fixed (ushort* p = px) Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)HALF4, (uint)e.W, (uint)e.H, 0, PixelFormat.Rgba, PixelType.HalfFloat, p);
+			bool mips = e.Filter >= 2 && GraphicsInfo.HalfFloatTargets;   // glGenerateMipmap needs a format one can draw to
+			if (mips) { Gl.GenerateMipmap(TextureTarget.Texture2D); t.Levels = 32; }
+			int mag = (int)(e.Filter == 0 ? GLEnum.Nearest : GLEnum.Linear);
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, mips ? (int)GLEnum.LinearMipmapLinear : mag);
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, mag);
+			Wrap(e);
+			SetAniso(AnisoOf(e.Filter));
+			return t;
+		}
+		// needs a bound texture. D3D11 filters any texture whose level is above 1, nearest ones too
+		private void SetAniso(int level) {
+			float max = GraphicsInfo.MaxAnisotropy;
+			if (max > 1f) Gl.TexParameter(TextureTarget.Texture2D, (TextureParameterName)0x84FE, Math.Clamp((float)level, 1f, max));
+		}
+		// anisotropy of a filter code: 3 is 8x, 30 + n is n times
+		private static int AnisoOf(int filter) => filter == 3 ? 8 : filter >= 30 ? filter - 30 : 1;
 		// transparent texels take nearby opaque colours (filtered cut-out edges)
 		internal static void SpreadColour(byte[] b, int w, int h, int cols, int rows) {
 			int n = w * h;
@@ -247,7 +290,7 @@ namespace OpenTaiko {
 					for (int i = 0; i < n; i++) up[i * 4 + 3] = (byte)Math.Min(255, (int)(cur[i * 4 + 3] * scale + 0.5));
 				}
 				level++;
-				_counts.TextureBytes += (long)n * 4;
+				CountTexture((long)n * 4);
 				fixed (byte* dp = up) {
 					if (reuse) Gl.TexSubImage2D(TextureTarget.Texture2D, level, 0, 0, (uint)cw, (uint)ch, PixelFormat.Rgba, PixelType.UnsignedByte, dp);
 					else Gl.TexImage2D(TextureTarget.Texture2D, level, (int)InternalFormat.Rgba8, (uint)cw, (uint)ch, 0, PixelFormat.Rgba, PixelType.UnsignedByte, dp);
@@ -261,7 +304,7 @@ namespace OpenTaiko {
 		private unsafe void UploadRect(uint tex, int[] px, int w, int x0, int y0, int x1, int y1, ref bool opaque) {
 			int rw = x1 - x0 + 1, rh = y1 - y0 + 1;
 			if (rw <= 0 || rh <= 0) return;
-			_counts.TextureBytes += (long)rw * rh * 4;
+			CountTexture((long)rw * rh * 4);
 			var b = Scratch(ref _uploadBuf, rw * rh * 4, 16 << 20);
 			int k = 0;
 			for (int y = y0; y <= y1; y++)
@@ -292,9 +335,9 @@ namespace OpenTaiko {
 			void Pack(Dictionary<int, TexEntry> entries, bool sprite) {
 				foreach (var (id, e) in entries) {
 					if (e.Pending != null) cold?.Add(e);
-					if (e.Pix == null || e.Pix.Length < (cold != null ? s._gpuOnlyMin : 65536) || e.SubRev != 0 || e.Dormant || e.Pix.Length != e.W * e.H
+					if (e.Fmt != 0 || e.Packed != null || e.Pix == null || e.Pix.Length < (cold != null ? s._gpuOnlyMin : 65536) || e.SubRev != 0 || e.Dormant || e.Pix.Length != e.W * e.H
 						|| (e.Material == null && e.Source == null) || !e.CanRelease(s._gpuOnlyMin, true)) continue;
-					if (sprite ? id == s._gtAtlas || _glSprite.ContainsKey(id) : _glTex.ContainsKey(id) || _rttColor.ContainsKey(id)) continue;
+					if (sprite ? id == s._gtAtlas || _glSprite.ContainsKey(id) : _glTex.Holds(id) || _views.ContainsKey(id)) continue;
 					bool canRead = cold != null && e.Reloadable;
 					if (s._boundPackedImages && !canRead) continue;
 					e.Blocks = null;
@@ -324,24 +367,56 @@ namespace OpenTaiko {
 
 		// the GL texture for a scene texture id, (re)uploaded when its revision changed (new pixels, a live mirror
 		// capture, a filter change); 0 while the id has no pixels. An upload binds on the active texture unit.
-		private uint TexFor(Lua3DScene s, int id) {
-			if (_rttColor.TryGetValue(id, out var rttTex)) return rttTex;   // live GPU reflection/portal target (RenderToTexture)
+		// Colours are display values.
+		internal uint TexFor(Lua3DScene s, int id) => CopyFor(s, id, false);
+
+		/// <summary>The texture of a material map: colours linear, numbers of kind data unchanged. display: the copy
+		/// still holds display values (live views, formats without an srgb twin).</summary>
+		internal uint MapFor(Lua3DScene s, int id, out bool display) {
+			if (id >= Lua3DScene.TargetTextureFirst && NamedOf(id) is { } target) { display = !target.Linear; return target.Texture; }
+			if (id >> 28 == Lua3DScene.CardTextureFirst >> 28) { display = false; return CardOf(id)?.Color ?? 0; }
+			display = _views.ContainsKey(id);
+			if (display || !s._tex.TryGetValue(id, out var te)) return CopyFor(s, id, false);
+			if (te.Data) {
+				if (_glTex.Srgb.Remove(id, out var old)) Retire(old);   // was a colour map before
+				return CopyFor(s, id, false);
+			}
+			if (te.Packed is { GlSrgb: 0, Name: not ("rgba16f" or "bc6h") } only) { display = !only.Hdr; return CopyFor(s, id, false); }
+			uint tex = CopyFor(s, id, true);
+			display = tex != 0 && (!_glTex.Srgb.TryGetValue(id, out var e) || e.Display);
+			return tex;
+		}
+
+		/// <summary>For the alpha alone: the copy that is loaded already, else TexFor.</summary>
+		internal uint AlphaFor(Lua3DScene s, int id) =>
+			!_views.ContainsKey(id) && s._tex.TryGetValue(id, out var te) && _glTex.Srgb.TryGetValue(id, out var e) && e.Rev == te.Rev ? e.Tex : TexFor(s, id);
+
+		private uint CopyFor(Lua3DScene s, int id, bool srgb) {
+			if (_views.TryGetValue(id, out var view)) return view.Color;   // live GPU reflection/portal target (RenderToTexture)
+			if (id >= Lua3DScene.TargetTextureFirst && NamedOf(id) is { } target) return target.Texture;
 			s._tex.TryGetValue(id, out var te);
 			int rev = te?.Rev ?? 0;
-			bool had = _glTex.TryGetValue(id, out var e);
+			var copies = srgb ? _glTex.Srgb : _glTex;
+			if (te != null && s._texLimit > 0 && s.Streamed(te) && StreamFor(s, id, te, srgb, out uint streamed)) return streamed;
+			bool had = copies.TryGetValue(id, out var e);
 			if (had && e.Rev == rev) return e.Tex;
-			if (!had && te is { GpuOnly: true, Reloadable: true }) {
-				if (s._streamImages) RequestImage(s, id, te, false);
+			if (te?.FileOnly == true) return FileCopy(s, id, te, srgb, had, e);
+			// the other copy used up the blocks and maybe the pixels
+			bool other = (srgb ? _glTex : _glTex.Srgb).TryGetValue(id, out var twin) && twin.Rev == rev;
+			bool cached = te != null && (te.Pix != null || te.Opaque.HasValue) && te.SubRev == 0 && s._blockFolder != null;
+			if (other && cached && te is { Blocks: null, ReadBlocks: not null }) te.Blocks = te.ReadBlocks();
+			if ((!had || te?.OnDemand == true) && !(other && cached && te?.Blocks != null) && te is { GpuOnly: true, Reloadable: true }) {
+				if (s._streamImages && !other && te.Fmt == 0) RequestImage(s, id, te, false);
 				else if (te.Outdoor && s._retryOnCover) {
 					if (!te.Dormant) te.Restore(cover: s._imageCover);
 				} else if (te.Outdoor) RestoreOutdoor(te);
-				else if (te.Evicted) te.Restore(te.Material != null ? new GltfModel.MaterialBatch(single: true, pool: s._decodes, travel: s._travel) : null);
+				else if (te.Evicted || other) te.Restore(te.Material != null ? new GltfModel.MaterialBatch(single: true, pool: s._decodes, travel: s._travel) : null);
 			}
 			if (te?.Blocks is { } blocks && (te.Pix != null || te.Opaque.HasValue) && te.SubRev == 0 && s._blockFolder != null) {
 				te.Blocks = null;
-				if (UploadBlocks(blocks, te, out var compressed)) {
+				if (UploadBlocks(blocks, te, srgb, out var compressed)) {
 					if (had) Retire(e);
-					_glTex[id] = compressed;
+					copies[id] = compressed;
 					te.Evicted = false;
 					if (te.Pix != null && te.CanRelease(s._gpuOnlyMin, s._releasePixels)) _gpuOnlyDue.Add((false, id, rev, _frame));
 					return compressed.Tex;
@@ -353,25 +428,56 @@ namespace OpenTaiko {
 				}
 			}
 			if (te == null || (te.Pix == null && te.Pending == null)) {
-				if (te == null || !te.GpuOnly || !had) return 0;
-				e.Rev = rev; _glTex[id] = e;   // GPU holds the only copy
+				if (te == null || !te.GpuOnly || !had) return other ? twin.Tex : 0;
+				if (e.Filter != te.Filter) Resample(ref e, te);
+				e.Rev = rev; copies[id] = e;   // GPU holds the only copy
 				return e.Tex;
 			}
 			int w = te.W, h = te.H;
-			if (had && e.BlockBase > 0) { Retire(e); e = default; had = false; }
+			uint format = srgb ? SRGB8 : 0;
+			if (had && (e.BlockBase > 0 || e.Format != format || e.Fixed)) { Retire(e); e = default; had = false; }
 			if (had && e.Rev == rev - 1 && te.SubRev == rev && e.W == w && e.H == h) {
 				// a view capture changed one rectangle since the copy here: upload that part only
 				UploadRect(e.Tex, te.Pix!, w, te.SubX0, te.SubY0, te.SubX1, te.SubY1, ref e.Opaque);
-				e.Rev = rev; _glTex[id] = e;
+				e.Rev = rev; copies[id] = e;
 				return e.Tex;
 			}
 			_uploadOpaque = true;
-			e.Tex = UploadTexture(had ? e.Tex : 0, had && e.W == w && e.H == h, te.Pix!, w, h, false, te.Filter, pending: te.Pending);
+			e.Tex = UploadTexture(had ? e.Tex : 0, had && e.W == w && e.H == h, te.Pix!, w, h, false, te.Filter, pending: te.Pending, map: te, srgb: srgb);
+			te.TwoChannel = false;
 			if (te.Pending != null) te.ReleaseUploaded();
 			if (s._decodes != null && te.Material != null) te.Opaque = _uploadOpaque;
-			e.Levels = _uploadedLevels; e.Rev = rev; e.W = w; e.H = h; e.Opaque = _uploadOpaque; _glTex[id] = e;
-			if (te.CanRelease(s._gpuOnlyMin, s._releasePixels)) _gpuOnlyDue.Add((false, id, rev, _frame));
+			e.Levels = _uploadedLevels; e.Rev = rev; e.W = w; e.H = h; e.Opaque = _uploadOpaque; e.Format = format; e.Filter = te.Filter; copies[id] = e;
+			// without a file the pixels stay until a plain copy exists
+			if (te.CanRelease(s._gpuOnlyMin, s._releasePixels) && (!srgb || other || te.Reloadable)) _gpuOnlyDue.Add((false, id, rev, _frame));
+			if (te.OnDemand && !s.NeedsPixels) te.EvictPixels();
 			return e.Tex;
+		}
+
+		// .hdr and KTX2: read again for each copy, nothing stays in memory
+		private uint FileCopy(Lua3DScene s, int id, TexEntry te, bool srgb, bool had, GlTex e) {
+			var copies = srgb ? _glTex.Srgb : _glTex;
+			// bc6h holds linear light, as wanted by materials and data
+			var blocks = te.Packed != null || srgb || te.Data ? te.Blocks ?? te.ReadBlocks?.Invoke() : null;
+			// the plain copy of a colour is in display values, no card writes that format
+			ushort[]? shown = blocks?.Format == BlockFormat.bc6h && !srgb && !te.Data ? Lua3DScene.DisplayHalf(Bc6h.Decode(blocks.Data, te.W, te.H)) : null;
+			GlTex made;
+			if (shown != null) made = UploadHalf(shown, te);
+			else if (blocks == null || !UploadBlocks(blocks, te, srgb, out made)) {
+				var px = te.Packed == null ? te.Half ?? te.ReadHalf?.Invoke() : null;
+				if (px == null) {
+					te.ReadBlocks = null; te.ReadHalf = null;
+					te.Fail(-1, "no picture");
+					e.Rev = te.Rev; copies[id] = e;   // the old copy or none, no further try
+					return e.Tex;
+				}
+				made = UploadHalf(srgb || te.Data ? px : Lua3DScene.DisplayHalf(px), te);
+			}
+			if (had) Retire(e);
+			made.Rev = te.Rev; copies[id] = made;
+			if (!s.NeedsPixels) te.EvictPixels();
+			te.Blocks = null; te.Half = null;
+			return made.Tex;
 		}
 		private readonly List<(bool sprite, int id, int rev, int frame)> _gpuOnlyDue = new();
 		// drops CPU copies after two frames while still the entry's pixels
@@ -385,7 +491,7 @@ namespace OpenTaiko {
 				TexEntry? te;
 				if (d.sprite) { if (!s._sprites.TryGetValue(d.id, out te) || ((!_glSprite.TryGetValue(d.id, out var gs) || gs.Rev != d.rev)
 					&& (_atlas.Tex == 0 || _atlasKey.id != d.id || _atlas.Rev != d.rev))) continue; }
-				else { if (!s._tex.TryGetValue(d.id, out te) || !_glTex.TryGetValue(d.id, out var gt) || gt.Rev != d.rev || _rttColor.ContainsKey(d.id)) continue; }
+				else { if (!s._tex.TryGetValue(d.id, out te) || !_glTex.Holds(d.id, d.rev) || _views.ContainsKey(d.id)) continue; }
 				if (te.Pix == null || te.Rev != d.rev) continue;
 				if (!d.sprite) { var (r, g, b) = TexAverage(s, d.id); te.AvR = r; te.AvG = g; te.AvB = b; }
 				te.ReleaseUploaded();
@@ -393,12 +499,13 @@ namespace OpenTaiko {
 		}
 		// whether a draw with this texture id shows anything (registered pixels or a live GPU target)
 		private bool HasTex(Lua3DScene s, int id) {
-			if (_rttColor.ContainsKey(id)) return true;
-			if (!s._tex.TryGetValue(id, out var e)) return false;
+			if (_views.ContainsKey(id)) return true;
+			if (!s._tex.TryGetValue(id, out var e)) return IsArray(id);
+			if (s._texLimit > 0 && e.Small == null && e.Evicted && s.Streamed(e) && !_glTex.Holds(id)) return false;   // no hole until the worker is through
 			if (s._packedLimit > 0 && e.Pending != null) e.Touch();
-			if (e.Pix != null || e.Pending != null || e.Blocks != null || (e.GpuOnly && _glTex.ContainsKey(id))) return true;
+			if (e.Pix != null || e.Pending != null || e.Blocks != null || (e.GpuOnly && _glTex.Holds(id)) || e.FileOnly) return true;
 			if (!e.GpuOnly) return false;
-			if (s._streamImages) {
+			if (s._streamImages && e.Fmt == 0) {
 				RequestImage(s, id, e, false);
 				return false;
 			}
@@ -406,7 +513,8 @@ namespace OpenTaiko {
 		}
 		// whether texture id shows and has no cut-out texel, so an alpha test with it discards nothing (uploads it when needed)
 		private bool OpaqueTex(Lua3DScene s, int id) {
-			if (_rttColor.ContainsKey(id)) return false;
+			if (_views.ContainsKey(id)) return false;
+			if (NamedOf(id) != null) return true;   // casts whole: its alpha changes unseen by the shadow map
 			if (s._deferUploads && s._tex.TryGetValue(id, out var te) && te.Material != null) {
 				if (te.Opaque is bool known) return known;
 				if (te.Pix != null) {
@@ -455,21 +563,21 @@ namespace OpenTaiko {
 		private readonly ColorPalette _palette = new();
 		private uint _palTex;
 		private readonly Dictionary<int, (int rev, int rgb)> _solid = new();   // texture id -> the revision checked and its solid colour (-1: none)
-		private int _rttRev;   // bumped whenever the set of live GPU targets (_rttColor) changes
+		private int _rttRev;   // bumped whenever the set of live GPU targets (_views) changes
 
 		// the palette uv of texture id when it is solid: registered, one opaque colour, no normal map, not a live GPU target.
 		// rev and pix identify the pixels folded (a re-registered id counts its revisions from the start again, with a new
 		// pixel array).
 		private bool SolidUv(Lua3DScene s, int id, out float u, out float v, out int rev, out int[]? pix) {
 			u = v = 0; rev = 0; pix = null;
-			if (_rttColor.ContainsKey(id) || !s._tex.TryGetValue(id, out var te) || te.Pix == null || te.Normal >= 0) return false;
+			if (_views.ContainsKey(id) || !s._tex.TryGetValue(id, out var te) || te.Pix == null || te.Normal >= 0 || te.Fmt != 0) return false;
 			rev = te.Rev; pix = te.Pix;
 			if (!_solid.TryGetValue(id, out var so) || so.rev != te.Rev) { so = (te.Rev, ColorPalette.SolidColour(te.Pix, te.W * te.H)); _solid[id] = so; }
 			return so.rgb >= 0 && _palette.UvOf(so.rgb, out u, out v);
 		}
 		// whether texture id still holds what SolidUv folded: the same pixel array at the same revision
 		private bool StillSolid(Lua3DScene s, int id, int rev, int[]? pix) =>
-			!_rttColor.ContainsKey(id) && s._tex.TryGetValue(id, out var te) && te.Pix != null && ReferenceEquals(te.Pix, pix) && te.Rev == rev && te.Normal < 0;
+			!_views.ContainsKey(id) && s._tex.TryGetValue(id, out var te) && te.Pix != null && ReferenceEquals(te.Pix, pix) && te.Rev == rev && te.Normal < 0;
 		// the palette's GL texture, uploaded when colours were added (binds on the active unit then)
 		private unsafe uint PaletteTex() {
 			if (_palTex != 0 && !_palette.Dirty) return _palTex;
@@ -477,7 +585,7 @@ namespace OpenTaiko {
 			if (make) _palTex = Gl.GenTexture();
 			BindTexture(_palTex);
 			int n = ColorPalette.Side;
-			_counts.TextureBytes += n * n * 4;
+			CountTexture(n * n * 4);
 			fixed (byte* p = _palette.Rgba) {
 				if (make) Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.Rgba8, (uint)n, (uint)n, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
 				else Gl.TexSubImage2D(TextureTarget.Texture2D, 0, 0, 0, (uint)n, (uint)n, PixelFormat.Rgba, PixelType.UnsignedByte, p);
@@ -513,12 +621,17 @@ namespace OpenTaiko {
 			int cols = Math.Clamp((int)s._gtP[24], 1, se.W), rows = Math.Clamp((int)s._gtP[25], 1, se.H);
 			if (_atlas.Tex != 0 && _atlas.Rev == se.Rev && _atlasKey == (id, cut, cols, rows)) return _atlas.Tex;
 			if (se.Pix == null) {
+				if (se is { Reloadable: false, Pending: null } && _atlas.Tex != 0 && _atlasKey == (id, cut, cols, rows)) {   // only the filter changed
+					if (_atlas.Filter != se.Filter) Resample(ref _atlas, se);
+					_atlas.Rev = se.Rev;
+					return _atlas.Tex;
+				}
 				if (s._streamImages && se.Pending == null) { RequestImage(s, id, se, true); return 0; }
 				if ((s._retryOnCover && se.Dormant) || !se.Restore()) return 0;
 			}
 			_gtMargin = s._measureGrass ? CardMargins(se.Pix!, se.W, se.H, cols, rows) : null;
 			_atlas.Tex = UploadTexture(_atlas.Tex, _atlas.W == se.W && _atlas.H == se.H, se.Pix!, se.W, se.H, true, se.Filter, cut, cols, rows);
-			_atlas.Levels = _uploadedLevels; _atlas.W = se.W; _atlas.H = se.H; _atlas.Rev = se.Rev;
+			_atlas.Levels = _uploadedLevels; _atlas.W = se.W; _atlas.H = se.H; _atlas.Rev = se.Rev; _atlas.Filter = se.Filter;
 			_atlasKey = (id, cut, cols, rows);
 			if (se.CanRelease(s._gpuOnlyMin, s._releasePixels)) _gpuOnlyDue.Add((true, id, se.Rev, _frame));
 			return _atlas.Tex;
@@ -535,6 +648,7 @@ namespace OpenTaiko {
 			}
 			if (se == null || (se.Pix == null && se.Pending == null)) {
 				if (se == null || !se.GpuOnly || !had) return 0;
+				if (e.Filter != se.Filter) Resample(ref e, se);
 				e.Rev = rev; _glSprite[id] = e;
 				return e.Tex;
 			}
@@ -543,7 +657,7 @@ namespace OpenTaiko {
 			// while the pixel-art character billboards stay crisp NEAREST (the diorama look)
 			e.Tex = UploadTexture(had ? e.Tex : 0, had && e.W == w && e.H == h, se.Pix!, w, h, true, se.Filter, pending: se.Pending);
 			if (se.Pending != null) se.ReleaseUploaded();
-			e.Levels = _uploadedLevels; e.Rev = rev; e.W = w; e.H = h; _glSprite[id] = e;
+			e.Levels = _uploadedLevels; e.Rev = rev; e.W = w; e.H = h; e.Filter = se.Filter; _glSprite[id] = e;
 			if (se.CanRelease(s._gpuOnlyMin, s._releasePixels)) _gpuOnlyDue.Add((true, id, rev, _frame));
 			return e.Tex;
 		}
@@ -552,7 +666,9 @@ namespace OpenTaiko {
 		/// <summary>Delete this texId's GL upload and any reflection RTT target bound to it. The next
 		/// TexFor for a (re-registered) id re-uploads lazily.</summary>
 		public void DropTexture(int id) {
+			ForgetStream(id);
 			if (_glTex.Remove(id, out var e)) Retire(e);
+			if (_glTex.Srgb.Remove(id, out var m)) Retire(m);
 			_solid.Remove(id);
 			if (_scene?._clearMapCaches == true) _texAvg.Remove(id);
 			DropRenderTarget(id);

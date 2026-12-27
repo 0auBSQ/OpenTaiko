@@ -1,5 +1,5 @@
 {
-  "_comment": "AUTHORITATIVE furniture catalog (room.lua builds Room.CATALOG from this; the Lua DEFAULTS are only an emergency fallback). Fields: w/h footprint cells, place ground|wall, name, collH/collW/collD collision, surface+surfaceH (stackables sit on top), stackOn (may ride a surface), computer/fixed/interact behavior flags, emissiveColor [r,g,b,scale] = the emissivePart's glow (default a dim warm white), model = GLB stem override (Models/<id>.glb is auto-used when present), screen {tex,emit} + accent [r,g,b] arcade variants (tex resolves via A.SCREEN), picture resolves via A.PICTURE, wallGlb {file,h,axis,flip} wall-mounted GLB metadata, legacyMirror mirrors into the v1 furniture array, fit = the share of its footprint the model fills (0.92 when absent), shop = sold in the coin shop (3D thumbnail baked at onStart), sell = the coins an item from outside the shop fetches in the recycle bin (a shop item fetches 40% of its shop price; an item with neither is not sold there), colors = the colours (rrggbb) the workbench can give it, kept in stock as <id>:<rrggbb> and on a placed entry as `hex`, color = its own colour (the workbench's chip for the default), colorParts [{material, shade}] = the GLB materials an item in a colour shows it on (its colour times shade, 1 when absent). New items: add an entry AND its id to _order plus a GLB in Models/ (a plain placeholder box renders until the model exists). Display names are the skin's ITEM_<ID> strings (Locales/<code>/), shared with the coin shop and the vault.",
+  "_comment": "New item: add its entry, its id in _order, and Models/<id>.glb. The name shown in game is the skin string ITEM_<ID>.",
   "_order": [
     "desk",
     "chair",
@@ -64,14 +64,22 @@
     "collH": 1.15,
     "surface": true,
     "surfaceH": 0.82,
-    "shop": true
+    "shop": true,
+    "medium": "pine",
+    "materials": [
+      {"part": "wood", "use": "pine"},
+      {"part": "metal", "use": "steel"}
+    ]
   },
   "chair": {
     "w": 1,
     "h": 1,
     "place": "ground",
     "collH": 1.0,
-    "shop": true
+    "shop": true,
+    "materials": [
+      {"use": "pine"}
+    ]
   },
   "table": {
     "w": 2,
@@ -80,21 +88,31 @@
     "collH": 0.8,
     "surface": true,
     "surfaceH": 0.78,
-    "shop": true
+    "shop": true,
+    "materials": [
+      {"use": "pine"}
+    ]
   },
   "sofa": {
     "w": 2,
     "h": 1,
     "place": "ground",
     "collH": 0.85,
-    "shop": true
+    "shop": true,
+    "materials": [
+      {"part": "carpet", "use": "fabric"},
+      {"part": "wood", "use": "pine"}
+    ]
   },
   "bookshelf": {
     "w": 1,
     "h": 1,
     "place": "ground",
     "collH": 1.85,
-    "shop": true
+    "shop": true,
+    "materials": [
+      {"use": "pine"}
+    ]
   },
   "plant": {
     "w": 1,
@@ -110,14 +128,24 @@
     "collH": 1.7,
     "collW": 0.4,
     "collD": 0.4,
-    "shop": true
+    "shop": true,
+    "medium": "satin",
+    "materials": [
+      {"use": "satin"}
+    ]
   },
   "bed": {
     "w": 1,
     "h": 2,
     "place": "ground",
     "collH": 0.65,
-    "shop": true
+    "shop": true,
+    "materials": [
+      {"part": "carpetWhite", "use": "linen"},
+      {"part": "carpet", "use": "fabric"},
+      {"part": "wood", "use": "pine"},
+      {"part": "metal", "use": "pine"}
+    ]
   },
   "tv": {
     "w": 1,
@@ -127,7 +155,12 @@
     "stackOn": true,
     "shop": true,
     "interact": "tv",
-    "screenPart": "metal"
+    "screenPart": "metal",
+    "medium": "gloss",
+    "materials": [
+      {"part": "metalDark", "use": "gloss"},
+      {"part": "metal", "use": "screen"}
+    ]
   },
   "computer": {
     "w": 1,
@@ -139,7 +172,12 @@
     "model": "computer",
     "collW": 0.7,
     "collD": 0.55,
-    "shop": true
+    "shop": true,
+    "medium": "satin",
+    "materials": [
+      {"part": "lambert3SG", "use": "plastic"},
+      {"part": "initialShadingGroup", "use": "screen"}
+    ]
   },
   "arcade": {
     "w": 1,
@@ -147,6 +185,7 @@
     "place": "ground",
     "collH": 1.6,
     "model": "arcade",
+    "medium": "matte",
     "screen": {
       "tex": "taiko",
       "emit": true
@@ -155,6 +194,16 @@
       70,
       120,
       220
+    ],
+    "smooth": true,
+    "materials": [
+      {"part": "DarkerGray", "use": "cabinet", "color": "2b2d38"},
+      {"part": "Blue", "use": "gloss"},
+      {"part": "White", "use": "gloss"},
+      {"part": "Red", "use": "gloss"},
+      {"part": "DarkGray", "use": "cabinet", "color": "2b2d38"},
+      {"part": "Black", "use": "gloss"},
+      {"part": "VideoGame", "use": "gloss"}
     ]
   },
   "arcade_neon": {
@@ -163,6 +212,7 @@
     "place": "ground",
     "collH": 1.6,
     "model": "arcade",
+    "medium": "matte",
     "screen": {
       "tex": "retro",
       "emit": true
@@ -171,6 +221,16 @@
       220,
       50,
       40
+    ],
+    "smooth": true,
+    "materials": [
+      {"part": "DarkerGray", "use": "cabinet", "color": "332a30"},
+      {"part": "Blue", "use": "gloss"},
+      {"part": "White", "use": "gloss"},
+      {"part": "Red", "use": "gloss"},
+      {"part": "DarkGray", "use": "cabinet", "color": "332a30"},
+      {"part": "Black", "use": "gloss"},
+      {"part": "VideoGame", "use": "gloss"}
     ]
   },
   "pod": {
@@ -180,7 +240,15 @@
     "collH": 1.9,
     "model": "pod",
     "interact": "pod",
-    "shop": true
+    "shop": true,
+    "smooth": true,
+    "medium": "satin",
+    "materials": [
+      {"part": "Main", "use": "paint"},
+      {"part": "DarkGrey", "use": "iron"},
+      {"part": "DarkAccent", "use": "paint"},
+      {"part": "Accent", "use": "paint"}
+    ]
   },
   "clock": {
     "w": 1,
@@ -192,7 +260,10 @@
       "axis": "x"
     },
     "legacyMirror": true,
-    "shop": true
+    "shop": true,
+    "materials": [
+      {"use": "gloss"}
+    ]
   },
   "poster_nokon": {
     "w": 1,
@@ -217,7 +288,11 @@
     "collD": 0.4,
     "fit": 0.45,
     "stackOn": true,
-    "shop": true
+    "shop": true,
+    "smooth": true,
+    "materials": [
+      {"use": "plush"}
+    ]
   },
   "phone": {
     "w": 1,
@@ -228,7 +303,13 @@
       "file": "wallphone",
       "h": 0.62,
       "axis": "z"
-    }
+    },
+    "smooth": true,
+    "materials": [
+      {"part": "03___Default", "use": "gloss", "color": "1e1e22"},
+      {"part": "08___Default", "use": "gloss"},
+      {"part": "04___Default", "use": "gloss", "color": "1e1e22"}
+    ]
   },
   "jukebox": {
     "w": 1,
@@ -249,6 +330,14 @@
           0.12
         ]
       }
+    ],
+    "smooth": true,
+    "materials": [
+      {"part": "Jukebox_Main", "use": "jukebox"},
+      {"part": "Jukebox_Titles", "use": "jukebox"},
+      {"part": "Jukebox_Alpha", "use": "jukebox"},
+      {"part": "Jukebox_Emission", "use": "gloss"},
+      {"part": "Jukebox_Rainbow", "use": "gloss"}
     ]
   },
   "placeholder_matrix": {
@@ -305,6 +394,9 @@
           0.9
         ]
       }
+    ],
+    "materials": [
+      {"use": "iron"}
     ]
   },
   "mirror": {
@@ -316,7 +408,12 @@
     "collD": 0.5,
     "interact": "mirror",
     "shop": true,
-    "iconYaw": 30
+    "iconYaw": 30,
+    "medium": "satin",
+    "materials": [
+      {"part": "White", "use": "paint"},
+      {"part": "Blue 2", "use": "paint"}
+    ]
   },
   "backpack": {
     "w": 1,
@@ -327,7 +424,15 @@
     "collD": 0.45,
     "fit": 0.6,
     "stackOn": true,
-    "interact": "look"
+    "interact": "look",
+    "smooth": true,
+    "materials": [
+      {"part": "DarkBrown", "use": "leather"},
+      {"part": "Brown", "use": "leather"},
+      {"part": "Gold", "use": "gold"},
+      {"part": "BackpackPins", "use": "pins"},
+      {"part": "BackpackPinMetal", "use": "silver"}
+    ]
   },
   "toybox": {
     "w": 1,
@@ -338,7 +443,11 @@
     "collD": 0.45,
     "fit": 0.45,
     "stackOn": true,
-    "rarity": "Rare"
+    "rarity": "Rare",
+    "smooth": true,
+    "materials": [
+      {"use": "paint"}
+    ]
   },
   "window": {
     "w": 1,
@@ -358,7 +467,12 @@
       "XXX"
     ],
     "collH": 0.85,
-    "shop": true
+    "shop": true,
+    "smooth": true,
+    "materials": [
+      {"part": "Sofa", "use": "leather", "color": "3c3a40"},
+      {"part": "Legs", "use": "pine"}
+    ]
   },
   "workbench": {
     "w": 1,
@@ -366,7 +480,22 @@
     "place": "ground",
     "collH": 1.6,
     "interact": "workbench",
-    "shop": true
+    "shop": true,
+    "medium": "satin",
+    "materials": [
+      {"part": "mat19", "use": "pinebare"},
+      {"part": "mat12", "use": "plastic"},
+      {"part": "mat13", "use": "plastic"},
+      {"part": "mat15", "use": "steel"},
+      {"part": "mat16", "use": "steel"},
+      {"part": "mat17", "use": "iron"},
+      {"part": "mat18", "use": "pinebare"},
+      {"part": "mat20", "use": "oldwood"},
+      {"part": "mat23", "use": "rubber"},
+      {"part": "mat21", "use": "paper"},
+      {"part": "mat24", "use": "gloss"},
+      {"use": "gloss"}
+    ]
   },
   "wooden_chest": {
     "w": 1,
@@ -374,7 +503,13 @@
     "place": "ground",
     "sell": 50,
     "collH": 0.75,
-    "rarity": "Common"
+    "rarity": "Common",
+    "medium": "matte",
+    "materials": [
+      {"part": "DarkWood", "use": "oldwood"},
+      {"part": "Wood", "use": "oldwood"},
+      {"part": "Metal", "use": "iron"}
+    ]
   },
   "barrel": {
     "w": 1,
@@ -383,7 +518,10 @@
     "sell": 60,
     "collH": 0.85,
     "fit": 0.7,
-    "rarity": "Common"
+    "rarity": "Common",
+    "materials": [
+      {"use": "pirate"}
+    ]
   },
   "coin_piles": {
     "w": 1,
@@ -394,7 +532,10 @@
     "collW": 0.4,
     "collD": 0.4,
     "stackOn": true,
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "materials": [
+      {"part": "Gold", "use": "gold", "color": "e8bc58"}
+    ]
   },
   "pirate_key": {
     "w": 1,
@@ -406,7 +547,11 @@
       "h": 0.25,
       "axis": "z"
     },
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "smooth": true,
+    "materials": [
+      {"part": "Grey", "use": "silver", "color": "9c9fac"}
+    ]
   },
   "pirate_swords": {
     "w": 1,
@@ -418,7 +563,10 @@
       "h": 0.6,
       "axis": "z"
     },
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "materials": [
+      {"use": "blades"}
+    ]
   },
   "gold_bag": {
     "w": 1,
@@ -427,7 +575,10 @@
     "sell": 200,
     "collH": 0.6,
     "fit": 0.6,
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "materials": [
+      {"use": "pirate"}
+    ]
   },
   "skull": {
     "w": 1,
@@ -436,7 +587,10 @@
     "sell": 220,
     "collH": 0.45,
     "fit": 0.5,
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "materials": [
+      {"use": "bone"}
+    ]
   },
   "anchor": {
     "w": 1,
@@ -446,7 +600,11 @@
     "collH": 0.15,
     "fit": 0.8,
     "stackOn": true,
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "smooth": true,
+    "materials": [
+      {"use": "pirate"}
+    ]
   },
   "gold_key": {
     "w": 1,
@@ -458,7 +616,11 @@
       "h": 0.3,
       "axis": "z"
     },
-    "rarity": "Rare"
+    "rarity": "Rare",
+    "smooth": true,
+    "materials": [
+      {"use": "gold"}
+    ]
   },
   "cannon": {
     "w": 1,
@@ -466,7 +628,11 @@
     "place": "ground",
     "sell": 700,
     "collH": 1.0,
-    "rarity": "Rare"
+    "rarity": "Rare",
+    "smooth": true,
+    "materials": [
+      {"use": "pirate"}
+    ]
   },
   "caspian_mug": {
     "w": 1,
@@ -478,7 +644,10 @@
     "collD": 0.35,
     "fit": 0.35,
     "stackOn": true,
-    "rarity": "Rare"
+    "rarity": "Rare",
+    "materials": [
+      {"use": "ceramic"}
+    ]
   },
   "chalice": {
     "w": 1,
@@ -490,7 +659,10 @@
     "collD": 0.35,
     "fit": 0.35,
     "stackOn": true,
-    "rarity": "Rare"
+    "rarity": "Rare",
+    "materials": [
+      {"part": "Gold", "use": "gold", "color": "ecca52"}
+    ]
   },
   "crystal": {
     "w": 1,
@@ -516,7 +688,11 @@
       "range": 3.0,
       "y": 0.4
     },
-    "rarity": "Epic"
+    "rarity": "Epic",
+    "materials": [
+      {"part": "Grey", "use": "stone"},
+      {"part": "Pink", "use": "crystal"}
+    ]
   },
   "fishtank": {
     "w": 1,
@@ -536,7 +712,14 @@
         "alpha": 90
       }
     ],
-    "rarity": "Legendary"
+    "rarity": "Legendary",
+    "medium": "satin",
+    "materials": [
+      {"part": "DarkGray", "use": "plastic"},
+      {"part": "Sand", "use": "soilbare"},
+      {"part": "Stone", "use": "stone"},
+      {"part": "Plant", "use": "leaf"}
+    ]
   },
   "tree": {
     "w": 1,
@@ -562,7 +745,10 @@
     "sell": 40,
     "collH": 0.35,
     "fit": 0.7,
-    "rarity": "Common"
+    "rarity": "Common",
+    "materials": [
+      {"use": "stone"}
+    ]
   },
   "large_rock": {
     "w": 1,
@@ -570,7 +756,10 @@
     "place": "ground",
     "sell": 90,
     "collH": 1.05,
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "materials": [
+      {"use": "stone"}
+    ]
   },
   "log": {
     "w": 3,
@@ -579,7 +768,10 @@
     "sell": 200,
     "collH": 0.75,
     "fit": 0.85,
-    "rarity": "Rare"
+    "rarity": "Rare",
+    "materials": [
+      {"use": "bark"}
+    ]
   },
   "mini_pagoda": {
     "w": 2,
@@ -587,7 +779,10 @@
     "place": "ground",
     "sell": 3000,
     "collH": 2.4,
-    "rarity": "Legendary"
+    "rarity": "Legendary",
+    "materials": [
+      {"use": "enamel"}
+    ]
   },
   "stone_lantern": {
     "w": 1,
@@ -597,7 +792,10 @@
     "collH": 1.45,
     "fit": 0.45,
     "interact": "lantern",
-    "rarity": "Rare"
+    "rarity": "Rare",
+    "materials": [
+      {"use": "stone"}
+    ]
   },
   "bonsai": {
     "w": 1,
@@ -609,7 +807,14 @@
     "collD": 0.45,
     "fit": 0.55,
     "stackOn": true,
-    "rarity": "Common"
+    "rarity": "Common",
+    "medium": "matte",
+    "materials": [
+      {"part": "TrunkBonsai1", "use": "bark"},
+      {"part": "LeafBonsai1", "use": "leaf"},
+      {"part": "VaseBonsai1", "use": "ceramic"},
+      {"part": "GroundBonsai1", "use": "bark"}
+    ]
   },
   "fox": {
     "w": 1,
@@ -622,7 +827,10 @@
     "fit": 0.4,
     "stackOn": true,
     "iconYaw": 45,
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "materials": [
+      {"use": "fur"}
+    ]
   },
   "fox_statue": {
     "w": 1,
@@ -631,7 +839,10 @@
     "sell": 120,
     "collH": 1.35,
     "fit": 0.6,
-    "rarity": "Uncommon"
+    "rarity": "Uncommon",
+    "materials": [
+      {"use": "polished"}
+    ]
   },
   "gris_teddy": {
     "w": 1,
@@ -642,7 +853,11 @@
     "collD": 0.4,
     "fit": 0.4,
     "stackOn": true,
-    "rarity": "Epic"
+    "rarity": "Epic",
+    "medium": "plushy",
+    "materials": [
+      {"use": "plush"}
+    ]
   },
   "gris_crane": {
     "w": 1,
@@ -653,7 +868,10 @@
     "collD": 0.4,
     "fit": 0.55,
     "stackOn": true,
-    "rarity": "Epic"
+    "rarity": "Epic",
+    "materials": [
+      {"use": "paper"}
+    ]
   },
   "gris_cat": {
     "w": 1,
@@ -664,7 +882,14 @@
     "collD": 0.3,
     "fit": 0.3,
     "stackOn": true,
-    "rarity": "Epic"
+    "rarity": "Epic",
+    "smooth": true,
+    "medium": "plushy",
+    "materials": [
+      {"part": "Eye_White", "use": "gloss"},
+      {"part": "Eye_Black", "use": "gloss"},
+      {"use": "plush"}
+    ]
   },
   "gris_flowers": {
     "w": 1,
@@ -681,7 +906,18 @@
         "alpha": 80
       }
     ],
-    "rarity": "Epic"
+    "rarity": "Epic",
+    "medium": "matte",
+    "materials": [
+      {"part": "Green", "use": "leaf"},
+      {"part": "Yellow", "use": "leaf"},
+      {"part": "PetalsYellow", "use": "leaf"},
+      {"part": "PetalsPink", "use": "leaf"},
+      {"part": "PetalsRed", "use": "leaf"},
+      {"part": "PetalsWhite", "use": "leaf"},
+      {"part": "PetalsPurple", "use": "leaf"},
+      {"part": "PetalsOrange", "use": "leaf"}
+    ]
   },
   "recycle_bin": {
     "w": 2,
@@ -689,6 +925,66 @@
     "place": "ground",
     "collH": 1.45,
     "interact": "recycle",
-    "shop": true
-  }
+    "shop": true,
+    "medium": "satin",
+    "materials": [
+      {"part": "DarkGrey", "use": "plastic"},
+      {"part": "Green", "use": "paint"},
+      {"part": "Grey", "use": "steel"}
+    ]
+  },
+  "_materials": {
+    "frame": {"roughness": 0.5},
+    "pine": {"color": "d8d0c6", "roughness": 0.5, "high": {"roughness": 0.6, "clearcoat": 0.35, "clearcoatRoughness": 0.3}},
+    "oldwood": {"roughness": 0.8, "medium": "matte"},
+    "bark": {"roughness": 0.95, "specular": 0.4, "medium": "matte"},
+    "leaf": {"roughness": 0.6, "medium": "matte"},
+    "fabric": {"color": "d6d0d0", "model": "cloth", "roughness": 0.95, "sheenColor": "5a5048", "sheenRoughness": 0.5},
+    "linen": {"model": "cloth", "roughness": 0.9, "sheenColor": "38383c", "medium": "plushy"},
+    "plush": {"model": "cloth", "roughness": 1, "sheenColor": "6a6058", "sheenRoughness": 0.35, "medium": "plushy"},
+    "plushy": {"model": "cloth", "roughness": 0.95, "sheenColor": "5a5048", "sheenRoughness": 0.5},
+    "leather": {"roughness": 0.42, "specular": 0.8},
+    "paint": {"roughness": 0.38, "high": {"clearcoat": 0.6, "clearcoatRoughness": 0.15}, "medium": "satin"},
+    "enamel": {"roughness": 0.45, "medium": "satin"},
+    "plastic": {"roughness": 0.42, "medium": "satin"},
+    "gloss": {"roughness": 0.24, "high": {"roughness": 0.3, "clearcoat": 0.8, "clearcoatRoughness": 0.08}},
+    "cabinet": {"roughness": 0.28, "specular": 1, "high": {"roughness": 0.35, "clearcoat": 1, "clearcoatRoughness": 0.08}, "medium": "gloss"},
+    "screen": {"roughness": 0.12, "specular": 1, "medium": "gloss"},
+    "rubber": {"roughness": 0.8, "medium": "matte"},
+    "steel": {"metalness": 0.6, "roughness": 0.36},
+    "iron": {"metalness": 0.5, "roughness": 0.5, "medium": "steel"},
+    "gold": {"metalness": 0.7, "roughness": 0.3, "specular": 1},
+    "silver": {"metalness": 0.65, "roughness": 0.3, "specular": 1, "medium": "gold"},
+    "stone": {"roughness": 0.88, "specular": 0.6, "medium": "matte"},
+    "polished": {"roughness": 0.55, "medium": "satin"},
+    "ceramic": {"roughness": 0.25, "high": {"clearcoat": 0.7, "clearcoatRoughness": 0.1}, "medium": "satin"},
+    "crystal": {"roughness": 0.1, "specular": 1, "medium": "gloss"},
+    "bone": {"roughness": 0.6, "medium": "satin"},
+    "paper": {"roughness": 0.9, "specular": 0.5, "medium": "matte"},
+    "fur": {"roughness": 0.9, "specular": 0.4, "medium": "matte"},
+    "shade": {"roughness": 0.9, "medium": "matte"},
+    "pirate": {"roughness": 0.75, "code": "palette", "params": {"uSteel": 1, "uGold": 1, "uShine": 0.4}, "alphaMode": "cut"},
+    "blades": {"roughness": 0.6, "code": "palette", "params": {"uSteel": 1, "uGold": 1, "uShine": 0.28}, "alphaMode": "cut"},
+    "jukebox": {"roughness": 0.38, "code": "palette", "params": {"uSteel": 1, "uGold": 0, "uShine": 0.24}, "alphaMode": "cut"},
+    "pinebare": {"roughness": 0.65, "medium": "pine"},
+    "varnish": {"roughness": 0.46, "normalScale": 1},
+    "slab": {"roughness": 0.55, "normalScale": 1},
+    "marble": {"roughness": 0.3, "normalScale": 0.5},
+    "carpet": {"roughness": 1, "specular": 0.3, "normalScale": 1},
+    "soil": {"roughness": 1, "specular": 0.3, "normalScale": 1},
+    "snow": {"roughness": 0.7, "normalScale": 1},
+    "plaster": {"roughness": 0.92, "specular": 0.5, "normalScale": 0.8},
+    "wallpaint": {"roughness": 0.75},
+    "masonry": {"roughness": 0.85, "normalScale": 1},
+    "skirt": {"roughness": 0.7},
+    "soilbare": {"roughness": 1, "specular": 0.3, "medium": "matte"},
+    "matte": {"roughness": 0.85, "specular": 0.6},
+    "satin": {"roughness": 0.42},
+    "pins": {"roughness": 0.3, "code": "palette", "params": {"uSteel": 0, "uGold": 0, "uShine": 0.3}, "alphaMode": "cut"}
+  },
+  "_surfaces": {
+    "floor": {"default": "varnish", "wood": "varnish", "woodfloor_c": "varnish", "carpet": "carpet", "stone": "slab", "grass": "soil", "sand": "soil", "snow": "snow"},
+    "wall": {"default": "plaster", "blue": "wallpaint", "beige": "wallpaint", "sage": "wallpaint", "brick": "masonry", "rock": "masonry", "stonewall": "masonry"}
+  },
+  "_materialOrder": ["frame", "oldwood", "bark", "leaf", "enamel", "plastic", "screen", "rubber", "steel", "iron", "gold", "silver", "stone", "polished", "bone", "paper", "fur", "shade", "pinebare", "marble", "skirt", "soilbare", "matte", "satin", "pins", "crystal", "leather", "pine", "paint", "gloss", "cabinet", "ceramic", "fabric", "linen", "plush", "plushy", "pirate", "blades", "jukebox"]
 }

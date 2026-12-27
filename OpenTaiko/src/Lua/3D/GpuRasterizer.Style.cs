@@ -24,20 +24,20 @@ namespace OpenTaiko {
 				int loc = Location(program, name);
 				if (loc < 0) continue;
 				switch (v.Size) {
-					case 1: Gl.Uniform1(loc, v.X); break;
-					case 2: Gl.Uniform2(loc, v.X, v.Y); break;
-					case 3: Gl.Uniform3(loc, v.X, v.Y, v.Z); break;
-					case 4: Gl.Uniform4(loc, v.X, v.Y, v.Z, v.W); break;
+					case 1: Uniform1(loc, v.X); break;
+					case 2: Uniform2(loc, v.X, v.Y); break;
+					case 3: Uniform3(loc, v.X, v.Y, v.Z); break;
+					case 4: Uniform4(loc, v.X, v.Y, v.Z, v.W); break;
 				}
 			}
 			if (inputs.Textures.Count == 0 && inputs.Detached.Count == 0) return;
-			foreach (var name in inputs.Detached) Gl.Uniform1(Location(program, name), 0);
+			foreach (var name in inputs.Detached) Uniform1(Location(program, name), 0);
 			foreach (var (name, id) in inputs.Textures) {
 				int loc = Location(program, name);
 				if (loc < 0) continue;
 				Gl.ActiveTexture(TextureUnit.Texture0 + unit);
 				BindTexture(TexFor(s, id));
-				Gl.Uniform1(loc, unit++);
+				Uniform1(loc, unit++);
 			}
 			Gl.ActiveTexture(TextureUnit.Texture0);
 		}
@@ -50,7 +50,10 @@ namespace OpenTaiko {
 			if (s != null && _styleRevision == s._styleRevision && _styleInstances == s._instanceProps) return;
 			_styleRevision = s?._styleRevision ?? -1;
 			_styleInstances = s?._instanceProps ?? false;
+			_pre.Clear();
 			_extMade = false; _extOk = true;
+			_depthMade = false;
+			ResetSkins();
 			_room = _roomSh = _solidProg = _solidProgSh = _progGrass = 0;
 			_roomFailed = _solidProgFailed = _terrFailed = _terrDryFailed = _gtFailed = _gtRootFailed = false;
 			_terr = _terrSh = _terrDry = _terrDrySh = null;
@@ -66,17 +69,25 @@ namespace OpenTaiko {
 			_locations.Clear();
 		}
 
+		// false: no hook changes these sources
+		private static bool Styled(Lua3DScene s, string target, string vs, string fs, out string vertex, out string fragment) {
+			vertex = vs; fragment = fs;
+			if (s._hooks.Count == 0) return false;
+			fragment = ShaderSources.Compose(s, target, fs);
+			if (target == "world" && TakesGridUnit(s)) fragment = fragment.Replace(VOLUME, "");
+			if (target is "card" or "world") vertex = ShaderSources.Compose(s, target + "Vertex", vs);
+			if (target == "depth" && s.BendsShadows) vertex = ShaderSources.Compose(s, "worldVertex", BentVertex);
+			if (target == "skinDepth" && s.BendsShadows) vertex = ShaderSources.Compose(s, "worldVertex", Skinned(BentVertex));
+			return fragment != fs || vertex != vs;
+		}
+
 		private uint StyleProgram(Lua3DScene s, string target, string vs, string fs) {
-			if (s._hooks.Count == 0) return CachedProg(vs, fs);
-			string fragment = ShaderSources.Compose(s, target, fs);
-			string vertex = target is "card" or "world" ? ShaderSources.Compose(s, target + "Vertex", vs) : vs;
-			if (fragment == fs && vertex == vs) return CachedProg(vs, fs);
+			if (!Styled(s, target, vs, fs, out string vertex, out string fragment)) return CachedProg(vs, fs);
 			var key = (vertex, fragment);
 			if (_styles.TryGetValue(key, out uint program)) return program;
 			try {
-				_counts.Compiles++;
 				long start = Stopwatch.GetTimestamp();
-				program = ShaderHelper.CreateShaderProgramFromSource(Ascii(vertex), Ascii(fragment));
+				program = OwnProgram(Ascii(vertex), Ascii(fragment));
 				_customStyles.Add(program);
 				Trace.TraceInformation($"style {target} linked in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F2} ms");
 			} catch (Exception e) {

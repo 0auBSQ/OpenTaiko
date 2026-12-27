@@ -21,7 +21,7 @@ function DayNight.new(world)
     return self
 end
 
-function DayNight:setHour(h) self.hour = h % 24; self.world.hour = self.hour; self._lightsDirty = true end
+function DayNight:setHour(h) self.hour = h % 24; self.world.hour = self.hour; self.clockHour = nil; self._lightsDirty = true end
 -- secondsPerDay: real seconds per 24h; 0/nil follows world.hour or the clock
 function DayNight:enableCycle(secondsPerDay)
     self.cycleSpeed = (secondsPerDay and secondsPerDay > 0) and (24 / secondsPerDay) or 0
@@ -112,10 +112,23 @@ local function intensity(self, l, i)
     return it
 end
 
+-- linear lamps are converted over the ambient: send them again when it or their factor moved
+local function ambientMoved(self)
+    if not self.world.linearLight then return false end
+    local a, was, tune = self.world.dispA, self.lampA, self.world.lightTune
+    return not was or was.point ~= (tune and tune.point) or max(abs(a[1] - was[1]), abs(a[2] - was[2]), abs(a[3] - was[3])) > 0.01
+end
+local function keepAmbient(self)
+    if not self.world.linearLight then return end
+    local a, was, tune = self.world.dispA, self.lampA or {}, self.world.lightTune
+    was[1], was[2], was[3], was.point = a[1], a[2], a[3], tune and tune.point
+    self.lampA = was
+end
+
 local function indexedLights(self, scene, lampsOn)
     local cam, grid, prof = self.world.cam, self._lightGrid, self.prof
     local x, z = lightCell(cam.tx, grid and grid.x), lightCell(cam.tz, grid and grid.z)
-    if not grid or grid.reach ~= self.lightReach or grid.x ~= x or grid.z ~= z or self._lampsOn ~= lampsOn then
+    if not grid or grid.reach ~= self.lightReach or grid.x ~= x or grid.z ~= z or self._lampsOn ~= lampsOn or ambientMoved(self) then
         if prof then prof.start("lightIndex") end
         if not grid or grid.reach ~= self.lightReach then
             grid = lightGrid(self.lightDefs, self.lightReach)
@@ -123,11 +136,13 @@ local function indexedLights(self, scene, lampsOn)
         end
         grid.x, grid.z, grid.live = x, z, {}
         local slot = 0
+        keepAmbient(self)
         scene:ClearLights()
         for _, i in ipairs(grid[x] and grid[x][z] or {}) do
             local l = self.lightDefs[i]
             if not l.nightOnly or lampsOn then
-                scene:AddLightRanged(l.x, l.y, l.z, l.r, l.g, l.b, intensity(self, l, i), l.range or 6)
+                local r, g, b, k = self.world:lampNumbers(l.r, l.g, l.b, intensity(self, l, i))
+                scene:AddLightRanged(l.x, l.y, l.z, r, g, b, k, l.range or 6)
                 if l.live or ((l.flicker or 0) > 0 and not self.freezeFlicker) then grid.live[slot] = i end
                 slot = slot + 1
             end
@@ -138,7 +153,7 @@ local function indexedLights(self, scene, lampsOn)
         if prof then prof.start("flicker") end
         for slot, i in pairs(grid.live) do
             local l = self.lightDefs[i]
-            scene:SetLightColor(slot, l.r, l.g, l.b, intensity(self, l, i))
+            scene:SetLightColor(slot, self.world:lampNumbers(l.r, l.g, l.b, intensity(self, l, i)))
             if prof then prof.count("lightUpdates") end
         end
         if prof then prof.stop("flicker") end
@@ -151,12 +166,12 @@ function DayNight:update(dt)
     if self.cycleSpeed > 0 then
         self.hour = (self.hour + dt * self.cycleSpeed) % 24
         world.hour = self.hour
-    elseif world.hour ~= nil then
+    elseif world.hour ~= nil and world.hour ~= self.clockHour then
         self.hour = world.hour
-    else
+    elseif world.hour == nil or self._t >= self.clockNext then
         local t = os.date("*t")
         self.hour = t.hour + t.min / 60
-        world.hour = self.hour
+        world.hour, self.clockHour, self.clockNext = self.hour, self.hour, self._t + 5   -- read again after 5 s
     end
     local hour = self.hour
     local scene = world.scene
@@ -193,28 +208,14 @@ function DayNight:update(dt)
     end
     -- sun to moon at 19:00 and 6:00: the light fades to 0 around the switch, so its jump in direction casts no visible shadow
     local swap = min(abs(hour - 19), abs(hour - 6), abs(hour + 24 - 19), abs(hour - 24 - 6))
-    if swap < SWAP_FADE then
-        local k = swap / SWAP_FADE
-        k = k * k * (3 - 2 * k)
-        sr, sg, sb = sr * k, sg * k, sb * k
-    end
+    local fade = min(1, swap / SWAP_FADE)
+    fade = fade * fade * (3 - 2 * fade)
+    sr, sg, sb = sr * fade, sg * fade, sb * fade
     local rain = world.weather and world.weather.rain or 0
     local direct = 1 - 0.6 * rain * rain
     local ca = cos(el)
     world.lightDx, world.lightDz = dx, dz
     world.lightInvTan = 1.0 / max(0.18, math.tan(el))
-    if not self.interior then
-        world:setting("sun", scene.SetSun, -dx * ca, sin(el), -dz * ca, sr * direct, sg * direct, sb * direct)
-        world:setting("ground", scene.SetGroundSpriteLight, dx, dz, min(world.lightInvTan, 3.2))
-        if world.shadowObj then world:setting("shadowTint", scene.ObjSetTint, world.shadowObj, 0, 0, 0) end
-    end
-
-    self.dayF = min(1, daylight * 2.2)
-    self.nightF = nightF
-    if not self._skyInstalled and scene.SetSkyShader and not world.solidSky then
-        self._skyInstalled = true
-        require("World.OWM3d.sky").install(scene)
-    end
 
     -- ==== Ambient (tinted by sky zenith) ====
     local zen = pal.zen
@@ -226,6 +227,35 @@ function DayNight:update(dt)
         if d then ar, ag, ab = ar * d[1], ag * d[2], ab * d[3] end
         if n then ar, ag, ab = ar + (n[1] - ar) * nightF, ag + (n[2] - ag) * nightF, ab + (n[3] - ab) * nightF end
     end
+
+    if world.air and not self.interior then
+        -- the picture has the real height, shadows keep the one above
+        -- at night the sun goes on under the horizon, from 165 to 55 degrees
+        local turn = (hour < 6 or hour > 19) and 165 + prog * 250 or yawDeg
+        local l = world.air:setSun(daylight > 0 and 62 * daylight or -35 * sin(pi * prog), turn + 180)
+        local a = l.ambient
+        ar, ag, ab = max(a[1], ar * nightF * 0.8), max(a[2], ag * nightF * 0.8), max(a[3], ab * nightF * 0.8)
+        if daylight > 0 then sr, sg, sb = l.sun[1] * fade, l.sun[2] * fade, l.sun[3] * fade end
+    end
+
+    if not self.interior then
+        sr, sg, sb = sr * direct, sg * direct, sb * direct
+        ar, ag, ab, sr, sg, sb = world:lightNumbers(ar, ag, ab, sr, sg, sb, nightF)
+        world:setting("sun", scene.SetSun, -dx * ca, sin(el), -dz * ca, sr, sg, sb)
+        local rays, air = world.rays, world.air or self
+        if rays and rays.sky then rays:setSun(air.x or self.sunX, air.y or self.sunY, air.z or self.sunZ, sr, sg, sb)
+        elseif rays then rays:setSun(-dx * ca, sin(el), -dz * ca, sr, sg, sb) end
+        world:setting("ground", scene.SetGroundSpriteLight, dx, dz, min(world.lightInvTan, 3.2))
+        if world.shadowObj then world:setting("shadowTint", scene.ObjSetTint, world.shadowObj, 0, 0, 0) end
+    end
+
+    self.dayF = min(1, daylight * 2.2)
+    self.nightF = nightF
+    if not self._skyInstalled and scene.SetSkyShader and not world.solidSky then
+        self._skyInstalled = true
+        if world.air then world.air:install() else require("World.OWM3d.sky").install(scene) end
+    end
+
     if not self.interior then world:setting("ambient", scene.SetAmbient, ar, ag, ab) end
 
     -- ==== Colour grade ====
@@ -260,16 +290,18 @@ function DayNight:update(dt)
         if self.prof then self.prof.start("lights") end
         indexedLights(self, scene, lampsOn)
         if self.prof then self.prof.stop("lights") end
-    elseif self._lightGrid or self._lightsDirty or self._flicker or (lampsOn ~= self._lampsOn) then
+    elseif self._lightGrid or self._lightsDirty or self._flicker or (lampsOn ~= self._lampsOn) or ambientMoved(self) then
         self._lightGrid = nil
         self._lightsDirty = false
         self._lampsOn = lampsOn
         local prof = self.prof
         if prof then prof.start("lights") end
+        keepAmbient(self)
         scene:ClearLights()
         for i, l in ipairs(self.lightDefs or {}) do
             if not l.nightOnly or lampsOn then
-                scene:AddLightRanged(l.x, l.y, l.z, l.r, l.g, l.b, intensity(self, l, i), l.range or 6)
+                local r, g, b, k = world:lampNumbers(l.r, l.g, l.b, intensity(self, l, i))
+                scene:AddLightRanged(l.x, l.y, l.z, r, g, b, k, l.range or 6)
                 if prof then prof.count("lightAdds") end
             end
         end

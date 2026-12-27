@@ -124,13 +124,12 @@ public class AngleContext : IGLContext {
 			Egl.ChooseConfig(Display, configAttributes, configs, configs.Length, out int num_config);
 		}
 
-		// Try to create a GLES 3.1 context (required for compute shaders — the GPU renderer path); fall
-		// back to GLES 2.0 if the driver/ANGLE backend can't provide one, so startup is never broken.
-		// Set OPENTAIKO_FORCE_GLES2=1 to force the legacy 2.0 path.
+		// 3.1 (compute shaders), then 3.0 (3D on the GPU), then 2.0.
+		// OPENTAIKO_FORCE_GLES2=1 forces 2.0, OPENTAIKO_FORCE_GLES30=1 skips 3.1.
 		const int OPENGL_ES3_BIT_KHR = 0x00000040;
-		bool preferES31 = Environment.GetEnvironmentVariable("OPENTAIKO_FORCE_GLES2") != "1";
+		bool preferES3 = Environment.GetEnvironmentVariable("OPENTAIKO_FORCE_GLES2") != "1";
 		Context = 0;
-		if (preferES31) {
+		if (preferES3) {
 			IntPtr[] configs3 = new IntPtr[1];
 			int num3 = 0;
 			int[] configAttributes3 = new int[]
@@ -144,9 +143,12 @@ public class AngleContext : IGLContext {
 			};
 			unsafe { Egl.ChooseConfig(Display, configAttributes3, configs3, configs3.Length, out num3); }
 			if (num3 > 0 && configs3[0] != 0) {
-				int[] ctx31 = { Egl.CONTEXT_MAJOR_VERSION, 3, Egl.CONTEXT_MINOR_VERSION, 1, Egl.NONE };
-				Context = Egl.CreateContext(Display, configs3[0], 0, ctx31);
-				if (Context != 0) { configs[0] = configs3[0]; ContextMajor = 3; ContextMinor = 1; }
+				int first = Environment.GetEnvironmentVariable("OPENTAIKO_FORCE_GLES30") == "1" ? 0 : 1;
+				for (int minorVersion = first; minorVersion >= 0 && Context == 0; minorVersion--) {
+					int[] ctx3 = { Egl.CONTEXT_MAJOR_VERSION, 3, Egl.CONTEXT_MINOR_VERSION, minorVersion, Egl.NONE };
+					try { Context = Egl.CreateContext(Display, configs3[0], 0, ctx3); } catch (EglException) { Context = 0; }
+					if (Context != 0) { configs[0] = configs3[0]; ContextMajor = 3; ContextMinor = minorVersion; }
+				}
 			}
 		}
 		if (Context == 0) {
@@ -187,14 +189,17 @@ public class AngleContext : IGLContext {
 	public bool IsCurrent { get; set; } = true;
 
 	public nint GetProcAddress(string proc, int? slot = null) {
-		nint addr = Egl.GetProcAddress(proc);
+		nint addr = Egl.GetProcAddress(NameOf(proc));
 		return addr;
 	}
 
 	public bool TryGetProcAddress(string proc, out nint addr, int? slot = null) {
-		addr = Egl.GetProcAddress(proc);
+		addr = Egl.GetProcAddress(NameOf(proc));
 		return addr != 0;
 	}
+
+	// ES 2.0 has vertex arrays as an extension
+	private string NameOf(string proc) => ContextMajor == 2 && proc is ("glGenVertexArrays" or "glBindVertexArray" or "glDeleteVertexArrays" or "glIsVertexArray") ? proc + "OES" : proc;
 
 	public void SwapInterval(int interval) {
 		Egl.SwapInterval(Display, interval);

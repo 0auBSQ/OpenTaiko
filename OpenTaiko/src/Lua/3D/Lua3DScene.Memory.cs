@@ -9,6 +9,25 @@ using FDK;
 namespace OpenTaiko {
 	// memory readouts and trimming
 	public partial class Lua3DScene {
+		private readonly SortedDictionary<string, string> _memoryGroups = new(StringComparer.Ordinal);
+		private (string Name, string Part)[] MemoryGroups() => _memoryGroups.Select(g => (g.Key, g.Value)).ToArray();
+		internal static bool InGroup(string? path, string part) => path?.Replace('\\', '/').Contains(part, StringComparison.OrdinalIgnoreCase) == true;
+		/// <summary>Count files whose path contains pathPart under their own keys in the memory reports. nil removes the group.</summary>
+		public void SetMemoryGroup(string name, string? pathPart) {
+			if (string.IsNullOrEmpty(name) || !name.All(char.IsAsciiLetterOrDigit)) throw new ArgumentException($"SetMemoryGroup: name must be letters and digits, got '{name}'");
+			if (name == "sound") throw new ArgumentException("SetMemoryGroup: the name 'sound' is taken");
+			if (string.IsNullOrEmpty(pathPart)) _memoryGroups.Remove(name);
+			else _memoryGroups[name] = pathPart.Replace('\\', '/');
+		}
+
+		internal long GpuBytes {
+			get {
+				if (_disposedValue || _gpuRasterizer == null) return 0;
+				var (textures, mips, targets, vertices, shadow) = _gpuRasterizer.Asked();
+				return textures + mips + targets + vertices + shadow;
+			}
+		}
+
 		/// <summary>"key=value" pairs, megabytes unless the key ends in N. Takes milliseconds: not every frame.</summary>
 		public string GetMemoryReport() {
 			var sb = new StringBuilder(512);
@@ -17,24 +36,23 @@ namespace OpenTaiko {
 			AppendProcess(sb, _memoryTotals);
 			if (_disposedValue) return sb.ToString().TrimEnd();
 			long geom = 0, vn = 0;
-			var indexed = new HashSet<float[]>();
-			var seen = _shareGeometry ? new HashSet<double[]>() : null;
+			var seen = new HashSet<double[]>();   // resting copies share an array
+			var meshes = MeshList();
+			long packed = MeshBytes(meshes);
+			geom += packed;
 			foreach (var o in _objects.Values) {
-				if (o.Indexed != null) foreach (var part in o.Indexed) {
-					if (indexed.Add(part.Normal)) vn += 4L * part.Normal.Length;
-					vn += 4L * part.Shade.Length;
-				}
-				if (seen == null || seen.Add(o.Data)) geom += (long)o.Data.Length * 8;
-				if (o.VN != null && (seen == null || seen.Add(o.VN))) vn += (long)o.VN.Length * 8;
+				if (seen.Add(o.Data)) geom += (long)o.Data.Length * 8;
+				if (o.VN != null && seen.Add(o.VN)) vn += (long)o.VN.Length * 8;
 			}
 			if (_decodes != null) N("decodePoolBytes", _decodes.Bytes);
 			Mb("objGeom", geom); Mb("objNormals", vn); N("objN", _objects.Count);
+			if (meshes.Count > 0) { N("sceneMeshN", meshes.Count); N("sceneMeshBytes", packed); }
 			long tb = 0, sp = 0; int tn = 0, sn = 0;
 			foreach (var e in _tex.Values) if (e.Pix != null) { tn++; tb += (long)e.Pix.Length * 4; }
 			foreach (var e in _sprites.Values) if (e.Pix != null) { sn++; sp += (long)e.Pix.Length * 4; }
+			long blocks = _tex.Values.Sum(e => (long)(e.Blocks?.Data.Length ?? 0));
+			tb += blocks + _tex.Values.Sum(e => 2L * (e.Half?.Length ?? 0));
 			if (_blockFolder != null) {
-				long blocks = _tex.Values.Sum(e => (long)(e.Blocks?.Data.Length ?? 0));
-				tb += blocks;
 				N("pendingBlockBytes", blocks);
 				if (_blockWarnings != null) {
 					foreach (string warning in _blockWarnings) sb.Append(warning).Append(' ');
@@ -49,6 +67,17 @@ namespace OpenTaiko {
 			if (pendingSprite > 0) sn += _sprites.Values.Count(e => e.Pending != null);
 			Mb("sceneTex", tb); N("sceneTexN", tn); Mb("sceneSprite", sp); N("sceneSpriteN", sn);
 			if (_gpuRasterizer != null) sb.Append(_gpuRasterizer.MemoryReport(_memoryTotals)).Append(' ');
+			if (_gpuRasterizer != null) {
+				var (textures, mips, targets, vertices, shadow) = _gpuRasterizer.Asked();
+				targets += 4L * _canvas._w * _canvas._h + (_shown != null ? 4L * _shown._w * _shown._h : 0) + _spareSizes.Sum(z => 4L * z.Canvas._w * z.Canvas._h) + _rttCanvases.Values.Sum(c => 4L * c._w * c._h);
+				sb.Append("backend=").Append(GraphicsInfo.Backend.Length > 0 ? GraphicsInfo.Backend : "unknown").Append(' ');
+				Mb("askedTextures", textures); Mb("askedMips", mips); Mb("askedTargets", targets);
+				Mb("askedVertices", vertices); Mb("askedShadow", shadow);
+				Mb("askedTotal", textures + mips + targets + vertices + shadow);
+			}
+			if (_bakes.Count > 0) {
+				N("bakeN", _bakes.Count); N("bakeBytes", _bakes.Sum(BakeCpuBytes)); N("bakeGpuBytes", _gpuRasterizer?.BakeBytes() ?? 0);
+			}
 			if (_memoryTotals) {
 				var (bytes, count) = _gpuRasterizer?.TextureTotals() ?? (0L, 0);
 				N("gpuTextureBytes", bytes + CTexture.s_gpuTextureBytes);
@@ -58,18 +87,24 @@ namespace OpenTaiko {
 				var (mips, targets) = _gpuRasterizer?.ExtraStorage() ?? (0L, 0L);
 				N("cpuDepthBytes", _depth.LongLength * 4);
 				N("mipBytes", mips); N("targetEstimateBytes", targets);
-				long queued = 0, pinned = 0, decoded = 0, stageQueued = 0, stagePinned = 0;
-				int stageSounds = 0;
+				N("spareSizesN", _spareSizes.Count); N("spareSizeBytes", _spareSizes.Sum(z => 4L * z.Canvas._w * z.Canvas._h + 4L * z.Depth.Length));
+				long queued = 0, pinned = 0, decoded = 0;
+				var groups = MemoryGroups();
+				var sounds = new (int n, long queued, long pinned)[groups.Length];
 				foreach (var sound in CSound.GetAllSoundsSnapshot()) {
 					var size = sound.StreamBytes();
 					queued += size.queued; pinned += size.pinned; decoded += size.decoded;
-					if (sound.FileName?.Contains("iso_demo2", StringComparison.OrdinalIgnoreCase) == true) {
-						stageSounds++; stageQueued += size.queued; stagePinned += size.pinned;
+					for (int i = 0; i < groups.Length; i++) if (InGroup(sound.FileName, groups[i].Part)) {
+						sounds[i].n++; sounds[i].queued += size.queued; sounds[i].pinned += size.pinned;
 					}
 				}
 				N("soundQueuedBytes", queued); N("soundPinnedBytes", pinned); N("soundLengthBytes", decoded);
-				N("stageSoundsN", stageSounds); N("stageQueuedBytes", stageQueued); N("stagePinnedBytes", stagePinned);
-				N("stageFdkBytes", CTexture.UploadSnapshot().Where(t => t.owner.Contains("iso_demo2", StringComparison.OrdinalIgnoreCase)).Sum(t => t.bytes));
+				for (int i = 0; i < groups.Length; i++) {
+					var (name, part) = groups[i];
+					N(name + "SoundsN", sounds[i].n); N(name + "QueuedBytes", sounds[i].queued); N(name + "PinnedBytes", sounds[i].pinned);
+					N(name + "FdkBytes", CTexture.UploadSnapshot().Where(t => InGroup(t.owner, part)).Sum(t => t.bytes));
+					if (_bakes.Count > 0) N(name + "BakeBytes", _bakes.Where(b => InGroup(b.File, part)).Sum(b => BakeCpuBytes(b) + BakePageBytes(b)));
+				}
 				N("skiaResourceBytes", (long)SkiaSharp.SKGraphics.GetResourceCacheTotalBytesUsed());
 				N("skiaFontBytes", (long)SkiaSharp.SKGraphics.GetFontCacheUsed());
 			}
@@ -78,26 +113,35 @@ namespace OpenTaiko {
 			return sb.ToString().TrimEnd();
 		}
 
-		/// <summary>Largest textures and sprites, one per line: kind, id, WxH, CPU MB, model file or "shared".</summary>
+		private static long BakeCpuBytes(LoadedBake b) => b.Data.Images.Sum(i => i.Bytes?.LongLength ?? 0)
+			+ b.Data.Objects.Sum(o => 2L * (o.Uv2?.Length ?? 0)) + b.Data.Probes.Sum(p => 2L * p.Sh.Length + p.Valid.Length);
+		// size of the texture once it is on the card
+		private static long BakePageBytes(LoadedBake b) => b.Stage != BakeStage.Ready ? 0
+			: b.Data.Images.Sum(i => (long)i.W * i.H * i.Layers * (i.Format == BakeFormat.Rgb9E5 ? 4 : 8));
+
+		/// <summary>Largest textures and sprites, one per line: kind, id, WxH, MB in memory, MB on the card, file or model and material.</summary>
 		public string GetTextureReport(int top) {
-			var rows = new System.Collections.Generic.List<(long bytes, string line)>();
-			var owner = new System.Collections.Generic.Dictionary<int, string>();
-			foreach (var kv in _modelTexBlocks)
-				for (int i = 0; i < kv.Value.count; i++) owner[kv.Value.first + i] = System.IO.Path.GetFileName(kv.Key);
-			foreach (var kv in _sharedModelTex) owner[kv.Value] = "shared";
-			var inv = CultureInfo.InvariantCulture;
-			foreach (var kv in _tex) if (kv.Value.Pix != null || kv.Value.Pending != null) {
-				long b = 4L * (kv.Value.Pix?.Length ?? 0) + (kv.Value.Pending?.Bytes ?? 0);
-				rows.Add((b, string.Format(inv, "tex {0} {1}x{2} {3:F1} {4}", kv.Key, kv.Value.W, kv.Value.H, b / 1048576.0, owner.TryGetValue(kv.Key, out var o) ? o : "")));
+			var rows = new List<(long bytes, string line)>();
+			var card = _gpuRasterizer?.CardTextures() ?? new();
+			void Add(string kind, int id, TexEntry e) {
+				long cpu = 4L * (e.Pix?.Length ?? 0) + (e.Pending?.Bytes ?? 0) + (e.Blocks?.Data.Length ?? 0) + 2L * (e.Half?.Length ?? 0) + (e.Small?.Data.Length ?? 0);
+				bool there = card.TryGetValue((kind, id), out var gpu);
+				if (cpu + gpu.bytes == 0) return;
+				string shown = there && gpu.w > 0 && (gpu.w < e.W || gpu.h < e.H) ? $" (now {gpu.w}x{gpu.h})" : "";
+				rows.Add((cpu + gpu.bytes, FormattableString.Invariant($"{kind} {id} {e.W}x{e.H} {cpu / 1048576.0:F1} {gpu.bytes / 1048576.0:F1} {TextureName(e, id)}{shown}")));
 			}
-			foreach (var kv in _sprites) if (kv.Value.Pix != null || kv.Value.Pending != null) {
-				long b = 4L * (kv.Value.Pix?.Length ?? 0) + (kv.Value.Pending?.Bytes ?? 0);
-				rows.Add((b, string.Format(inv, "sprite {0} {1}x{2} {3:F1}", kv.Key, kv.Value.W, kv.Value.H, b / 1048576.0)));
-			}
+			foreach (var (id, e) in _tex) Add("tex", id, e);
+			foreach (var (id, e) in _sprites) Add("sprite", id, e);
 			rows.Sort((a, b) => b.bytes.CompareTo(a.bytes));
 			var sb = new StringBuilder();
-			for (int i = 0; i < rows.Count && i < Math.Max(1, top); i++) sb.Append(rows[i].line.TrimEnd()).Append((char)10);
+			for (int i = 0; i < rows.Count && i < Math.Max(1, top); i++) sb.Append(rows[i].line).Append((char)10);
 			return sb.ToString();
+		}
+		private string TextureName(TexEntry e, int id) {
+			if (e.Material is { } m) return $"{System.IO.Path.GetFileName(ModelOptions.Split(m.Key).Item1)} #{m.Index}{(_sharedModelTex.ContainsValue(id) ? " shared" : "")}";
+			if (e.Source == null) return "generated";
+			string path = System.IO.Path.GetRelativePath(_dir, e.Source).Replace('\\', '/');
+			return path.StartsWith("..", StringComparison.Ordinal) || System.IO.Path.IsPathRooted(path) ? System.IO.Path.GetFileName(e.Source) : path;
 		}
 
 		/// <summary>largest live allocations by owner, in bytes, during an opted-in capture.</summary>
@@ -126,13 +170,15 @@ namespace OpenTaiko {
 						for (int i = 0; i < list.Length; i++) Owner(list[i], $"Tx.{field.Name}[{i}]");
 				}
 				Owner(_canvas._texture, "active scene color");
+				Owner(_shown?._texture, "active scene color, full size");
 			}
 			var uploads = CTexture.UploadSnapshot(owners).OrderByDescending(t => t.bytes).ToArray();
 			sb.AppendLine("fdk bytes, owner");
 			foreach (var t in uploads.Where((t, i) => i < top || (t.bytes >= 4194304 && t.owner.StartsWith("generated #", StringComparison.Ordinal)))) sb.Append(t.bytes).Append(' ').AppendLine(t.owner);
-			sb.AppendLine("stage fdk bytes, owner");
-			foreach (var t in uploads.Where(t => t.owner.Contains("iso_demo2", StringComparison.OrdinalIgnoreCase)).Take(top))
-				sb.Append(t.bytes).Append(' ').AppendLine(t.owner);
+			foreach (var (name, part) in MemoryGroups()) {
+				sb.Append(name).AppendLine(" fdk bytes, owner");
+				foreach (var t in uploads.Where(t => InGroup(t.owner, part)).Take(top)) sb.Append(t.bytes).Append(' ').AppendLine(t.owner);
+			}
 			sb.AppendLine("audio queued, pinned, decoded length (not residency), owner");
 			foreach (var (size, name) in CSound.GetAllSoundsSnapshot().Select(s => (s.StreamBytes(), s.FileName))
 				.OrderByDescending(t => t.Item1.queued + t.Item1.pinned).ThenByDescending(t => t.Item1.decoded).Take(top))
@@ -148,6 +194,8 @@ namespace OpenTaiko {
 					}
 				}
 			}
+			if (_bakes.Count > 0) sb.AppendLine("bake cpu bytes, page bytes, state, file");
+			foreach (var b in _bakes) sb.AppendLine($"{BakeCpuBytes(b)} {BakePageBytes(b)} {b.Stage} {b.File}");
 			var gpu = _gpuRasterizer?.UploadedImages().Where(t => t.kind == "texture").ToDictionary(t => t.id) ?? new();
 			sb.AppendLine("cpu image id, bytes including packed, packed bytes, owner");
 			foreach (var (id, e) in _tex.Concat(_sprites).Where(p => p.Value.Pix != null || p.Value.Pending != null)
@@ -177,8 +225,8 @@ namespace OpenTaiko {
 			foreach (var item in GltfModel.CachedImages()) sb.AppendLine($"{item.bytes} {item.file}");
 			sb.AppendLine("objects count, geometry bytes, normal and shade bytes, released count, state counts, kind or model");
 			var seen = new HashSet<Array>();
-			long Unique(Array? a) => a != null && seen.Add(a) ? a.LongLength * (a is float[] ? 4 : 8) : 0;
-			string State(SceneObject o) => o.Indexed != null ? "indexed" : o.ReloadGeometry != null ? "uploaded" :
+			long Unique(Array? a) => a != null && seen.Add(a) ? Buffer.ByteLength(a) : 0;
+			string State(SceneObject o) => o.Mesh != null ? "mesh" : o.ReloadGeometry != null ? "uploaded" :
 				o.N == 0 ? "empty" : o.Pose == null ? "custom" : o.Pose.Version != o.GeomVersion ? "edited" :
 				o.Pose.Anim != -1 ? "animated" : o.GeomBusy ? "busy" : o.BoundsSet ? "bounds" : o.Pass != 0 ? "transparent" :
 				o.Shared ? "shared" : _renderer != _gpuRasterizer ? "cpu" : _gpuRasterizer.Uploaded(o) ? "resident" : "unuploaded";
@@ -187,10 +235,10 @@ namespace OpenTaiko {
 				? g.FileKey : o.TerrainColumns > 0 ? "terrain" : o.Kind switch {
 					0 => "textured quad", 1 => "flat quad", 2 => "triangle", 3 => "billboard", 4 => "sprite quad", _ => "empty"
 				})) {
-				long geom = group.Sum(o => Unique(o.Data));
-				long vn = group.Sum(o => Unique(o.VN) + (o.Indexed?.Sum(part => Unique(part.Normal) + Unique(part.Shade)) ?? 0));
+				long geom = group.Sum(o => Unique(o.Data) + Unique(o.Mesh?.Packed) + Unique(o.Mesh?.Indices));
+				long vn = group.Sum(o => Unique(o.VN));
 				string states = string.Join(",", group.GroupBy(State).Select(g => $"{g.Key}={g.Count()}"));
-				rows.Add((geom + vn, $"{group.Count()} {geom} {vn} {group.Count(o => o.ReloadGeometry != null)} {states} {group.Key}"));
+				rows.Add((geom + vn, $"{group.Count()} {geom} {vn} {group.Count(o => o.ReloadGeometry != null || o.Mesh is { Packed: null })} {states} {group.Key}"));
 			}
 			foreach (var row in rows.OrderByDescending(r => r.bytes)) sb.AppendLine(row.line);
 			return sb.ToString();
@@ -213,6 +261,7 @@ namespace OpenTaiko {
 		}
 		internal void ModelUnregistered(string key) {
 			if (_disposedValue) return;
+			DropModelLooks(key);
 			if (_modelTexBlocks.TryGetValue(key, out var b))
 				for (int i = 0; i < b.count; i++) if (_tex.ContainsKey(b.first + i)) UnregisterTexture(b.first + i);
 			if (_modelShared.Remove(key, out var ids))
@@ -226,10 +275,11 @@ namespace OpenTaiko {
 		public void PurgeModelTextures() {
 			if (_disposedValue) return;
 			var ids = new System.Collections.Generic.List<int>();
-			foreach (int id in _tex.Keys) if (id >= ModelTextureFirst) ids.Add(id);
+			foreach (int id in _tex.Keys) if (id >= ModelTextureFirst && id < TargetTextureFirst) ids.Add(id);
 			foreach (int id in ids) UnregisterTexture(id);
 			foreach (var kv in _sharedModelTex) GltfModel.ForgetShared(kv.Key);
 			_modelShared.Clear(); _sharedRefs.Clear();
+			foreach (string key in new System.Collections.Generic.HashSet<string>(_modelLooks.Keys.Concat(_modelBinds.Keys))) DropModelLooks(key);
 			if (_clearMapCaches) {
 				foreach (var obj in _objects.Values) if (obj.Pose != null) return;
 				_modelTexBlocks.Clear(); _sharedModelTex.Clear(); _nextModelTex = ModelTextureFirst;
@@ -265,7 +315,6 @@ namespace OpenTaiko {
 		internal void TrimGeometry(Func<SceneObject, bool>? uploaded) {
 			bool release = _releaseGeometry && _reflectGpu && !_reflectGpuFailed;
 			var trimmed = new HashSet<GltfModel>();
-			var normals = new Dictionary<float[], float[]>();
 			var poses = new Dictionary<(GltfModel, double, bool, bool, int), SceneObject>();
 			foreach (var (id, o) in _objects) {
 				if (release && o.TerrainData is { } grid && o.TerrainColumns > 0 && !o.BoundsSet
@@ -276,12 +325,11 @@ namespace OpenTaiko {
 				}
 				if (o.Pose is not { Model: GltfModel model } p) continue;
 				if (_releaseGeometry) p.Model = model.Weak;
-				if (BindProps && o.ReloadGeometry != null && !o.GeomBusy && trimmed.Add(model)) model.TrimBindScratch();
+				if (o.Mesh != null) { if (_releaseGeometry && trimmed.Add(model)) model.TrimBindScratch(); continue; }
 				if (o.Kind != 2 || o.N == 0 || o.ReloadGeometry != null || p.Anim != -1
 					|| p.Version != o.GeomVersion || o.GeomBusy) continue;
 				if (_releaseGeometry && trimmed.Add(model)) model.TrimBindScratch();
-				if (release && !o.BoundsSet && o.Pass == 0 && uploaded != null && (uploaded(o)
-					|| (_indexedProps && o.Transform != null && !o.ScreenTex && (o.Indexed = model.IndexBind(id, o, p, normals)) != null))) {
+				if (release && !o.BoundsSet && o.Pass == 0 && uploaded?.Invoke(o) == true) {
 					o.Shared = false;
 					o.Data = Array.Empty<double>();
 					o.VN = null;
@@ -325,21 +373,17 @@ namespace OpenTaiko {
 			if (!reuse) _gpuRasterizer?.TrimTexturePool(0);
 		}
 
-		internal bool _mergeQuads;
-		/// <summary>Join adjacent world quads with matching render state.</summary>
+		internal bool _mergeQuads = true;
+		/// <summary>Join consecutive see-through quads with matching render state. On by default, same picture.</summary>
 		public void SetMergeQuads(bool enabled) => _mergeQuads = enabled;
 		internal bool _instanceProps;
 		/// <summary>Batch matching opaque bind poses in the extended world pass. Opt in before the first render.</summary>
 		public void SetInstanceProps(bool enabled) => _instanceProps = enabled;
 
-		private bool _bindProps;
-		internal bool BindProps => _bindProps && _indexedProps && _releaseGeometry && _reflectGpu && !_reflectGpuFailed;
-		/// <summary>Pose eligible static models directly into indexed GPU upload data. Off by default.</summary>
-		public void SetBindProps(bool enabled) => _bindProps = enabled;
-
-		internal bool _indexedProps;
-		/// <summary>allow culled static poses to use indexed source vertices until their first upload.</summary>
-		public void SetIndexedProps(bool enabled) => _indexedProps = enabled;
+		/// <summary>No effect: models are always packed.</summary>
+		public void SetBindProps(bool enabled) { }
+		/// <summary>No effect: models are always packed.</summary>
+		public void SetIndexedProps(bool enabled) { }
 
 		internal int _gpuOnlyMin;
 		/// <summary>drop CPU pixels two frames after GPU upload at or above minPixels (0 disables). reload on renderer switch.</summary>
@@ -350,6 +394,7 @@ namespace OpenTaiko {
 			if (!_disposedValue && _trimUploads) _gpuRasterizer?.TrimUploads();
 			if (!_disposedValue)
 				foreach (var o in _objects.Values) {
+					if (o.Mesh != null) { o.DropExpanded(); continue; }
 					int need = o.N * PrimLayout.Stride(o.Kind);
 					if (o.Data.Length > need + need / 4 + 256) { if (need == 0) o.Data = Array.Empty<double>(); else Array.Resize(ref o.Data, need); }
 					if (o.VN != null && !o.VnOn) o.VN = null;
@@ -402,11 +447,16 @@ namespace OpenTaiko {
 			N("soundsN", CSound.SoundInstances.Count);
 		}
 
-		/// <summary>CPU bytes of the object's primitives and normals; 0 = unknown id.</summary>
+		private HashSet<MeshGeometry> MeshList() => _objects.Values.Where(o => o.Mesh != null).Select(o => o.Mesh!).ToHashSet();
+		// indices shared by several meshes count once
+		private static long MeshBytes(IEnumerable<MeshGeometry> meshes) =>
+			meshes.SelectMany(m => new Array?[] { m.Packed, m.Indices }).Where(a => a != null).Distinct().Sum(a => (long)Buffer.ByteLength(a!));
+
+		/// <summary>CPU bytes of the object's primitives and normals, or of the mesh it shows; 0 = unknown id.</summary>
 		public double GetObjectBytes(int objId) {
 			if (_disposedValue || !_objects.TryGetValue(objId, out var o)) return 0;
 			return (double)o.Data.Length * 8 + (o.VN != null ? (double)o.VN.Length * 8 : 0)
-				+ (o.Indexed?.Sum(p => 4.0 * (p.Normal.Length + p.Shade.Length)) ?? 0);
+				+ (o.Mesh != null ? MeshBytes(new[] { o.Mesh }) : 0);
 		}
 	}
 }

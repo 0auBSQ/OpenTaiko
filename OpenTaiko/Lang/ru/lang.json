@@ -122,6 +122,13 @@
 		"SETTINGS_SYSTEM_SKIN_DESC": "Выбрать скин для использования в папке System.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Разрешение рендера",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Отрисовка игры в доле от разрешения скина с растяжением до окна. Меньшие значения быстрее на слабых ПК (менее чётко). Изменение перезагружает скин.",
+		"SETTINGS_SYSTEM_QUALITY3D": "Качество 3D",
+		"SETTINGS_SYSTEM_QUALITY3D_DESC": "Уровень детализации 3D-сцен, которые поддерживают эту настройку. «Авто» выбирает уровень по вашей видеокарте.",
+		"SETTINGS_SYSTEM_QUALITY3D_AUTO": "Авто",
+		"SETTINGS_SYSTEM_QUALITY3D_LOW": "Низкое",
+		"SETTINGS_SYSTEM_QUALITY3D_MEDIUM": "Среднее",
+		"SETTINGS_SYSTEM_QUALITY3D_HIGH": "Высокое",
+		"SETTINGS_SYSTEM_QUALITY3D_ULTRA": "Ультра",
 
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Переключение воспроизведения песни",

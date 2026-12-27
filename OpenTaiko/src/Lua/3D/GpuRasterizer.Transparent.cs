@@ -30,13 +30,17 @@ namespace OpenTaiko {
 		internal static void BuildPieces(SceneObject o, List<Piece> pieces) {
 			pieces.Clear();
 			if (o.Kind < 0 || o.Kind > 2 || o.N <= 0) return;
-			var d = o.D;
+			bool packed = o.UsesMesh;
+			var reader = new MeshReader(o);
+			var d = packed ? new double[PrimLayout.TexTriStride] : o.D;
 			int stride = PrimLayout.Stride(o.Kind), corners = PrimLayout.Corners(o.Kind), step = PrimLayout.CornerStep(o.Kind);
 			int verts = o.Kind == 2 ? 3 : 6, texAt = PrimLayout.TexAt(o.Kind);
 			var cur = new Piece(); int curTex = 0;
 			bool haveRef = false; double rnx = 0, rny = 0, rnz = 0, snx = 0, sny = 0, snz = 0;   // the whole object's area-weighted normal
 			for (int i = 0; i < o.N; i++) {
-				int k = i * stride, tex = texAt < 0 ? 0 : (int)d[k + texAt];
+				if (packed && !reader.Next(d)) break;
+				int k = packed ? 0 : i * stride, tex = packed ? reader.Texture : texAt < 0 ? 0 : (int)d[k + texAt];
+				int start = packed ? reader.Start : i * verts;
 				// Newell's normal: twice the primitive's area along each axis
 				double nx = 0, ny = 0, nz = 0;
 				for (int a = 0; a < corners; a++) {
@@ -53,14 +57,14 @@ namespace OpenTaiko {
 					snx += sg * nx; sny += sg * ny; snz += sg * nz;
 					nx /= len; ny /= len; nz /= len;
 				}
-				bool join = i > 0 && tex == curTex;
+				bool join = i > 0 && tex == curTex && start == cur.Start + cur.Count;
 				if (join && flat) {
 					if (!cur.Planar) SetPlane(ref cur, nx, ny, nz, d, k);
 					else if (Math.Abs(nx * cur.Nx + ny * cur.Ny + nz * cur.Nz) < 0.999 || !OnPlane(cur, d, k, corners, step)) join = false;
 				}
 				if (!join) {
 					if (i > 0) pieces.Add(cur);
-					cur = new Piece { Start = i * verts, MinX = double.MaxValue, MinY = double.MaxValue, MinZ = double.MaxValue, MaxX = double.MinValue, MaxY = double.MinValue, MaxZ = double.MinValue };
+					cur = new Piece { Start = start, MinX = double.MaxValue, MinY = double.MaxValue, MinZ = double.MaxValue, MaxX = double.MinValue, MaxY = double.MinValue, MaxZ = double.MinValue };
 					curTex = tex;
 					if (flat) SetPlane(ref cur, nx, ny, nz, d, k);
 				}
@@ -70,18 +74,22 @@ namespace OpenTaiko {
 			pieces.Add(cur);
 			if (pieces.Count <= MAX_PIECES) return;
 			// too many runs: one piece, planar when every corner lies within a small share of its size from one plane
-			var all = new Piece { Start = 0, Count = o.N * verts, MinX = double.MaxValue, MinY = double.MaxValue, MinZ = double.MaxValue, MaxX = double.MinValue, MaxY = double.MinValue, MaxZ = double.MinValue };
+			var all = new Piece { Start = int.MaxValue, MinX = double.MaxValue, MinY = double.MaxValue, MinZ = double.MaxValue, MaxX = double.MinValue, MaxY = double.MinValue, MaxZ = double.MinValue };
+			int end = 0;
 			foreach (var p in pieces) {
+				all.Start = Math.Min(all.Start, p.Start); end = Math.Max(end, p.Start + p.Count);
 				all.MinX = Math.Min(all.MinX, p.MinX); all.MinY = Math.Min(all.MinY, p.MinY); all.MinZ = Math.Min(all.MinZ, p.MinZ);
 				all.MaxX = Math.Max(all.MaxX, p.MaxX); all.MaxY = Math.Max(all.MaxY, p.MaxY); all.MaxZ = Math.Max(all.MaxZ, p.MaxZ);
 			}
+			all.Count = end - all.Start;
 			pieces.Clear();
 			double sl = Math.Sqrt(snx * snx + sny * sny + snz * snz);
 			if (sl > 1e-12) {
 				double ux = snx / sl, uy = sny / sl, uz = snz / sl, lo = double.MaxValue, hi = double.MinValue;
-				for (int i = 0; i < o.N; i++)
+				reader = new MeshReader(o);
+				for (int i = 0; i < o.N && (!packed || reader.Next(d)); i++)
 					for (int a = 0; a < corners; a++) {
-						int q = i * stride + a * step;
+						int q = (packed ? 0 : i * stride) + a * step;
 						double t = ux * d[q] + uy * d[q + 1] + uz * d[q + 2];
 						if (t < lo) lo = t; if (t > hi) hi = t;
 					}
@@ -110,7 +118,7 @@ namespace OpenTaiko {
 			if (z < p.MinZ) p.MinZ = z; if (z > p.MaxZ) p.MaxZ = z;
 		}
 		private static List<Piece> PiecesOf(SceneObject o, ObjCache c) {
-			if (c.PieceVersion != o.GeomVersion) { c.PieceVersion = o.GeomVersion; BuildPieces(o, c.Pieces); }
+			if (c.PieceVersion != o.GeomVersion) { c.PieceVersion = o.GeomVersion; if (c.Mesh is SkinMesh) SkinPieces(o, c, c.Pieces); else BuildPieces(o, c.Pieces); }
 			return c.Pieces;
 		}
 
@@ -157,7 +165,7 @@ namespace OpenTaiko {
 		private static bool AnyParticles(Lua3DScene s) {
 			var systems = s._particleSystems;
 			if (systems != null) foreach (var ps in systems) if (ps.Count > 0) return true;
-			return false;
+			return AnyEmitted(s);
 		}
 
 		// the centre of a piece's box moved by the object's transform; false when that box lies out of view
@@ -186,7 +194,7 @@ namespace OpenTaiko {
 			double l = Math.Sqrt(nx * nx + ny * ny + nz * nz);
 			if (!(l > 1e-12)) return false;
 			nx /= l; ny /= l; nz /= l;
-			double dd = nx * px + ny * py + nz * pz, side = nx * _view.Ex + ny * _view.Ey + nz * _view.Ez - dd;
+			double dd = nx * px + ny * py + nz * pz, side = _view.Ortho ? -(nx * _view.Fx + ny * _view.Fy + nz * _view.Fz) : nx * _view.Ex + ny * _view.Ey + nz * _view.Ez - dd;
 			if (!(Math.Abs(side) > 1e-6)) return false;
 			Span<double> cs = stackalloc double[24];   // the box corners in camera space
 			for (int k = 0; k < 8; k++) {
@@ -196,27 +204,28 @@ namespace OpenTaiko {
 				cs[k * 3 + 1] = rx * s._Ux + ry * s._Uy + rz * s._Uz;
 				cs[k * 3 + 2] = rx * _view.Fx + ry * _view.Fy + rz * _view.Fz;
 			}
-			if (!CameraRect(cs, s._near, out double x0, out double y0, out double x1, out double y1)) return false;
+			if (!CameraRect(cs, s._near, out double x0, out double y0, out double x1, out double y1, _view.Ortho)) return false;
 			pl = new TPlane { Index = index, Nx = nx, Ny = ny, Nz = nz, D = dd, Side = side, X0 = x0, Y0 = y0, X1 = x1, Y1 = y1 };
 			return true;
 		}
 		/// <summary>The rectangle a box's part beyond the near plane covers on the camera plane at depth 1 (x/depth,
-		/// y/depth). <paramref name="cs"/> holds the box's 8 corners in camera space (x, y, depth); bits 1, 2 and 4 of a
+		/// y/depth), x and y when orthographic. <paramref name="cs"/> holds the box's 8 corners in camera space (x, y, depth); bits 1, 2 and 4 of a
 		/// corner's index put it at the far end of the box's first, second and third axis. False when no part of the box
 		/// lies beyond the near plane.</summary>
-		internal static bool CameraRect(ReadOnlySpan<double> cs, double near, out double x0, out double y0, out double x1, out double y1) {
+		internal static bool CameraRect(ReadOnlySpan<double> cs, double near, out double x0, out double y0, out double x1, out double y1, bool ortho = false) {
 			x0 = y0 = double.MaxValue; x1 = y1 = double.MinValue;
 			bool any = false;
 			for (int k = 0; k < 8; k++) {
 				double x = cs[k * 3], y = cs[k * 3 + 1], d = cs[k * 3 + 2];
 				bool front = d > near;
-				if (front) { any = true; Fit(x / d, y / d, ref x0, ref y0, ref x1, ref y1); }
+				if (front) { any = true; Fit(ortho ? x : x / d, ortho ? y : y / d, ref x0, ref y0, ref x1, ref y1); }
 				for (int b = 1; b < 8; b <<= 1) {   // the edges to the corners at the far end of each axis, where they cross the near plane
 					if ((k & b) != 0) continue;
 					int j = (k | b) * 3;
 					if (front == (cs[j + 2] > near)) continue;
 					double t = (near - d) / (cs[j + 2] - d);
-					Fit((x + t * (cs[j] - x)) / near, (y + t * (cs[j + 1] - y)) / near, ref x0, ref y0, ref x1, ref y1);
+					double div = ortho ? 1 : near;
+					Fit((x + t * (cs[j] - x)) / div, (y + t * (cs[j + 1] - y)) / div, ref x0, ref y0, ref x1, ref y1);
 				}
 			}
 			return any;
@@ -232,7 +241,8 @@ namespace OpenTaiko {
 			double dz = rx * _view.Fx + ry * _view.Fy + rz * _view.Fz;
 			u = v = 0;
 			if (!(dz > s._near)) return false;
-			u = (rx * s._Rx + ry * s._Ry + rz * s._Rz) / dz; v = (rx * s._Ux + ry * s._Uy + rz * s._Uz) / dz;
+			double div = _view.Ortho ? 1 : dz;
+			u = (rx * s._Rx + ry * s._Ry + rz * s._Rz) / div; v = (rx * s._Ux + ry * s._Uy + rz * s._Uz) / div;
 			return true;
 		}
 
@@ -261,16 +271,17 @@ namespace OpenTaiko {
 		private void DrawQueue(Lua3DScene s, int litScene) {
 			bool parts = _partRuns.Count > 0;   // whether the particle program is bound
 			if (parts) BeginParticles(s);
-			int r = 0, n = _tq.Count;
+			int r = 0, e = 0, n = _tq.Count;
 			for (int g = 0; ; g++) {
 				for (; r < _partRuns.Count && _partRuns[r].Gap == g; r++) {
-					if (!parts) { UseProgram(_progP); Gl.BindVertexArray(_vaoP); parts = true; }
+					if (!parts) { EnsureParticles(); UseProgram(_progP); UseVao(_vaoP); parts = true; }
 					DrawParticleRun(s, _partRuns[r]);
 				}
+				if (e < _emRuns.Count && _emRuns[e].Gap == g) { e = DrawEmitters(s, e, g); EndParticles(); parts = false; }
 				if (g >= n) break;
 				if (parts) { EndParticles(); parts = false; }
 				var it = _tq[g];
-				if (it.Obj != null) DrawObj(s, it.Obj, litScene, it.Start, it.Start + it.Count);
+				if (it.Obj != null) DrawObj(s, it.Obj, litScene, it.Start, it.Start + it.Count, queue: true);
 				else { Bind3D(_spriteVbo); DrawSprite(_sprBatches[it.Spr]); }
 			}
 			if (parts) EndParticles();

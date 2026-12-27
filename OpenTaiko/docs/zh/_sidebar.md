@@ -12,6 +12,7 @@
   - [添加音符包与判定包](guides/notes-skins.md)
   - [谱面解锁条件](guides/unlockables.md)
   - [解锁条件参考](guides/unlockables-reference.md)
+  - [3D 材质与线性光](guides/3d-materials.md) <span class="badge-exp">实验性</span>
 
 - 内置模块
   - [概述](modules/README.md)

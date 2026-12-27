@@ -34,6 +34,9 @@ namespace OpenTaiko {
 			}
 		}
 
+		private string _warnings = "";
+		public string Warnings() => _warnings;
+
 		public int AnimCount() => 0;
 		public string AnimName(int i) => "";
 		public double Duration(int i) => 0;
@@ -108,8 +111,9 @@ namespace OpenTaiko {
 			cur = GroupFor(-1);   // the default material until a usemtl appears
 
 			// .mtl: newmtl name / Kd r g b  →  packed colour per material name
+			bool images = false; string missing = "";
 			void LoadMtl(string mtlPath) {
-				if (!File.Exists(mtlPath)) return;
+				if (!File.Exists(mtlPath)) { missing = Path.GetFileName(mtlPath); return; }
 				string? name = null;
 				foreach (var raw in File.ReadLines(mtlPath)) {
 					var line = raw.Trim();
@@ -121,7 +125,7 @@ namespace OpenTaiko {
 					} else if (tok[0] == "Kd" && tok.Length >= 4 && name != null) {
 						int r = Col(tok[1]), gg = Col(tok[2]), b = Col(tok[3]);
 						matColor[matIndex[name]] = (r << 16) | (gg << 8) | b;
-					}
+					} else if (tok[0].StartsWith("map_Kd", StringComparison.OrdinalIgnoreCase)) images = true;
 				}
 			}
 
@@ -155,6 +159,11 @@ namespace OpenTaiko {
 			// drop empty groups (e.g. the default group if every face had a material)
 			g._groups.RemoveAll(grp => grp.V.Count == 0);
 			if (g._groups.Count == 0) g._groups.Add(new Group { Mat = -1 });
+			var lines = new List<string>();
+			if (images) lines.Add("image textures (map_Kd): ignored");
+			if (missing.Length > 0) lines.Add($"material file {missing}: not found");
+			g._warnings = string.Join('\n', lines);
+			GltfWarnings.Log(g._key, g._warnings);
 			return g;
 		}
 

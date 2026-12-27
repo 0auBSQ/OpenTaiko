@@ -87,9 +87,12 @@ namespace OpenTaikoTests {
 			groups.Gather(pair);
 			Assert.Equal((1, false), groups.Links[0]);
 			Assert.True(groups.Links[1].joined);
+			pair[1].Pose!.Yaw = 17;   // any turn
+			groups.Gather(pair);
+			Assert.Equal((1, false), groups.Links[0]);
 			foreach (var mutate in new Action<SceneObject>[] {
 				o => o.Pose!.Model = new GltfModel(), o => o.Pose!.Anim = 0,
-				o => o.Pose!.Route = new[] { 1 }, o => o.Pose!.Yaw = 17,
+				o => o.Pose!.Route = new[] { 1 },
 				o => o.Pose!.Smooth = true, o => o.Pose!.Mirror = true,
 				o => o.GeomVersion++, o => o.N++, o => o.VnOn = true, o => o.HasNormal = true,
 				o => o.Pass = 1, o => o.AfterOpaque = true, o => o.Overlay = true, o => o.PostMask = 254,

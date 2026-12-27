@@ -651,6 +651,7 @@ internal class OpenTaiko : Game {
 	}
 
 	protected override void Initialize() {
+		ShaderCache.Open(Path.Combine(strEXEFolder, "Cache", "Shaders"));
 		this.tStartupProcess();
 	}
 
@@ -2146,14 +2147,16 @@ internal class OpenTaiko : Game {
 		long gpuBytes = CTexture.s_gpuTextureBytes >> 20, liveBytes = CTexture.LiveBytes >> 20;
 		int gpuCount = CTexture.s_gpuTextureCount, liveCount = CTexture.LiveCount;
 		int sounds = CSound.SoundInstances.Count, videoDecoders = CVideoDecoder.LiveCount, titleTextures = TitleTextureKey._titledictionary.Count;
+		long scenes = 0;
+		foreach (var script in CLuaScript.listScripts.ToArray()) foreach (var scene in script.Scene3DList) scenes += scene.GpuBytes;
 		Task.Run(() => {
 			using var proc = Process.GetCurrentProcess();
 			long memory = OperatingSystem.IsWindows() ? proc.PagedMemorySize64 : proc.WorkingSet64;
 			Trace.TraceInformation(
 				"[STAGE_MEM] {0}: memory={1:N0}MB, workingSet={2:N0}MB, managed={3:N0}MB (GC committed {4:N0}MB), gpuTextures={5:N0}MB ({6:N0}), decodedTextures={7:N0}MB ({8:N0}), "
-				+ "sounds={9:N0}, videoDecoders={10:N0}, titleTextures={11:N0}",
+				+ "sounds={9:N0}, videoDecoders={10:N0}, titleTextures={11:N0}, scenes3D={12:N0}MB",
 				where, memory >> 20, proc.WorkingSet64 >> 20, managed, committed, gpuBytes, gpuCount, liveBytes, liveCount,
-				sounds, videoDecoders, titleTextures);
+				sounds, videoDecoders, titleTextures, scenes >> 20);
 		});
 	}
 

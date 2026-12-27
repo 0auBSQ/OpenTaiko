@@ -12,6 +12,7 @@
   - [Añadir paquetes de notas y juicios](guides/notes-skins.md)
   - [Desbloqueables de charts](guides/unlockables.md)
   - [Referencia de desbloqueables](guides/unlockables-reference.md)
+  - [Materiales 3D y luz lineal](guides/3d-materials.md) <span class="badge-exp">Experimental</span>
 
 - Módulos proporcionados
   - [Introducción](modules/README.md)

@@ -115,7 +115,7 @@ namespace OpenTaiko {
 				System.Diagnostics.Trace.TraceWarning("GpuRasterizer: the light grid had cells with more than " + LG_SLOTS + " lights; the extra ones are not drawn there");
 			_lgOverflow = over;
 			_lgActive = active; _lgSlots = slots;
-			_counts.TextureBytes += _lgBuf.Length;
+			CountTexture(_lgBuf.Length);
 			fixed (byte* p = _lgBuf) {
 				if (fresh) {
 					Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.Rgba8, LG_CELLS, LG_CELLS * 2, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
@@ -134,9 +134,9 @@ namespace OpenTaiko {
 				_lgLocs[prog] = l;
 			}
 			if (l.Xf < 0) return;
-			Gl.Uniform1(l.Grid, UNIT_LIGHT_GRID);
-			if (_lgOn && lit) { Gl.Uniform4(l.Xf, _lgX0, _lgZ0, 1f / _lgCell, (float)LG_CELLS); Gl.Uniform1(l.Global, _lgGlobal); }
-			else { Gl.Uniform4(l.Xf, 0f, 0f, 0f, 0f); Gl.Uniform1(l.Global, 0); }
+			Uniform1(l.Grid, UNIT_LIGHT_GRID);
+			if (_lgOn && lit) { Uniform4(l.Xf, _lgX0, _lgZ0, 1f / _lgCell, (float)LG_CELLS); Uniform1(l.Global, _lgGlobal); }
+			else { Uniform4(l.Xf, 0f, 0f, 0f, 0f); Uniform1(l.Global, 0); }
 		}
 
 		private void ClearLightGrid() {

@@ -12,6 +12,7 @@
   - [Noten- und Bewertungspakete hinzufügen](guides/notes-skins.md)
   - [Chart-Freischaltungen](guides/unlockables.md)
   - [Referenz der Freischaltbedingungen](guides/unlockables-reference.md)
+  - [3D-Materialien und lineares Licht](guides/3d-materials.md) <span class="badge-exp">Experimentell</span>
 
 - Bereitgestellte Module
   - [Überblick](modules/README.md)

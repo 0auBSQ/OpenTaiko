@@ -195,23 +195,24 @@ namespace OpenTaiko {
 		public LuaSplatmap LoadSplat(string relPath) {
 			try {
 				string path = System.IO.Path.Combine(_dir, relPath);
-				using var bmp = SkiaSharp.SKBitmap.Decode(path);
-				if (bmp == null || bmp.Width <= 0 || bmp.Height <= 0) throw new System.Exception("decode failed");
-				int w = bmp.Width, h = bmp.Height;
+				using var codec = SkiaSharp.SKCodec.Create(path);
+				if (codec == null || codec.Info.Width <= 0 || codec.Info.Height <= 0) throw new System.Exception("decode failed");
+				int w = codec.Info.Width, h = codec.Info.Height;
+				// alpha is a weight here: the colours as they are in the file, not multiplied by it
+				var got = codec.GetPixels(new SkiaSharp.SKImageInfo(w, h, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul), out var px);
+				if (got is not (SkiaSharp.SKCodecResult.Success or SkiaSharp.SKCodecResult.IncompleteInput)) throw new System.Exception("decode failed");
 				var d = new byte[w * h];
 				var ch = new byte[w * h * 4];
-				var px = bmp.Pixels;   // every pixel in one read
 				for (int z = 0; z < h; z++) {
 					for (int x = 0; x < w; x++) {
-						var c = px[z * w + x];
-						byte a = c.Alpha == 255 ? (byte)0 : c.Alpha;      // fully-opaque alpha = "no alpha layer"
-						byte best = c.Red; byte li = 1;
-						if (c.Green > best) { best = c.Green; li = 2; }
-						if (c.Blue > best) { best = c.Blue; li = 3; }
+						int o = (z * w + x) * 4;
+						byte r = px[o], g = px[o + 1], b = px[o + 2], a = px[o + 3] == 255 ? (byte)0 : px[o + 3];      // fully-opaque alpha = "no alpha layer"
+						byte best = r; byte li = 1;
+						if (g > best) { best = g; li = 2; }
+						if (b > best) { best = b; li = 3; }
 						if (a > best) { li = 4; }
 						d[z * w + x] = li;
-						int o = (z * w + x) * 4;
-						ch[o] = c.Red; ch[o + 1] = c.Green; ch[o + 2] = c.Blue; ch[o + 3] = a;
+						ch[o] = r; ch[o + 1] = g; ch[o + 2] = b; ch[o + 3] = a;
 					}
 				}
 				return new LuaSplatmap(d, ch, w, h) { Reload = () => LoadSplat(relPath).Pixels() };
@@ -232,6 +233,7 @@ namespace OpenTaiko {
 		internal LuaSplatmap(byte[] dom, byte[] channels, int w, int h) { _dom = dom; _ch = channels; _w = w; _h = h; }
 		public int W() => _w;
 		public int H() => _h;
+		internal byte[] Channels => _ch;
 		/// <summary>Deterministically drop the buffers (map unload). At returns 1 afterwards.</summary>
 		public void Release() { _dom = System.Array.Empty<byte>(); _ch = System.Array.Empty<byte>(); _w = 0; _h = 0; }
 		public int At(int ix, int iz) {

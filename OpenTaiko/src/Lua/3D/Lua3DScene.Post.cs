@@ -1,3 +1,6 @@
+using System;
+using NLua;
+
 namespace OpenTaiko {
 	// Fog, outline, antialiasing, the diorama grade, and the sky, post and surface shaders.
 	public partial class Lua3DScene {
@@ -14,8 +17,11 @@ namespace OpenTaiko {
 		internal bool _diorama;
 		internal double _hdTilt = 3.0, _hdSat = 1.25, _hdVig = 0.35, _hdBloom = 0.0;
 
-		// Optional post-process antialiasing (FXAA-lite). Off by default; smooths a low-res render.
-		internal bool _aa;
+		// 0 none, 1 fxaa, 2 or 4 samples per pixel, TAA
+		internal int _aaMode;
+		internal int Samples => _aaMode is 2 or 4 && _renderer is GpuRasterizer g ? g.SamplesFor(this) : 0;
+		// fxaa runs, also in place of samples that cannot be used
+		internal bool _aa => _aaMode != 0 && Samples == 0 && !Taa && !Upscales;
 		internal bool _roomSolids;
 		/// <summary>Use early depth testing for fully opaque room passes. Off by default.</summary>
 		public void SetRoomSolids(bool on) { _roomSolids = on; }
@@ -30,10 +36,10 @@ namespace OpenTaiko {
 		/// <summary>Compile a surface shader during loading before its first visible draw.</summary>
 		public void WarmSurface(int id) {
 			if (!_disposedValue && _renderer == _gpuRasterizer && Obj(id)?.SurfaceSrc is { } src)
-				_gpuRasterizer.WarmSurface(src);
+				_gpuRasterizer.WarmSurface(this, src, Obj(id)!.SurfaceLinear);
 		}
-		internal bool _surfaceBounds;
-		/// <summary>Check world-space quad groups before submitting two-texture surfaces. Off by default.</summary>
+		internal bool _surfaceBounds = true;
+		/// <summary>Check world-space quad groups before submitting two-texture surfaces. On by default, same picture.</summary>
 		public void SetSurfaceBounds(bool on) { _surfaceBounds = on; }
 		internal bool _dryTerrain;
 		/// <summary>Specialize dry terrain without clip planes.</summary>
@@ -42,8 +48,19 @@ namespace OpenTaiko {
 		/// <summary>Test silhouettes before grass cards write depth.</summary>
 		public void SetXrayBeforeGrass(bool enabled) => _earlyXray = enabled;
 
-		/// <summary>Enable/disable post-process edge smoothing on the final colour buffer.</summary>
-		public void SetAntialias(bool on) { _aa = on; }
+		/// <summary>Edge smoothing: false or "none", true or "fxaa", "msaa2", "msaa4", "taa". sharpness 0 to 1, for "taa".
+		/// Returns the mode in use.</summary>
+		// one object argument: NLua turns a string into true when the last call passed a boolean
+		public string SetAntialias(object? mode, double sharpness = 0.3) {
+			_taaSharp = Math.Clamp(sharpness, 0, 1);
+			_aaMode = mode switch {
+				null or false or "none" => 0, true or "fxaa" => 1, "msaa2" => 2, "msaa4" => 4, "taa" => TAA,
+				_ => throw new ArgumentException($"SetAntialias: unknown mode '{mode}'"),
+			};
+			if (_aaMode == 0 || _renderer is not (GpuRasterizer or Rasterizer)) return "none";
+			if (Taa || Upscales) return "taa";
+			return Samples is > 0 and var n ? "msaa" + n : "fxaa";
+		}
 
 		internal int _outlineR, _outlineG, _outlineB; internal double _outlineTh = 0;
 
@@ -73,9 +90,13 @@ namespace OpenTaiko {
 		///   (1 = map bound: p = uLightVP * world pos, p.xyz / p.w * 0.5 + 0.5, lit where p.z - bias is under the texel)
 		/// Compile failure traces, surfaces GetShaderError, and falls back to the built-in path.
 		/// nil/"" detaches. Programs are cached per distinct source and freed with the render caches.</summary>
-		public void ObjSetSurfaceShader(int id, string fragSrc) {
+		public void ObjSetSurfaceShader(int id, string fragSrc) => ObjSetSurfaceShader(id, fragSrc, null);
+		/// <summary>With options: space = "display" (default) or "linear", what the shader gives.</summary>
+		public void ObjSetSurfaceShader(int id, string fragSrc, LuaTable? options) {
+			bool linear = options != null && new Options("ObjSetSurfaceShader", options, "space").Linear();
 			var o = Obj(id); if (o == null) return;
 			o.SurfaceSrc = string.IsNullOrWhiteSpace(fragSrc) ? null : fragSrc;
+			o.SurfaceLinear = linear;
 		}
 
 		/// <summary>uTex2 of a custom surface shader; negative = none.</summary>
@@ -108,6 +129,7 @@ namespace OpenTaiko {
 		// ── stylized-render extensions (GPU rasterizer; ObjSetEmissive applies on every renderer) ──
 		internal double _wetness;
 		internal double _shaderTime;
+		internal bool _clocked;   // SetTime was called
 		internal double _gradeExp = 1.0, _gradeR = 1.0, _gradeG = 1.0, _gradeB = 1.0;
 		internal string? _postSrc; internal int _postSrcRev;
 		internal readonly float[] _postUser = new float[16];
@@ -118,7 +140,7 @@ namespace OpenTaiko {
 
 		/// <summary>Shader clock in seconds — drives the screen-tex ripple and the custom post pass
 		/// (uTime). Feed your stage clock once per frame.</summary>
-		public void SetTime(double t) { _shaderTime = t; }
+		public void SetTime(double t) { _shaderTime = t; _clocked = true; }
 
 		/// <summary>Colour grade folded into the diorama post pass: exposure multiply + per-channel
 		/// tint (day/night mood — dusk oranges, night blues). 1,1,1,1 = neutral. Needs SetDiorama on.</summary>
@@ -158,12 +180,23 @@ namespace OpenTaiko {
 		/// (same source rules as <see cref="SetPostShader"/>: full GLSL ES 3.00 source, or a main() body
 		/// that uses the prelude's uRes/uTime/uUser[8] — no uTex; the sky has no input image). While
 		/// attached it replaces the stage's 2D sky fill. nil/"" detaches. Compile failure disables it.</summary>
-		public void SetSkyShader(string fragSrc) {
+		public void SetSkyShader(string fragSrc) => SetSkyShader(fragSrc, null);
+		internal bool _skyLinear, _skyOpaque;
+		/// <summary>With options: space = "display" (default) or "linear", what the shader gives; opaque = true when it
+		/// always writes alpha 1.</summary>
+		public void SetSkyShader(string fragSrc, LuaTable? options) {
+			bool linear = false, opaque = false;
+			if (options != null) {
+				var o = new Options("SetSkyShader", options, "space", "opaque");
+				linear = o.Linear(); opaque = o.Flag("opaque", false);
+			}
 			_blackSky = false;
+			_skyOpaque = opaque;
 			if (_resumeSky) {
 				_resumeSky = false;
-				if (fragSrc == _skySrc && _skyCompiled == true) return;
+				if (fragSrc == _skySrc && linear == _skyLinear && _skyCompiled == true) return;
 			}
+			_skyLinear = linear;
 			_skySrc = string.IsNullOrWhiteSpace(fragSrc) ? null : fragSrc;
 			_skySrcRev++;
 		}

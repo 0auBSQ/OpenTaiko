@@ -113,31 +113,31 @@ namespace OpenTaiko {
 			if (_grassRuns.Count == 0) return;
 			uint gt = SpriteFor(s, s._grassSprite); if (gt == 0) return;
 			if (_progGrass == 0) {
-				_progGrass = StyleProgram(s, "blade", Ascii(VSGRASS), Ascii(FSGRASS));
+				_progGrass = StyleProgram(s, "blade", Ascii(VSGRASS), BladeFragment);
 				int G(string n) => Gl.GetUniformLocation(_progGrass, n);
 				_gFrame = FrameLoc.Of(Gl, _progGrass);
 				_gTime = G("uTime"); _gTex = G("uTex"); _gSun = G("uSunCol"); _gAmb = G("uAmb"); _gFade = G("uFade");
 			}
 			UseProgram(_progGrass);
 			BindStyle(s, _progGrass);
-			Gl.Uniform3(Location(_progGrass, "uSunDir"), (float)s._sunX, (float)s._sunY, (float)s._sunZ);
+			Uniform3(Location(_progGrass, "uSunDir"), (float)s._sunX, (float)s._sunY, (float)s._sunZ);
 			SetCamera(_gFrame, s);
-			Gl.Uniform1(_gTime, (float)s._shaderTime);
-			Gl.Uniform2(_gFade, (float)s._grassFadeStart, (float)s._grassFadeEnd);
-			Gl.Uniform3(_gSun, (float)s._sunR, (float)s._sunG, (float)s._sunB);
-			Gl.Uniform3(_gAmb, (float)s._ambR, (float)s._ambG, (float)s._ambB);
-			SetFog(_gFrame, s);
-			Gl.Uniform1(_gTex, 0);
+			Uniform1(_gTime, (float)s._shaderTime);
+			Uniform2(_gFade, (float)s._grassFadeStart, (float)s._grassFadeEnd);
+			Uniform3(_gSun, (float)(s._sunR * s.SunShare), (float)(s._sunG * s.SunShare), (float)(s._sunB * s.SunShare));
+			Uniform3(_gAmb, (float)s._ambR, (float)s._ambG, (float)s._ambB);
+			SetFog(_gFrame, s, LitLinear);
+			Uniform1(_gTex, 0);
 			Gl.ActiveTexture(TextureUnit.Texture0); BindTexture(gt);
-			Gl.BindVertexArray(_vaoGrass);
+			UseVao(_vaoGrass);
 			Gl.Disable(EnableCap.Blend); Gl.DepthMask(true);
 			foreach (var (start, count) in _grassRuns) {
-				Gl.BindVertexBuffer(0, _grassVbo, (nint)(start * GRASS_STRIDE * sizeof(float)), (uint)(GRASS_STRIDE * sizeof(float)));
+				BindVertices(BladeFormat, _grassVbo, start, GRASS_STRIDE);
 				CountDraw(ref _counts.Grass, count * 6);
 				Gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, 6, (uint)count);
 			}
 			// restore the world program's VAO for the passes that follow
-			UseProgram(WorldProg); Gl.BindVertexArray(_vao);
+			UseProgram(WorldProg); UseVao(_vao);
 		}
 
 		private void ClearGrass() {

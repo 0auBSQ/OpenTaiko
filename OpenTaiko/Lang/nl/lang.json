@@ -122,6 +122,13 @@
 		"SETTINGS_SYSTEM_SKIN_DESC": "Kies een skin uit de systeemfolder om te gebruiken.",
 		"SETTINGS_SYSTEM_RESOLUTION": "Renderresolutie",
 		"SETTINGS_SYSTEM_RESOLUTION_DESC": "Rendert het spel op een fractie van de skinresolutie, opgeschaald naar het venster. Lagere waarden draaien sneller (minder scherp). Wijzigen herlaadt de skin.",
+		"SETTINGS_SYSTEM_QUALITY3D": "3D-kwaliteit",
+		"SETTINGS_SYSTEM_QUALITY3D_DESC": "Detailniveau voor 3D-stages die dit ondersteunen. Automatisch kiest een niveau dat bij je videokaart past.",
+		"SETTINGS_SYSTEM_QUALITY3D_AUTO": "Automatisch",
+		"SETTINGS_SYSTEM_QUALITY3D_LOW": "Laag",
+		"SETTINGS_SYSTEM_QUALITY3D_MEDIUM": "Gemiddeld",
+		"SETTINGS_SYSTEM_QUALITY3D_HIGH": "Hoog",
+		"SETTINGS_SYSTEM_QUALITY3D_ULTRA": "Ultra",
 
 		// Settings - System - Audio
 		"SETTINGS_SYSTEM_SONGPLAYBACK": "Muziek Afspelen",

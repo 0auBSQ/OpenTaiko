@@ -34,6 +34,9 @@ namespace OpenTaiko {
 		/// <summary>Whether this renderer draws the scene's sky shader (SetSkyShader).</summary>
 		bool DrawsSkyShader => false;
 
+		/// <summary>Whether it draws SetCameraOrtho.</summary>
+		bool DrawsOrtho => false;
+
 		/// <summary>The last sky, post or surface shader compile error ("" when clean).</summary>
 		string ShaderError => "";
 

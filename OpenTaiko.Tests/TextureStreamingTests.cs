@@ -30,11 +30,15 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void DesktopAndMobileFormatSelectionRequiresSupport() {
-			Assert.Empty(TextureBlocks.Supported(new(), false, 4, 1));
-			Assert.Equal(new[] { BlockFormat.bc7 }, TextureBlocks.Supported(new(), false, 4, 2));
-			Assert.Equal(new[] { BlockFormat.astc, BlockFormat.etc2 }, TextureBlocks.Supported(new(), true, 3, 2));
+			Assert.Empty(TextureBlocks.Supported(new(), false, 2, 1));
+			Assert.Equal(new[] { BlockFormat.bc7, BlockFormat.bc6h, BlockFormat.bc5, BlockFormat.bc4 }, TextureBlocks.Supported(new(), false, 4, 2));
+			Assert.Equal(new[] { BlockFormat.astc, BlockFormat.etc2a, BlockFormat.eac2, BlockFormat.eac1, BlockFormat.etc2 }, TextureBlocks.Supported(new(), true, 3, 2));
 			var ext = new HashSet<string> { "GL_EXT_texture_compression_bptc", "GL_EXT_texture_compression_dxt1", "GL_ANGLE_texture_compression_dxt5" };
-			Assert.Equal(new[] { BlockFormat.bc7, BlockFormat.bc3, BlockFormat.bc1, BlockFormat.etc2 }, TextureBlocks.Supported(ext, true, 3, 1));
+			var card = TextureBlocks.Supported(ext, true, 3, 1);
+			Assert.Equal(new[] { BlockFormat.bc7, BlockFormat.bc3, BlockFormat.bc1, BlockFormat.etc2a, BlockFormat.etc2 }, TextureBlocks.Order(card, false, false, true));
+			Assert.Equal(new[] { BlockFormat.bc7, BlockFormat.bc3, BlockFormat.etc2a }, TextureBlocks.Order(card, false, false, false));
+			Assert.Equal(new[] { BlockFormat.eac2, BlockFormat.bc7, BlockFormat.eac1 }, TextureBlocks.Order(card, true, false, true));
+			Assert.Equal(new[] { BlockFormat.bc6h }, TextureBlocks.Order(card, false, true, true));
 		}
 
 		[Fact]

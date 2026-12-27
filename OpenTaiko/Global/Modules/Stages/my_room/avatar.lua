@@ -100,6 +100,17 @@ function AV.sprite(look, dir, moving, t)
     return f.idle or f.walk[1]
 end
 
+-- dir in a mirror with the normal nx, nz, for a sprite drawn flipped. yaw: of the camera
+local SIDE = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }
+function AV.mirrorDir(dir, yaw, nx, nz)
+    local a, d = math.rad(yaw or 45), SIDE[dir] or SIDE[2]
+    local sx, sy = nx * math.cos(a) - nz * math.sin(a), nx * math.sin(a) + nz * math.cos(a)
+    local k = 2 * (d[1] * sx + d[2] * sy)
+    local x, y = k * sx - d[1], d[2] - k * sy
+    if y >= 0 then return x >= 0 and 3 or 4 end
+    return x >= 0 and 2 or 1
+end
+
 -- frame texture for 2D previews (mirror); k: walk frame, nil for idle
 function AV.frame(id, d, k)
     local set = frames(Student.valid(id))

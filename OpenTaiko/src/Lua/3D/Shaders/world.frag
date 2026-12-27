@@ -1,21 +1,40 @@
 
 precision highp float;
+#ifdef AIR_FOG
+//#airfog
+#endif
 uniform highp int uTag;
 uniform vec4 uBounds;
 uniform mat4 uModel;
 uniform float uWet;
 vec3 shoulder(vec3 col);   // supplied by engine
 in vec2 vUV; in float vShade; in float vCamZ; in vec3 vWorld; in vec3 vNormal;
-uniform int uMode;            // 0 flat, 1 textured, 2 sprite, 3 screen-tex mirror
+uniform int uMode;            // 0 flat, 1 textured, 2 sprite, 3 screen-tex mirror, 5 splat, 6 solid colour in the vertex
 uniform sampler2D uTex;
-uniform vec3 uTint; uniform float uAlpha; uniform vec3 uFlat; uniform int uCutout;
+#ifdef TEX_ARRAY
+uniform highp sampler2DArray uTexs;   // uMode 7: opaque pictures of one size
+flat in highp float vLayer;
+#endif
+#ifdef INSTANCED
+flat in vec3 uTint; flat in vec4 uFlatCol; flat in vec3 uEmissive;
+#ifdef FADE
+//#fade
+#endif
+#else
+uniform vec3 uTint;
 uniform vec4 uFlatCol;         // per-object flat albedo OVERRIDE (rgb; w>0.5 = active) - recolours a routed GLB part
+uniform vec3 uEmissive;       // per-object emissive add: col += base * uEmissive (>1 feeds bloom)
+#endif
+uniform float uAlpha; uniform vec3 uFlat; uniform int uCutout;
 uniform int uRsh;             // mirror/portal RTT is rendered at 1/2^uRsh res; sample by gl_FragCoord>>uRsh
 uniform int uFog; uniform vec3 uFogCol; uniform float uFogStart; uniform float uFogInv;
 uniform int uLit; uniform vec3 uSunDir, uSunCol, uAmb;
+#ifdef COPY_LIGHT
+flat in vec3 vAmb;            // from the probes, with the ambient
+#define uAmb vAmb
+#endif
 uniform int uNumLights; uniform vec4 uLightPosR[64]; uniform vec3 uLightCol[64];
 uniform vec3 uCam;            // eye (wetness specular); same value the VS binds
-uniform vec3 uEmissive;       // per-object emissive add: col += base * uEmissive (>1 feeds bloom)
 uniform float uTime;          // shader clock (ripple / custom post share it)
 uniform vec3 uRipple;         // screen-tex distortion: amp(px), world freq, speed (x=0 off)
 uniform int uRttFlip;         // 1 = the RTT came from a GPU FBO (bottom-up rows) - flip the sample
@@ -32,6 +51,11 @@ uniform vec4 uUVAnim;         // textured surfaces: xy = uv scroll per second of
 out vec4 frag;
 uniform vec3 uR;
 uniform float uSprLit;
+// uv of solid parts: red + 256 green, blue
+vec3 solidOf(vec2 v){ vec2 r = floor(v + 0.5); float g = floor(r.x / 256.0); return vec3(r.x - g * 256.0, g, r.y) / 255.0; }
+#ifdef SCREEN_AO
+//#screen
+#endif
 // style globals
 void styleSprite(vec3 base, float sh, inout vec3 l, inout bool direct){
 
@@ -66,8 +90,13 @@ void styleFinish(vec3 base, vec3 N, vec3 detail, inout vec3 col){
 void styleOutput(vec2 uv, vec3 N, vec3 detail, inout vec4 color){
 
 }
+//#shade
+//#lampshadow
 #ifdef SHADOWS
-#ifdef EXT
+#ifdef CASCADES
+//#cascade
+float sunShadow(vec3 wp, vec3 N){ return cascadeShadow(wp, N, uSunDir); }
+#elif defined(EXT)
 // EXT: filtered compares, fade toward the map border
 uniform mat4 uLightVP; uniform highp sampler2DShadow uShadowCmp; uniform float uShadowTexel;
 uniform vec3 uShadowF;        // radius (texels), fade (share of the half extent)
@@ -152,7 +181,13 @@ vec3 spriteShade(vec3 wp, vec3 base){
     sh = sunShadow(wp + vNormal + uSunDir * 0.6, vec3(0.0));   // vNormal: offset to its own caster
     plain = vec3(0.55 + 0.45 * sh);
 #endif
+#ifdef LINEAR_LIGHT
+    vec3 unlit = toLinear(base * plain);
+    base = toLinear(base);
+    vec3 l = uAmb * 1.36 + uSunCol * (0.35 * sh);
+#else
     vec3 l = uAmb * 1.15 + uSunCol * (0.62 * sh);
+#endif
     bool direct = false;
     styleSprite(base,sh,l,direct);
     vec4 ga, gb; int ns = lightSlots(wp, ga, gb);
@@ -160,24 +195,48 @@ vec3 spriteShade(vec3 wp, vec3 base){
         int i = lightOf(k, ga, gb); if (i < 0) break;
         vec3 dp = uLightPosR[i].xyz - wp; float range = uLightPosR[i].w;
         float d2 = dot(dp, dp);
+#ifdef LAMP_SHADOWS
+        if (range > 0.0 && d2 >= range*range) continue;
+        // in front of its own caster
+        vec3 toLamp = dp * inversesqrt(max(d2, 1e-6));
+        float dark = lampShadow(lampTile(i), wp + toLamp * min(0.8, 0.5 * sqrt(d2)), vec3(0.0), toLamp);
+#else
+        const float dark = 1.0;
+#endif
+#ifdef LINEAR_LIGHT
+        if (range > 0.0 && d2 >= range*range) continue;
+        l += uLightCol[i] * (lightFall(d2, range) * 0.61 * dark);
+#else
         if (range > 0.0){
             if (d2 >= range*range) continue;
-            float f = 1.0 - sqrt(d2)/range; l += uLightCol[i] * (f*f*0.8);
-        } else l += uLightCol[i] * (0.8 / (d2 + 1.0));
+            float f = 1.0 - sqrt(d2)/range; l += uLightCol[i] * (f*f*0.8 * dark);
+        } else l += uLightCol[i] * (0.8 / (d2 + 1.0) * dark);
+#endif
     }
+#ifdef LINEAR_LIGHT
+    vec3 col = direct ? l : mix(unlit, base*l, uSprLit);
+#else
     vec3 col = direct ? l : base*mix(plain, l, uSprLit);
+#endif
     styleSpriteFinish(base,sh,l,col);
     return col;
 }
 #endif
 vec3 lightAt(vec3 N, vec3 wp, vec3 base, vec3 detail, out float shf){
+#ifdef LINEAR_LIGHT
+    float e = max(vShade, 0.0);
+#else
     float e = sqrt(max(vShade, 0.0));
+#endif
 #ifdef SHADOWS
     bool receive = true;
     styleReceiver(N,wp,receive);
     shf = receive ? sunShadow(wp,N) : 1.0;
 #else
     shf = 1.0;
+#endif
+#ifdef SCREEN_AO
+    shf *= gScreen.y;
 #endif
     float ndl = max(dot(N, uSunDir), 0.0);
 #ifdef EXT
@@ -204,16 +263,32 @@ vec3 lightAt(vec3 N, vec3 wp, vec3 base, vec3 detail, out float shf){
 #endif
         vec3 dp = uLightPosR[i].xyz - wp; float range = uLightPosR[i].w;
         float d2 = dot(dp, dp);
+#ifdef LAMP_SHADOWS
+        if (range > 0.0 && d2 >= range*range) continue;
+        vec3 toLamp = dp * inversesqrt(max(d2, 1e-6));
+        if (dot(N, toLamp) <= 0.0) continue;
+        float dark = lampShadow(lampTile(i), wp, N, toLamp);
+#endif
         if (range > 0.0){
             if (d2 >= range*range) continue;
             float dl = max(sqrt(d2), 1e-4); float ndl = max(dot(N, dp/dl), 0.0); if (ndl <= 0.0) continue;
+#ifdef LINEAR_LIGHT
+            float falloff = lightFall(d2, range) * ndl;
+#else
             float f = 1.0 - dl/range;
             float falloff = f*f*ndl;
+#endif
+#ifdef LAMP_SHADOWS
+            falloff *= dark;
+#endif
             stylePoint(base,N,dp/dl,uLightCol[i],range,falloff);
             l += uLightCol[i] * falloff;
         } else {
             float inv = inversesqrt(max(d2, 1e-6)); float ndl = max(dot(N, dp*inv), 0.0); if (ndl <= 0.0) continue;
             float falloff = ndl / (d2 + 1.0);
+#ifdef LAMP_SHADOWS
+            falloff *= dark;
+#endif
             stylePoint(base,N,dp*inv,uLightCol[i],range,falloff);
             l += uLightCol[i] * falloff;
         }
@@ -221,8 +296,11 @@ vec3 lightAt(vec3 N, vec3 wp, vec3 base, vec3 detail, out float shf){
     return l;
 }
 void main(){
+#ifdef FADE
+    if (faded()) discard;
+#endif
 #ifndef ROOM_SOLIDS
-    if (uClip.w > -8.9e29 && dot(vWorld, uClip.xyz) + uClip.w < 0.0) discard;   // reflection clip plane
+    if (uClip.w > -8.9e29) { if (dot(vWorld, uClip.xyz) + uClip.w < 0.0) discard; }   // nested: with && Intel on Vulkan reads the wrong mips after it
     if (uMode == 3){   // screen-texture mirror: sample the RTT by screen pixel, blend over the base colour
         ivec2 ts = textureSize(uTex, 0);
         ivec2 fc = ivec2(int(gl_FragCoord.x) >> uRsh, int(gl_FragCoord.y) >> uRsh);
@@ -236,17 +314,32 @@ void main(){
         vec3 m = texelFetch(uTex, mp, 0).rgb;
         // reflection amount: legacy = tint * per-vertex shade; fresnel mode = per-pixel Schlick
         // (grazing views mirror fully, top-down shows the water colour - the physical look)
+#ifdef LINEAR_LIGHT
+        m = toLinear(m);
+        vec3 fm = toLinear(uTint * vShade);
+#else
         vec3 fm = uTint * vShade;
+#endif
         if (uFres.y > 0.5){
             vec3 Vv = normalize(uCam - vWorld);
             float cosT = max(dot(Vv, normalize(vNormal)), 0.0);
             float F = uFres.x + (1.0 - uFres.x) * pow(1.0 - cosT, 5.0);
+#ifdef LINEAR_LIGHT
+            fm = toLinear(uTint) * clamp(F * 1.15 + 0.08, 0.0, 1.0);
+#else
             fm = uTint * clamp(F * 1.15 + 0.08, 0.0, 1.0);   // small floor so calm water still mirrors a touch
+#endif
         }
         // base colour under the mirror: flat, or the depth tint (shallow uFlat -> deep uFlat2 by vShade)
         vec3 baseC = (uDeepOn == 1) ? mix(uFlat, uFlat2, clamp(vShade, 0.0, 1.0)) : uFlat;
+#ifdef LINEAR_LIGHT
+        baseC = toLinear(baseC);
+#endif
         vec3 col = m * fm + baseC * (1.0 - fm);
         if (uFog == 1){ float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0); col = mix(col, uFogCol, f); }
+#ifdef AIR_FOG
+        col = addAir(col, vWorld);
+#endif
         frag = vec4(col, uAlpha); return;
     }
     if (uMode == 2){ vec4 t = texture(uTex, vUV); vec4 c = vec4(t.rgb * uTint, t.a * uAlpha); if (uCutout == 1 && c.a < 0.5) discard;
@@ -258,18 +351,26 @@ void main(){
         // sampled on its own sun-facing caster (vNormal: the offset to it), 0.6 toward the sun
         c.rgb *= (0.55 + 0.45 * sunShadow(vWorld + vNormal + uSunDir * 0.6, vec3(0.0)));
 #endif
+#ifdef LINEAR_LIGHT
+        c.rgb = toLinear(c.rgb);
+#endif
 #endif
 #ifdef EXT
-        if (uFog == 1){ float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0); if (f > 0.0) c.rgb = mix(c.rgb, fogColor(vWorld), f); } frag = c; return; }
+        if (uFog == 1){ float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0); if (f > 0.0) c.rgb = mix(c.rgb, fogColor(vWorld), f); }
 #else
-        if (uFog == 1){ float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0); c.rgb = mix(c.rgb, uFogCol, f); } frag = c; return; }
+        if (uFog == 1){ float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0); c.rgb = mix(c.rgb, uFogCol, f); }
 #endif
+#ifdef AIR_FOG
+        c.rgb = addAir(c.rgb, vWorld);
+#endif
+        frag = c; return; }
 #endif
     vec3 base;
     vec2 uv = vUV + uUVAnim.xy * uTime;   // scrolled and wobbled uv (ObjSetUVScroll / ObjSetUVWarp; 0 = vUV)
     if (uUVAnim.z > 0.0) uv += uUVAnim.z * vec2(sin(vWorld.z * uUVAnim.w + uTime * 1.3), cos(vWorld.x * uUVAnim.w + uTime * 1.1));
     styleUV(uv);
     if (uMode == 0){ base = uFlat; }
+    else if (uMode == 6) base = solidOf(vUV) * uTint;
 #ifdef ROOM_SOLIDS
     else base = texture(uTex, uv).rgb * uTint;
 #else
@@ -283,6 +384,9 @@ void main(){
               + texture(uTex3, luv).rgb * w.b + texture(uTex4, luv).rgb * w.a) / ws;
         base *= uTint;
     }
+#ifdef TEX_ARRAY
+    else if (uMode == 7) base = texture(uTexs, vec3(uv, vLayer)).rgb * uTint;
+#endif
     else { vec4 t = texture(uTex, uv); if (t.a < 0.5) discard; base = t.rgb * uTint; }
 #endif
     if (uFlatCol.a > 0.5) base = uFlatCol.rgb;   // flat albedo override: recolour a routed part (still shades)
@@ -308,18 +412,38 @@ void main(){
     }
     vec3 col;
     if (uLit == 1){
+#ifdef SCREEN_AO
+        gScreen = screenLight();
+#endif
         float visibility;
+#ifdef LINEAR_LIGHT
+        base = toLinear(base);
+        relief = relief * 2.0 - 1.0;   // halved below
+#endif
         col = base * lightAt(N, vWorld, base, detail, visibility) * mix(1.0, relief, 0.5);
         bool skipWet = false;
         styleLit(base,N,visibility,detail,col,skipWet);
         if (!skipWet && uWet > 0.0){
             float wet = uWet * mix(0.25, 1.0, smoothstep(0.0, 0.8, N.y));
+#ifdef LINEAR_LIGHT
+            col *= 1.0 - 0.54 * wet;
+#else
             col *= 1.0 - 0.30 * wet;
+#endif
             vec3 H = normalize(normalize(uCam - vWorld) + uSunDir);
+#ifdef LINEAR_LIGHT
+            col += uSunCol * (pow(max(dot(N, H), 0.0), 48.0) * 0.46 * wet * visibility * max(vShade, 0.0));
+#else
             col += uSunCol * (pow(max(dot(N, H), 0.0), 48.0) * 0.7 * wet * visibility * sqrt(max(vShade, 0.0)));
+#endif
         }
         styleWet(base,N,detail,col);
-    } else col = base * vShade * relief;
+    } else
+#ifdef LINEAR_LIGHT
+    { col = toLinear(base * vShade * relief); base = toLinear(base); }
+#else
+    col = base * vShade * relief;
+#endif
     styleBeforeEmission(base,N,col);
     col += base * uEmissive;
     styleFinish(base,N,detail,col);
@@ -327,6 +451,9 @@ void main(){
     if (uFog == 1){ float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0); if (f > 0.0) col = mix(col, fogColor(vWorld), f); }
 #else
     if (uFog == 1){ float f = clamp((vCamZ - uFogStart) * uFogInv, 0.0, 1.0); col = mix(col, uFogCol, f); }
+#endif
+#ifdef AIR_FOG
+    col = addAir(col, vWorld);
 #endif
     frag = vec4(col, uAlpha);
     styleOutput(uv,N,detail,frag);

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using OpenTaiko;
@@ -8,6 +9,7 @@ using Xunit;
 namespace OpenTaikoTests {
 	// The glTF loader on tiny synthetic files written to the temp folder: node order (a child listed before
 	// its parent), interleaved accessors, node matrices and a .gltf with its buffer in a data URI.
+	[Collection("model cache")]
 	public class GltfLoaderTests {
 		private static string TwoMaterials(int size) {
 			using var bmp = new SkiaSharp.SKBitmap(size, size);
@@ -405,8 +407,8 @@ namespace OpenTaikoTests {
 			}
 		}
 
-		private static string BindPoseFile(bool pair = false) {
-			string nodes = pair ? """[{"mesh":0},{"children":[0,2]},{"mesh":0}]""" : """[{"mesh":0},{"children":[0]}]""";
+		private static string BindPoseFile() {
+			string nodes = """[{"mesh":0},{"children":[0]}]""";
 			string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".gltf");
 			string attributes = Accessors.Replace("\"POSITION\":0", "\"POSITION\":0,\"NORMAL\":0");
 			File.WriteAllText(path, $$$$"""
@@ -418,6 +420,43 @@ namespace OpenTaikoTests {
 			return path;
 		}
 
+		[Fact]
+		public void RegisteringAgainSendsNothing() {
+			using var scene = new Lua3DScene();
+			string image = TwoMaterials(32), flat = BindPoseFile();
+			try {
+				foreach (string path in new[] { image, flat }) {
+					var model = GltfModel.Load(path);
+					model.Register(scene);
+					int rev = scene._tex.Values.Sum(e => e.Rev), all = scene._texRevision;
+					model.Register(scene);
+					Assert.Equal((rev, all), (scene._tex.Values.Sum(e => e.Rev), scene._texRevision));
+				}
+				// other pixels under the id are replaced
+				int id = Lua3DScene.ModelTextureFirst;
+				scene.RegisterTexturePixels(id, new[] { 1, 2, 3, 4 }, 2, 2);
+				GltfModel.Load(image).Register(scene);
+				Assert.Equal(0xff0000, scene._tex[id].Pix![0]);
+			} finally { foreach (string path in new[] { image, flat }) { GltfModel.Evict(path); File.Delete(path); } }
+		}
+
+		[Fact]
+		public void PartsWithoutBonesKeepNoWeights() {
+			string path = BindPoseFile();
+			try {
+				var parts = GltfModel.Load(path)._prims;
+				Assert.NotEmpty(parts);
+				foreach (var part in parts) Assert.Equal((part.Skinned, part.Skinned), (part.Wt.Length > 0, part.Jt.Length > 0));
+			} finally { GltfModel.Evict(path); File.Delete(path); }
+		}
+
+		[Fact]
+		public void PurgeForgetsImageNotes() {
+			var notes = (System.Collections.ICollection)typeof(GltfWarnings).GetField("s_images", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+			GltfModel.PurgeFileCache();
+			Assert.Empty(notes);
+		}
+
 		[Theory]
 		[InlineData(false)]
 		[InlineData(true)]
@@ -426,9 +465,9 @@ namespace OpenTaikoTests {
 			string path = BindPoseFile();
 			try {
 				var model = GltfModel.Load(path);
+				model.PackLimit = 0;
 				scene.SetMemoryOptions(false, true, false, false);
 				scene.SetResidencyOptions(false, false, true, false, false);
-				scene.SetIndexedProps(true);
 				int a = scene.NewObject(), b = scene.NewObject();
 				model.SetSmoothShading(true);
 				model.Pose(scene, a, -1, 0, 0, 0, 0, 13, 1);
@@ -440,7 +479,7 @@ namespace OpenTaikoTests {
 				Assert.Same(first, one.Data);
 				scene.SetReflectionGpu(true);
 				for (int i = 0; i < 32; i++) {
-					scene.TrimGeometry(o => o == two);
+					scene.TrimGeometry(_ => true);
 					Assert.Empty(one.Data);
 					Assert.Empty(two.Data);
 					Parallel.Invoke(new ParallelOptions { MaxDegreeOfParallelism = 2 },
@@ -448,15 +487,14 @@ namespace OpenTaikoTests {
 					Assert.Equal(normals, one.VN);
 					Assert.Null(two.VN);
 				}
-				scene.TrimGeometry(o => o == two);
+				scene.TrimGeometry(_ => true);
 				if (failure) scene.ReflectGpuFailed(new IOException("test"));
 				else scene.SetReflectionGpu(false);
 				Assert.Equal(first, one.Data);
 				Assert.Equal(normals, one.VN);
 				Assert.Equal(second, two.Data);
-				Assert.Null(one.Indexed);
 				if (failure) scene.SetReflectionGpu(true);
-				scene.TrimGeometry(o => o == two);
+				scene.TrimGeometry(_ => true);
 				Assert.Null(one.ReloadGeometry);
 				Assert.Null(two.ReloadGeometry);
 			} finally { GltfModel.Evict(path); File.Delete(path); }
@@ -465,6 +503,7 @@ namespace OpenTaikoTests {
 		[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		private static WeakReference ReleasePose(Lua3DScene scene, int id, string path) {
 			var model = GltfModel.Load(path);
+			model.PackLimit = 0;
 			model.SetSmoothShading(true);
 			model.Pose(scene, id, -1, 0, 0, 0, 0, 13, 1);
 			scene.TrimGeometry(_ => true);
@@ -497,131 +536,12 @@ namespace OpenTaikoTests {
 		}
 
 		[Fact]
-		public void SeparatePartsRecoverTheirOwnIndexedPoses() {
-			using var scene = new Lua3DScene();
-			string path = BindPoseFile(true);
-			try {
-				scene.SetMemoryOptions(true, true, true, true);
-				scene.SetResidencyOptions(true, true, true, false, false);
-				scene.SetReflectionGpu(true);
-				scene.SetIndexedProps(true);
-				var model = GltfModel.Load(path);
-				model.SetSmoothShading(true);
-				Assert.Equal(2, model.PartCount());
-				var original = new int[] { scene.NewObject(), scene.NewObject() };
-				var indexed = new int[] { scene.NewObject(), scene.NewObject() };
-				model.SetPartObject(1, original[1]);
-				model.Pose(scene, original[0], -1, 0, 1, 2, 3, 25, 1.6);
-				scene.SetBindProps(true);
-				model.SetPartObject(1, indexed[1]);
-				model.Pose(scene, indexed[0], -1, 0, 1, 2, 3, 25, 1.6);
-				model.SetPartObject(1, -1);
-				for (int i = 0; i < 2; i++) {
-					var a = scene._objects[original[i]];
-					var b = scene._objects[indexed[i]];
-					Assert.Equal(a.N, b.N);
-					Assert.Single(b.Indexed!);
-					Assert.Equal(indexed, b.Pose!.Route);
-					Assert.Equal(a.Data, b.D);
-					Assert.Equal(a.VN, b.VN);
-				}
-			} finally { GltfModel.Evict(path); File.Delete(path); }
-		}
-
-		[Fact]
-		public void IndexedBindPosesMatchUploadedVerticesBoundsAndCpuFallback() {
-			using var scene = new Lua3DScene();
-			string path = BindPoseFile();
-			try {
-				scene.SetMemoryOptions(true, true, true, true);
-				scene.SetResidencyOptions(true, true, true, false, false);
-				scene.SetReflectionGpu(true);
-				scene.SetIndexedProps(true);
-				var model = GltfModel.Load(path);
-				model.SetSmoothShading(true);
-				for (int i = 0; i < 32; i++) {
-					scene.SetBindProps(false);
-					int first = scene.NewObject(), second = scene.NewObject();
-					double yaw = 77.3 * i - 220;
-					model.Pose(scene, first, -1, 0, 1, 2, 3, yaw, 1.6);
-					scene.SetBindProps(true);
-					model.Pose(scene, second, -1, 0, 1, 2, 3, yaw, 1.6);
-					var a = scene._objects[first];
-					var b = scene._objects[second];
-					Assert.Null(a.Indexed);
-					Assert.NotNull(b.Indexed);
-					Assert.Empty(b.Data);
-					Assert.Equal(a.N, b.N);
-					Assert.Equal(a.GeomVersion, b.GeomVersion);
-					Assert.Equal(a.Transform, b.Transform);
-					Assert.Equal((a.MinX, a.MinY, a.MinZ, a.MaxX, a.MaxY, a.MaxZ, a.Radius),
-						(b.MinX, b.MinY, b.MinZ, b.MaxX, b.MaxY, b.MaxZ, b.Radius));
-					var full = new GpuRasterizer.Batcher { Batches = new(), Dst = new(), Mode = -1 };
-					var packed = new GpuRasterizer.Batcher { Batches = new(), Dst = new(), Mode = -1 };
-					GpuRasterizer.Walk(a, ref full);
-					packed.Indexed(b.Indexed!);
-					full.Flush();
-					packed.Flush();
-					Assert.Equal(full.Dst, packed.Dst);
-					Assert.Equal(full.Batches, packed.Batches);
-					Assert.Equal(a.Data, b.D);
-					Assert.Equal(a.VN, b.VN);
-					Assert.Null(b.Indexed);
-				}
-				int id = scene.NewObject();
-				model.Pose(scene, id, -1, 0, 1, 1, 1, 4, -1);
-				Assert.Null(scene._objects[id].Indexed);
-				id = scene.NewObject();
-				model.Pose(scene, id, -1, 0, 1, 1, 1, 4, 1);
-				Assert.NotNull(scene._objects[id].Indexed);
-				scene.SetReflectionGpu(false);
-				Assert.NotEmpty(scene._objects[id].Data);
-			} finally { GltfModel.Evict(path); File.Delete(path); }
-		}
-
-		[Fact]
-		public void CulledPosesKeepExactGpuVerticesAndCanStillBeEdited() {
-			using var scene = new Lua3DScene();
-			string path = BindPoseFile();
-			try {
-				scene.SetMemoryOptions(true, true, true, true);
-				scene.SetResidencyOptions(true, true, true, false, false);
-				scene.SetReflectionGpu(true);
-				scene.SetIndexedProps(true);
-				var model = GltfModel.Load(path);
-				model.SetSmoothShading(true);
-				int id = scene.NewObject(), other = scene.NewObject();
-				model.SetPartObject(0, id);
-				model.Pose(scene, scene.NewObject(), -1, 0, 1, 1, 1, 13, 1);
-				model.ClearPartObjects();
-				model.Pose(scene, other, -1, 0, 0, 0, 0, 89, 1);
-				var obj = scene._objects[id];
-				var original = obj.Data;
-				var full = new GpuRasterizer.Batcher { Batches = new(), Dst = new(), Mode = -1 };
-				GpuRasterizer.Walk(obj, ref full);
-				full.Flush();
-				scene.TrimGeometry(_ => false);
-				Assert.Empty(obj.Data);
-				Assert.Same(obj.Indexed![0].Normal, scene._objects[other].Indexed![0].Normal);
-				var packed = new GpuRasterizer.Batcher { Batches = new(), Dst = new(), Mode = -1 };
-				packed.Indexed(obj.Indexed);
-				packed.Flush();
-				Assert.Equal(full.Dst, packed.Dst);
-				Assert.Equal(full.Batches, packed.Batches);
-				Assert.Contains("indexed=", scene.GetResidencyReport(3));
-				Assert.Equal(original, obj.D);
-				scene.ObjBegin(other);
-				Assert.Null(scene._objects[other].Indexed);
-				Assert.Empty(scene._objects[other].D);
-			} finally { GltfModel.Evict(path); File.Delete(path); }
-		}
-
-		[Fact]
 		public void IdenticalBindPosesShareUntilOneIsEdited() {
 			using var scene = new Lua3DScene();
 			string path = BindPoseFile();
 			try {
 				var model = GltfModel.Load(path);
+				model.PackLimit = 0;
 				model.SetSmoothShading(true);
 				int a = scene.NewObject(), b = scene.NewObject(), c = scene.NewObject();
 				model.Pose(scene, a, -1, 0, 0, 0, 0, 30, 1);
@@ -651,6 +571,7 @@ namespace OpenTaikoTests {
 			string path = BindPoseFile();
 			try {
 				var model = GltfModel.Load(path);
+				model.PackLimit = 0;
 				scene.SetMemoryOptions(true, true, true, true);
 				scene.SetResidencyOptions(true, true, true, true, true);
 				scene.SetReflectionGpu(true);

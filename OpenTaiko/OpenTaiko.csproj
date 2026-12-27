@@ -49,7 +49,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- GLSL sources of the 3D renderers, read through ShaderSources -->
-    <EmbeddedResource Include="src/Lua/3D/Shaders/*.vert;src/Lua/3D/Shaders/*.frag;src/Lua/3D/Shaders/*.comp" LogicalName="OpenTaiko.Shaders.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="src/Lua/3D/Shaders/*.vert;src/Lua/3D/Shaders/*.frag;src/Lua/3D/Shaders/*.comp;src/Lua/3D/Shaders/*.glsl" LogicalName="OpenTaiko.Shaders.%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- lightningdb's targets add lmdb.dll as a plain file: same as above -->
   <Target Name="KeepLmdbOutsideSingleFile" AfterTargets="LightningDBIncludeNativeDll">

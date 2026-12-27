@@ -61,7 +61,7 @@ namespace OpenTaiko {
 		/// <summary>Whether this object casts into the sun shadow map (default true): its billboard sprites, and its
 		/// quads and triangles when it is lit and opaque. Set false for UI markers / talk bubbles / floating arrows
 		/// that shouldn't drop a shadow. (GPU rasterizer only.)</summary>
-		public void ObjSetCastShadow(int id, bool on) { var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; o.CastShadow = on; MergeFlip(o, was); } }
+		public void ObjSetCastShadow(int id, bool on) { var o = Obj(id); if (o != null) { bool was = o.MergeCandidate; o.CastShadow = o.CastAsked = on; MergeFlip(o, was); } }
 		/// <summary>Per-object GPU depth bias (polygon offset). Negative pulls toward the camera (a decal/marking
 		/// drawn cleanly ON TOP of a coplanar surface), positive pushes away. 0 = off. Fixes z-fighting between
 		/// intentionally-coplanar layers (road stripes on the road, ground shadows, etc.). (GPU rasterizer only.)</summary>

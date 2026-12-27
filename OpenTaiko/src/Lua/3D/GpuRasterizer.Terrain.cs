@@ -18,7 +18,7 @@ namespace OpenTaiko {
 		private TerrProg? _terr, _terrSh, _terrDry, _terrDrySh;
 		private bool _terrFailed, _terrDryFailed;
 		private int _passSerial;   // bumped per PreparePass
-		private uint _shadowCmpSampler, _neutralNormal, _neutralTint;
+		private uint _shadowCmpSampler, _blankDepth, _neutralNormal, _neutralTint;
 		private bool _shadowCmpBound;
 		private readonly Dictionary<int, (int rev, float r, float g, float b)> _texAvg = new();
 		private readonly float[] _avg4 = new float[12];
@@ -30,7 +30,7 @@ namespace OpenTaiko {
 			var have = cells ? _cellPrograms[slot] : dry ? (shadow ? _terrDrySh : _terrDry) : (shadow ? _terrSh : _terr);
 			if (have != null) return have;
 			try {
-				var tp = new TerrProg { Prog = StyleProgram(_scene!, "terrain", Ascii(cells ? CellVertex : VS), Ascii("#version 300 es\n" + (shadow ? "#define SHADOWS\n" : "") + (dry ? "#define DRY_TERRAIN\n" : "") + FSTERRAIN)) };
+				var tp = new TerrProg { Prog = StyleProgram(_scene!, "terrain", TerrainVertex(cells), TerrainFragment(shadow, dry)) };
 				int g(string n) => Gl.GetUniformLocation(tp.Prog, n);
 				tp.Frame = FrameLoc.Of(Gl, tp.Prog);
 				tp.Model = g("uModel"); tp.NormalMat = g("uNormalMat");
@@ -65,17 +65,24 @@ namespace OpenTaiko {
 		}
 
 		private void SetSunAndLights(Lua3DScene s, int sunDir, int sunCol, int amb, int numLights, int lightPosR, int lightCol) {
-			Gl.Uniform3(sunDir, (float)s._sunX, (float)s._sunY, (float)s._sunZ);
-			Gl.Uniform3(sunCol, (float)s._sunR, (float)s._sunG, (float)s._sunB);
-			Gl.Uniform3(amb, (float)s._ambR, (float)s._ambG, (float)s._ambB);
+			Uniform3(sunDir, (float)s._sunX, (float)s._sunY, (float)s._sunZ);
+			Uniform3(sunCol, (float)(s._sunR * s.SunShare), (float)(s._sunG * s.SunShare), (float)(s._sunB * s.SunShare));
+			Uniform3(amb, (float)s._ambR, (float)s._ambG, (float)s._ambB);
 			int nl = s._useLights ? _passLights : 0;
-			Gl.Uniform1(numLights, nl);
-			if (nl > 0) { Gl.Uniform4(lightPosR, (uint)nl, new ReadOnlySpan<float>(_lpos, 0, nl * 4)); Gl.Uniform3(lightCol, (uint)nl, new ReadOnlySpan<float>(_lcol, 0, nl * 3)); }
+			Uniform1(numLights, nl);
+			if (nl > 0) { Uniform4(lightPosR, (uint)nl, new ReadOnlySpan<float>(_lpos, 0, nl * 4)); Uniform3(lightCol, (uint)nl, new ReadOnlySpan<float>(_lcol, 0, nl * 3)); }
 		}
 
 		// sampler2DShadow unit, until UnbindShadowCmp
 		private void BindShadowCmp() {
 			if (_shadowCmpBound) return;
+			ShadowSampler();
+			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_SHADOW_CMP); BindTexture(_shadowTex);
+			Gl.BindSampler(UNIT_SHADOW_CMP, _shadowCmpSampler);
+			Gl.ActiveTexture(TextureUnit.Texture0);
+			_shadowCmpBound = true;
+		}
+		private uint ShadowSampler() {
 			if (_shadowCmpSampler == 0) {
 				_shadowCmpSampler = Gl.GenSampler();
 				Gl.SamplerParameter(_shadowCmpSampler, SamplerParameterI.MinFilter, (int)GLEnum.Linear);
@@ -85,10 +92,19 @@ namespace OpenTaiko {
 				Gl.SamplerParameter(_shadowCmpSampler, (SamplerParameterI)GLEnum.TextureCompareMode, (int)GLEnum.CompareRefToTexture);
 				Gl.SamplerParameter(_shadowCmpSampler, (SamplerParameterI)GLEnum.TextureCompareFunc, (int)GLEnum.Lequal);
 			}
-			Gl.ActiveTexture(TextureUnit.Texture0 + UNIT_SHADOW_CMP); BindTexture(_shadowTex);
-			Gl.BindSampler(UNIT_SHADOW_CMP, _shadowCmpSampler);
-			Gl.ActiveTexture(TextureUnit.Texture0);
-			_shadowCmpBound = true;
+			return _shadowCmpSampler;
+		}
+		// 1x1 lit depth for a missing sun map: Intel OpenGL breaks a compare sampler read without a texture
+		private unsafe uint BlankDepth() {
+			if (_blankDepth != 0) return _blankDepth;
+			_blankDepth = Gl.GenTexture();
+			BindTexture(_blankDepth);
+			CountTexture(4);
+			uint far = uint.MaxValue;
+			Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.DepthComponent24, 1, 1, 0, PixelFormat.DepthComponent, PixelType.UnsignedInt, &far);
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
+			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
+			return _blankDepth;
 		}
 		private void UnbindShadowCmp() {
 			if (!_shadowCmpBound) return;
@@ -99,7 +115,7 @@ namespace OpenTaiko {
 		private unsafe uint OneTexel(byte r, byte g, byte b) {
 			uint t = Gl.GenTexture();
 			BindTexture(t);
-			_counts.TextureBytes += 4;
+			CountTexture(4);
 			byte* px = stackalloc byte[4]; px[0] = r; px[1] = g; px[2] = b; px[3] = 255;
 			Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.Rgba8, 1, 1, 0, PixelFormat.Rgba, PixelType.UnsignedByte, px);
 			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
@@ -137,38 +153,39 @@ namespace OpenTaiko {
 			if (nm == 0) nm = _neutralNormal != 0 ? _neutralNormal : (_neutralNormal = OneTexel(128, 255, 128));
 			if (tm == 0) tm = _neutralTint != 0 ? _neutralTint : (_neutralTint = OneTexel(128, 128, 128));
 			UseProgram(tp.Prog);
-			Gl.Uniform1(tp.Tag, o.Tag);
+			Uniform1(tp.Tag, o.Tag);
 			BindStyle(s, tp.Prog);
 			if (tp.Stamp != _passSerial) {
 				tp.Stamp = _passSerial;
-				SetCamera(tp.Frame, s); SetFog(tp.Frame, s);
+				SetCamera(tp.Frame, s); SetFog(tp.Frame, s, LitLinear);
 				SetSunAndLights(s, tp.SunDir, tp.SunCol, tp.Amb, tp.NumLights, tp.LightPosR, tp.LightCol);
 				SendLightGrid(tp.Prog, s._useLights);
-				Gl.Uniform1(tp.Wet, (float)s._wetness); Gl.Uniform1(tp.Time, (float)s._shaderTime);
-				if (s._clipOn) Gl.Uniform4(tp.Clip, (float)s._clipNx, (float)s._clipNy, (float)s._clipNz, (float)s._clipD);
-				else Gl.Uniform4(tp.Clip, 0f, 0f, 0f, -1e30f);
-				Gl.Uniform4(tp.Terr, 6u, (ReadOnlySpan<float>)s._terrP);
-				Gl.Uniform1(tp.Tex, 0); Gl.Uniform1(tp.Tex2, 2); Gl.Uniform1(tp.Tex3, 3); Gl.Uniform1(tp.Tex4, 4); Gl.Uniform1(tp.Splat, 5);
-				Gl.Uniform1(tp.NormalMap, UNIT_TERR_NORMAL); Gl.Uniform1(tp.TintMap, UNIT_TERR_TINT);
+				SendScreen(tp.Prog);
+				Uniform1(tp.Wet, (float)s._wetness); Uniform1(tp.Time, (float)s._shaderTime);
+				if (s._clipOn) Uniform4(tp.Clip, (float)s._clipNx, (float)s._clipNy, (float)s._clipNz, (float)s._clipD);
+				else Uniform4(tp.Clip, 0f, 0f, 0f, -1e30f);
+				Uniform4(tp.Terr, 6u, (ReadOnlySpan<float>)(LitLinear ? Decoded(s._terrP, 3, 5) : s._terrP));
+				Uniform1(tp.Tex, 0); Uniform1(tp.Tex2, 2); Uniform1(tp.Tex3, 3); Uniform1(tp.Tex4, 4); Uniform1(tp.Splat, 5);
+				Uniform1(tp.NormalMap, UNIT_TERR_NORMAL); Uniform1(tp.TintMap, UNIT_TERR_TINT);
 				if (_worldShadow) {
 					BindShadowCmp();
-					Gl.UniformMatrix4(tp.LightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
-					Gl.Uniform1(tp.ShadowCmp, UNIT_SHADOW_CMP); Gl.Uniform1(tp.ShadowTexel, 1.0f / SHADOW_SIZE);
-					Gl.Uniform3(tp.ShadowF, s._shadowSoft, s._shadowFade, s.ShadowStep);
+					UniformMatrix4(tp.LightVP, 1, false, (ReadOnlySpan<float>)_lightVP);
+					Uniform1(tp.ShadowCmp, UNIT_SHADOW_CMP); Uniform1(tp.ShadowTexel, 1.0f / SHADOW_SIZE);
+					Uniform3(tp.ShadowF, s._shadowSoft, s._shadowFade, s.ShadowStep);
 				}
 			}
-			Gl.UniformMatrix4(tp.Model, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
-			Gl.UniformMatrix3(tp.NormalMat, 1, false, (ReadOnlySpan<float>)(o.Transform == null ? _ident3 : NormalMatrix(o.Transform, _nmtx)));
-			Gl.Uniform3(tp.Tint, (float)o.TintR, (float)o.TintG, (float)o.TintB);
-			Gl.Uniform1(tp.Alpha, o.A / 255.0f);
-			Gl.Uniform2(tp.SplatSize, o.SplatW, o.SplatH);
-			Gl.Uniform1(tp.MapSize, o.TerrMapSize);
-			Gl.Uniform1(tp.TexScale, o.LayerUvScale);
+			UniformMatrix4(tp.Model, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
+			UniformMatrix3(tp.NormalMat, 1, false, (ReadOnlySpan<float>)(o.Transform == null ? _ident3 : NormalMatrix(o.Transform, _nmtx)));
+			Uniform3(tp.Tint, (float)o.TintR, (float)o.TintG, (float)o.TintB);
+			Uniform1(tp.Alpha, o.A / 255.0f);
+			Uniform2(tp.SplatSize, o.SplatW, o.SplatH);
+			Uniform1(tp.MapSize, o.TerrMapSize);
+			Uniform1(tp.TexScale, o.LayerUvScale);
 			for (int i = 0; i < 4; i++) {
 				int lid = i == 0 || (i == 1 ? t2 : i == 2 ? t3 : t4) == 0 ? o.LayerTex1 : i == 1 ? o.LayerTex2 : i == 2 ? o.LayerTex3 : o.LayerTex4;
 				var (r, g, b) = TexAverage(s, lid); _avg4[i * 3] = r; _avg4[i * 3 + 1] = g; _avg4[i * 3 + 2] = b;
 			}
-			Gl.Uniform3(tp.Avg, 4u, (ReadOnlySpan<float>)_avg4);
+			Uniform3(tp.Avg, 4u, (ReadOnlySpan<float>)_avg4);
 			Gl.ActiveTexture(TextureUnit.Texture2); BindTexture(t2 != 0 ? t2 : t1);
 			Gl.ActiveTexture(TextureUnit.Texture3); BindTexture(t3 != 0 ? t3 : t1);
 			Gl.ActiveTexture(TextureUnit.Texture4); BindTexture(t4 != 0 ? t4 : t1);
@@ -183,7 +200,7 @@ namespace OpenTaiko {
 		}
 
 		private const int CELL_FLOATS = 15;
-		private static string CellVertex => ShaderSources.Get("terrain_cells.vert");
+		private static string CellVertex => ShaderSources.Full("terrain_cells.vert");
 		private readonly TerrProg?[] _cellPrograms = new TerrProg?[4];
 		private uint _cellVao, _cellDepth;
 		private int _cellModel, _cellLight;
@@ -193,7 +210,7 @@ namespace OpenTaiko {
 			if (_cellsFailed || _terrFailed) return false;
 			if (_cellDepth != 0) return true;
 			try {
-				_cellDepth = CachedProg(Ascii(CellVertex.Replace("#version 300 es", "#version 300 es\n#define CELL_DEPTH")), Ascii(FSD));
+				_cellDepth = CachedProg(CellDepthVertex, Ascii(FSD));
 				_cellModel = Gl.GetUniformLocation(_cellDepth, "uModel");
 				_cellLight = Gl.GetUniformLocation(_cellDepth, "uLightVP");
 				return true;
@@ -205,20 +222,12 @@ namespace OpenTaiko {
 		}
 
 		private void BindCells(SceneObject o, bool shadow) {
-			if (_cellVao == 0) {
-				_cellVao = Gl.GenVertexArray();
-				Gl.BindVertexArray(_cellVao);
-				for (uint i = 0; i < 5; i++) {
-					Gl.EnableVertexAttribArray(i);
-					Gl.VertexAttribFormat(i, 3, VertexAttribType.Float, false, i * 3 * sizeof(float));
-					Gl.VertexAttribBinding(i, 0);
-				}
-				Gl.VertexBindingDivisor(0, 1);
-			} else Gl.BindVertexArray(_cellVao);
+			if (_cellVao == 0) _cellVao = MakeVao(CellFormat, 1);
+			UseVao(_cellVao);
 			if (shadow) {
 				UseProgram(_cellDepth);
-				Gl.UniformMatrix4(_cellLight, 1, false, (ReadOnlySpan<float>)_lightVP);
-				Gl.UniformMatrix4(_cellModel, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
+				UniformMatrix4(_cellLight, 1, false, (ReadOnlySpan<float>)_lightVP);
+				UniformMatrix4(_cellModel, 1, false, (ReadOnlySpan<float>)ModelMatrix(o.Transform));
 			}
 		}
 
@@ -279,7 +288,7 @@ namespace OpenTaiko {
 				if (c.Cells) {
 					if (shadow) { _counts.ShadowTerrain.Add(n); CountDraw(ref _counts.Shadows, n); }
 					else CountDraw(ref _counts.Terrain, n);
-					Gl.BindVertexBuffer(0, c.Vbo, (nint)(at / 6 * CELL_FLOATS * sizeof(float)), CELL_FLOATS * sizeof(float));
+					BindVertices(CellFormat, c.Vbo, at / 6, CELL_FLOATS);
 					Gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, 6, (uint)(n / 6));
 				} else if (shadow) { _counts.ShadowTerrain.Add(n); Triangles(ref _counts.Shadows, at, n); }
 				else Triangles(ref _counts.Terrain, at, n);
@@ -309,8 +318,8 @@ namespace OpenTaiko {
 			}
 			if (count > 0) Draw(first, count);
 			if (c.Cells) {
-				Gl.BindVertexBuffer(0, 0, 0, CELL_FLOATS * sizeof(float));
-				Gl.BindVertexArray(_vao);
+				if (_splitFormat) Gl.BindVertexBuffer(0, 0, 0, CELL_FLOATS * sizeof(float));
+				UseVao(_vao);
 				if (shadow) UseProgram(_progDepth);
 			}
 		}
@@ -323,6 +332,7 @@ namespace OpenTaiko {
 			_terr = _terrSh = _terrDry = _terrDrySh = null; _terrFailed = _terrDryFailed = false;
 			_extMade = false; _extOk = true;
 			if (_shadowCmpSampler != 0) { Gl.DeleteSampler(_shadowCmpSampler); _shadowCmpSampler = 0; }
+			if (_blankDepth != 0) { Gl.DeleteTexture(_blankDepth); _blankDepth = 0; }
 			if (_neutralNormal != 0) { Gl.DeleteTexture(_neutralNormal); _neutralNormal = 0; }
 			if (_neutralTint != 0) { Gl.DeleteTexture(_neutralTint); _neutralTint = 0; }
 			_texAvg.Clear();

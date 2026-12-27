@@ -4,6 +4,8 @@ precision highp float;
 layout(location=0) in vec4 aI;        // x, z, r1, r2
 uniform vec3 uCam, uR, uU, uF;
 uniform float uSx, uSy, uA, uB, uTime;
+uniform vec2 uW;             // clip w: 1 0 perspective, 0 1 orthographic
+uniform vec3 uSide;           // uR without the camera's roll
 uniform vec3 uRoots;
 uniform bool uBounds;
 uniform vec4 uMargin[16];
@@ -144,10 +146,11 @@ void main(){
     float w = cs.x * mix(uP[2].x, uP[2].y, r5) * grow;
     float h = cs.y * mix(uP[2].z, uP[2].w, fract(r5 * 7.77)) * mask.b * grow;
     float yaw = (r3 - 0.5) * 1.2;
-    vec2 rh = normalize(uR.xz + vec2(1e-5, 0.0));
+    vec2 rh = normalize(uSide.xz + vec2(1e-5, 0.0));
     float cy = cos(yaw), sy = sin(yaw);
     vec3 right = vec3(rh.x * cy - rh.y * sy, 0.0, rh.x * sy + rh.y * cy);
-    vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), uU, uP[1].z));
+    vec3 level = uR == uSide ? uU : uU * dot(uR, uSide) - uR * dot(uU, uSide);   // uU without the roll
+    vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), level, uP[1].z));
     vec2 wd = uP[3].xy;
     float gust, sway;
     styleWind(xz,wd,r2,r3,r4,gust,sway);
@@ -157,7 +160,7 @@ void main(){
         vec3 mid = vec3(xz.x,gy-.03,xz.y) + stem*.5 - uCam;
         float radius = .5*(abs(w)+length(stem))+.01;
         vec2 extent = (abs(vec2(dot(mid,uR),dot(mid,uU)))-radius)*abs(vec2(uSx,uSy));
-        if (max(extent.x,extent.y) > dot(mid,uF)+radius){ skipCard(); return; }
+        if (max(extent.x,extent.y) > uW.x*(dot(mid,uF)+radius)+uW.y){ skipCard(); return; }
     }
     float cx = float(gl_VertexID & 1), ct = float(gl_VertexID >> 1);
     bool flip = fract(r5 * 3.3) > 0.5;
@@ -165,7 +168,7 @@ void main(){
         // leave room for the filtered mip at the far edge
         float farZ = dot(vec3(xz.x, gy - 0.03, xz.y) - uCam,uF) + w + h * (1.0 + abs(sway));
         vec4 margin = uMargin[int(cell)];
-        margin = max(vec4(0.),margin-(max(farZ,0.0)*uPad)/max(vec2(.001),vec2(w,h)).xyxy);
+        margin = max(vec4(0.),margin-((uW.x*max(farZ,0.0)+uW.y)*uPad)/max(vec2(.001),vec2(w,h)).xyxy);
         if (flip) margin.xz = margin.zx;
         cx = mix(margin.x,1.0-margin.z,cx);
         ct = mix(max(.05,margin.y),1.0-margin.w,ct);
@@ -215,11 +218,19 @@ void main(){
         int i = lightOf(k, ga, gb); if (i < 0) break;
         vec3 dp = uLightPosR[i].xyz - wp; float range = uLightPosR[i].w;
         float d2 = dot(dp, dp);
+#ifdef LINEAR_LIGHT
+        if (range > 0.0){
+            if (d2 >= range * range) continue;
+            float q = 0.35 + 0.65 * max(dp.y * inversesqrt(max(d2, 1e-6)), 0.0);
+            l += uLightCol[i] * (lightFall(d2, range) * q * q);
+        } else l += uLightCol[i] * (0.33 / (d2 + 1.0));
+#else
         if (range > 0.0){
             if (d2 >= range * range) continue;
             float dl = max(sqrt(d2), 1e-4); float f = 1.0 - dl / range;
             l += uLightCol[i] * (f * f * (0.35 + 0.65 * max(dp.y / dl, 0.0)));
         } else l += uLightCol[i] * (0.6 / (d2 + 1.0));
+#endif
     }
     vLight = l;
     vPoint = wp; vGroundNormal = gn;
@@ -232,5 +243,5 @@ void main(){
 #else
     vFog = fogColor(wp);
 #endif
-    gl_Position = vec4(px * uSx, py * uSy, uA * pz + uB, pz);
+    gl_Position = vec4(px * uSx, py * uSy, uA * pz + uB, uW.x * pz + uW.y);
 }

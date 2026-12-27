@@ -31,6 +31,7 @@ namespace OpenTaiko {
 		public void RenderView(int texId, double cx, double cy, double cz, double yawDeg, double pitchDeg,
 			double fovDeg, int clr, int clg, int clb, int flipX) {
 			if (_disposedValue) return;
+			ResolveParents();
 			_reflectTrue.Remove(texId);                       // legacy path reclaims this id's flip convention
 			int rw = _w >> _rttShift, rh = _h >> _rttShift;   // reduced render size
 			if (rw < 1) rw = 1; if (rh < 1) rh = 1;
@@ -39,15 +40,17 @@ namespace OpenTaiko {
 
 			_w = rw; _h = rh;                                 // projection aspect/scale matches the RTT viewport
 			_rttPass = true;
-			SetCameraPosition(cx, cy, cz); SetCameraFov(fovDeg); SetCameraAngles(yawDeg, pitchDeg);
+			SetCameraPosition(cx, cy, cz); SetCameraFov(fovDeg);
+			if (flipX != 0) _roll = -_roll;                   // the flip below turns it back
+			SetCameraAngles(yawDeg, pitchDeg);
 			// a planar mirror is a reflected (left-handed) camera: flip the right axis so the image is
 			// mirrored. Without this the reflection pans the wrong way as the player turns.
-			if (flipX != 0) { _Rx = -_Rx; _Ry = -_Ry; _Rz = -_Rz; }
+			if (flipX != 0) { _Rx = -_Rx; _Ry = -_Ry; _Rz = -_Rz; _Lx = -_Lx; _Ly = -_Ly; _Lz = -_Lz; }
 
 			// GPU path (opt-in, SetReflectionGpu): render into a dedicated FBO/texture that the mirror
 			// surface samples directly — no CPU rasterise, no pixel upload. Falls through to the CPU
 			// capture when the GPU renderer isn't active.
-			if (_reflectGpu && _renderer is IRenderTargets gpu) {
+			if (GpuViews && _renderer is IRenderTargets gpu) {
 				try { gpu.RenderToTexture(this, texId, rw, rh, clr, clg, clb); }
 				catch (Exception e) { ReflectGpuFailed(e); }   // the CPU capture takes over from the next frame
 			} else {
@@ -82,6 +85,7 @@ namespace OpenTaiko {
 			double cpx, double cpy, double cpz, double cnx, double cny, double cnz,
 			double sx0, double sy0, double sx1, double sy1, int clr, int clg, int clb) {
 			if (_disposedValue) return;
+			ResolveParents();
 			double fl = Math.Sqrt(fx * fx + fy * fy + fz * fz);
 			if (fl < 1e-9) return;
 			fx /= fl; fy /= fl; fz /= fl;
@@ -109,6 +113,7 @@ namespace OpenTaiko {
 			SetCameraPosition(ex, ey, ez); SetCameraFov(fovDeg);
 			_yaw = Math.Atan2(fx, fz) * 180.0 / Math.PI; _pitch = Math.Asin(Math.Clamp(fy, -1, 1)) * 180.0 / Math.PI;
 			_Fx = fx; _Fy = fy; _Fz = fz; _Ux = ux; _Uy = uy; _Uz = uz; _Rx = rx; _Ry = ry; _Rz = rz;
+			_Lx = rx; _Ly = ry; _Lz = rz;
 			double cl = Math.Sqrt(cnx * cnx + cny * cny + cnz * cnz);
 			if (cl > 1e-9) {
 				_clipOn = true; _clipNx = cnx / cl; _clipNy = cny / cl; _clipNz = cnz / cl;
@@ -121,7 +126,7 @@ namespace OpenTaiko {
 			}
 
 			try {
-				if (_reflectGpu && _renderer is IRenderTargets gpu) {
+				if (GpuViews && _renderer is IRenderTargets gpu) {
 					try { gpu.RenderToTexture(this, texId, rw, rh, clr, clg, clb); }
 					catch (Exception e) { ReflectGpuFailed(e); }
 				} else {
@@ -197,6 +202,7 @@ namespace OpenTaiko {
 		public void RenderViewReflect(int texId, double px, double py, double pz,
 			double nx, double ny, double nz, int clr, int clg, int clb) {
 			if (_disposedValue) return;
+			ResolveParents();
 			double nl = Math.Sqrt(nx * nx + ny * ny + nz * nz);
 			if (nl < 1e-9) return;
 			nx /= nl; ny /= nl; nz /= nl;
@@ -205,11 +211,12 @@ namespace OpenTaiko {
 			var cam = SaveCamera();
 
 			_w = rw; _h = rh;
-			_scale = (_h * 0.5) / Math.Tan(_fov * 0.5 * Math.PI / 180.0);
+			_scale = ScaleNow;
 			_rttPass = true;
 			double dist = (_camX - px) * nx + (_camY - py) * ny + (_camZ - pz) * nz;
 			_camX -= 2 * dist * nx; _camY -= 2 * dist * ny; _camZ -= 2 * dist * nz;
 			ReflectVec(nx, ny, nz, ref _Rx, ref _Ry, ref _Rz);
+			ReflectVec(nx, ny, nz, ref _Lx, ref _Ly, ref _Lz);
 			ReflectVec(nx, ny, nz, ref _Ux, ref _Uy, ref _Uz);
 			ReflectVec(nx, ny, nz, ref _Fx, ref _Fy, ref _Fz);
 			_clipOn = true; _clipNx = nx; _clipNy = ny; _clipNz = nz;
@@ -217,7 +224,7 @@ namespace OpenTaiko {
 			_reflectTrue.Add(texId);
 
 			bool gpuDone = false;
-			if (_reflectGpu && _renderer is IRenderTargets gpu) {
+			if (GpuViews && _renderer is IRenderTargets gpu) {
 				try { gpu.RenderToTexture(this, texId, rw, rh, clr, clg, clb); gpuDone = true; }
 				catch (Exception e) { ReflectGpuFailed(e); }
 			}
@@ -261,7 +268,7 @@ namespace OpenTaiko {
 		}
 		/// <summary>Whether view renders go through the GPU off-screen pass now: SetReflectionGpu is on and the active
 		/// renderer has that pass. False again after a failed GPU pass, which turns SetReflectionGpu off.</summary>
-		public bool GetReflectionGpu() => _reflectGpu && _renderer is IRenderTargets;
+		public bool GetReflectionGpu() => GpuViews && _renderer is IRenderTargets;
 		internal void ReflectGpuFailed(Exception e) {
 			SetReflectionGpu(false);
 			if (!_reflectGpuFailed) {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -8,39 +9,58 @@ using System.Text.Json;
 namespace OpenTaiko {
 	/// <summary>
 	/// A minimal glTF/GLB importer + CPU skeletal-animation skinner for <see cref="Lua3DScene"/>.
-	/// Handles indexed triangle primitives with POSITION/TEXCOORD_0/JOINTS_0/WEIGHTS_0 (any component
-	/// type, interleaved or not), one skin (joints + inverse-bind matrices), a node hierarchy with TRS or
+	/// Handles triangle lists, strips and fans with positions, normals, tangents, two uv sets, a vertex colour and up to 8
+	/// joints (any component type, interleaved, sparse or not), skins, a node hierarchy with TRS or
 	/// matrix transforms, TRS animations (LINEAR, STEP, CUBICSPLINE), material base colours and
 	/// base-colour textures. A .gltf file's buffers and images may be files next to it or data URIs.
 	///
 	/// Pose() samples an animation at a time, skins every vertex on the CPU (linear blend skinning),
-	/// writes the model-space triangles into a scene object and places that object with its transform —
-	/// so animated models render through the existing rasterizer with no new draw path. The triangles
-	/// are rebuilt only when the pose changed since that object's last Pose; a move only sets the transform.
+	/// gives them to a scene object as a packed mesh and places that object with its transform. The mesh
+	/// is rebuilt only when the pose changed since that object's last Pose; a move or a turn only sets the transform.
 	/// </summary>
-	public sealed class GltfModel : IModel {
+	public sealed partial class GltfModel : IModel {
 		// Node/Skinned: which scene node placed this primitive (glTF node TRS applies to non-skinned
 		// meshes; skinned meshes are posed purely by their joints per the glTF spec). Node -1 = raw
 		// (legacy models whose meshes are not referenced by any node).
-		private sealed class Prim { public float[] Pos = null!, Uv = null!, Wt = null!; public float[]? Nrm; public int[] Jt = null!, Idx = null!; public int Mat; public int Node = -1; public bool Skinned; }
+		internal sealed class Prim { public float[] Pos = null!, Uv = null!, Wt = null!; public float[]? Nrm; public int[] Jt = null!, Idx = null!; public int Mat; public int Node = -1; public bool Skinned;
+			public int Skin;
+			// Uv is drawn: the set and transform of the base texture are in it. Set0: the file's first set when that differs, only for a
+			// part with maps. Uv2: the second set. Tan: x y z w per vertex as in glTF. Col: red in the low byte
+			public float[]? Set0, Uv2, Tan; public uint[]? Col;
+			public Morph[]? Morphs; public float[]? MorphWeights, Now; public string[]? MorphNames;   // weights of the file, of the pose (null: all 0)
+			public Prim At(int node, int skin, float[]? weights) {
+				var p = (Prim)MemberwiseClone();
+				p.Node = node; p.Skinned = skin >= 0; p.Skin = Math.Max(0, skin); p.MorphWeights = weights ?? MorphWeights;
+				if (!p.Skinned) { p.Wt = Array.Empty<float>(); p.Jt = Array.Empty<int>(); }
+				return p;
+			}
+		}
+		internal sealed class Morph { public float[]? Pos, Nrm, Tan; }
+		// Bone: joint matrices of the pose
+		private sealed class Skin { public int[] Joints = Array.Empty<int>(); public double[][] Ibm = Array.Empty<double[]>(), Bone = Array.Empty<double[]>(); }
 		private sealed class Node { public double[] T = {0,0,0}; public double[] R = {0,0,0,1}; public double[] S = {1,1,1}; public int[] Children = Array.Empty<int>(); }
 		// Path 0=T,1=R,2=S; Interp 0=LINEAR,1=STEP,2=CUBICSPLINE (3 values per key: in-tangent, value, out-tangent)
-		private sealed class Channel { public int Path, Stride, Interp; public double[] Times = null!; public float[] Vals = null!; }
+		internal sealed class Channel { public int Path, Stride, Interp; public double[] Times = null!; public float[] Vals = null!; }
 		// ByNode[node]: the channels that animate that node, in file order (null when none)
-		private sealed class Anim { public string Name = ""; public double Dur; public Channel[][] ByNode = Array.Empty<Channel[]>(); }
+		internal sealed class Anim { public string Name = ""; public double Dur; public Channel[][] ByNode = Array.Empty<Channel[]>(); public List<(int Node, Channel Keys)>? Morphs; }
 
-		private readonly List<Prim> _prims = new();
-		private int[] _jointNodes = Array.Empty<int>();
-		private double[][] _ibm = Array.Empty<double[]>();
+		internal readonly List<Prim> _prims = new();
+		private Skin[] _skins = Array.Empty<Skin>();
+		private int[] _jointNodes = Array.Empty<int>();   // skin 0, the one the joint calls speak about
 		private Node[] _nodes = Array.Empty<Node>();
 		private string[] _nodeNames = Array.Empty<string>();
 		private int[] _parent = Array.Empty<int>();
 		private int[] _order = Array.Empty<int>();   // node indices with every parent before its children
-		private readonly List<Anim> _anims = new();
+		internal readonly List<Anim> _anims = new();
 		private int[] _matRgb = Array.Empty<int>();
 		private string[] _matNames = Array.Empty<string>();
 		private double[][] _matEmissive = Array.Empty<double[]>();   // glTF emissiveFactor per material (rgb 0..1)
-		private string _key = "";   // the model file: names its block of texture ids in each scene
+		private string _key = "";   // the model file and its options: names its block of texture ids in each scene
+		private string _file = "";
+		private ModelOptions _options = ModelOptions.None;
+		private ImportedMaterial[] _imported = Array.Empty<ImportedMaterial>(), _drawn = Array.Empty<ImportedMaterial>();
+		private readonly Dictionary<int, ImageSource> _mapImages = new();
+		private ModelLight[] _lights = Array.Empty<ModelLight>();
 		// optional part→scene-object routing (OWM3d per-part material flags): parts not in the map go to
 		// the Pose call's default objId. A "part" is one primitive instance (see PartCount()).
 		private readonly Dictionary<int, int> _partObj = new();
@@ -48,7 +68,6 @@ namespace OpenTaiko {
 		// scratch (reused each Pose; Pose is called single-threaded from the stage update)
 		private double[][] _local = Array.Empty<double[]>();
 		private double[][] _global = Array.Empty<double[]>();
-		private double[][] _bone = Array.Empty<double[]>();
 		private int[] _route = Array.Empty<int>();   // target object per part for the current Pose
 
 		// smooth (Gouraud) shading from the file's vertex normals; off by default, so a model looks as it always did
@@ -67,6 +86,10 @@ namespace OpenTaiko {
 		/// model while it turns within one step, instead of re-skinning it every frame. 0 (the default) shades at the
 		/// exact yaw. The model is shared per file, so this applies to every object it poses.</summary>
 		public void SetShadeYawStep(double deg) { _shadeYawStep = deg > 0 ? deg : 0; }
+
+		private string _warnings = "";
+		/// <summary>What the file holds and the loader drops, one kind per line; "" when nothing.</summary>
+		public string Warnings() => _warnings;
 
 		public int AnimCount() => _anims.Count;
 		public string AnimName(int i) => (i >= 0 && i < _anims.Count) ? _anims[i].Name : "";
@@ -92,16 +115,23 @@ namespace OpenTaiko {
 		// material m is texture TexBase(scene) + m, in the scene's block for this model file
 		private int TexBase(Lua3DScene scene) => scene.ModelTextureBase(_key, Math.Max(1, _matRgb.Length));
 
+		private bool SamplesAsFiled(TexEntry e, int m) =>
+			(_matFilter?[m] is not string filter || e.Filter == Lua3DScene.FilterCode(filter))
+			&& (!(m < _imported.Length && _imported[m].Base is { } placed && _options.Samplers) || (e.WrapU, e.WrapV) == (WrapCode(placed.WrapS), WrapCode(placed.WrapT)));
+
 		// register a 2×2 solid texture per material into the scene (call once per scene)
 		public void Register(Lua3DScene scene) {
+			if (scene.TakeWarmed(this)) return;
 			int tb = TexBase(scene);
 			GltfModel? restored = null;
+			bool Plain(int id, int rgb) => scene.TryTex(id, out var e) && e.Pix is { Length: 4 } kept && Array.TrueForAll(kept, p => p == rgb);
 			for (int m = 0; m < _matRgb.Length; m++) {
 				if (_matPix != null && _matPix[m] != null) {     // real base-colour texture (VRM etc.)
 					int id = TexId(scene, tb, m);
 					bool sharedId = id != tb + m, gone = ReferenceEquals(_matPix[m], s_handedOver);
-					bool gpuOnly = scene._gpuOnlyMin > 0 && (long)_matTexW![m] * _matTexH![m] >= scene._gpuOnlyMin;
-					if (sharedId && !gone && scene.TryTex(id, out var te) && ReferenceEquals(te.Pix, _matPix[m])) {   // another file registered this image
+					bool streams = scene.StreamsModel(_matFilter?[m], _matTexW![m], _matTexH![m]);
+					bool gpuOnly = streams || scene._gpuOnlyMin > 0 && (long)_matTexW![m] * _matTexH![m] >= scene._gpuOnlyMin;
+					if (!gone && scene.TryTex(id, out var te) && ReferenceEquals(te.Pix, _matPix[m]) && (sharedId || SamplesAsFiled(te, m))) {   // already there
 						if (gpuOnly) _matPix[m] = s_handedOver;
 						continue;
 					}
@@ -114,7 +144,8 @@ namespace OpenTaiko {
 						}
 						continue;
 					}
-					if (gone) {
+					bool later = gone && streams && scene._gpuOnlyMin == 0;
+					if (gone && !later) {
 						if (scene._decodes != null && scene._releasePixels) {
 							try {
 								var restoredPixels = new MaterialBatch(single: true, pool: scene._decodes, travel: scene._travel).Read(_key, m, _sizes);
@@ -123,9 +154,11 @@ namespace OpenTaiko {
 						} else RereadPixels(scene._releasePixels, m, ref restored);
 						if (ReferenceEquals(_matPix[m], s_handedOver)) continue;
 					}
-					scene.RegisterTexturePixels(id, _matPix[m], _matTexW![m], _matTexH![m]);
+					if (later) scene.RegisterLater(id, _matTexW![m], _matTexH![m]);
+					else scene.RegisterTexturePixels(id, _matPix[m], _matTexW![m], _matTexH![m]);
 					if (!scene._tex.TryGetValue(id, out var entry)) continue;
 					entry.Material = (_key, m);
+					if (m < _imported.Length && _imported[m].Base is { } placed && _options.Samplers) (entry.WrapU, entry.WrapV) = (WrapCode(placed.WrapS), WrapCode(placed.WrapT));
 					if (gone && gpuOnly && scene._releasePixels) entry.DecodePool = scene._decodes;
 					entry.Sizes = _sizes;
 					if (scene._blockFolder != null) scene.CacheBlocks(entry, _matShare?[m]?[..64]);
@@ -135,18 +168,21 @@ namespace OpenTaiko {
 						if (_matShare?[m] is string sk) lock (s_sharedPix) s_sharedPix[sk] = (s_handedOver, _matTexW![m], _matTexH![m]);
 						_matPix[m] = s_handedOver;
 					}
+					scene.StreamIn(id);
 					continue;
 				}
 				int rgb = _matRgb[m];
+				if (Plain(tb + m, rgb)) continue;
 				var px = new int[4] { rgb, rgb, rgb, rgb };
 				scene.RegisterTexturePixels(tb + m, px, 2, 2);
 			}
-			if (_matRgb.Length == 0) { scene.RegisterTexturePixels(tb, new int[4] { 0xB0A090, 0xB0A090, 0xB0A090, 0xB0A090 }, 2, 2); }
+			if (_matRgb.Length == 0 && !Plain(tb, 0xB0A090)) { scene.RegisterTexturePixels(tb, new int[4] { 0xB0A090, 0xB0A090, 0xB0A090, 0xB0A090 }, 2, 2); }
 			List<int>? shared = null;
 			if (_matShare != null)
 				for (int m = 0; m < _matRgb.Length && m < _matShare.Length; m++)
 					if (_matShare[m] is string k && _matPix != null && _matPix[m] != null) (shared ??= new()).Add(scene.SharedTextureId(k));
 			scene.ModelRegistered(_key, shared);
+			RegisterLooks(scene);
 		}
 
 		// ── pose math shared by Pose / BuildCollider / GetBounds ─────────────────────────────
@@ -167,20 +203,25 @@ namespace OpenTaiko {
 				if (p < 0) Array.Copy(_local[i], _global[i], 16);
 				else Mul(_global[p], _local[i], _global[i]);
 			}
-			for (int j = 0; j < _jointNodes.Length; j++) Mul(_global[_jointNodes[j]], _ibm[j], _bone[j]);
+			foreach (var sk in _skins)
+				for (int j = 0; j < sk.Joints.Length; j++) Mul(_global[sk.Joints[j]], sk.Ibm[j], sk.Bone[j]);
+			MorphsAt(a, time);
 		}
+		// joint matrices of a part, null when its node places it
+		private double[][]? BoneOf(Prim pr) => pr.Skinned && pr.Skin < _skins.Length && _skins[pr.Skin].Bone is { Length: > 0 } b ? b : null;
 
 		// transform one primitive's vertices to MODEL space into _skx/_sky/_skz:
 		//  • skinned prim  → linear blend skinning (joints already produce model space)
 		//  • node-placed   → the node's global TRS (static glTF meshes: chairs, buildings, …)
 		//  • raw           → pass-through (legacy models whose meshes have no referencing node)
 		private void TransformPrim(Prim pr) {
-			int nv = pr.Pos.Length / 3;
+			int nv = pr.Pos.Length / 3; var pos = PosOf(pr);
 			EnsureSkin(nv);
-			bool skin = pr.Skinned && _bone.Length > 0;
+			var bones = BoneOf(pr);
+			bool skin = bones != null;
 			double[]? g = (!skin && pr.Node >= 0 && pr.Node < _global.Length) ? _global[pr.Node] : null;
 			for (int v = 0; v < nv; v++) {
-				double px = pr.Pos[v*3], py = pr.Pos[v*3+1], pz = pr.Pos[v*3+2];
+				double px = pos[v*3], py = pos[v*3+1], pz = pos[v*3+2];
 				double ax, ay, az;
 				if (skin) {
 					ax = 0; ay = 0; az = 0;
@@ -188,8 +229,8 @@ namespace OpenTaiko {
 						double wgt = pr.Wt[v*4+k];
 						if (wgt == 0) continue;
 						int jb = pr.Jt[v*4+k];
-						if (jb < 0 || jb >= _bone.Length) continue;
-						var b = _bone[jb];
+						if (jb < 0 || jb >= bones!.Length) continue;
+						var b = bones[jb];
 						ax += wgt * (b[0]*px + b[4]*py + b[8]*pz + b[12]);
 						ay += wgt * (b[1]*px + b[5]*py + b[9]*pz + b[13]);
 						az += wgt * (b[2]*px + b[6]*py + b[10]*pz + b[14]);
@@ -211,26 +252,28 @@ namespace OpenTaiko {
 		public void Pose(Lua3DScene scene, int objId, int anim, double time, double x, double y, double z, double yawDeg, double scale) {
 			if (anim < 0 || anim >= _anims.Count) { anim = -1; time = 0; }   // the bind pose ignores the time
 			bool mirror = scale < 0;
-			int[]? route = null;
-			if (_partObj.Count > 0) {
-				if (_route.Length != _prims.Count) _route = new int[_prims.Count];
-				for (int p = 0; p < _route.Length; p++) _route[p] = _partObj.TryGetValue(p, out int mapped) ? mapped : objId;
-				route = _route;
-			}
+			int[]? route = RouteTo(objId);
 			double shadeYaw = _shadeYawStep > 0 ? Math.Round(yawDeg / _shadeYawStep) * _shadeYawStep : yawDeg;
-			bool current = scene.PoseIsCurrent(objId, this, anim, time, shadeYaw, mirror, route, _smooth);
+			bool packed = Packs(scale);
+			double baked = packed ? 0 : shadeYaw;   // the turn in the triangles
+			bool current = scene.PoseIsCurrent(objId, this, anim, time, baked, mirror, route, _smooth, packed);
 			if (current && route != null)
 				foreach (var kv in _partObj)
-					if (kv.Value != objId && !scene.PoseIsCurrent(kv.Value, this, anim, time, shadeYaw, mirror, route, _smooth)) { current = false; break; }
-			if (!current) Emit(scene, objId, route, anim, time, shadeYaw, mirror);
+					if (kv.Value != objId && !scene.PoseIsCurrent(kv.Value, this, anim, time, baked, mirror, route, _smooth, packed)) { current = false; break; }
+			if (!current && packed) EmitPacked(scene, objId, route, anim, time, mirror);
+			else if (!current) Emit(scene, objId, route, anim, time, shadeYaw, mirror);
 
-			scene.PlaceModel(objId, x, y, z, yawDeg, scale);
+			void Place(int id) {
+				if (packed) scene.ShadeModel(id, shadeYaw);
+				scene.PlaceModel(id, x, y, z, yawDeg, scale);
+			}
+			Place(objId);
 			if (route != null)
 				foreach (var kv in _partObj)
-					if (kv.Value != objId) scene.PlaceModel(kv.Value, x, y, z, yawDeg, scale);
+					if (kv.Value != objId) Place(kv.Value);
 		}
 
-		// write the posed triangles in model space (mirrored through the origin for a negative scale) into the
+		// models too large for the grid: write the posed triangles in model space (mirrored through the origin for a negative scale) into the
 		// default object and every routed one, each face flat-shaded as the placed model would be in the world
 		private void Emit(Lua3DScene scene, int objId, int[]? route, int anim, double time, double yawDeg, bool mirror) {
 			ComputeGlobals(anim, time);
@@ -242,15 +285,6 @@ namespace OpenTaiko {
 				var fp = _tgtFp[i];
 				_tgtKeep[i] = _tgtHasFp[i] && scene.PoseHolds(_tgt[i], this, yawDeg, mirror, route, CollectionsMarshal.AsSpan(fp), _smooth);
 				if (!_tgtKeep[i]) scene.ObjBegin(_tgt[i]);
-			}
-			if (scene.BindProps && anim < 0 && !mirror && _smooth && _tgt.Count <= 32) {
-				for (int i = 0; i < _tgt.Count; i++) {
-					int id = _tgt[i];
-					if (_tgtKeep[i] || !scene._objects.TryGetValue(id, out var item) || !BindStatic(scene, item, id, route, yawDeg)) continue;
-					_tgtKeep[i] = true;
-					// stamp after every target has its geometry
-					item.ReloadGeometry = BindReload(scene, id, item, item.Pose ??= new());
-				}
 			}
 			if (scene._fitModelBuffers && anim < 0 && _tgt.Count <= 256) {
 				Span<int> triangles = stackalloc int[_tgt.Count];
@@ -287,16 +321,18 @@ namespace OpenTaiko {
 				pr.Jt = Array.Empty<int>();
 			}
 			_skx = _sky = _skz = _snx = _sny = _snz = Array.Empty<double>();
+			_packPos = Array.Empty<float>(); _packNrm = Array.Empty<uint>(); _packTan = Array.Empty<ushort>();
 		}
 
 		private WeakReference<GltfModel>? _weak;
 		internal WeakReference<GltfModel> Weak => _weak ??= new(this);
 
 		internal Action BindReload(Lua3DScene scene, int id, SceneObject obj, PoseStamp pose) {
-			string path = _key;
+			string path = _file;
 			var sizes = _sizes;
+			var options = _options;
 			return () => {
-				var model = pose.Model as GltfModel ?? Load(path, sizes);
+				var model = pose.Model as GltfModel ?? Load(path, sizes, options);
 				model.ReloadTriangles(scene, id, obj, pose);
 				pose.Model = model.Weak;
 			};
@@ -330,103 +366,7 @@ namespace OpenTaiko {
 			if (copy.N != obj.N || copy.VnOn != obj.VnOn) throw new InvalidOperationException("invalid bind pose");
 			obj.Data = copy.Data;
 			obj.VN = copy.VN;
-			obj.Indexed = null;
 			obj.ReloadGeometry = null;
-		}
-
-		internal readonly record struct BindPart(int Texture, int[] Indices, float[] Position, float[] Uv, float[] Normal, float[] Shade);
-
-		// index untransformed props before allocating triangle buffers
-		private Dictionary<float[], WeakReference<float[]>>? _bindNormals;
-		private bool BindStatic(Lua3DScene scene, SceneObject obj, int id, int[]? route, double yaw) {
-			if (_jointNodes.Length != 0 || _anims.Count != 0 || _prims.Count == 0 || obj.GeomBusy
-				|| obj.BoundsSet || obj.Pass != 0 || obj.ScreenTex || obj.SplatSprite >= 0 || obj.Data.Length != 0) return false;
-			int count = 0;
-			for (int i = 0; i < _prims.Count; i++) {
-				if (route != null && route[i] != id) continue;
-				var pr = _prims[i];
-				count++;
-				if (pr.Skinned || pr.Nrm == null || pr.Idx.Length == 0 || pr.Idx.Length % 3 != 0) return false;
-				if (pr.Node < 0) continue;
-				if (pr.Node >= _global.Length) return false;
-				var g = _global[pr.Node];
-				for (int j = 0; j < 16; j++) if (g[j] != (j % 5 == 0 ? 1 : 0)) return false;
-			}
-
-			if (count == 0) return false;
-			ModelPlacement.Light(yaw, out double lx, out double ly, out double lz);
-			var parts = new BindPart[count];
-			int tb = TexBase(scene);
-			_bindNormals ??= new();
-			obj.MinX = obj.MinY = obj.MinZ = double.MaxValue;
-			obj.MaxX = obj.MaxY = obj.MaxZ = double.MinValue;
-			int n = 0;
-			for (int i = 0; i < _prims.Count; i++) {
-				if (route != null && route[i] != id) continue;
-				var pr = _prims[i];
-				int tex = TexId(scene, tb, pr.Mat >= 0 && pr.Mat < _matRgb.Length ? pr.Mat : 0);
-				TransformNormals(pr);
-				float[]? saved = null;
-				bool reuse = _bindNormals.TryGetValue(pr.Nrm!, out var weak) && weak.TryGetTarget(out saved);
-				var normal = reuse ? saved! : new float[pr.Pos.Length];
-				var shade = new float[pr.Pos.Length / 3];
-				for (int v = 0; v < shade.Length; v++) {
-					CornerShade(v, 0, lx, ly, lz);
-					shade[v] = (float)_vs[0];
-					if (!reuse) {
-						normal[3*v] = (float)_vs[1]; normal[3*v+1] = (float)_vs[2]; normal[3*v+2] = (float)_vs[3];
-					}
-				}
-				if (!reuse) _bindNormals[pr.Nrm!] = new(normal);
-				parts[n++] = new(tex, pr.Idx, pr.Pos, pr.Uv, normal, shade);
-				foreach (int v in pr.Idx) {
-					double x = pr.Pos[3*v], y = pr.Pos[3*v+1], z = pr.Pos[3*v+2];
-					obj.MinX = Math.Min(obj.MinX, x); obj.MinY = Math.Min(obj.MinY, y); obj.MinZ = Math.Min(obj.MinZ, z);
-					obj.MaxX = Math.Max(obj.MaxX, x); obj.MaxY = Math.Max(obj.MaxY, y); obj.MaxZ = Math.Max(obj.MaxZ, z);
-				}
-				obj.N += pr.Idx.Length / 3;
-			}
-			obj.Kind = 2;
-			obj.GeomVersion += obj.N;
-			obj.HasBounds = obj.VnOn = true;
-			obj.SetSphere();
-			obj.VN = null;
-			obj.Indexed = parts;
-			return true;
-		}
-
-		// keep only per-instance shades for unuploaded smooth props
-		internal BindPart[]? IndexBind(int id, SceneObject obj, PoseStamp pose, Dictionary<float[], float[]> normals) {
-			if (!pose.Smooth || !obj.VnOn || obj.VN == null || pose.Mirror || _jointNodes.Length != 0 || _anims.Count != 0) return null;
-			var parts = new List<BindPart>();
-			int tri = 0;
-			for (int i = 0; i < _prims.Count; i++) {
-				if (pose.Route != null && pose.Route[i] != id) continue;
-				var pr = _prims[i];
-				if (pr.Idx.Length == 0) continue;
-				if (pr.Nrm == null || tri + pr.Idx.Length / 3 > obj.N) return null;
-				if (!normals.TryGetValue(pr.Pos, out var normal)) {
-					normal = new float[pr.Pos.Length];
-					normals.Add(pr.Pos, normal);
-					for (int j = 0; j < pr.Idx.Length; j++) {
-						int v = pr.Idx[j] * 3, at = (tri * 3 + j) * 4;
-						for (int k = 0; k < 3; k++) normal[v + k] = (float)obj.VN[at + k + 1];
-					}
-				}
-				var shade = new float[pr.Pos.Length / 3];
-				int tex = (int)obj.Data[tri * PrimLayout.TexTriStride + PrimLayout.TexTriTex];
-				for (int j = 0; j < pr.Idx.Length; j++) {
-					int v = pr.Idx[j], at = (tri * 3 + j) * 4;
-					int q = (tri + j / 3) * PrimLayout.TexTriStride + j % 3 * 5;
-					// node transforms must agree with the source vertices
-					for (int k = 0; k < 3; k++)
-						if (pr.Pos[v * 3 + k] != obj.Data[q + k] || normal[v * 3 + k] != (float)obj.VN[at + k + 1]) return null;
-					shade[v] = (float)obj.VN[at];
-				}
-				parts.Add(new(tex, pr.Idx, pr.Pos, pr.Uv, normal, shade));
-				tri += pr.Idx.Length / 3;
-			}
-			return tri == obj.N ? parts.ToArray() : null;
 		}
 
 		internal static void ReserveTriangles(SceneObject obj, int count, bool smooth) {
@@ -467,7 +407,8 @@ namespace OpenTaiko {
 
 		// ── joints: the skin's joints as points (ragdolls) ──────────────────────────────────
 		// joint j's nearest ancestor that is a joint (-1 none), its child joints, and every joint with its parent first
-		private int[]? _jointParent; private int[][]? _jointKids; private int[]? _jointOrder;
+		private int[]? _jointParent, _jointOf; private int[][]? _jointKids; private int[]? _jointOrder;
+		private double[][]? _turns;   // of each joint of skin 0, for the other skins
 		private double[] _jq = Array.Empty<double>(), _jp = Array.Empty<double>(), _jrot = Array.Empty<double>();
 		private readonly double[] _jm = new double[16], _jt = new double[16], _ja = new double[9];
 		// add joint k's offset from joint j (rest to now, weight wt) to the fit matrix _ja (row-major: sum of now x rest)
@@ -553,6 +494,7 @@ namespace OpenTaiko {
 			_jointKids = new int[nj][];
 			for (int j = 0; j < nj; j++) _jointKids[j] = kids[j].ToArray();
 			_jointOrder = order.ToArray();
+			_jointOf = jointOf;
 			_jointParent = par;
 		}
 
@@ -596,8 +538,9 @@ namespace OpenTaiko {
 		public void PoseJoints(Lua3DScene scene, int objId, int anim, double time, NLua.LuaTable pts,
 			double x, double y, double z, double yawDeg, double scale) {
 			int nj = _jointNodes.Length;
-			if (nj == 0 || pts == null || _bone.Length != nj) { Pose(scene, objId, anim, time, x, y, z, yawDeg, scale); return; }
+			if (nj == 0 || pts == null) { Pose(scene, objId, anim, time, x, y, z, yawDeg, scale); return; }
 			if (anim < 0 || anim >= _anims.Count) { anim = -1; time = 0; }
+			Packs(scale);   // may pose the model at rest
 			ComputeGlobals(anim, time);   // the rest: joint places in _global, rest bones in _bone
 			EnsureJoints();
 			if (_jq.Length < nj * 3) { _jq = new double[nj * 3]; _jp = new double[nj * 3]; _jrot = new double[nj * 4]; }
@@ -640,6 +583,8 @@ namespace OpenTaiko {
 					int k = kids[j][0];
 					for (int c = 0; c < 4; c++) _jrot[j*4+c] = _jrot[k*4+c];
 				}
+			var bone = _skins[0].Bone;
+			if (_skins.Length > 1 && _turns == null) { _turns = new double[nj][]; for (int j = 0; j < nj; j++) _turns[j] = new double[16]; }
 			for (int j = 0; j < nj; j++) {
 				// bone = [R | P - R Q] times the rest bone (column-major 4x4)
 				QMat(_jrot[j*4], _jrot[j*4+1], _jrot[j*4+2], _jrot[j*4+3], _jm);
@@ -653,27 +598,22 @@ namespace OpenTaiko {
 				m[13]=_jp[j*3+1] - (r10*Qx + r11*Qy + r12*Qz);
 				m[14]=_jp[j*3+2] - (r20*Qx + r21*Qy + r22*Qz);
 				m[15]=1;
-				Mul(m, _bone[j], _jm);
-				Array.Copy(_jm, _bone[j], 16);
+				if (_turns != null) Array.Copy(m, _turns[j], 16);
+				Mul(m, bone[j], _jm);
+				Array.Copy(_jm, bone[j], 16);
 			}
+			// other skins: the turn of the same node, else of its nearest ancestor in skin 0
+			for (int s = 1; s < _skins.Length; s++)
+				for (int j = 0; j < _skins[s].Joints.Length; j++) {
+					int nd = _skins[s].Joints[j], guard = 0;
+					while (nd >= 0 && _jointOf![nd] < 0 && guard++ < _parent.Length) nd = _parent[nd];
+					if (nd < 0 || _jointOf![nd] < 0) continue;
+					Mul(_turns![_jointOf[nd]], _skins[s].Bone[j], _jm);
+					Array.Copy(_jm, _skins[s].Bone[j], 16);
+				}
 
 			// write every part with these bones, into the default object and each routed one
-			bool mirror = scale < 0;
-			double shadeYaw = _shadeYawStep > 0 ? Math.Round(yawDeg / _shadeYawStep) * _shadeYawStep : yawDeg;
-			_tgt.Clear(); _tgtHasFp.Clear(); _tgtKeep.Clear();
-			AddTarget(objId);
-			for (int pi = 0; pi < _prims.Count; pi++) AddTarget(_partObj.TryGetValue(pi, out int mo) ? mo : objId);
-			for (int i = 0; i < _tgt.Count; i++) scene.ObjBegin(_tgt[i]);
-			ModelPlacement.Light(shadeYaw, out double lx, out double ly, out double lz);
-			int tb = TexBase(scene);
-			for (int pi = 0; pi < _prims.Count; pi++) {
-				var pr = _prims[pi];
-				int target = _partObj.TryGetValue(pi, out int mo) ? mo : objId;
-				int texId = TexId(scene, tb, pr.Mat >= 0 && pr.Mat < _matRgb.Length ? pr.Mat : 0);
-				TransformPrim(pr);
-				WritePrim(scene, target, pr, texId, lx, ly, lz, mirror ? -1 : 1);
-			}
-			for (int i = 0; i < _tgt.Count; i++) scene.PlaceModel(_tgt[i], x, y, z, yawDeg, scale);
+			PlacePose(scene, objId, x, y, z, yawDeg, scale);
 		}
 
 		// quaternion helpers (w, x, y, z)
@@ -719,22 +659,24 @@ namespace OpenTaiko {
 		// take the face normal of mirrored corners unchanged too.
 		private double[] _snx = Array.Empty<double>(), _sny = Array.Empty<double>(), _snz = Array.Empty<double>();
 		private readonly double[] _vs = new double[12];
-		private void TransformNormals(Prim pr) {
+		// from: other directions than the normals, stride numbers apart
+		private void TransformNormals(Prim pr, float[]? from = null, int stride = 3) {
 			int nv = pr.Pos.Length / 3;
 			if (_snx.Length < nv) { _snx = new double[nv]; _sny = new double[nv]; _snz = new double[nv]; }
-			var nrm = pr.Nrm!;
-			bool skin = pr.Skinned && _bone.Length > 0;
+			var nrm = from ?? NrmOf(pr);
+			var bones = BoneOf(pr);
+			bool skin = bones != null;
 			double[]? g = (!skin && pr.Node >= 0 && pr.Node < _global.Length) ? _global[pr.Node] : null;
 			for (int v = 0; v < nv; v++) {
-				double nx = nrm[v*3], ny = nrm[v*3+1], nz = nrm[v*3+2], ax, ay, az;
+				double nx = nrm[v*stride], ny = nrm[v*stride+1], nz = nrm[v*stride+2], ax, ay, az;
 				if (skin) {
 					ax = 0; ay = 0; az = 0;
 					for (int k = 0; k < 4; k++) {
 						double wgt = pr.Wt[v*4+k];
 						if (wgt == 0) continue;
 						int jb = pr.Jt[v*4+k];
-						if (jb < 0 || jb >= _bone.Length) continue;
-						var b = _bone[jb];
+						if (jb < 0 || jb >= bones!.Length) continue;
+						var b = bones[jb];
 						ax += wgt * (b[0]*nx + b[4]*ny + b[8]*nz);
 						ay += wgt * (b[1]*nx + b[5]*ny + b[9]*nz);
 						az += wgt * (b[2]*nx + b[6]*ny + b[10]*nz);
@@ -780,7 +722,7 @@ namespace OpenTaiko {
 			for (int p = 0; p < _prims.Count; p++) {
 				var pr = _prims[p];
 				int i = AddTarget(route != null ? route[p] : objId);
-				if (pr.Skinned && _bone.Length > 0) _tgtHasFp[i] = false;
+				if (BoneOf(pr) != null || pr.Now != null) _tgtHasFp[i] = false;
 				else if (pr.Node >= 0 && pr.Node < _global.Length) _tgtFp[i].AddRange(_global[pr.Node]);
 			}
 		}
@@ -796,6 +738,24 @@ namespace OpenTaiko {
 			var e = _matEmissive[mat];
 			return (e[0], e[1], e[2]);
 		}
+		/// <summary>A material as the file has it, null when out of range.</summary>
+		public ModelMaterial? MaterialInfo(int mat) => mat >= 0 && mat < _imported.Length ? new(_imported[mat]) : null;
+		/// <summary>The lamps of the file. They light nothing by themselves.</summary>
+		public ModelLight[] Lights() => _lights;
+
+		/// <summary>what a part has to be drawn with, null: as a part without maps.</summary>
+		internal ImportedMaterial? PartImport(int part) {
+			if (part < 0 || part >= _prims.Count || _prims[part].Mat is var m && (m < 0 || m >= _drawn.Length)) return null;
+			return _imported[m].Needs(_options) || _options.VertexColor != "" && _prims[part].Col != null ? _drawn[m] : null;
+		}
+		/// <summary>read the image of a map again; null and a reason when that fails. Any thread.</summary>
+		internal ImportedImage? ReadImage(int image, int maxSize, out string error) {
+			error = "no such image";
+			if (!_mapImages.TryGetValue(image, out var source)) return null;
+			try { return ImportedImage.Read(source.Read(), maxSize, out error); }
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException) { error = e.Message; return null; }
+		}
+
 		/// <summary>Route a part's triangles into their own scene object on Pose (so the stage can set
 		/// transparency/emissive/mirror flags on just that part). objId -1 clears the routing.</summary>
 		public void SetPartObject(int part, int objId) {
@@ -976,6 +936,7 @@ namespace OpenTaiko {
 				_loading.Clear();
 				lock (s_sharedPix) {
 					s_sharedPix.Clear();
+					GltfWarnings.Forget();
 					s_sharedGates = new();
 				}
 			}
@@ -988,18 +949,24 @@ namespace OpenTaiko {
 				foreach (var g in _fileCache.Values) {
 					n++;
 					foreach (var p in g._prims)
-						geom += ((long)p.Pos.Length + p.Uv.Length + (p.Wt?.Length ?? 0) + (p.Nrm?.Length ?? 0) + (p.Jt?.Length ?? 0) + p.Idx.Length) * 4;
+						geom += ((long)p.Pos.Length + p.Uv.Length + (p.Wt?.Length ?? 0) + (p.Nrm?.Length ?? 0) + (p.Jt?.Length ?? 0) + p.Idx.Length
+							+ (p.Set0?.Length ?? 0) + (p.Uv2?.Length ?? 0) + (p.Tan?.Length ?? 0) + (p.Col?.Length ?? 0)
+							+ (p.Morphs?.Sum(m => (long)(m.Pos?.Length ?? 0) + (m.Nrm?.Length ?? 0) + (m.Tan?.Length ?? 0)) ?? 0)) * 4;
 					if (g._matPix != null) foreach (var a in g._matPix) if (a != null && seen.Add(a)) pix += (long)a.Length * 4;
+					foreach (var plan in g._lookPlans) foreach (var map in plan.Maps) pix += map.Picture.Bytes;
 				}
 			}
 			return (n, geom, pix);
 		}
 		private static readonly Dictionary<string, System.Threading.Tasks.Task<GltfModel?>> _loading = new(StringComparer.OrdinalIgnoreCase);
 		private static string CacheKey(string path) { try { return Path.GetFullPath(path); } catch { return path; } }
+		private static string EntryKey(string file, ModelImagePlan? sizes, ModelOptions? options) => (sizes?.CacheKey(file) ?? file) + options?.Suffix;
+		/// <summary>the file needs something this loader does not have.</summary>
+		internal sealed class NeedsException : Exception { public NeedsException(string text) : base(text) { } }
 		public static GltfModel Load(string path) => Load(path, null);
-		internal static GltfModel Load(string path, ModelImagePlan? sizes) {
+		internal static GltfModel Load(string path, ModelImagePlan? sizes, ModelOptions? options = null) {
 			string file = CacheKey(path);
-			string key = sizes?.CacheKey(file) ?? file;
+			string key = EntryKey(file, sizes, options);
 			System.Threading.Tasks.Task<GltfModel?>? pending;
 			lock (_fileCache) {
 				if (_fileCache.TryGetValue(key, out var hit)) return hit;
@@ -1010,15 +977,15 @@ namespace OpenTaiko {
 				try { got = pending.Result; } catch (Exception) { }
 				if (got != null) return got;
 			}
-			var fresh = LoadUncached(path, file, sizes: sizes);
+			var fresh = LoadUncached(path, file, sizes: sizes, options: options);
 			lock (_fileCache) _fileCache[key] = fresh;
 			return fresh;
 		}
 		/// <summary>Worker-thread read into the cache. True when cached, being read or started.</summary>
 		public static bool Preload(string path) => Preload(path, null);
-		internal static bool Preload(string path, ModelImagePlan? sizes, TravelAllocations? travel = null) {
+		internal static bool Preload(string path, ModelImagePlan? sizes, TravelAllocations? travel = null, ModelOptions? options = null) {
 			string file = CacheKey(path);
-			string key = sizes?.CacheKey(file) ?? file;
+			string key = EntryKey(file, sizes, options);
 			lock (_fileCache) {
 				if (_fileCache.ContainsKey(key) || _loading.ContainsKey(key)) return true;
 				// a new preload may reuse the key after a purge
@@ -1027,14 +994,14 @@ namespace OpenTaiko {
 				_loading[key] = request = System.Threading.Tasks.Task.Run<GltfModel?>(() => {
 					GltfModel? m = null;
 					long start = travel != null ? TravelAllocations.Now : 0;
-					try { m = LoadUncached(path, file, gates: gates, sizes: sizes); }
+					try { m = LoadUncached(path, file, gates: gates, sizes: sizes, options: options); }
 					catch (Exception e) { System.Diagnostics.Trace.TraceWarning("MODEL preload failed: " + e.Message); }
 					if (travel != null) System.Threading.Interlocked.Add(ref travel.Preloads, TravelAllocations.Now - start);
 					lock (_fileCache) {
 						if (gates == s_sharedGates && _loading.TryGetValue(key, out var active) && active == request) {
 							_loading.Remove(key);
 							if (m != null) _fileCache[key] = m;
-						} else if (gates == s_sharedGates && sizes != null && m?._matShare != null) {
+						} else if (gates == s_sharedGates && m?._matShare != null) {
 							// evicted while decoding, keep images reused by other files
 							lock (s_sharedPix) for (int i = 0; i < m._matShare.Length; i++) {
 								if (m._matShare[i] is not string image || !s_sharedPix.TryGetValue(image, out var entry)
@@ -1053,18 +1020,18 @@ namespace OpenTaiko {
 		}
 		/// <summary>0 = not cached, 1 = being read, 2 = cached.</summary>
 		public static int CacheState(string path) => CacheState(path, null);
-		internal static int CacheState(string path, ModelImagePlan? sizes) {
+		internal static int CacheState(string path, ModelImagePlan? sizes, ModelOptions? options = null) {
 			string file = CacheKey(path);
-			string key = sizes?.CacheKey(file) ?? file;
+			string key = EntryKey(file, sizes, options);
 			lock (_fileCache) return _fileCache.ContainsKey(key) ? 2 : _loading.ContainsKey(key) ? 1 : 0;
 		}
 		/// <summary>Drop a file and its unused shared images from the cache; scene textures stay.</summary>
 		public static void Evict(string path) => Evict(path, null);
-		internal static void Evict(string path, ModelImagePlan? sizes) {
+		internal static void Evict(string path, ModelImagePlan? sizes, ModelOptions? options = null) {
 			string file = CacheKey(path);
-			string key = sizes?.CacheKey(file) ?? file;
+			string key = EntryKey(file, sizes, options);
 			lock (_fileCache) {
-				if (sizes?.Contains(file) == true) _loading.Remove(key);
+				_loading.Remove(key);
 				if (!_fileCache.Remove(key)) return;
 				var used = new HashSet<int[]>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
 				foreach (var g in _fileCache.Values)
@@ -1105,6 +1072,19 @@ namespace OpenTaiko {
 			}
 		}
 
+		/// <summary>The caches forget these pixels, a scene that needs them reads the file again.</summary>
+		internal static void HandOver(int[] pixels) {
+			if (pixels.Length == 0) return;
+			lock (_fileCache) lock (s_sharedPix) {
+				foreach (var model in _fileCache.Values)
+					for (int i = 0; i < (model._matPix?.Length ?? 0); i++) {
+						if (!ReferenceEquals(model._matPix![i], pixels)) continue;
+						model._matPix[i] = s_handedOver;
+						if (model._matShare?[i] is string k) s_sharedPix[k] = (s_handedOver, model._matTexW![i], model._matTexH![i]);
+					}
+			}
+		}
+
 		/// <summary>Scene dropped a handed-over shared image: later reads decode it again.</summary>
 		internal static void ForgetShared(string key) {
 			lock (s_sharedPix) if (s_sharedPix.TryGetValue(key, out var e) && ReferenceEquals(e.pix, s_handedOver)) s_sharedPix.Remove(key);
@@ -1129,12 +1109,11 @@ namespace OpenTaiko {
 					if (_images != null && _pixels.Count >= 8) _pixels.Clear();
 					_pixels[key] = null;   // remember failed reads for this pass
 					long start = _travel != null ? TravelAllocations.Now : 0;
-					_pixels[key] = pixels = LoadUncached(key, key, materialsOnly: true, restored: _images, sizes: sizes, only: _single ? material : -1, pool: _pool)._matPix;
+					var (file, options) = ModelOptions.Split(key);
+					_pixels[key] = pixels = LoadUncached(file, file, materialsOnly: true, restored: _images, sizes: sizes, only: _single ? material : -1, pool: _pool, options: options)._matPix;
 					if (_travel != null) {
 						long bytes = TravelAllocations.Now - start;
-						System.Threading.Interlocked.Add(ref _travel.Materials, bytes);
-						if (key.Replace('\\', '/').Contains("/village/", StringComparison.OrdinalIgnoreCase))
-							System.Threading.Interlocked.Add(ref _travel.Village, bytes);
+						_travel.Decoded(key, bytes);
 					}
 				}
 				return pixels != null && material < pixels.Length ? pixels[material] : null;
@@ -1146,7 +1125,7 @@ namespace OpenTaiko {
 				if (!compact && _matShare != null)
 					for (int m = 0; m < _matShare.Length; m++)
 						if (_matShare[m] is string k && _matPix != null && ReferenceEquals(_matPix[m], s_handedOver)) ForgetShared(k);
-				var fresh = restored ?? LoadUncached(_path.Length > 0 ? _path : _key, _key, materialsOnly: compact, restored: compact ? new() : null, sizes: _sizes);
+				var fresh = restored ?? LoadUncached(_path.Length > 0 ? _path : _file, _file, materialsOnly: compact, restored: compact ? new() : null, sizes: _sizes, options: _options);
 				if (compact) restored = fresh;
 				if (fresh._matPix == null || _matPix == null) return;
 				int end = compact ? material + 1 : _matPix.Length;
@@ -1195,18 +1174,19 @@ namespace OpenTaiko {
 
 		private static GltfModel LoadUncached(string path, string key, bool materialsOnly = false,
 			Dictionary<string, (int[] pix, int w, int h)>? restored = null,
-			System.Collections.Concurrent.ConcurrentDictionary<string, object>? gates = null, ModelImagePlan? sizes = null, int only = -1, DecodeBuffers? pool = null) {
+			System.Collections.Concurrent.ConcurrentDictionary<string, object>? gates = null, ModelImagePlan? sizes = null, int only = -1, DecodeBuffers? pool = null, ModelOptions? options = null) {
 			gates ??= s_sharedGates;
-			var (json, bin, binSize) = pool != null && only >= 0 ? MaterialHeader(path) : default;
+			options ??= ModelOptions.None;
+			var (json, bin, binSize) = only >= 0 ? MaterialHeader(path) : default;
 			byte[] bytes = json == null ? File.ReadAllBytes(path) : [];
-			byte[]? glbBin = null;
+			byte[]? glbBin = null; long glbAt = 0;
 			if (bytes.Length >= 12 && BitConverter.ToUInt32(bytes, 0) == 0x46546C67) {   // "glTF" → GLB
 				int p = 12;
 				while (p + 8 <= bytes.Length) {
 					uint clen = BitConverter.ToUInt32(bytes, p); uint ctype = BitConverter.ToUInt32(bytes, p + 4); p += 8;
 					if (clen > (uint)(bytes.Length - p)) break;
 					if (ctype == 0x4E4F534A) json = Encoding.UTF8.GetString(bytes, p, (int)clen);          // JSON
-					else if (ctype == 0x004E4942 && glbBin == null) { glbBin = new byte[clen]; Array.Copy(bytes, p, glbBin, 0, (int)clen); } // BIN
+					else if (ctype == 0x004E4942 && glbBin == null) { glbAt = p; glbBin = new byte[clen]; Array.Copy(bytes, p, glbBin, 0, (int)clen); } // BIN
 					p += (int)clen;
 				}
 				if (json == null) throw new InvalidDataException("GLB without a JSON chunk");
@@ -1216,9 +1196,14 @@ namespace OpenTaiko {
 			}
 			string dir = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
 
-			var g = new GltfModel { _key = key, _path = path, _sizes = sizes };
+			var g = new GltfModel { _key = key + options.Suffix, _file = key, _path = path, _sizes = sizes, _options = options, _smooth = options.Smooth == true };
 			using var doc = JsonDocument.Parse(json);
 			var root = doc.RootElement;
+			var dropped = materialsOnly ? null : new GltfWarnings();
+			if (!materialsOnly) {
+				var missing = GltfWarnings.List(root, "extensionsRequired").Select(e => e.ToString()).Where(e => !ImportedMaterial.Supported(e)).ToArray();
+				if (missing.Length > 0) throw new NeedsException($"needs {string.Join(", ", missing)}, not supported");
+			}
 			var accs = root.GetProperty("accessors");
 			var views = root.GetProperty("bufferViews");
 
@@ -1242,7 +1227,8 @@ namespace OpenTaiko {
 				int ct = a.GetProperty("componentType").GetInt32();
 				int comps = TypeComps(a.GetProperty("type").GetString() ?? "");
 				bool norm = a.TryGetProperty("normalized", out var nEl) && nEl.ValueKind == JsonValueKind.True;
-				if (!a.TryGetProperty("bufferView", out var bvEl)) return (null, 0, 0, count, comps, ct, norm);
+				if (!a.TryGetProperty("bufferView", out var bvEl))
+					return count <= 1 << 24 ? (null, 0, 0, count, comps, ct, norm) : throw new InvalidDataException("glTF accessor " + ai + " has no data for " + count + " elements");
 				var view = views[bvEl.GetInt32()];
 				var d = Buf(view.TryGetProperty("buffer", out var bEl) ? bEl.GetInt32() : 0);
 				int off = (view.TryGetProperty("byteOffset", out var vo) ? vo.GetInt32() : 0) + (a.TryGetProperty("byteOffset", out var ao) ? ao.GetInt32() : 0);
@@ -1252,23 +1238,71 @@ namespace OpenTaiko {
 					throw new InvalidDataException("glTF accessor " + ai + " reads past the end of its buffer");
 				return (d, off, stride, count, comps, ct, norm);
 			}
+			// replaced elements of accessor ai: their numbers, then data and first byte of the values, packed
+			(int[] at, byte[] d, int off) Sparse(int ai, int count, int elem) {
+				if (!accs[ai].TryGetProperty("sparse", out var sparse)) return (Array.Empty<int>(), Array.Empty<byte>(), 0);
+				int n = sparse.GetProperty("count").GetInt32();
+				(byte[] d, int off) Data(JsonElement e, int size) {
+					var view = views[e.GetProperty("bufferView").GetInt32()];
+					var d = Buf(GltfWarnings.Int(view, "buffer", 0));
+					int off = GltfWarnings.Int(view, "byteOffset", 0) + GltfWarnings.Int(e, "byteOffset", 0);
+					if (off + (long)n * size > d.Length) throw new InvalidDataException("glTF accessor " + ai + " reads past the end of its buffer");
+					return (d, off);
+				}
+				var indices = sparse.GetProperty("indices");
+				int type = indices.GetProperty("componentType").GetInt32();
+				var (list, first) = Data(indices, CompSize(type));
+				var at = new int[n];
+				for (int i = 0; i < n; i++) {
+					double v = Comp(list, first + i * CompSize(type), type, false);
+					at[i] = v < count ? (int)v : throw new InvalidDataException("glTF accessor " + ai + " replaces an element it does not have");
+				}
+				var (values, start) = Data(sparse.GetProperty("values"), elem);
+				return (at, values, start);
+			}
 			// `comps` floats per element whatever the stored type; normalized integers map to 0..1 / -1..1
 			float[] ReadF(int ai, int comps) {
 				var (d, off, stride, count, ac, ct, norm) = Acc(ai);
 				var r = new float[count * comps];
-				if (d == null) return r;
 				int cs = CompSize(ct), nc = Math.Min(comps, ac);
-				for (int i = 0; i < count; i++)
-					for (int k = 0; k < nc; k++) r[i * comps + k] = (float)Comp(d, off + i * stride + k * cs, ct, norm);
+				if (d != null)
+					for (int i = 0; i < count; i++)
+						for (int k = 0; k < nc; k++) r[i * comps + k] = (float)Comp(d, off + i * stride + k * cs, ct, norm);
+				var (at, sd, so) = Sparse(ai, count, cs * ac);
+				for (int i = 0; i < at.Length; i++)
+					for (int k = 0; k < nc; k++) r[at[i] * comps + k] = (float)Comp(sd, so + (i * ac + k) * cs, ct, norm);
 				return r;
 			}
 			int[] ReadI(int ai) {
 				var (d, off, stride, count, ac, ct, _) = Acc(ai);
 				var r = new int[count * ac];
-				if (d == null) return r;
 				int cs = CompSize(ct);
-				for (int i = 0; i < count; i++)
-					for (int k = 0; k < ac; k++) r[i * ac + k] = (int)Comp(d, off + i * stride + k * cs, ct, false);
+				if (d != null)
+					for (int i = 0; i < count; i++)
+						for (int k = 0; k < ac; k++) r[i * ac + k] = (int)Comp(d, off + i * stride + k * cs, ct, false);
+				var (at, sd, so) = Sparse(ai, count, cs * ac);
+				for (int i = 0; i < at.Length; i++)
+					for (int k = 0; k < ac; k++) r[at[i] * ac + k] = (int)Comp(sd, so + (i * ac + k) * cs, ct, false);
+				return r;
+			}
+			// data a model can do without: null when it is broken
+			T? Spare<T>(Func<T?> read) where T : class {
+				try { return read(); }
+				catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Trace.TraceWarning($"MODEL {Path.GetFileName(path)}: broken data left out: {e.Message}"); return null; }
+			}
+			// 8 bits per channel: colours as display values, data as stored. Null when all are white
+			uint[]? ReadColour(int ai) {
+				int comps = TypeComps(accs[ai].GetProperty("type").GetString() ?? "");
+				var f = ReadF(ai, comps);
+				if (comps < 3 || Array.TrueForAll(f, c => c >= 0.999f)) return null;
+				bool data = options.VertexColor is "occlusion" or "data";
+				var r = new uint[f.Length / comps];
+				for (int i = 0; i < r.Length; i++)
+					for (int k = 0; k < 4; k++) {
+						double c = k < comps ? Math.Clamp(f[i * comps + k], 0, 1) : 1;
+						if (!data && k < 3) c = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055;
+						r[i] |= (uint)Math.Round(c * 255) << (k * 8);
+					}
 				return r;
 			}
 
@@ -1282,11 +1316,19 @@ namespace OpenTaiko {
 				g._matEmissive = new double[nm][];
 				g._matPix = new int[nm][]; g._matTexW = new int[nm]; g._matTexH = new int[nm];
 				g._matFilter = new string?[nm]; g._matShare = new string?[nm];
+				if (!materialsOnly) g._imported = new ImportedMaterial[nm];
+				var textures = new GltfTextures(root);
 				for (int m = 0; m < nm; m++) {
 					if (only >= 0 && only != m) continue;
 					g._matNames[m] = mats[m].TryGetProperty("name", out var mnEl) ? (mnEl.GetString() ?? "") : "";
 					if (mats[m].TryGetProperty("emissiveFactor", out var emEl) && emEl.GetArrayLength() >= 3)
 						g._matEmissive[m] = new[] { emEl[0].GetDouble(), emEl[1].GetDouble(), emEl[2].GetDouble() };
+					ImportedMaterial? im = null;
+					if (!materialsOnly) {
+						im = g._imported[m] = ImportedMaterial.Read(textures, mats[m], out int lost);
+						im.Ask(mats[m], options);
+						if (lost > 0) dropped!.Unread(lost);
+					}
 					int rgb = 0xC0C0C0; int texIdx = -1;
 					if (mats[m].TryGetProperty("pbrMetallicRoughness", out var pbr)) {
 						if (pbr.TryGetProperty("baseColorFactor", out var bc)) {
@@ -1297,11 +1339,9 @@ namespace OpenTaiko {
 							texIdx = bti.GetInt32();
 					}
 					g._matRgb[m] = rgb;
-					if (texIdx >= 0 && root.TryGetProperty("textures", out var texsEl) && texIdx < texsEl.GetArrayLength()
-						&& texsEl[texIdx].TryGetProperty("source", out var srcEl)
-						&& root.TryGetProperty("images", out var imgsEl)) {
-						int imgIdx = srcEl.GetInt32();
-						if (imgIdx >= 0 && imgIdx < imgsEl.GetArrayLength()) {
+					if (texIdx >= 0 && root.TryGetProperty("images", out var imgsEl)) {
+						int imgIdx = ImportedMaterial.ImageOf(textures, texIdx);
+						if (imgIdx >= 0) {
 							var img = imgsEl[imgIdx];
 							try {
 								byte[]? imgBytes = null;
@@ -1331,16 +1371,18 @@ namespace OpenTaiko {
 									} else imgBytes = ReadUri(uri, dir);
 								}
 								// cap huge textures (VRoid ships 2048²); 512² is plenty at chara scale
-								// extras "maxSize" (16..2048), "filter": image shared by content
-								int max = 512; string? shareKey = null, hash = null; bool asked = embedded && imageFile != null;
+								// extras "maxSize" (16..4096), "filter": image shared by content
+								int max = options.MaxSize; bool capped = max == 512; string? shareKey = null, hash = null; bool asked = embedded && imageFile != null || !capped;
+								if (options.Filter != "") { g._matFilter![m] = options.Filter == "nearest" ? null : options.Filter; asked = true; }
+								else if (options.Samplers) { g._matFilter![m] = SamplerFilter(textures, texIdx); asked = true; }
 								if (mats[m].TryGetProperty("extras", out var ex) && ex.ValueKind == System.Text.Json.JsonValueKind.Object) {
 									if (ex.TryGetProperty("maxSize", out var ms) && ms.ValueKind == System.Text.Json.JsonValueKind.Number) {
-										max = Math.Clamp(ms.GetInt32(), 16, 2048); asked = true;
+										max = Math.Clamp(ms.GetInt32(), 16, 4096); asked = true; capped = false;
 									}
 									if (ex.TryGetProperty("filter", out var fe) && fe.ValueKind == System.Text.Json.JsonValueKind.String
-										&& (fe.GetString() ?? "") is "linear" or "mipmap" or "aniso" or "aniso2" or "aniso4" or "aniso16") {
+										&& (fe.GetString() ?? "") is "linear" or "mipmap" or "aniso" or "aniso2" or "aniso4" or "aniso8" or "aniso16") {
 										g._matFilter![m] = fe.GetString(); asked = true;
-									}
+									} else if (fe.ValueKind == System.Text.Json.JsonValueKind.String && fe.GetString() == "nearest") g._matFilter![m] = null;
 								}
 								if (imageFile != null && (sizes?.Contains(key) == true || asked && !materialsOnly)) {
 									using var file = File.OpenRead(imageFile);
@@ -1364,16 +1406,20 @@ namespace OpenTaiko {
 								}
 								if (asked && (imgBytes != null || hash != null) && (!materialsOnly || restored != null))
 									shareKey = (hash ?? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(imgBytes!))) + ":" + max + ":" + g._matFilter![m];
+								if (shareKey != null && options.Samplers && im?.Base is { } wraps && (WrapCode(wraps.WrapS), WrapCode(wraps.WrapT)) is var (wu, wv) && wu + wv > 0) shareKey += $":{wu}{wv}";
 								g._matShare![m] = shareKey;
+								bool read = true;
 								lock (shareKey != null && restored == null ? gates.GetOrAdd(shareKey, _ => new object()) : new object()) {
 								(int[] pix, int w, int h) kept = default;
 								bool have = false;
 								if (shareKey != null && restored != null) have = restored.TryGetValue(shareKey, out kept);
 								else if (shareKey != null) lock (s_sharedPix) have = s_sharedPix.TryGetValue(shareKey, out kept);
 								if (have) { g._matPix[m] = kept.pix!; g._matTexW[m] = kept.w; g._matTexH[m] = kept.h; }
-								using var bmp = have ? null : imageFile != null ? SkiaSharp.SKBitmap.Decode(imageFile) : imgBytes != null ? SkiaSharp.SKBitmap.Decode(imgBytes) : null;
+								if (have && im != null) im.Holes = dropped!.Known(shareKey!, mats[m], capped);
+								using var bmp = have ? null : Decode(imageFile, imgBytes, max);
 								if (bmp != null) {
 									int tw = bmp.Width, th = bmp.Height;
+									if (capped && Math.Max(tw, th) > 512) dropped?.Scaled(tw, th);
 									SkiaSharp.SKBitmap use = bmp;
 									if (tw > max || th > max) {
 										int nw = Math.Max(1, tw * max / Math.Max(tw, th)), nh = Math.Max(1, th * max / Math.Max(tw, th));
@@ -1392,6 +1438,7 @@ namespace OpenTaiko {
 										}
 									}
 									g._matPix[m] = px2; g._matTexW[m] = tw; g._matTexH[m] = th;
+									if (im != null) im.Holes = dropped!.Image(mats[m], px2, bmp.AlphaType == SkiaSharp.SKAlphaType.Opaque, shareKey, bmp.Width, bmp.Height);
 									if (shareKey != null && restored != null) {
 										if (restored.Count >= 32) restored.Clear();
 										restored[shareKey] = (px2, tw, th);
@@ -1399,9 +1446,10 @@ namespace OpenTaiko {
 										if (gates == s_sharedGates) s_sharedPix[shareKey] = (px2, tw, th);
 									}
 									if (!ReferenceEquals(use, bmp)) use.Dispose();
+								} else if (!have) read = false;
 								}
-								}
-							} catch (Exception e) { System.Diagnostics.Trace.TraceWarning("GltfModel texture decode failed: " + e.Message); }
+								if (!read) { dropped?.Unread(); if (im != null) im.Base = null; }
+							} catch (Exception e) { dropped?.Unread(); if (im != null) im.Base = null; System.Diagnostics.Trace.TraceWarning("GltfModel texture decode failed: " + e.Message); }
 						}
 					}
 				}
@@ -1409,43 +1457,95 @@ namespace OpenTaiko {
 
 			if (materialsOnly) return g;
 
+			// images of the other maps: where they are, read later
+			ImageSource? SourceOf(int image) {
+				var img = root.GetProperty("images")[image];
+				if (!img.TryGetProperty("bufferView", out var at)) {
+					string uri = img.TryGetProperty("uri", out var u) ? u.GetString() ?? "" : "";
+					if (uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return new(null, 0, 0, ReadUri(uri, dir));
+					string beside = Path.GetFullPath(Path.Combine(dir, Uri.UnescapeDataString(uri)));
+					return File.Exists(beside) ? new(beside, 0, -1, null) : null;
+				}
+				var view = views[at.GetInt32()];
+				int buffer = GltfWarnings.Int(view, "buffer", 0), off = GltfWarnings.Int(view, "byteOffset", 0), length = view.GetProperty("byteLength").GetInt32();
+				if (off < 0 || length < 0 || (long)off + length > Buf(buffer).Length) return null;
+				string? store = GltfWarnings.List(root, "buffers") is var all && buffer < all.Length && all[buffer].TryGetProperty("uri", out var bu) ? bu.GetString() : null;
+				if (store == null) return new(Path.GetFullPath(path), glbAt + off, length, null);
+				return store.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ? new(null, 0, 0, Buf(buffer).AsSpan(off, length).ToArray())
+					: new(Path.GetFullPath(Path.Combine(dir, Uri.UnescapeDataString(store))), off, length, null);
+			}
+			bool There(int image) {
+				if (g._mapImages.ContainsKey(image)) return true;
+				if (Spare(() => SourceOf(image)) is not { } source) return false;
+				g._mapImages[image] = source;
+				return true;
+			}
+			if (options.Maps) foreach (var im in g._imported) if (!im.Unlit && im.DropMaps(There) is > 0 and int gone) dropped!.Unread(gone);
+			g._drawn = Array.ConvertAll(g._imported, m => m.Drawn(options));
+
 			// meshes → primitive TEMPLATES (per mesh); instanced per referencing node below so static
-			// glTF models (chairs, buildings — geometry placed via node TRS) come out assembled
-			var meshTemplates = new List<List<Prim>>();
+			// glTF models (chairs, buildings — geometry placed via node TRS) come out assembled.
+			// Those without indices come after all others, part numbers of older files stay
+			var meshTemplates = new List<List<Prim>>(); var lateTemplates = new List<List<Prim>>();
+			int repeats = 0, late = 0;
 			if (root.TryGetProperty("meshes", out var meshes)) {
 				foreach (var mesh in meshes.EnumerateArray()) {
-					var list = new List<Prim>();
+					var list = new List<Prim>(); var loose = new List<Prim>();
+					var still = Weights(mesh);
 					foreach (var prim in mesh.GetProperty("primitives").EnumerateArray()) {
 						var att = prim.GetProperty("attributes");
 						if (!att.TryGetProperty("POSITION", out var posA)) continue;
-						if (!prim.TryGetProperty("indices", out var idxA)) continue;   // non-indexed: skip (rare)
-						var pr = new Prim {
-							Pos = ReadF(posA.GetInt32(), 3),
-							Uv  = att.TryGetProperty("TEXCOORD_0", out var uvA) ? ReadF(uvA.GetInt32(), 2) : null!,
-							Nrm = att.TryGetProperty("NORMAL", out var nA) ? ReadF(nA.GetInt32(), 3) : null,
-							Wt  = att.TryGetProperty("WEIGHTS_0", out var wA) ? ReadF(wA.GetInt32(), 4) : null!,
-							Jt  = att.TryGetProperty("JOINTS_0", out var jA) ? ReadI(jA.GetInt32()) : null!,
-							Idx = ReadI(idxA.GetInt32()),
-							Mat = prim.TryGetProperty("material", out var mi) ? mi.GetInt32() : 0,
-						};
+						int mat = prim.TryGetProperty("material", out var mi) ? mi.GetInt32() : 0, mode = GltfWarnings.Int(prim, "mode", 4);
+						bool indexed = prim.TryGetProperty("indices", out var idxA);
+						if (mode is >= 0 and < 4) {   // points, lines: an empty part
+							if (indexed) list.Add(new Prim { Pos = Array.Empty<float>(), Uv = Array.Empty<float>(), Wt = Array.Empty<float>(), Jt = Array.Empty<int>(), Idx = Array.Empty<int>(), Mat = mat });
+							continue;
+						}
+						var pr = new Prim { Pos = ReadF(posA.GetInt32(), 3), Mat = mat };
 						int nv = pr.Pos.Length / 3;
-						if (pr.Nrm != null && pr.Nrm.Length != pr.Pos.Length) pr.Nrm = null;   // one normal per vertex, or none
+						// one value per vertex, or none
+						float[]? Attr(JsonElement from, string name, int comps) =>
+							from.TryGetProperty(name, out var a) && ReadF(a.GetInt32(), comps) is var f && f.Length == nv * comps ? f : null;
+						float[]? Other(JsonElement from, string name, int comps) => Spare(() => Attr(from, name, comps));
+						pr.Uv = Attr(att, "TEXCOORD_0", 2)!;
+						pr.Wt = Attr(att, "WEIGHTS_0", 4)!;
+						if (att.TryGetProperty("JOINTS_0", out var jA) && ReadI(jA.GetInt32()) is var joints && joints.Length == nv * 4) pr.Jt = joints;
+						pr.Nrm = Attr(att, "NORMAL", 3);
+						pr.Uv2 = Other(att, "TEXCOORD_1", 2);
+						pr.Tan = pr.Nrm != null ? Other(att, "TANGENT", 4) : null;
+						if (pr.Tan != null && !Tangents.Usable(pr.Tan)) pr.Tan = null;
+						if (att.TryGetProperty("COLOR_0", out var cA) && Spare(() => ReadColour(cA.GetInt32())) is { } colour && colour.Length == nv) pr.Col = colour;
+						if (indexed) pr.Idx = ReadI(idxA.GetInt32());
+						else { pr.Idx = new int[nv]; for (int v = 0; v < nv; v++) pr.Idx[v] = v; late++; }
+						if (mode is 5 or 6) pr.Idx = Triangles(pr.Idx, mode == 6);
+						if (pr.Idx.Length % 3 != 0) Array.Resize(ref pr.Idx, pr.Idx.Length / 3 * 3);
+						foreach (int v in pr.Idx) if ((uint)v >= (uint)nv) throw new InvalidDataException($"glTF primitive asks for vertex {v} of {nv}");
 						if (pr.Uv == null) pr.Uv = new float[nv * 2];
+						if (pr.Wt != null && pr.Jt != null && Other(att, "WEIGHTS_1", 4) is { } w1 && att.TryGetProperty("JOINTS_1", out var j1A)
+							&& Spare(() => ReadI(j1A.GetInt32())) is { } j1 && j1.Length == nv * 4) StrongestFour(pr, w1, j1);
 						if (pr.Wt == null) { pr.Wt = new float[nv * 4]; for (int v = 0; v < nv; v++) pr.Wt[v*4] = 1; }
 						if (pr.Jt == null) pr.Jt = new int[nv * 4];
-						list.Add(pr);
+						if (GltfWarnings.List(prim, "targets") is { Length: > 0 } targets) {
+							pr.Morphs = Array.ConvertAll(targets, d => new Morph { Pos = Other(d, "POSITION", 3), Nrm = Other(d, "NORMAL", 3), Tan = Other(d, "TANGENT", 3) });
+							pr.MorphWeights = still ?? new float[targets.Length];
+							pr.MorphNames = MorphNames(mesh, targets.Length);
+						}
+						if (mat >= 0 && mat < g._imported.Length) repeats = Math.Max(repeats, g.FitMaps(pr, g._drawn[mat], g._imported[mat].Needs(options) || options.VertexColor != "" && pr.Col != null));
+						(indexed ? list : loose).Add(pr);
 					}
-					meshTemplates.Add(list);
+					meshTemplates.Add(list); lateTemplates.Add(loose);
 				}
 			}
+			if (late > 0) System.Diagnostics.Trace.TraceInformation($"MODEL {Path.GetFileName(path)}: {late} primitives without indices are parts now, numbered after the others");
 
 			// nodes (+ which mesh/skin each node references, for the expansion below)
 			int[] nodeMesh = Array.Empty<int>();
-			bool[] nodeSkin = Array.Empty<bool>();
+			int[] nodeSkin = Array.Empty<int>();
+			var nodeWeights = new Dictionary<int, float[]>();
 			if (root.TryGetProperty("nodes", out var nodesEl)) {
 				int nc = nodesEl.GetArrayLength();
 				g._nodes = new Node[nc]; g._parent = new int[nc]; g._nodeNames = new string[nc];
-				nodeMesh = new int[nc]; nodeSkin = new bool[nc];
+				nodeMesh = new int[nc]; nodeSkin = new int[nc];
 				for (int i = 0; i < nc; i++) {
 					var nd = nodesEl[i]; var node = new Node();
 					if (nd.TryGetProperty("matrix", out var mx) && mx.GetArrayLength() == 16) {
@@ -1462,7 +1562,8 @@ namespace OpenTaiko {
 						node.Children = c;
 					}
 					nodeMesh[i] = nd.TryGetProperty("mesh", out var nm2) ? nm2.GetInt32() : -1;
-					nodeSkin[i] = nd.TryGetProperty("skin", out _);
+					nodeSkin[i] = GltfWarnings.Int(nd, "skin", -1);
+					if (Weights(nd) is { } own) nodeWeights[i] = own;
 					g._nodeNames[i] = nd.TryGetProperty("name", out var nnEl) && nnEl.ValueKind == JsonValueKind.String ? (nnEl.GetString() ?? "") : "";
 					g._nodes[i] = node; g._parent[i] = -1;
 				}
@@ -1470,44 +1571,50 @@ namespace OpenTaiko {
 				g._order = NodeOrder(g._parent);
 			}
 
+			// skins; equal ones are one
+			var skinAt = new List<int>(); var skinNames = new List<string>(); var skinList = new List<Skin>();
+			Skin SkinOf(JsonElement joints, int matrices) {
+				var skin = new Skin { Joints = joints.EnumerateArray().Select(j => j.GetInt32()).ToArray() };
+				int nj = skin.Joints.Length;
+				foreach (int j in skin.Joints) if ((uint)j >= (uint)g._nodes.Length) throw new InvalidDataException($"glTF skin asks for node {j} of {g._nodes.Length}");
+				var ibmF = matrices >= 0 ? ReadF(matrices, 16) : null;
+				if (ibmF != null && ibmF.Length < nj * 16) throw new InvalidDataException("glTF skin with too few matrices");
+				skin.Ibm = new double[nj][]; skin.Bone = new double[nj][];
+				for (int j = 0; j < nj; j++) {
+					skin.Bone[j] = new double[16];
+					var m = skin.Ibm[j] = new double[16];
+					for (int k = 0; k < 16; k++) m[k] = ibmF != null ? ibmF[j*16+k] : k % 5 == 0 ? 1 : 0;   // not given: identity
+				}
+				return skin;
+			}
+			foreach (var sk in GltfWarnings.List(root, "skins")) {
+				int matrices = GltfWarnings.Int(sk, "inverseBindMatrices", -1);
+				var joints = sk.GetProperty("joints");
+				string name = matrices + joints.GetRawText();
+				int at = skinNames.IndexOf(name);
+				if (at < 0 && (skinList.Count == 0 ? SkinOf(joints, matrices) : Spare(() => SkinOf(joints, matrices))) is { } skin) {
+					at = skinList.Count; skinNames.Add(name); skinList.Add(skin);
+				}
+				skinAt.Add(Math.Max(0, at));   // broken: the first one
+			}
+			g._skins = skinList.ToArray();
+			if (g._skins.Length > 0) g._jointNodes = g._skins[0].Joints;
+
 			// expand node→mesh references into primitive instances (Node carries the placement TRS;
 			// skinned nodes pose via joints instead, per the glTF spec). Models whose meshes aren't
 			// referenced by any node (our legacy procedural generator) keep the old all-meshes behaviour.
-			bool anyNodeMesh = false;
-			for (int i = 0; i < nodeMesh.Length; i++) {
-				int mi2 = nodeMesh[i];
-				if (mi2 < 0 || mi2 >= meshTemplates.Count) continue;
-				anyNodeMesh = true;
-				foreach (var tpl in meshTemplates[mi2]) {
-					g._prims.Add(new Prim {
-						Pos = tpl.Pos, Uv = tpl.Uv, Nrm = tpl.Nrm, Wt = tpl.Wt, Jt = tpl.Jt, Idx = tpl.Idx, Mat = tpl.Mat,
-						Node = i, Skinned = nodeSkin[i],
-					});
+			bool anyNodeMesh = Array.Exists(nodeMesh, m => m >= 0 && m < meshTemplates.Count);
+			foreach (var templates in new[] { meshTemplates, lateTemplates }) {
+				for (int i = 0; i < nodeMesh.Length; i++) {
+					if (nodeMesh[i] < 0 || nodeMesh[i] >= templates.Count) continue;
+					int skin = nodeSkin[i] < 0 ? -1 : nodeSkin[i] < skinAt.Count ? skinAt[nodeSkin[i]] : 0;
+					foreach (var tpl in templates[nodeMesh[i]]) g._prims.Add(tpl.At(i, skin, nodeWeights.GetValueOrDefault(i)));
 				}
-			}
-			if (!anyNodeMesh) {
-				bool hasSkin = root.TryGetProperty("skins", out var sk0) && sk0.GetArrayLength() > 0;
-				foreach (var list in meshTemplates)
-					foreach (var tpl in list) { tpl.Node = -1; tpl.Skinned = hasSkin; g._prims.Add(tpl); }
-			}
-
-			// skin
-			if (root.TryGetProperty("skins", out var skins) && skins.GetArrayLength() > 0) {
-				var sk = skins[0];
-				var jts = sk.GetProperty("joints");
-				g._jointNodes = new int[jts.GetArrayLength()];
-				for (int i = 0; i < g._jointNodes.Length; i++) g._jointNodes[i] = jts[i].GetInt32();
-				var ibmF = ReadF(sk.GetProperty("inverseBindMatrices").GetInt32(), 16);
-				g._ibm = new double[g._jointNodes.Length][];
-				for (int j = 0; j < g._jointNodes.Length; j++) {
-					var m = new double[16];
-					for (int k = 0; k < 16; k++) m[k] = ibmF[j*16+k];
-					g._ibm[j] = m;
-				}
+				if (!anyNodeMesh) foreach (var list in templates) foreach (var tpl in list) g._prims.Add(tpl.At(-1, g._skins.Length > 0 ? 0 : -1, null));
 			}
 
 			// animations: translation/rotation/scale channels, grouped per node. Morph-target "weights"
-			// channels are skipped (no morph support) but still count towards the clip's duration.
+			// channels are apart, by node.
 			if (root.TryGetProperty("animations", out var animsEl)) {
 				int nodeCount = g._nodes.Length;
 				foreach (var an in animsEl.EnumerateArray()) {
@@ -1524,9 +1631,14 @@ namespace OpenTaiko {
 						string? pathS = tgt.GetProperty("path").GetString();
 						int pth = pathS == "translation" ? 0 : pathS == "rotation" ? 1 : pathS == "scale" ? 2 : -1;
 						int node = nodeEl.GetInt32();
-						if (pth < 0 || node < 0 || node >= nodeCount || inF.Length == 0) continue;
 						string? interpS = samp.TryGetProperty("interpolation", out var ipEl) ? ipEl.GetString() : "LINEAR";
 						int interp = interpS == "STEP" ? 1 : interpS == "CUBICSPLINE" ? 2 : 0;
+						if (pathS == "weights" && inF.Length > 0) {
+							var keys = Spare(() => ReadF(samp.GetProperty("output").GetInt32(), 1)) ?? Array.Empty<float>();
+							int targets = keys.Length / (inF.Length * (interp == 2 ? 3 : 1));
+							if (targets > 0) (a.Morphs ??= new()).Add((node, new Channel { Path = 3, Stride = targets, Interp = interp, Times = Array.ConvertAll(inF, k => (double)k), Vals = keys }));
+						}
+						if (pth < 0 || node < 0 || node >= nodeCount || inF.Length == 0) continue;
 						int stride = pth == 1 ? 4 : 3;
 						var outF = ReadF(samp.GetProperty("output").GetInt32(), stride);
 						if (outF.Length < inF.Length * stride * (interp == 2 ? 3 : 1)) continue;   // fewer values than keys
@@ -1543,9 +1655,143 @@ namespace OpenTaiko {
 			int nn = g._nodes.Length;
 			g._local = new double[nn][]; g._global = new double[nn][];
 			for (int i = 0; i < nn; i++) { g._local[i] = new double[16]; g._global[i] = new double[16]; }
-			g._bone = new double[g._jointNodes.Length][];
-			for (int j = 0; j < g._jointNodes.Length; j++) g._bone[j] = new double[16];
+			g.FindLights(root);
+			try {
+				g._warnings = dropped!.Finish(root, options, g._prims.Exists(p => p.Col != null), g.Tiles, m => g._imported[m].Needs(options), repeats);
+				GltfWarnings.Log(key, g._warnings);
+			} catch (Exception e) { System.Diagnostics.Trace.TraceWarning("GltfModel check failed: " + e.Message); }
+			g.PlanLooks();
 			return g;
+		}
+
+		// whether a primitive with this material reads outside its texture
+		private bool Tiles(int material) => _prims.Exists(p => p.Mat == material && Array.Exists(p.Uv, c => c < -0.01f || c > 1.01f));
+
+		private void FindLights(JsonElement root) {
+			if (!GltfWarnings.Has(root, "extensions", JsonValueKind.Object, out var e) || !e.TryGetProperty("KHR_lights_punctual", out var ext)) return;
+			if (_nodes.Length == 0) return;
+			var kinds = GltfWarnings.List(ext, "lights"); var nodes = GltfWarnings.List(root, "nodes"); var found = new List<ModelLight>();
+			ComputeGlobals(-1, 0);
+			for (int i = 0; i < nodes.Length; i++)
+				if (GltfWarnings.Has(nodes[i], "extensions", JsonValueKind.Object, out var ne) && ne.TryGetProperty("KHR_lights_punctual", out var use)
+					&& GltfWarnings.Int(use, "light", -1) is >= 0 and int k && k < kinds.Length) found.Add(new(kinds[k], i, _nodeNames[i], _global[i]));
+			_lights = found.ToArray();
+		}
+
+		private static string? SamplerFilter(GltfTextures file, int texture) =>
+			file.SamplerOf(texture) is { } s ? ModelOptions.FilterOf(GltfWarnings.Int(s, "magFilter", 0), GltfWarnings.Int(s, "minFilter", 0)) : "mipmap";
+		private static float[]? Weights(JsonElement e) =>
+			GltfWarnings.List(e, "weights") is { Length: > 0 } w && w.All(v => v.ValueKind == JsonValueKind.Number) ? Array.ConvertAll(w, v => (float)v.GetDouble()) : null;
+
+		private static SkiaSharp.SKBitmap? Decode(string? file, byte[]? bytes, int max) {
+			if (file != null && string.Equals(Path.GetExtension(file), ".ktx2", StringComparison.OrdinalIgnoreCase)) bytes = File.ReadAllBytes(file);
+			else if (file != null) return SkiaSharp.SKBitmap.Decode(file);
+			if (bytes == null || !Ktx2.Is(bytes)) return bytes != null ? SkiaSharp.SKBitmap.Decode(bytes) : null;
+			var image = ImportedImage.Read(bytes, max, out string error);
+			if (image?.Rgba == null) throw new InvalidDataException(image == null ? error : $"KTX2 {image.Blocks!.Format.Name}: no base colour texture yet");
+			var bitmap = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(image.Width, image.Height, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul));
+			Marshal.Copy(MemoryMarshal.Cast<uint, int>(image.Rgba).ToArray(), 0, bitmap.GetPixels(), image.Rgba.Length);
+			return bitmap;
+		}
+
+		// strip or fan to a list; triangles with two equal corners go
+		private static int[] Triangles(int[] idx, bool fan) {
+			var list = new List<int>(Math.Max(0, idx.Length - 2) * 3);
+			for (int i = 0; i + 2 < idx.Length; i++) {
+				int a = fan ? idx[i + 1] : idx[i], b = fan ? idx[i + 2] : idx[i + 1 + i % 2], c = fan ? idx[0] : idx[i + 2 - i % 2];
+				if (a == b || b == c || c == a) continue;
+				list.Add(a); list.Add(b); list.Add(c);
+			}
+			return list.ToArray();
+		}
+
+		// the four largest of eight weights, scaled to sum 1
+		private static void StrongestFour(Prim pr, float[] w1, int[] j1) {
+			var w = new float[8]; var j = new int[8];
+			for (int v = 0; v * 4 < pr.Wt.Length; v++) {
+				for (int k = 0; k < 4; k++) { w[k] = pr.Wt[v*4+k]; j[k] = pr.Jt[v*4+k]; w[k+4] = w1[v*4+k]; j[k+4] = j1[v*4+k]; }
+				float sum = 0;
+				for (int k = 0; k < 4; k++) {
+					int best = k;
+					for (int i = k + 1; i < 8; i++) if (w[i] > w[best]) best = i;
+					(w[k], w[best]) = (w[best], w[k]); (j[k], j[best]) = (j[best], j[k]);
+					sum += w[k];
+				}
+				for (int k = 0; k < 4; k++) { pr.Wt[v*4+k] = sum > 0 ? w[k] / sum : w[k]; pr.Jt[v*4+k] = j[k]; }
+			}
+		}
+
+		// uv of the base texture, tangents for a normal map. Returns the repeats of a uv that leaves room for a second set
+		private int FitMaps(Prim pr, ImportedMaterial im, bool own) {
+			float[] Set(ImportedMap map) => map.TexCoord == 1 && pr.Uv2 != null ? pr.Uv2 : pr.Set0 ?? pr.Uv;
+			if (im.Base is { } b && (b.Moves || b.TexCoord == 1 && pr.Uv2 != null)) {
+				var set = Set(b);
+				if (own) pr.Set0 = pr.Uv;
+				pr.Uv = b.Moves ? b.Apply(set) : set;
+			}
+			if (!own) return 0;
+			if (im.Normal is { } normal && pr.Idx.Length > 0) {
+				if (pr.Nrm == null) FaceNormals(pr);
+				if (pr.Tan == null) MakeTangents(pr, normal.Moves ? normal.Apply(Set(normal)) : Set(normal));
+			}
+			if (pr.Uv2 == null || !im.Maps().Append(im.Base).Any(m => m?.TexCoord == 1)) return 0;
+			float range = 0;
+			for (int a = 0; a < 2 && pr.Uv.Length > 1; a++) {
+				float lo = float.MaxValue, hi = float.MinValue;
+				for (int i = a; i < pr.Uv.Length; i += 2) { lo = Math.Min(lo, pr.Uv[i]); hi = Math.Max(hi, pr.Uv[i]); }
+				range = Math.Max(range, hi - lo);
+			}
+			return float.IsFinite(range) ? (int)Math.Min(1e6, Math.Ceiling(range)) : 0;
+		}
+
+		// vertex v becomes a copy of vertex from[v]
+		private static void Rebuild(Prim pr, int[] from, int[] index) {
+			T[] Pick<T>(T[] a, int n) {
+				var r = new T[from.Length * n];
+				for (int v = 0; v < from.Length; v++) Array.Copy(a, from[v] * n, r, v * n, n);
+				return r;
+			}
+			var uv = pr.Uv;
+			pr.Uv = Pick(uv, 2);
+			pr.Set0 = pr.Set0 != null ? Pick(pr.Set0, 2) : null;
+			pr.Uv2 = pr.Uv2 == null ? null : ReferenceEquals(pr.Uv2, uv) ? pr.Uv : Pick(pr.Uv2, 2);
+			pr.Pos = Pick(pr.Pos, 3); pr.Wt = Pick(pr.Wt, 4); pr.Jt = Pick(pr.Jt, 4);
+			if (pr.Nrm != null) pr.Nrm = Pick(pr.Nrm, 3);
+			if (pr.Tan != null) pr.Tan = Pick(pr.Tan, 4);
+			if (pr.Col != null) pr.Col = Pick(pr.Col, 1);
+			if (pr.Morphs != null)
+				pr.Morphs = Array.ConvertAll(pr.Morphs, m => new Morph { Pos = m.Pos != null ? Pick(m.Pos, 3) : null, Nrm = m.Nrm != null ? Pick(m.Nrm, 3) : null, Tan = m.Tan != null ? Pick(m.Tan, 3) : null });
+			pr.Idx = index;
+		}
+
+		// three vertices per triangle with its normal
+		private static void FaceNormals(Prim pr) {
+			var index = new int[pr.Idx.Length];
+			for (int i = 0; i < index.Length; i++) index[i] = i;
+			Rebuild(pr, pr.Idx, index);
+			var p = pr.Pos; var n = pr.Nrm = new float[p.Length];
+			for (int i = 0; i + 8 < p.Length; i += 9) {
+				double ax = p[i+3] - p[i], ay = p[i+4] - p[i+1], az = p[i+5] - p[i+2], bx = p[i+6] - p[i], by = p[i+7] - p[i+1], bz = p[i+8] - p[i+2];
+				double x = ay*bz - az*by, y = az*bx - ax*bz, z = ax*by - ay*bx, l = Math.Sqrt(x*x + y*y + z*z);
+				if (l > 1e-20) { x /= l; y /= l; z /= l; } else { x = 0; y = 1; z = 0; }
+				for (int k = 0; k < 9; k += 3) { n[i+k] = (float)x; n[i+k+1] = (float)y; n[i+k+2] = (float)z; }
+			}
+		}
+
+		private static void MakeTangents(Prim pr, float[] uv) {
+			var unit = new float[pr.Nrm!.Length]; var packed = new uint[unit.Length / 3];
+			for (int i = 0; i < unit.Length; i += 3) {
+				double x = pr.Nrm[i], y = pr.Nrm[i+1], z = pr.Nrm[i+2], l = Math.Sqrt(x*x + y*y + z*z);
+				if (l > 1e-9) { x /= l; y /= l; z /= l; } else { x = 0; y = 1; z = 0; }
+				unit[i] = (float)x; unit[i+1] = (float)y; unit[i+2] = (float)z;
+				packed[i / 3] = VertexPack.Normal(unit[i], unit[i+1], unit[i+2]);
+			}
+			var corners = Tangents.Make(pr.Idx, pr.Pos, unit, uv);
+			var (index, remap, _) = Tangents.Split(pr.Idx, packed, corners);
+			Rebuild(pr, remap, index);
+			pr.Tan = new float[remap.Length * 4];
+			for (int v = 0; v < remap.Length; v++) pr.Tan[v*4] = pr.Tan[v*4+3] = 1;
+			for (int c = index.Length - 1; c >= 0; c--) Array.Copy(corners, c * 4, pr.Tan, index[c] * 4, 4);
 		}
 
 		private static int TypeComps(string type) => type switch {

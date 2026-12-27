@@ -61,3 +61,5 @@
 60 - Pagoda (Beanstalk Sunset)
 61 - Pagoda (Beanstalk Night)
 62 - Secret Vault (Gate)
+63 - OpTk Chapter VII
+64 - OpTk Chapter VIII

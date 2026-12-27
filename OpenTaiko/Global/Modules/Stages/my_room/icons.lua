@@ -109,7 +109,8 @@ function I.swatch(key, r, g, b)
     return I.cv[name]
 end
 
-function I.build() makeFixed() end
+-- drawn once per session
+function I.build() if not I.cv.desk then makeFixed() end end
 function I.get(name) return I.cv[name] end
 
 -- name or canvas, scaled to w x h at x, y

@@ -6,9 +6,9 @@ using Silk.NET.OpenGLES;
 namespace OpenTaiko {
 	// The sky pass and the post chain (diorama grade, custom post shader, FXAA, outline).
 	internal sealed partial class GpuRasterizer {
-		// FXAA-lite post pass (optional, SetAntialias): edge-aware blend. _fxaaTex is the temp target every post pass
+		// FXAA-lite post pass (optional, SetAntialias): edge-aware blend. _size.Temp is the temp target every post pass
 		// ping-pongs with the canvas (PostChain)
-		private uint _progPost, _vaoPost, _fxaaTex, _fxaaFbo; private int _postTex, _postMode, _postRes; private int _fxaaW, _fxaaH;
+		private uint _progPost, _vaoPost; private int _postTex, _postMode, _postRes;
 		private uint _dioramaSampler;
 		private uint _postSampler;   // post passes read the canvas and the temp target alike: nearest, repeat
 		private uint _postLinSampler;   // FXAA reads between pixels: linear, clamped
@@ -23,7 +23,7 @@ namespace OpenTaiko {
 		// a compile failure traces once and disables the pass until the source changes again.
 		private uint _progUser; private int _upTex, _upRes, _upTime, _upUser; private int _userPostRev = -1; private bool _userPostOk;
 		// Lua-attached SKY pass (SetSkyShader): same lifecycle, drawn behind the opaque world (DrawWorld).
-		private uint _progSky; private int _skRes, _skTime, _skUser, _skNoise, _skFogSky; private int _skyRev = -1; private bool _skyOk;
+		private uint _progSky; private int _skRes, _skTime, _skUser, _skNoise, _skFogSky; private OutLoc _skOut; private int _skyRev = -1; private bool _skyOk;
 		// the noise texture a sky shader reads through uNoise when it declares it: a random byte per point of a 256 x 256
 		// lattice that wraps, and texel (x, y) holds the bytes of points (x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)
 		// in r, g, b, a, so one fetch gives a lattice cell's four corners (NoiseTex)
@@ -31,31 +31,6 @@ namespace OpenTaiko {
 
 		// toon OUTLINE post pass (3D characters): true-distance silhouette ink with an AA rim
 		private uint _progOutline; private int _oTex, _oRes, _oColor, _oThick;
-
-		private uint _sceneDepth;
-
-		private void AttachDepth() {
-			if (_sceneDepth != 0)
-				Gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, TextureTarget.Texture2D, _sceneDepth, 0);
-			else
-				Gl.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, RenderbufferTarget.Renderbuffer, _depthRb);
-		}
-
-		private unsafe void EnsureFxaaTarget(Lua3DScene s) {
-			if (_fxaaTex != 0 && _fxaaW == s._w && _fxaaH == s._h) return;
-			if (_fxaaTex == 0) _fxaaTex = Gl.GenTexture();
-			BindTexture(_fxaaTex);
-			Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.Rgba8, (uint)s._w, (uint)s._h, 0, PixelFormat.Rgba, PixelType.UnsignedByte, (void*)0);
-			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
-			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
-			BindTexture(0);   // the 3D may draw into it next: a target left bound for sampling is a feedback loop
-			if (_fxaaFbo == 0) _fxaaFbo = Gl.GenFramebuffer();
-			Gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fxaaFbo);
-			Gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, _fxaaTex, 0);
-			// the main depth buffer too, for the frames whose 3D is drawn here
-			AttachDepth();
-			_fxaaW = s._w; _fxaaH = s._h;
-		}
 
 		// (re)compile the Lua-attached post shader when its source revision changes. Accepts a full
 		// GLSL ES 3.00 fragment source, or just a main() body-holder — the standard prelude (uTex =
@@ -66,11 +41,8 @@ namespace OpenTaiko {
 			if (_progUser != 0) { Gl.DeleteProgram(_progUser); _progUser = 0; }
 			_userPostOk = false;
 			if (string.IsNullOrEmpty(s._postSrc)) return;
-			string src = s._postSrc.Contains("#version") ? s._postSrc
-				: "#version 300 es\nprecision highp float;\nuniform sampler2D uTex; uniform vec2 uRes; uniform float uTime; uniform vec4 uUser[4];\nout vec4 frag;\n" + s._postSrc;
 			try {
-				_counts.Compiles++;
-				_progUser = ShaderHelper.CreateShaderProgramFromSource(Ascii(VSPOST), Ascii(src));
+				_progUser = OwnProgram(Ascii(VSPOST), PostSource(s._postSrc));
 				_upTex = Gl.GetUniformLocation(_progUser, "uTex"); _upRes = Gl.GetUniformLocation(_progUser, "uRes");
 				_upTime = Gl.GetUniformLocation(_progUser, "uTime"); _upUser = Gl.GetUniformLocation(_progUser, "uUser[0]");
 				_userPostOk = true;
@@ -84,20 +56,19 @@ namespace OpenTaiko {
 		// the sky gets EIGHT uUser slots — camera basis + sun + palette + clouds/stars need the room)
 		private void EnsureSky(Lua3DScene s) {
 			if (s._skySrcRev == _skyRev) return;
+			ClearSky();
 			_skyRev = s._skySrcRev;
-			if (_progSky != 0) { Gl.DeleteProgram(_progSky); _progSky = 0; }
-			_skyOk = false;
 			if (string.IsNullOrEmpty(s._skySrc)) { s._skyCompiled = null; return; }
-			string src = s._skySrc.Contains("#version") ? s._skySrc
-				: "#version 300 es\nprecision highp float;\nuniform vec2 uRes; uniform float uTime; uniform vec4 uUser[8];\nout vec4 frag;\n" + s._skySrc;
 			try {
-				_counts.Compiles++;
-				_progSky = ShaderHelper.CreateShaderProgramFromSource(Ascii(VSSKY), Ascii(src));
+				string fragment = SkySource(s._skySrc, s._skyLinear);
+				_progSky = OwnProgram(Ascii(VSSKY), fragment);
+				CheckStage("sky", fragment);
 				_skRes = Gl.GetUniformLocation(_progSky, "uRes");
 				_skTime = Gl.GetUniformLocation(_progSky, "uTime");
 				_skUser = Gl.GetUniformLocation(_progSky, "uUser[0]");
 				_skNoise = Gl.GetUniformLocation(_progSky, "uNoise");
 				_skFogSky = Gl.GetUniformLocation(_progSky, "uFogSky[0]");
+				_skOut = OutLoc.Of(Gl, _progSky);
 				_skyOk = true;
 			} catch (Exception e) {
 				LastShaderError = "sky: " + e.Message;
@@ -106,13 +77,18 @@ namespace OpenTaiko {
 			s._skyCompiled = _skyOk;   // SkyShaderActive tells the stage to fall back to 2D bands on failure
 		}
 
+		private void ClearSky() {
+			if (_progSky != 0) { Gl.DeleteProgram(_progSky); _progSky = 0; }
+			_skyRev = -1; _skyOk = false;
+		}
+
 		// the sky's noise texture, made on first use (nearest; sky shaders read it with texelFetch)
 		private unsafe uint NoiseTex() {
 			if (_noiseTex != 0) return _noiseTex;
 			var px = NoiseTexels();
 			_noiseTex = Gl.GenTexture();
 			BindTexture(_noiseTex);
-			_counts.TextureBytes += px.Length;
+			CountTexture(px.Length);
 			fixed (byte* p = px) Gl.TexImage2D(TextureTarget.Texture2D, 0, (int)InternalFormat.Rgba8, NOISE, NOISE, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
 			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
 			Gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
@@ -162,23 +138,25 @@ namespace OpenTaiko {
 		// sky faces the right way.
 		private void DrawSky(Lua3DScene s, int w, int h, bool ownBasis) {
 			GlPass.Backdrop(Gl);
-			UseProgram(_progSky); Gl.BindVertexArray(_vaoPost);
-			Gl.Uniform2(_skRes, (float)w, (float)h);
-			Gl.Uniform1(_skTime, (float)s._shaderTime);
+			UseProgram(_progSky); UseVao(_vaoPost);
+			Uniform2(_skRes, (float)w, (float)h);
+			Uniform1(_skTime, (float)s._shaderTime);
+			SetOut(_skOut, _out);
 			if (_skNoise >= 0) {
 				Gl.ActiveTexture(TextureUnit.Texture0 + NOISE_UNIT); BindTexture(NoiseTex());
-				Gl.Uniform1(_skNoise, NOISE_UNIT);
+				Uniform1(_skNoise, NOISE_UNIT);
 				Gl.ActiveTexture(TextureUnit.Texture0);
 			}
-			if (_skFogSky >= 0) Gl.Uniform4(_skFogSky, 6u, (ReadOnlySpan<float>)s._fogSky);
-			if (_skUser >= 0 && !ownBasis) Gl.Uniform4(_skUser, 8u, (ReadOnlySpan<float>)s._skyUser);
+			if (_skFogSky >= 0) Uniform4(_skFogSky, 6u, (ReadOnlySpan<float>)s._fogSky);
+			if (_skUser >= 0 && !ownBasis) Uniform4(_skUser, 8u, (ReadOnlySpan<float>)s._skyUser);
 			else if (_skUser >= 0) {
 				Span<float> su = stackalloc float[32];
 				for (int i = 0; i < 32; i++) su[i] = s._skyUser[i];
 				su[0] = (float)s._Fx; su[1] = (float)s._Fy; su[2] = (float)s._Fz;      // [0].xyz forward
 				su[4] = (float)s._Rx; su[5] = (float)s._Ry; su[6] = (float)s._Rz;      // [1].xyz right
 				su[8] = (float)s._Ux; su[9] = (float)s._Uy; su[10] = (float)s._Uz;     // [2].xyz up
-				Gl.Uniform4(_skUser, 8u, (ReadOnlySpan<float>)su);
+				if (_envFace) su[3] = su[7] = 1;                                       // tan of half the angle, width / height
+				Uniform4(_skUser, 8u, (ReadOnlySpan<float>)su);
 			}
 			Triangles(ref _counts.Sky, 0, 3);
 		}
@@ -192,23 +170,25 @@ namespace OpenTaiko {
 			int k = PostPasses(s, out bool dio, out bool user, out bool aa, out bool outline);
 			bool inCanvas = !_frameInTemp;   // where the frame is now
 			if (k == 0 && inCanvas) return;
-			EnsureFxaaTarget(s);
+			EnsureTemp();
 			GlPass.FullScreen(Gl);
-			Gl.BindVertexArray(_vaoPost);
+			UseVao(_vaoPost);
 			Gl.ActiveTexture(TextureUnit.Texture0);
 			Gl.BindSampler(0, _postSampler);
 			if (((k & 1) == 1) == inCanvas) {   // copy into the other target
+				EnsurePost();
 				UseProgram(_progPost);
-				Gl.Uniform1(_postTex, 0); Gl.Uniform2(_postRes, (float)s._w, (float)s._h); Gl.Uniform1(_postMode, 0);
+				Uniform1(_postTex, 0); Uniform2(_postRes, (float)s._w, (float)s._h); Uniform1(_postMode, 0);
 				PostPass(s, ref inCanvas);
 			}
 			// diorama post pass ('diorama' grade): tilt-shift + colour grade. Only diorama scenes opt in.
 			if (dio) {
+				EnsureDiorama();
 				UseProgram(_progDiorama);
-				Gl.Uniform1(_hTex, 0); Gl.Uniform2(_hRes, (float)s._w, (float)s._h);
-				Gl.Uniform1(_hTilt, (float)s._hdTilt); Gl.Uniform1(_hSat, (float)s._hdSat); Gl.Uniform1(_hVig, (float)s._hdVig);
-				Gl.Uniform1(_hBloom, (float)s._hdBloom);
-				Gl.Uniform1(_hExp, (float)s._gradeExp); Gl.Uniform3(_hGrade, (float)s._gradeR, (float)s._gradeG, (float)s._gradeB);
+				Uniform1(_hTex, 0); Uniform2(_hRes, (float)s._w, (float)s._h);
+				Uniform1(_hTilt, (float)s._hdTilt); Uniform1(_hSat, (float)s._hdSat); Uniform1(_hVig, (float)s._hdVig);
+				Uniform1(_hBloom, (float)s._hdBloom);
+				Uniform1(_hExp, (float)s._gradeExp); Uniform3(_hGrade, (float)s._gradeR, (float)s._gradeG, (float)s._gradeB);
 				Gl.BindSampler(0, _dioramaSampler);
 				PostPass(s, ref inCanvas);
 				Gl.BindSampler(0, _postSampler);
@@ -217,26 +197,28 @@ namespace OpenTaiko {
 			// FXAA/outline.
 			if (user) {
 				UseProgram(_progUser);
-				Gl.Uniform1(_upTex, 0); Gl.Uniform2(_upRes, (float)s._w, (float)s._h);
-				Gl.Uniform1(_upTime, (float)s._shaderTime);
-				if (_upUser >= 0) Gl.Uniform4(_upUser, 4u, (ReadOnlySpan<float>)s._postUser);
+				Uniform1(_upTex, 0); Uniform2(_upRes, (float)s._w, (float)s._h);
+				Uniform1(_upTime, (float)s._shaderTime);
+				if (_upUser >= 0) Uniform4(_upUser, 4u, (ReadOnlySpan<float>)s._postUser);
 				PostPass(s, ref inCanvas);
 			}
 			// FXAA post pass (before the stage's 2D overlay so the crosshair stays sharp): edge search along each
 			// edge, then a sample shifted across it
 			if (aa) {
+				EnsurePost();
 				UseProgram(_progPost);
-				Gl.Uniform1(_postTex, 0); Gl.Uniform2(_postRes, (float)s._w, (float)s._h); Gl.Uniform1(_postMode, 1);
+				Uniform1(_postTex, 0); Uniform2(_postRes, (float)s._w, (float)s._h); Uniform1(_postMode, 1);
 				Gl.BindSampler(0, _postLinSampler);
 				PostPass(s, ref inCanvas);
 				Gl.BindSampler(0, _postSampler);
 			}
 			// toon outline post pass (3D characters): ink around the shapes
 			if (outline) {
+				EnsureOutline();
 				UseProgram(_progOutline);
-				Gl.Uniform1(_oTex, 0); Gl.Uniform2(_oRes, (float)s._w, (float)s._h);
-				Gl.Uniform3(_oColor, (float)(s._outlineR / 255.0), (float)(s._outlineG / 255.0), (float)(s._outlineB / 255.0));
-				Gl.Uniform1(_oThick, (float)s._outlineTh);
+				Uniform1(_oTex, 0); Uniform2(_oRes, (float)s._w, (float)s._h);
+				Uniform3(_oColor, (float)(s._outlineR / 255.0), (float)(s._outlineG / 255.0), (float)(s._outlineB / 255.0));
+				Uniform1(_oThick, (float)s._outlineTh);
 				PostPass(s, ref inCanvas);
 			}
 			Gl.BindSampler(0, 0);
@@ -255,8 +237,8 @@ namespace OpenTaiko {
 		private bool FrameInTemp(Lua3DScene s) => (PostPasses(s, out _, out bool user, out _, out _) & 1) == 1 && !user;
 		// one full-screen pass from the target holding the frame into the other one
 		private void PostPass(Lua3DScene s, ref bool inCanvas) {
-			Gl.BindFramebuffer(FramebufferTarget.Framebuffer, inCanvas ? _fxaaFbo : _fbo);
-			BindTexture(inCanvas ? s._canvas.Pointer : _fxaaTex);
+			Gl.BindFramebuffer(FramebufferTarget.Framebuffer, inCanvas ? _size.TempFbo : _size.Fbo);
+			BindTexture(inCanvas ? s._canvas.Pointer : _size.Temp);
 			Triangles(ref _counts.Post, 0, 3);
 			inCanvas = !inCanvas;
 		}
