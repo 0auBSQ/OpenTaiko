@@ -13,7 +13,12 @@ namespace OpenTaiko {
 		private object? _prFor;                 // the list the boxes were made from
 		private uint _prBuf, _prCopy, _prOther;
 		private nint _prFence;
+		private const int QUICK = 6;                     // sweeps after an edit
 		private int _prCount, _prNext, _prDone, _prSweeps, _prSent, _prEdits, _prQuick, _prWait;
+		private int _prBusy, _prCalm;           // sweeps in a row with an edit, sweeps since the quick ones
+		private bool _prEdited;                 // in this sweep
+		private int _prLight, _prSince;         // light they are made with, sweeps since it changed
+		private List<ProbeBox>? _prTo;          // light the shown one moves to
 		private ProbeAsk _prScene;
 		private object? _prOtherFor;
 		private long _prOtherBytes;
@@ -61,13 +66,15 @@ namespace OpenTaiko {
 			if (_prBuf == 0) { _prBuf = Gl.GenBuffer(); _prCopy = Gl.GenBuffer(); }
 			Gl.BindBuffer(BufferTargetARB.ShaderStorageBuffer, _prBuf);
 			Gl.BufferData<float>(BufferTargetARB.ShaderStorageBuffer, new float[_prCount * PROBE_FLOATS], BufferUsageARB.DynamicCopy);
-			_prNext = _prDone = _prSweeps = _prQuick = _prSent = 0;
+			_prNext = _prDone = _prSweeps = _prQuick = _prSent = _prBusy = _prCalm = 0;
+			_prTo = null;
 			return true;
 		}
 
 		private void StepBounce(Lua3DScene s, Lua3DScene.RayEffect fx, RayWork w) {
 			if (!PlaceProbes(s, fx)) return;
-			if (_prEdits != _rayRt!.LiveEdits) { _prEdits = _rayRt.LiveEdits; _prQuick = _prCount * 2; }
+			if (_prEdits != _rayRt!.LiveEdits) { _prEdits = _rayRt.LiveEdits; _prQuick = _prCount * QUICK; _prCalm = 0; _prEdited = true; }
+			if (_prLight != _rayRt.LiveLight) { _prLight = _rayRt.LiveLight; if (_prSince > 8) _prBusy = 0; _prSince = 0; }   // one switch is quick, a light that always changes is not
 			int most = fx.Level switch { "low" => 32, "high" => 128, "ultra" => 256, _ => 64 } >> w.Rung, count = Math.Min(most, _prCount);
 			BeginCost(w);
 			try {
@@ -77,13 +84,15 @@ namespace OpenTaiko {
 				Gl.Uniform2(Location(p, "uLive"), 1, w.Turn++ & 0xFFFF);
 				Uniform4(Location(p, "uHow"), (float)fx.Length, 0f, 0f, _rayRt.LiveLamps);
 				Gl.Uniform2(Location(p, "uTurn"), _prNext, _prCount);
-				Uniform1(Location(p, "uQuick"), _prQuick > 0 ? 0.3f : 0.06f);
+				Uniform1(Location(p, "uQuick"), LeastShare(_prQuick > 0, _prBusy, _prCalm));
 				Gl.DispatchCompute((uint)count, 1, 1);
 				Gl.MemoryBarrier((uint)(MemoryBarrierMask.ShaderStorageBarrierBit | MemoryBarrierMask.BufferUpdateBarrierBit));
 			} finally { EndCost(Lua3DScene.RAY_BOUNCE, w, fx); }
 			_prNext = (_prNext + count) % _prCount; _prDone += count; _prQuick = Math.Max(_prQuick - count, 0);
 			if (_prDone < _prCount) return;
 			_prSweeps++; _prDone -= _prCount;
+			_prBusy = _prEdited ? _prBusy + 1 : 0; _prEdited = false; _prSince++;
+			if (_prQuick == 0) _prCalm++;
 			if (_prFence != 0 || _frame - _prSent < 10 && _prSent != 0) return;
 			nuint bytes = (nuint)(_prCount * PROBE_FLOATS * sizeof(float));
 			unsafe {
@@ -97,8 +106,12 @@ namespace OpenTaiko {
 			_prSent = _frame;
 		}
 
+		/// <summary>Least share of new light in a probe. busy: sweeps in a row with an edit, calm: sweeps without.</summary>
+		internal static float LeastShare(bool quick, int busy, int calm) => quick ? busy > 8 ? 0.1f : 0.3f : Math.Max(1f / (12 + calm), 0.01f);
+
 		// to the objects, when the card is done and the light changed
 		private unsafe void ReadProbes(Lua3DScene s) {
+			EaseProbes(s);
 			if (_prFence == 0 || s._liveProbes == null && BuildsLooks() && ++_prWait < 240) return;
 			bool late = _frame - _prSent >= LATE_FRAMES;   // without a window nothing holds the frames back
 			var state = Gl.ClientWaitSync(_prFence, late ? (uint)GLEnum.SyncFlushCommandsBit : 0u, late ? LATE_WAIT : 0ul);
@@ -120,15 +133,32 @@ namespace OpenTaiko {
 					}
 					made.Add(box);
 				}
-				if (!SameLight(s._liveProbes, made)) { s._liveProbes = made; s._liveRev++; }
+				if (s._liveProbes is { } shown && SameBoxes(shown, made)) _prTo = SameLight(shown, made) ? null : made;
+				else { s._liveProbes = made; s._liveRev++; _prTo = null; }
 			}
 			Gl.UnmapBuffer(BufferTargetARB.CopyReadBuffer);
 			Gl.BindBuffer(BufferTargetARB.CopyReadBuffer, 0);
 		}
-		private static bool SameLight(List<ProbeBox>? a, List<ProbeBox> b) {
-			if (a == null || a.Count != b.Count) return false;
+		// a part of the way every other frame
+		private void EaseProbes(Lua3DScene s) {
+			if (_prTo is not { } to || (_frame & 1) != 0) return;
+			if (s._liveProbes is not { } shown || !SameBoxes(shown, to)) { _prTo = null; return; }
+			for (int i = 0; i < to.Count; i++) {
+				var (a, b, had, has) = (shown[i].Sh, to[i].Sh, shown[i].Valid, to[i].Valid);
+				for (int k = 0; k < a.Length; k++) { float x = (float)a[k]; a[k] = had[k / 12] == 0 ? b[k] : (Half)(x + ((float)b[k] - x) * 0.3f); }
+				has.CopyTo(had, 0);
+			}
+			s._liveRev++;
+			if (SameLight(shown, to)) _prTo = null;
+		}
+		private static bool SameBoxes(List<ProbeBox> a, List<ProbeBox> b) {
+			if (a.Count != b.Count) return false;
+			for (int i = 0; i < a.Count; i++) if (a[i].Min != b[i].Min || a[i].Step != b[i].Step || a[i].Sh.Length != b[i].Sh.Length) return false;
+			return true;
+		}
+		private static bool SameLight(List<ProbeBox> a, List<ProbeBox> b) {
 			for (int i = 0; i < a.Count; i++) {
-				if (a[i].Min != b[i].Min || a[i].Step != b[i].Step || !a[i].Valid.AsSpan().SequenceEqual(b[i].Valid)) return false;
+				if (!a[i].Valid.AsSpan().SequenceEqual(b[i].Valid)) return false;
 				for (int k = 0; k < a[i].Sh.Length; k++) {
 					float x = (float)a[i].Sh[k], y = (float)b[i].Sh[k];
 					if (!(MathF.Abs(x - y) <= 0.002f + 0.01f * MathF.Abs(x))) return false;
@@ -182,7 +212,8 @@ namespace OpenTaiko {
 			void Drop(ref uint buffer) { if (buffer != 0) { Gl.DeleteBuffer(buffer); buffer = 0; } }
 			Drop(ref _prBuf); Drop(ref _prCopy); Drop(ref _prOther);
 			_prBoxes.Clear(); _prFor = _prOtherFor = null;
-			_prCount = _prNext = _prDone = _prSweeps = _prSent = _prWait = 0; _prOtherBytes = 0;
+			_prCount = _prNext = _prDone = _prSweeps = _prSent = _prWait = _prQuick = _prBusy = _prCalm = 0; _prOtherBytes = 0;
+			_prTo = null; _prEdited = false;
 		}
 		private long ProbeBytes() => (_prBuf == 0 ? 0 : 128L * _prCount) + _prOtherBytes;
 	}

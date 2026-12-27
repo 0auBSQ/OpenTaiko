@@ -40,6 +40,31 @@ namespace OpenTaikoTests.Gl {
 			Assert.True(Math.Abs(free[0] - held[0]) <= 12, $"{free[0]} without, {held[0]} with shadows");
 		}
 
+		// normals along the card: the sign of dot(normal, face) is rounding there
+		public static void LeafNormals() {
+			const string light = "s:SetSun(0, 1, 0, .6, .6, .6); s:SetAmbient(.1, .1, .1); ";
+			byte[] Card(double lean, double turn, string model) => Shown(light + FormattableString.Invariant($$"""
+				local v, n, c, k = {}, { {{lean}}, 1, 0 }, math.cos({{turn}}), math.sin({{turn}})
+				for _, p in ipairs { { -1, -1 }, { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, 1 }, { 1, -1 } } do
+					v[#v + 1] = string.pack("<ffffffff", p[1] * 6 * c, p[2] * 6, 4 + p[1] * 6 * k, -n[1] * k, n[2], n[1] * c, 0, 0)
+				end
+				local mesh = s:CreateMesh { attributes = { "position", "normal", "uv" }, count = 6, texture = 1 }; mesh:SetVertices(table.concat(v))
+				s:ObjSetMaterial(put(s, mesh, 0, 0, 0), s:CreateMaterial { model = "{{model}}", roughness = 1 })
+				"""));
+			foreach (double turn in new[] { 0, 0.3, -0.37 }) {
+				var along = Card(0, turn, "foliage");
+				int lit = At(along, .5)[0];
+				Assert.True(lit > 100, $"turn {turn}: the card is dark, {lit}");
+				foreach (double lean in new[] { -1e-3, -1e-7, 1e-7, 1e-3 }) {
+					var px = Card(lean, turn, "foliage");
+					foreach (double x in new[] { .35, .5, .65 }) foreach (double y in new[] { .35, .5, .65 }) Assert.True(Math.Abs(At(px, x, y)[0] - lit) <= 3, $"turn {turn}, lean {lean}: {At(px, x, y)[0]} at {x} {y}, {lit} in the middle");
+				}
+			}
+			// a back side still turns its normal
+			var back = At(Card(-5, 0, "foliage"), .5)[0]; var front = At(Card(5, 0, "foliage"), .5)[0];
+			Assert.True(Math.Abs(back - front) <= 3, $"{front} from the front, {back} from the back");
+		}
+
 		public static void BentNormals() {
 			const string sky = "s:SetSun(0, 1, 0, 0, 0, 0); s:SetAmbient(0, 0, 0); s:SetEnvironment { from = 'gradient', horizon = { .2, .2, .2 }, top = { 0, 0, 1 }, bottom = { 1, 0, 0 } }; "
 				+ "for id, c in pairs { [10] = 0x8080FF, [11] = 0x80E0C0, [12] = 0x8020C0, [13] = 0xC0FFFF } do s:RegisterTexture(id, { c, c, c, c }, 2, 2) end ";

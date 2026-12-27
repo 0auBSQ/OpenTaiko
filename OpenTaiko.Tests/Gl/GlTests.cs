@@ -119,6 +119,11 @@ namespace OpenTaikoTests.Gl {
 		[GlTheory, MemberData(nameof(Runs))] public void RayShadows(string run) => GlRun.For(run).Check("rays_shadow");
 		[GlTheory, MemberData(nameof(Runs))] public void RayBounce(string run) => GlRun.For(run).Check("rays_bounce");
 		[GlTheory, MemberData(nameof(Runs))] public void RayLate(string run) => GlRun.For(run).Check("rays_late");
+		[GlTheory, MemberData(nameof(Runs))] public void RayFades(string run) => GlRun.For(run).Check("rays_fade");
+		[GlTheory, MemberData(nameof(Runs))] public void RayRests(string run) => GlRun.For(run).Check("rays_rest");
+		[GlTheory, MemberData(nameof(Runs))] public void RaySizeKeepsTheFrames(string run) => GlRun.For(run).Check("rays_resize");
+		[GlTheory, MemberData(nameof(Runs))] public void ReflectionsKeepTheFrames(string run) => GlRun.For(run).Check("rays_resize_others");
+		[GlTheory, MemberData(nameof(Runs))] public void RayShares(string run) => GlRun.For(run).Check("rays_shares");
 		[GlTheory, MemberData(nameof(Runs))] public void RayEffectSizes(string run) => GlRun.For(run).Check("rays_sizes");
 		[GlTheory, MemberData(nameof(Runs))] public void RayEffectArguments(string run) => GlRun.For(run).Check("rays_arguments");
 		[GlTheory, MemberData(nameof(Runs))] public void RayKernelsCompile(string run) => GlRun.For(run).Check("rays_kernels");
@@ -245,6 +250,7 @@ namespace OpenTaikoTests.Gl {
 		[GlTheory, MemberData(nameof(Runs))] public void ParamsReachTheCode(string run) => GlRun.For(run).Check("material_params");
 		[GlTheory, MemberData(nameof(Runs))] public void OwnTexturesReachTheCode(string run) => GlRun.For(run).Check("material_own_textures");
 		[GlTheory, MemberData(nameof(Runs))] public void LightComesThroughThinParts(string run) => GlRun.For(run).Check("material_thickness");
+		[GlTheory, MemberData(nameof(Runs))] public void LeafNormalsAlongTheCard(string run) => GlRun.For(run).Check("material_leaf_normals");
 		[GlTheory, MemberData(nameof(Runs))] public void BentNormalsTurnTheAmbientLight(string run) => GlRun.For(run).Check("material_bent");
 		[GlTheory, MemberData(nameof(Runs))] public void MasksReachTheCode(string run) => GlRun.For(run).Check("material_mask");
 		[GlTheory, MemberData(nameof(Runs))] public void DisplacementMovesShapeAndShadow(string run) => GlRun.For(run).Check("material_displaced");

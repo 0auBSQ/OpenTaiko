@@ -48,7 +48,8 @@ namespace OpenTaiko {
 		private void DrawScreenLight(Lua3DScene s, ScreenTargets t) {
 			GlPass.FullScreen(Gl);
 			Gl.Disable(EnableCap.CullFace);
-			var ao = Screens(Screen.Ao) && !RayOn(Lua3DScene.RAY_AO) ? s._ao : null; var touch = Screens(Screen.Contact) && !RayOn(Lua3DScene.RAY_SUN) ? s._contact : null;
+			float aoPart = Stands(Lua3DScene.RAY_AO), touchPart = Stands(Lua3DScene.RAY_SUN);
+			var ao = Screens(Screen.Ao) && aoPart > 0 ? s._ao : null; var touch = Screens(Screen.Contact) && touchPart > 0 ? s._contact : null;
 			if (ao == null && touch == null) { ClearLight(t); return; }
 			var (slices, steps, _) = ScreenEffort(ao?.Quality ?? Lua3DSceneFunc.Quality());
 			int marks = touch == null ? 0 : ScreenEffort(touch.Quality ?? Lua3DSceneFunc.Quality()).Touch;
@@ -74,7 +75,7 @@ namespace OpenTaiko {
 			GlPass.Target(Gl, t.Layers?.Fbo[0] ?? t.Light!.Fbo, s._w, s._h);
 			p = ScreenProgram("gtao_up");
 			ScreenView(p, s);
-			Uniform2(Location(p, "uPower"), (float)(ao?.Strength ?? 1), (float)(touch?.Strength ?? 1));
+			Uniform2(Location(p, "uPower"), (float)(ao?.Strength ?? 1) * aoPart, (float)(touch?.Strength ?? 1) * touchPart);
 			ScreenInput(p, "uDepth", 0, _size.Depth, _dioramaSampler);
 			ScreenInput(p, "uTex", 1, smooth.Texture, _dioramaSampler);
 			ScreenDraw(2);

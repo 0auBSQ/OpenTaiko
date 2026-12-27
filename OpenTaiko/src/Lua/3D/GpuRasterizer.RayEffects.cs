@@ -25,12 +25,16 @@ namespace OpenTaiko {
 			// budget
 			internal int Rung = -1, Seen, Rests, RestUntil;
 			internal double Ms = -1, Budget;
+			internal float Shown;       // fades an effect in and out, 0 to 1
+			internal bool Leaving;
+			internal int Over, OverFrame;   // times in a row far over the budget
 			internal readonly Queue<(uint Query, int Rung, int Frame)> Timed = new();
 			internal long Bytes => Past[0] == 0 ? 0 : 16L * W * H;
 		}
 		// small picture of the prepass, one per size
 		private sealed class RayGuide {
-			internal int Step, W, H, At, Drawn = int.MinValue;
+			internal int Step, W, H, FullW, FullH, At, Drawn = int.MinValue;
+			internal int WasW, WasH; internal float ScaleX = 1, ScaleY = 1;   // the last frame's picture
 			internal float ShiftX, ShiftY;
 			internal readonly uint[] A = new uint[2], B = new uint[2], Fbo = new uint[2], Work = new uint[2];
 			internal long Bytes => 64L * W * H;
@@ -61,7 +65,9 @@ namespace OpenTaiko {
 			return w;
 		}
 		// the steps without rays have something to draw
-		private bool Marches(Lua3DScene s) => s._ao != null && !RayOn(Lua3DScene.RAY_AO) || s._contact != null && !RayOn(Lua3DScene.RAY_SUN);
+		private bool Marches(Lua3DScene s) => s._ao != null && Stands(Lua3DScene.RAY_AO) > 0 || s._contact != null && Stands(Lua3DScene.RAY_SUN) > 0;
+		// share of the step without rays
+		private float Stands(int effect) => RayOn(effect) ? 1 - _rayWork[effect]!.Shown : 1;
 		// whether old programs read the picture
 		private bool PlainRay(int effect, bool? old) => (RayOn(effect) ? _scene!._rays[effect]!.Plain : old) == true;
 		private void ClearLight(ScreenTargets t) {
@@ -86,7 +92,7 @@ namespace OpenTaiko {
 			try {
 				_rayRt.StepLive(s, bounce != null);
 				_rayPasses = _rayPasses || PassBuilt("ray_guide") & PassBuilt("ray_up");
-				bool tools = _rayRt.Tool("ray_join") != 0 & _rayRt.Tool("ray_smooth") != 0 & _rayPasses;
+				bool tools = _rayRt.Tool("ray_join") != 0 & _rayRt.Tool("ray_smooth") != 0 & _rayRt.Tool("ray_resize") != 0 & _rayPasses;
 				_rayBuilding = 0;
 				for (int i = 0; i < 5; i++) {
 					if (s._rays[i] is not { } fx) { if (_rayWork[i] is { } old) { FreeWork(old); _rayWork[i] = null; } _rayReady[i] = false; continue; }
@@ -96,6 +102,7 @@ namespace OpenTaiko {
 					if (!ready) _rayBuilding++;
 					if (_frame < w.RestUntil && TestRung < 0) ready = false;
 					_rayReady[i] = ready;
+					if (i != Lua3DScene.RAY_BOUNCE) Fade(w, ready);
 				}
 				if (bounce != null) {
 					ReadProbes(s);   // also while the effect rests
@@ -178,7 +185,7 @@ namespace OpenTaiko {
 		}
 		private void ReadCost(int effect, RayWork w, Lua3DScene.RayEffect fx) {
 			int best = BestRung(effect, fx.Level), last = LastRung(effect);
-			if (w.Budget != fx.Ms) { w.Budget = fx.Ms; w.RestUntil = w.Rests = 0; }
+			if (w.Budget != fx.Ms) { w.Budget = fx.Ms; w.RestUntil = w.Rests = 0; w.Leaving = false; }
 			if (w.Rung < 0) w.Rung = effect == Lua3DScene.RAY_BOUNCE ? 1 : Math.Max(best, 3);
 			w.Rung = TestRung >= 0 ? Math.Min(TestRung, last) : Math.Max(w.Rung, best);
 			while (w.Timed.TryPeek(out var t)) {
@@ -190,18 +197,32 @@ namespace OpenTaiko {
 				if (Gl.GetInteger(Disjoint) == 0 && t.Rung == w.Rung) Learn(effect, w, fx, ns * 1e-6);
 			}
 		}
-		// fewer rays, then a smaller picture, then a rest that gets longer
+		private const float FADE_STEP = 1f / 30;   // a frame
+		private const double REST_OVER = 2;       // budgets
+		private void Fade(RayWork w, bool ready) {
+			if (TestRung >= 0) { w.Shown = 1; w.Leaving = false; return; }
+			if (!w.Leaving) { w.Shown = ready ? Math.Min(w.Shown + FADE_STEP, 1) : 0; return; }
+			w.Shown -= FADE_STEP;
+			if (w.Shown > 0) return;
+			w.Shown = 0; w.Leaving = false; w.Ms = -1; w.Seen = w.Over = 0;
+			w.RestUntil = Rest(w);
+		}
+		private int Rest(RayWork w) => _frame + (120 << Math.Min(w.Rests++, 5));
+		// fewer rays, then a smaller picture. Far over the budget: a rest that gets longer
 		private void Learn(int effect, RayWork w, Lua3DScene.RayEffect fx, double ms) {
 			if (++w.Seen <= 2) return;
 			w.Ms = w.Ms < 0 ? ms : w.Ms + (ms - w.Ms) * 0.15;
-			if (TestRung >= 0) return;
+			if (ms <= fx.Ms * REST_OVER) w.Over = 0; else if (w.OverFrame != _frame) { w.Over++; w.OverFrame = _frame; }
+			if (w.Seen >= 600) w.Rests = 0;
+			if (TestRung >= 0 || w.Leaving) return;
 			int rung = w.Rung, last = LastRung(effect);
 			if (w.Ms > fx.Ms * 1.1 && w.Seen >= 8) {
+				if (rung == last && effect != Lua3DScene.RAY_BOUNCE) { w.Leaving = w.Over >= 8 && w.Ms > fx.Ms * REST_OVER; return; }
 				do rung++; while (rung < last && w.Ms * RungCost(effect, rung) / RungCost(effect, w.Rung) > fx.Ms);
-				if (rung > last) { rung = last; w.RestUntil = _frame + (120 << Math.Min(w.Rests++, 5)); }
+				if (rung > last) { rung = last; w.RestUntil = Rest(w); }
 			} else if (w.Seen >= 40 && rung > BestRung(effect, fx.Level) && w.Ms * RungCost(effect, rung - 1) / RungCost(effect, rung) < fx.Ms * 0.8) rung--;
-			else { if (w.Seen >= 600) w.Rests = 0; return; }
-			w.Rung = rung; w.Ms = -1; w.Seen = 0;
+			else return;
+			w.Rung = rung; w.Ms = -1; w.Seen = w.Over = 0;
 		}
 
 		// ── guide ──
@@ -217,12 +238,14 @@ namespace OpenTaiko {
 			Gl.BindTexture(TextureTarget.Texture2D, 0);
 			return t;
 		}
-		private unsafe RayGuide GuideOf(Lua3DScene s, ScreenTargets t, int step) {
+		// other: a guide of this frame, a new one takes its frame counts
+		private unsafe RayGuide GuideOf(Lua3DScene s, ScreenTargets t, int step, RayGuide? other = null) {
 			int W = (_size.W + step - 1) / step, H = (_size.H + step - 1) / step;
 			var g = _rayGuides.Find(x => x.Step == step);
-			if (g != null && (g.W != W || g.H != H)) { FreeGuide(g); _rayGuides.Remove(g); g = null; }
+			RayGuide? gone = null;   // of another picture size
+			if (g != null && (g.FullW != _size.W || g.FullH != _size.H)) { gone = g; _rayGuides.Remove(g); g = null; }
 			if (g == null) {
-				_rayGuides.Add(g = new() { Step = step, W = W, H = H });
+				_rayGuides.Add(g = new() { Step = step, W = W, H = H, FullW = _size.W, FullH = _size.H });
 				var both = stackalloc GLEnum[] { GLEnum.ColorAttachment0, GLEnum.ColorAttachment1 };
 				for (int i = 0; i < 2; i++) {
 					g.A[i] = RayTexture(W, H, SizedInternalFormat.Rgba32f); g.B[i] = RayTexture(W, H, SizedInternalFormat.Rgba16f); g.Work[i] = RayTexture(W, H, SizedInternalFormat.Rgba16f);
@@ -235,22 +258,27 @@ namespace OpenTaiko {
 				if (Gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete) throw new InvalidOperationException("no 32 bit float targets");
 			}
 			if (g.Drawn == _frame) return g;
-			bool was = _wasOk && g.Drawn == _frame - 1;
-			int old = g.At; g.At ^= 1;
+			var last = gone ?? g;
+			bool was = _wasOk && last.Drawn == _frame - 1;
+			int old = last.At; if (gone == null) g.At ^= 1;
+			(g.WasW, g.WasH, g.ScaleX, g.ScaleY) = (last.W, last.H, (float)last.FullW / g.FullW, (float)last.FullH / g.FullH);
 			GlPass.FullScreen(Gl);
 			Gl.Disable(EnableCap.CullFace);
 			GlPass.Target(Gl, g.Fbo[g.At], W, H);
 			uint p = ScreenProgram("ray_guide");
 			ScreenView(p, s); SendGuide(p, s, g, 1);
 			SendWas(Location(p, "uWasView[0]"));
-			Uniform3(Location(p, "uWas"), g.ShiftX, g.ShiftY, was ? 1f : 0f);
+			Uniform3(Location(p, "uWas"), last.ShiftX, last.ShiftY, was ? 1f : 0f);
+			Uniform4(Location(p, "uWasGrid"), last.W, last.H, last.FullW, last.FullH);
 			ScreenInput(p, "uDepth", 0, _size.Depth, _dioramaSampler);
 			ScreenInput(p, "uNormal", 1, t.Normal!.Texture, _dioramaSampler);
 			ScreenInput(p, "uMotion", 2, t.Motion!.Texture, _dioramaSampler);
 			ScreenInput(p, "uIds", 3, t.Ids!.Texture, _dioramaSampler);
-			ScreenInput(p, "uLastA", 4, was ? g.A[old] : 0, _dioramaSampler);
-			ScreenInput(p, "uLastB", 5, was ? g.B[old] : 0, _dioramaSampler);
+			ScreenInput(p, "uLastA", 4, was ? last.A[old] : other?.A[other.At] ?? 0, _dioramaSampler);
+			ScreenInput(p, "uLastB", 5, was ? last.B[old] : other?.B[other.At] ?? 0, _dioramaSampler);
+			Gl.Uniform1(Location(p, "uOther"), other?.Step ?? 0);
 			ScreenDraw(6);
+			if (gone != null) FreeGuide(gone);
 			g.Drawn = _frame; (g.ShiftX, g.ShiftY) = (_shiftX, _shiftY);
 			return g;
 		}
@@ -280,12 +308,19 @@ namespace OpenTaiko {
 		private uint TraceRays(Lua3DScene s, ScreenTargets t, int effect, RayWork w, Lua3DScene.RayEffect fx, out RayGuide g) {
 			var rt = _rayRt!;
 			var (step, rays, every) = s_rungs[w.Rung];
+			// a new size starts with the earlier frames of the old one, which draws this frame still
+			bool move = w.Step != step && w.Past[0] != 0 && _wasOk && w.Last == _frame - 1;
+			int to = step;
+			if (move) step = w.Step;
 			g = GuideOf(s, t, step);
+			var next = move ? GuideOf(s, t, to, g) : null;
+			uint past = 0;   // the last frame in another size
 			if (w.Step != step || w.W != g.W || w.H != g.H || w.Past[0] == 0) {
+				if (_wasOk && w.Last == _frame - 1 && w.Step == step && w.W == g.WasW && w.H == g.WasH) { past = w.Past[w.At]; w.Past[w.At] = 0; }
 				FreePast(w);
 				(w.Step, w.W, w.H) = (step, g.W, g.H);
 				for (int i = 0; i < 2; i++) w.Past[i] = RayTexture(g.W, g.H, SizedInternalFormat.Rgba16f);
-				w.Last = int.MinValue;
+				if (past == 0) w.Last = int.MinValue;
 			}
 			int known = _wasOk && w.Last == _frame - 1 ? w.Frames : 0, turn = w.Turn++ & 0xFFFF;
 			for (int i = 0; i < RAY_UNITS; i++) Gl.BindSampler((uint)i, 0);
@@ -308,9 +343,10 @@ namespace OpenTaiko {
 			Gl.UseProgram(p);
 			SendGuide(p, s, g, every);
 			Uniform4(Location(p, "uJoin"), effect == Lua3DScene.RAY_AO ? 24f : shine ? 12f : 16f, known, effect == Lua3DScene.RAY_AO ? 0.4f : 1f, shine ? 1f : 0f);
-			Gl.Uniform1(Location(p, "uPhase"), turn);
-			Input(p, "uGuide", 0, g.A[g.At]); Input(p, "uBack", 1, g.B[g.At]); Input(p, "uNew", 2, g.Work[0]); Input(p, "uPast", 3, w.Past[old]);
+			Gl.Uniform1(Location(p, "uPhase"), turn); Gl.Uniform2(Location(p, "uScale"), g.ScaleX, g.ScaleY);
+			Input(p, "uGuide", 0, g.A[g.At]); Input(p, "uBack", 1, g.B[g.At]); Input(p, "uNew", 2, g.Work[0]); Input(p, "uPast", 3, past != 0 ? past : w.Past[old]);
 			Run(w.Past[w.At], g.W, g.H);
+			if (past != 0) Gl.DeleteTexture(past);
 			w.Last = _frame; w.Frames = Math.Min(known + 1, 64);
 
 			p = rt.Tool("ray_smooth");
@@ -319,18 +355,31 @@ namespace OpenTaiko {
 			Input(p, "uGuide", 0, g.A[g.At]); Input(p, "uBack", 1, g.B[g.At]);
 			uint from = w.Past[w.At];
 			for (int i = 0; i < (effect == Lua3DScene.RAY_SUN ? 2 : 3); i++) {
-				uint to = g.Work[i & 1];
+				uint into = g.Work[i & 1];
 				Uniform4(Location(p, "uBlur"), 1 << i, shine ? 1f : 0f, shine ? 32f : 8f, 0f);
 				Input(p, "uTex", 2, from);
-				Run(to, g.W, g.H);
-				from = to;
+				Run(into, g.W, g.H);
+				from = into;
 			}
+			if (next != null) MovePast(s, w, g, next);
 			for (int i = 0; i < 4; i++) { Gl.ActiveTexture(TextureUnit.Texture0 + i); Gl.BindTexture(TextureTarget.Texture2D, 0); }
 			Gl.BindImageTexture(0, 0, 0, false, 0, GLEnum.WriteOnly, GLEnum.Rgba16f);
 			Gl.ActiveTexture(TextureUnit.Texture0);
 			_countedProgram = 0;
 			_rayDrawn |= 1 << effect;
 			return from;
+		}
+		private void MovePast(Lua3DScene s, RayWork w, RayGuide g, RayGuide next) {
+			uint past = w.Past[w.At];
+			var into = new[] { RayTexture(next.W, next.H, SizedInternalFormat.Rgba16f), RayTexture(next.W, next.H, SizedInternalFormat.Rgba16f) };
+			uint p = _rayRt!.Tool("ray_resize");
+			Gl.UseProgram(p);
+			SendGuide(p, s, next, 1);
+			Gl.Uniform3(Location(p, "uOld"), g.W, g.H, g.Step);
+			Input(p, "uGuide", 0, next.A[next.At]); Input(p, "uOldGuide", 1, g.A[g.At]); Input(p, "uPast", 2, past);
+			Run(into[0], next.W, next.H);
+			FreePast(w);
+			(w.Past[0], w.Past[1], w.At, w.Step, w.W, w.H) = (into[0], into[1], 0, next.Step, next.W, next.H);
 		}
 		private int _rayDrawn, _rayBuilding;   // _rayBuilding: effects that wait for programs, the scene or their first light
 		// into the bound target; pixels: of the picture per texel of the target
@@ -375,7 +424,7 @@ namespace OpenTaiko {
 				uint picture = TraceRays(s, t, effect, work, fx, out var g);
 				GlPass.Target(Gl, fbo, w, h);
 				if (clear) { Gl.ClearColor(0f, 0f, 0f, 0f); Gl.Clear((uint)ClearBufferMask.ColorBufferBit); }
-				RayUp(s, t, g, picture, effect, fx.Strength, pixels);
+				RayUp(s, t, g, picture, effect, fx.Strength * work.Shown, pixels);
 			} finally { EndCost(effect, work, fx); }
 		}
 		/// <summary>Rays where the search on the screen found nothing. fbo: its picture, light times share and the share.</summary>

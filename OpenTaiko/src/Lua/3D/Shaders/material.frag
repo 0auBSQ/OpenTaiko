@@ -222,9 +222,16 @@ void main(){
     vec3 N0 = unit(vNormal, -uF);
     // the side the eye sees, by the drawn face
     vec3 px = dFdx(vWorld), py = dFdy(vWorld), Ng = cross(px, py);
-    float eye = dot(Ng, toCam) < 0.0 ? -1.0 : 1.0, turn = 1.0;
+    float eye = dot(Ng, toCam) < 0.0 ? -1.0 : 1.0, turn = 1.0, hand = 1.0;   // hand: B against cross(N0, T)
 #if !defined(ONESIDE) && !defined(IMPOSTOR)
-    if (dot(N0, Ng) * eye < 0.0) { N0 = -N0; turn = -1.0; }
+#ifdef FOLIAGE
+    // mirrored at the face, so a normal along it stays. -N0 would flip there by rounding
+    vec3 seenN = unit(Ng, N0) * eye;
+    float away = dot(N0, seenN);
+    if (away < 0.0) { N0 = unit(N0 - seenN * (2.0 * away), -uF); hand = -1.0; if (away < -0.5) turn = -1.0; }
+#else
+    if (dot(N0, Ng) * eye < 0.0) { N0 = -N0; turn = hand = -1.0; }
+#endif
 #endif
 #ifdef FRAME
     // T along u, B along -v; both turn with the normal
@@ -232,7 +239,7 @@ void main(){
 #ifdef TANGENTS
     T = vTangent.xyz * turn - N0 * dot(N0, vTangent.xyz * turn);
     T = unit(T, unit(cross(vec3(0.0, 1.0, 0.0), N0), vec3(1.0, 0.0, 0.0)));
-    B = cross(N0, T) * (vTangent.w < 0.0 ? -turn : turn);
+    B = cross(N0, T) * (vTangent.w < 0.0 ? -hand : hand);
 #else
     {
 #if defined(UVX) && defined(NORMALMAP) && !defined(HEIGHT)

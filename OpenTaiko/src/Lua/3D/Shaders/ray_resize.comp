@@ -1,0 +1,27 @@
+#version 310 es
+precision highp float;
+precision highp int;
+// earlier frames of an effect in another size
+layout(local_size_x=8, local_size_y=8) in;
+//#ray_guide
+uniform highp sampler2D uGuide, uOldGuide, uPast;
+uniform ivec3 uOld;   // size of the old picture, its step in pixels
+layout(rgba16f, binding=0) writeonly uniform highp image2D uOut;
+void main(){
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= uGrid.x || p.y >= uGrid.y) return;
+    vec4 g = texelFetch(uGuide, p, 0), sum = vec4(0.0);
+    ivec2 f = pixelAt(p), base = f / uOld.z;
+    vec2 k = vec2(f - base * uOld.z) / float(uOld.z);
+    vec3 N = guideNormal(g.y), P = placeAt(f, g.x);
+    float all = 0.0, near = 0.01 + 0.015 * g.x;
+    for (int i = 0; i < 4 && g.x > 0.0; i++) {
+        ivec2 o = ivec2(i & 1, i >> 1), q = min(base + o, uOld.xy - 1);
+        vec4 h = texelFetch(uOldGuide, q, 0);
+        if (h.x <= 0.0 || floor(h.z / 256.0) != floor(g.z / 256.0) || dot(guideNormal(h.y), N) < 0.7) continue;
+        if (abs(dot(placeAt(min(q * uOld.z, ivec2(uFull.xy) - 1), h.x) - P, N)) > near) continue;
+        float w = (o.x == 1 ? k.x : 1.0 - k.x) * (o.y == 1 ? k.y : 1.0 - k.y) + 1e-4;
+        sum += texelFetch(uPast, q, 0) * w; all += w;
+    }
+    imageStore(uOut, p, all > 0.0 ? sum / all : texelFetch(uPast, min(base, uOld.xy - 1), 0));
+}

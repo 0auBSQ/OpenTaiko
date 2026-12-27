@@ -23,6 +23,8 @@ namespace OpenTaiko {
 		internal int LiveLamps { get; private set; }
 		/// <summary>Grows with every edit of the scene.</summary>
 		internal int LiveEdits { get; private set; }
+		/// <summary>Other when the sun, the ambient light, a lamp or the environment is.</summary>
+		internal int LiveLight { get; private set; }
 
 		/// <summary>Brings the scene on the card up to date. env: with the picture of the environment.</summary>
 		internal void StepLive(Lua3DScene s, bool env) {
@@ -56,6 +58,10 @@ namespace OpenTaiko {
 				flat = new() { Ambient = new((float)s._ambR, (float)s._ambG, (float)s._ambB), Sun = new((float)s._sunR, (float)s._sunG, (float)s._sunB) };
 			} else flat = s.LinearLights(rgb, from);
 			(_liveSun, _liveAmb) = (flat.Sun, flat.Ambient);
+			var light = new HashCode();
+			light.Add(_liveSun); light.Add(_liveAmb); light.Add((s._sunX, s._sunY, s._sunZ)); light.Add(s._environment);
+			for (int i = 0; i < rgb.Length; i++) { light.Add(rgb[i]); light.Add((from[i].X, from[i].Y, from[i].Z)); }
+			LiveLight = light.ToHashCode();
 			var to = new List<SceneLight>(from.Count);
 			for (int step = 0; step < 2; step++) {
 				for (int i = 0; i < rgb.Length; i++) {

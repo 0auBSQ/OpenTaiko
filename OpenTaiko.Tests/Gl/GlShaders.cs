@@ -111,7 +111,7 @@ namespace OpenTaikoTests.Gl {
 			yield return ("prepass cells", Src("terrain_cells.vert"), Src("prepass_cells.frag"));
 			yield return ("prepass cells MOTION", GpuRasterizer.WithMotion(Src("terrain_cells.vert", "MOTION"), "void main(){"), Src("prepass_cells.frag", "MOTION"));
 			foreach (string set in new[] { "PREPASS", "PREPASS GROUND", "PREPASS NORMALMAP ORMMAP CUTOUT FRAME DITHER VCOLOR", "PREPASS NORMALMAP ORMMAP CUTOUT UVX UV2 VCOLOR TANGENTS LAYERS DETAIL HEIGHT FRAME", "PREPASS NORMALMAP CUTOUT LAYERS FLOW FRAME", "PREPASS LAYERS MASKS DISPLACE", "PREPASS LAYERS DISPLACE SKINNED",
-				"PREPASS CUTOUT VCOLOR INSTANCED SCATTER FADE", "PREPASS CUTOUT IMPOSTOR INSTANCED SCATTER FADE", "PREPASS CUTOUT IMPOSTOR INSTANCED FADE", "PREPASS SHINE", "PREPASS SHINE COAT NORMALMAP ORMMAP FRAME" }) {
+				"PREPASS CUTOUT VCOLOR INSTANCED SCATTER FADE", "PREPASS CUTOUT IMPOSTOR INSTANCED SCATTER FADE", "PREPASS CUTOUT IMPOSTOR INSTANCED FADE", "PREPASS SHINE", "PREPASS FOLIAGE CUTOUT VCOLOR", "PREPASS FOLIAGE NORMALMAP CUTOUT TANGENTS FRAME", "PREPASS SHINE COAT NORMALMAP ORMMAP FRAME" }) {
 				var d = set.Split(' ');
 				yield return ("material " + set, Src("material.vert", d), Src("material.frag", d));
 				d = d.Append("MOTION").ToArray();
@@ -188,7 +188,7 @@ namespace OpenTaikoTests.Gl {
 
 		/// <summary>Kernels of the ray effects.</summary>
 		public static IEnumerable<(string Name, string Source)> Rays() {
-			foreach (string name in new[] { "ray_join", "ray_smooth", "ray_pose", "ray_refit" }) yield return (name, ShaderSources.Full(name + ".comp"));
+			foreach (string name in new[] { "ray_join", "ray_smooth", "ray_resize", "ray_pose", "ray_refit" }) yield return (name, ShaderSources.Full(name + ".comp"));
 			// holes, textures, shapes, linear light, moved maps; for hits also normals, maps, environment
 			for (int job = 0; job < 5; job++) foreach (int f in new[] { 2048, 4 | 8 | 16 | 2048 | 32768 | (job is 1 or 2 ? 128 : 0) | (job > 2 ? 1024 | 4096 : 0) | (job == 4 ? 16384 : 0) })
 				yield return ($"live {job} features {f}", GpuRaytracer.LiveSource(job, f));

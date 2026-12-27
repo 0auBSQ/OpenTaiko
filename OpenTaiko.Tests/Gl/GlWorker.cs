@@ -142,6 +142,7 @@ namespace OpenTaikoTests.Gl {
 				Check("material_own_textures", GlMaterialChecks.OwnTextures);
 				Check("material_code_freed", GlMaterialChecks.CodeIsFreed);
 				Check("material_thickness", GlMaterialChecks.LightThrough);
+				Check("material_leaf_normals", GlMaterialChecks.LeafNormals);
 				Check("material_bent", GlMaterialChecks.BentNormals);
 				Check("material_mask", GlMaterialChecks.MaskInCode);
 				Check("material_displaced", GlMaterialChecks.Displaced);
@@ -281,6 +282,11 @@ namespace OpenTaikoTests.Gl {
 				Check("rays_shadow", RayEffectChecks.Shadows);
 				Check("rays_bounce", RayEffectChecks.Bounce);
 				Check("rays_late", RayEffectChecks.Late);
+				Check("rays_fade", RayEffectChecks.Fades);
+				Check("rays_rest", RayEffectChecks.Rests);
+				Check("rays_resize", RayEffectChecks.Resized);
+				Check("rays_resize_others", RayEffectChecks.ResizedOthers);
+				Check("rays_shares", RayEffectChecks.Shares);
 				Check("rays_sizes", RayEffectChecks.Sizes);
 				Check("rays_arguments", RayEffectChecks.Arguments);
 				Check("rays_kernels", RayEffectChecks.Kernels);

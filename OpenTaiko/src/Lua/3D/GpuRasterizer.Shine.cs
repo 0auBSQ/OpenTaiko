@@ -74,28 +74,33 @@ namespace OpenTaiko {
 				Gl.Clear((uint)ClearBufferMask.ColorBufferBit);
 			}
 			if (!Screens(LIGHTING)) Fill(0, 1f);
-			if (!_wasOk || t.Seen == null || t.SeenFrame != _frame - 1) { Fill(1, 0f); return; }
+			var seen = _wasOk ? LastSeen(t) : null;
+			if (seen == null && !RayOn(Lua3DScene.RAY_SHINE)) { Fill(1, 0f); return; }
 
 			var ray = t.Ray!; var wide = t.RayWide!;
-			GlPass.Target(Gl, ray.Fbo, ray.Width, ray.Height);
-			uint p = ScreenProgram("shine_trace");
-			ScreenView(p, s);
-			Uniform4(Location(p, "uRay"), (float)o.Length, (float)o.Thickness, ShineSteps(o.Quality ?? Lua3DSceneFunc.Quality()), (float)o.Roughness);
-			Uniform4(Location(p, "uTurn"), _shiftX, _shiftY, _taa ? _frame % 8 : 0f, SEEN_MIPS);
-			ScreenInput(p, "uDepth", 0, _size.Depth, _dioramaSampler);
-			ScreenInput(p, "uNormal", 1, t.Normal!.Texture, _dioramaSampler);
-			ScreenInput(p, "uMotion", 2, t.Motion!.Texture, _dioramaSampler);
-			ScreenInput(p, "uSeen", 3, t.Seen.Texture, 0);
-			ScreenDraw(4);
+			uint p;
+			if (seen == null) ClearTarget(wide);
+			else {
+				GlPass.Target(Gl, ray.Fbo, ray.Width, ray.Height);
+				p = ScreenProgram("shine_trace");
+				ScreenView(p, s);
+				Uniform4(Location(p, "uRay"), (float)o.Length, (float)o.Thickness, ShineSteps(o.Quality ?? Lua3DSceneFunc.Quality()), (float)o.Roughness);
+				Uniform4(Location(p, "uTurn"), _shiftX, _shiftY, _taa ? _frame % 8 : 0f, SEEN_MIPS);
+				ScreenInput(p, "uDepth", 0, _size.Depth, _dioramaSampler);
+				ScreenInput(p, "uNormal", 1, t.Normal!.Texture, _dioramaSampler);
+				ScreenInput(p, "uMotion", 2, t.Motion!.Texture, _dioramaSampler);
+				ScreenInput(p, "uSeen", 3, seen.Texture, 0);
+				ScreenDraw(4);
 
-			GlPass.Target(Gl, wide.Fbo, wide.Width, wide.Height);
-			p = ScreenProgram("shine_blur");
-			ScreenView(p, s);
-			Uniform1(Location(p, "uRough"), (float)o.Roughness);
-			ScreenInput(p, "uDepth", 0, _size.Depth, _dioramaSampler);
-			ScreenInput(p, "uNormal", 1, t.Normal.Texture, _dioramaSampler);
-			ScreenInput(p, "uTex", 2, ray.Texture, _dioramaSampler);
-			ScreenDraw(3);
+				GlPass.Target(Gl, wide.Fbo, wide.Width, wide.Height);
+				p = ScreenProgram("shine_blur");
+				ScreenView(p, s);
+				Uniform1(Location(p, "uRough"), (float)o.Roughness);
+				ScreenInput(p, "uDepth", 0, _size.Depth, _dioramaSampler);
+				ScreenInput(p, "uNormal", 1, t.Normal.Texture, _dioramaSampler);
+				ScreenInput(p, "uTex", 2, ray.Texture, _dioramaSampler);
+				ScreenDraw(3);
+			}
 			AddRayShine(s, t, wide.Fbo, wide.Width, wide.Height);
 			GlPass.FullScreen(Gl);
 
@@ -108,6 +113,13 @@ namespace OpenTaiko {
 			ScreenInput(p, "uTex", 2, wide.Texture, _dioramaSampler);
 			ScreenDraw(3);
 			_counts.Shine = 1;
+		}
+
+		// the picture of the last frame, also in another size
+		private PassTarget? LastSeen(ScreenTargets t) {
+			if (t.Seen != null && t.SeenFrame == _frame - 1) return t.Seen;
+			foreach (var z in _sizes) if (z.Screen is { Seen: not null } x && x.SeenFrame == _frame - 1) return x.Seen;
+			return null;
 		}
 
 		// half the size with mips, before the see-through draws (with samples: at the end)

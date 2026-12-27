@@ -37,7 +37,7 @@ namespace OpenTaiko {
 			if (cpu && _depth.Length == 0) _depth = new float[_w * _h];
 			_scale = ScaleNow;
 			_gpuOwnsCanvas = false; _shownReady = false;
-			_rtRevision++;
+			_rtRevision += CAMERA_EDIT;
 		}
 
 		// full size picture of the "sharp" and "temporal" filters

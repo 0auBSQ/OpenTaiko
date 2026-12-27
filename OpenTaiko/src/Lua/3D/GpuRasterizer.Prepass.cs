@@ -141,7 +141,7 @@ namespace OpenTaiko {
 			_taa = Screens(Screen.Taa | Screen.Up) && !s._rttPass;
 			if (_screen == 0 || s._rttPass) return;
 			bool ortho = s._orthoHeight > 0;
-			_wasOk = _wasFrame == _frame - 1 && (_wasSize == _size || Screens(Screen.Up) && _wasShown == s._shown) && _wasRev == s._historyRev && _wasView[15] > 0 == ortho;
+			_wasOk = _wasFrame == _frame - 1 && (_wasSize == _size || RayScreen || Screens(Screen.Up) && _wasShown == s._shown) && _wasRev == s._historyRev && _wasView[15] > 0 == ortho;
 			var v = _nowView;
 			void Put(int at, double x, double y, double z, double w) { v[at] = (float)x; v[at + 1] = (float)y; v[at + 2] = (float)z; v[at + 3] = (float)w; }
 			Put(0, s._camX, s._camY, s._camZ, s._shaderTime);
@@ -265,7 +265,7 @@ namespace OpenTaiko {
 			return _pre[key] = p;
 		}
 
-		private const MatBits SHAPE = MatBits.NormalMap | MatBits.OrmMap | MatBits.Cutout | MatBits.Dither | MatBits.OneSide | MatBits.Uvx | MatBits.Tangents | MatBits.Uv2 | MatBits.VColor
+		private const MatBits SHAPE = MatBits.Foliage | MatBits.NormalMap | MatBits.OrmMap | MatBits.Cutout | MatBits.Dither | MatBits.OneSide | MatBits.Uvx | MatBits.Tangents | MatBits.Uv2 | MatBits.VColor
 			| MatBits.Displace | MatBits.Masks | MatBits.Flow | MatBits.Ground | MatBits.Scatter | MatBits.Impostor
 			| MatBits.Layers | MatBits.Detail | MatBits.Height | MatBits.Frame | MatBits.Peers | MatBits.Skinned | MatBits.Instanced | MatBits.Morphed | MatBits.Fade;
 		private MatKey PreKey(MatKey main) => main with {

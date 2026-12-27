@@ -128,7 +128,7 @@ void main(){
     vec4 was = probe[k + 3];
     float share = max(1.0 / (was.y + 1.0), uQuick);
     probe[k] = mix(probe[k], r, share); probe[k + 1] = mix(probe[k + 1], g, share); probe[k + 2] = mix(probe[k + 2], c, share);
-    probe[k + 3] = vec4(worst > 8.0 ? 0.0 : 1.0, min(was.y + 1.0, 1000.0), 0.0, 0.0);
+    probe[k + 3] = vec4(worst > (was.y < 0.5 ? 8.0 : was.x > 0.5 ? 10.0 : 5.0) ? 0.0 : 1.0, min(was.y + 1.0, 1000.0), 0.0, 0.0);
 }
 #else
 void main(){

@@ -30,7 +30,7 @@ namespace OpenTaiko {
 		}
 
 		// ── programs ──
-		private const MatBits CAPTURE = MatBits.Lit | MatBits.NormalMap | MatBits.OrmMap | MatBits.Cutout | MatBits.Dither | MatBits.OneSide | MatBits.Uvx | MatBits.Tangents | MatBits.Uv2 | MatBits.VColor
+		private const MatBits CAPTURE = MatBits.Lit | MatBits.Foliage | MatBits.NormalMap | MatBits.OrmMap | MatBits.Cutout | MatBits.Dither | MatBits.OneSide | MatBits.Uvx | MatBits.Tangents | MatBits.Uv2 | MatBits.VColor
 			| MatBits.Layers | MatBits.Detail | MatBits.Height | MatBits.Frame | MatBits.Displace | MatBits.Masks;
 		private const string CARD_OUT = """
 			layout(location=0) out vec4 frag; layout(location=1) out vec4 oMore;
