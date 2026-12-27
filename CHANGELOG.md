@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0.29] - 2026-12-27 (Beta)
+
+- [Feat] 3D engine refactoring, fixes and additions (Less laggy My Room and fix broken lighting)
+
 ## [0.7.0.28] - 2026-12-20 (Beta)
 
 - [Chore] Add extra nameplates its cool stuff please update
