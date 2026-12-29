@@ -934,18 +934,38 @@ internal class CSkin : IDisposable {
 		/// The skin from Config.ini is missing or too old: like an unset one, it falls back to
 		/// 1. System/Default/
 		/// 2. the first valid skin enumerated in System/
+		string refusedSkin = strSystemSkinSubfolderFullName;
 		#region [ System/Default/ があるなら、そこにカレントSkinパスを設定する]
 		string tempSkinPath_default = System.IO.Path.Combine(strSystemSkinRoot, "Default" + System.IO.Path.DirectorySeparatorChar);
 		if (Array.BinarySearch(strSystemSkinSubfolders, tempSkinPath_default,
 				StringComparer.InvariantCultureIgnoreCase) >= 0) {
 			strSystemSkinSubfolderFullName = tempSkinPath_default;
+			WarnIfTooOld(refusedSkin, strSystemSkinSubfolderFullName);
 			return;
 		}
 		#endregion
 		#region [ System/SkinFiles.*****/ で最初にenumerateされたものを、カレントSkinパスに再設定する ]
 		strSystemSkinSubfolderFullName = strSystemSkinSubfolders[0];
+		WarnIfTooOld(refusedSkin, strSystemSkinSubfolderFullName);
 		#endregion
 		#endregion
+	}
+
+	// Tells the player why the selected skin was replaced. Other old folders in System/ are only logged, and the
+	// replacement is saved as the selected skin, so the card does not come back at the next start or skin change.
+	private static void WarnIfTooOld(string refusedSkin, string usedSkin) {
+		string? message = OldSkinWarning(refusedSkin, usedSkin);
+		if (message != null) LogNotification.PopWarning(message);
+	}
+
+	// null when the skin has no readable Version= in a SkinConfig.ini (missing, or not a skin) or is new enough
+	internal static string? OldSkinWarning(string refusedSkin, string usedSkin) {
+		if (string.IsNullOrEmpty(refusedSkin)) return null;
+		Version? version = ReadSkinVersion(refusedSkin);
+		if (version == null || version >= MinimumSkinVersion) return null;
+		static string Name(string folder) => System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(folder));
+		return $"The skin '{Name(refusedSkin)}' was made for an older OpenTaiko (skin version {version}, {MinimumSkinVersion} or newer is needed). "
+			+ $"'{Name(usedSkin)}' is used instead. Install an updated version of the skin, or remove its folder from System.";
 	}
 
 	// メソッド

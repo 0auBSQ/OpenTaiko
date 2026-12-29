@@ -1937,6 +1937,7 @@ internal class OpenTaiko : Game {
 			//---------------------
 			#endregion
 			#region TextureLoaderの処理
+			VisualLogManager?.Dispose();
 			Tx.DisposeTexture();
 			#endregion
 			#region [ スキンの終了処理 ]
@@ -2201,6 +2202,9 @@ internal class OpenTaiko : Game {
 
 		OpenTaiko.Skin.Dispose();
 		OpenTaiko.Skin = new CSkin(OpenTaiko.ConfigIni.strSystemSkinSubfolderFullName, false);
+		OpenTaiko.ConfigIni.strSystemSkinSubfolderFullName = OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true);   // as at boot: the skin may have been replaced
+
+		VisualLogManager?.Dispose();
 
 		ChangeResolution(OpenTaiko.Skin.Resolution[0], OpenTaiko.Skin.Resolution[1]);
 

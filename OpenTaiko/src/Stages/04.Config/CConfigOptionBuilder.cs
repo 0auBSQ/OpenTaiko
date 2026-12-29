@@ -51,6 +51,7 @@ public static class CConfigOptionBuilder {
 		public Action<Action?> Calibration = onDone => { }; // launch the C# calibration tap-test
 		public Action ReloadSongs = () => { };
 		public Action HardReloadSongs = () => { };
+		public Action ReloadSkin = () => { };
 		public Action ImportScore = () => { };
 	}
 
@@ -90,6 +91,8 @@ public static class CConfigOptionBuilder {
 		const string SYS = "System";
 		// Appearance: the skin/theme selector goes first (live-set, heavy reload deferred to exit).
 		BuildSkinChooser(O, cfg);
+		O.Add(CLuaConfigOption.Action_(SYS, L("SETTINGS_SECTION_APPEARANCE", "Appearance"),
+			L("SETTINGS_SYSTEM_RELOADSKIN"), L("SETTINGS_SYSTEM_RELOADSKIN_DESC"), hooks.ReloadSkin));
 
 		// Songs & Maintenance
 		O.Add(CLuaConfigOption.Action_(SYS, secSongs,L("SETTINGS_SYSTEM_RELOADSONG"), L("SETTINGS_SYSTEM_RELOADSONG_DESC"), hooks.ReloadSongs));

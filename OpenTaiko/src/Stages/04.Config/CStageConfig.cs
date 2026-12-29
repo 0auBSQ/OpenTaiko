@@ -7,6 +7,7 @@ internal class CStageConfig : CStage {
 	// Properties
 
 	public CActCalibrationMode actCalibrationMode;
+	private bool _reloadSkinRequested;
 
 
 	// Constructor
@@ -29,6 +30,7 @@ internal class CStageConfig : CStage {
 		Trace.Indent();
 		// a failed save on the last exit can leave the stage activated, so the first-draw reset may not run
 		_leaving = false;
+		_reloadSkinRequested = false;
 		base.ePhaseID = CStage.EPhase.Common_NORMAL;
 		try {
 			OpenTaiko.Skin.bgmConfigScreen.tPlay();
@@ -67,10 +69,18 @@ internal class CStageConfig : CStage {
 				Calibration = (onDone) => actCalibrationMode.Start(onDone),
 				ReloadSongs = () => tReloadSongs(false),
 				HardReloadSongs = () => tReloadSongs(true),
+				ReloadSkin = tRequestSkinReload,
 				ImportScore = () => { try { new System.Threading.Thread(CScoreIni_Importer.ImportScoreInisToSavesDb3).Start(); } catch (Exception e) { Trace.TraceError(e.ToString()); } },
 			};
 		}
 		_model = CConfigOptionBuilder.Build(_hooks);
+	}
+
+	// the reload itself waits for the exit (in DeActivate), so a card confirms the button did something
+	private void tRequestSkinReload() {
+		if (_reloadSkinRequested) return;
+		_reloadSkinRequested = true;
+		LogNotification.PopInfo(CConfigOptionBuilder.L("SETTINGS_SYSTEM_RELOADSKIN_DESC"));
 	}
 
 	private void tReloadSongs(bool hard) {
@@ -94,7 +104,7 @@ internal class CStageConfig : CStage {
 
 	// the skin, render scale or sound device changed: leaving reloads them (in DeActivate)
 	private bool tHeavyApplyPending()
-		=> OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true) != _skinOrg
+		=> _reloadSkinRequested || OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true) != _skinOrg
 		   || OpenTaiko.ConfigIni.fRenderScale != _renderOrg || tSoundDeviceChanged();
 
 	private void tApplySoundDeviceIfChanged() {
@@ -125,7 +135,7 @@ internal class CStageConfig : CStage {
 			OpenTaiko.ConfigIni.tExport(OpenTaiko.strEXEFolder + "Config.ini");    // save on exit
 
 			// deferred heavy apply (the live writes already landed in ConfigIni; here we reload what's expensive)
-			if (OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true) != _skinOrg
+			if (_reloadSkinRequested || OpenTaiko.Skin.GetCurrentSkinSubfolderFullName(true) != _skinOrg
 				|| OpenTaiko.ConfigIni.fRenderScale != _renderOrg) {
 				OpenTaiko.app.EnterRefreshSkinStage(isSavedBeforeUpdate: true);   // resolution change reloads the skin too
 			}
