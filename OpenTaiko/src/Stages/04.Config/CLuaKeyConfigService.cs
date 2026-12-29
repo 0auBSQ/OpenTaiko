@@ -94,6 +94,9 @@ public sealed class CLuaKeyConfigService {
 				Add("Taiko", EKeyConfigPad.TrainingSkipBackMeasure, "SETTINGS_KEYASSIGN_TRAINING_SKIPBACKWARD", grpTraining);
 				Add("Taiko", EKeyConfigPad.TrainingJumpToFirstMeasure, "SETTINGS_KEYASSIGN_TRAINING_JUMPTOFIRST", grpTraining);
 				Add("Taiko", EKeyConfigPad.TrainingJumpToLastMeasure, "SETTINGS_KEYASSIGN_TRAINING_JUMPTOLAST", grpTraining);
+				Add("Taiko", EKeyConfigPad.TrainingReturnToPracticePoint, "SETTINGS_KEYASSIGN_TRAINING_RETURNTOPOINT", grpTraining);
+				Add("Taiko", EKeyConfigPad.TrainingSetLoopStart, "SETTINGS_KEYASSIGN_TRAINING_LOOPSTART", grpTraining);
+				Add("Taiko", EKeyConfigPad.TrainingSetLoopEnd, "SETTINGS_KEYASSIGN_TRAINING_LOOPEND", grpTraining);
 				break;
 		}
 		return list;

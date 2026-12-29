@@ -176,6 +176,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 			public STKEYASSIGN[] TrainingJumpToFirstMeasure => pads[(int)EKeyConfigPad.TrainingJumpToFirstMeasure];
 
 			public STKEYASSIGN[] TrainingJumpToLastMeasure => pads[(int)EKeyConfigPad.TrainingJumpToLastMeasure];
+			public STKEYASSIGN[] TrainingReturnToPracticePoint => pads[(int)EKeyConfigPad.TrainingReturnToPracticePoint];
+			public STKEYASSIGN[] TrainingSetLoopStart => pads[(int)EKeyConfigPad.TrainingSetLoopStart];
+			public STKEYASSIGN[] TrainingSetLoopEnd => pads[(int)EKeyConfigPad.TrainingSetLoopEnd];
 		}
 
 		public bool KeyIsPressed(STKEYASSIGN[] pads) => pads.IsPressed();
@@ -1045,6 +1048,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 		this.bHispeedRandom = false;
 		this.nRecentlyPlayedMax = 5;
 		this.TokkunMashInterval = 750;
+		this.TokkunSkipMeasures = 5;
 		this.bEndingAnime = false;
 		this.nPlayerCount = 1; //2017.08.18 kairera0467 マルチプレイ対応
 		ShinuchiMode = true; // Enable gen-4 score by default
@@ -1953,6 +1957,15 @@ internal class CConfigIni : INotifyPropertyChanged {
 		sw.Write("TrainingJumpToLastMeasure=");
 		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingJumpToLastMeasure);
 		sw.WriteLine();
+		sw.Write("TrainingReturnToPracticePoint=");
+		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingReturnToPracticePoint);
+		sw.WriteLine();
+		sw.Write("TrainingSetLoopStart=");
+		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingSetLoopStart);
+		sw.WriteLine();
+		sw.Write("TrainingSetLoopEnd=");
+		this.WriteKeyAssignment(sw, this.KeyAssign.Taiko.TrainingSetLoopEnd);
+		sw.WriteLine();
 		sw.WriteLine();
 
 		#endregion
@@ -2694,8 +2707,8 @@ internal class CConfigIni : INotifyPropertyChanged {
 					CConversion.ParseIntInRange(value, 0, 9999, this.nRecentlyPlayedMax);
 				break;
 			case "TokkunSkipMeasures":
-				this.TokkunSkipMeasures =
-					CConversion.ParseIntInRange(value, 0, 9999, this.TokkunSkipMeasures);
+				this.TokkunSkipMeasures = // 0 (never set in older configs) would make skipping do nothing
+					CConversion.ParseIntInRange(value, 1, 9999, this.TokkunSkipMeasures);
 				break;
 			case nameof(this.TokkunMashInterval):
 				this.TokkunMashInterval =
@@ -2957,6 +2970,18 @@ internal class CConfigIni : INotifyPropertyChanged {
 					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingJumpToLastMeasure);
 					break;
 				}
+			case "TrainingReturnToPracticePoint": {
+					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingReturnToPracticePoint);
+					break;
+				}
+			case "TrainingSetLoopStart": {
+					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingSetLoopStart);
+					break;
+				}
+			case "TrainingSetLoopEnd": {
+					this.ReadAndSetKey(value, this.KeyAssign.Taiko.TrainingSetLoopEnd);
+					break;
+				}
 		}
 	}
 
@@ -3176,6 +3201,9 @@ TrainingSkipForwardMeasure=K0109
 TrainingSkipBackMeasure=K0108
 TrainingJumpToFirstMeasure=K070
 TrainingJumpToLastMeasure=K051
+TrainingReturnToPracticePoint=K027
+TrainingSetLoopStart=K026
+TrainingSetLoopEnd=K032
 ";
 		LoadFromString(strDefaultKeyAssign);
 	}
