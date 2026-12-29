@@ -10,6 +10,7 @@ public class SoundManager   // : CSound
 {
 	public static bool IsDeviceTypeSupported(ESoundDeviceType type)
 		=> type is ESoundDeviceType.Bass
+			or ESoundDeviceType.PipeWire
 			or ESoundDeviceType.ASIO
 			or ESoundDeviceType.ExclusiveWASAPI
 			or ESoundDeviceType.SharedWASAPI;
@@ -18,6 +19,8 @@ public class SoundManager   // : CSound
 	/// Config.ini copied from Windows); then the requested device, the ones after it in the setting's order,
 	/// BASS when it was not among them, and none (Unknown) last.</summary>
 	public static List<ESoundDeviceType> DeviceTryOrder(ESoundDeviceType requested, bool isWindows) {
+		if (requested == ESoundDeviceType.PipeWire && !isWindows)
+			return new List<ESoundDeviceType> { requested, ESoundDeviceType.Bass, ESoundDeviceType.Unknown };
 		ESoundDeviceType[] order = {
 			ESoundDeviceType.Bass,
 			ESoundDeviceType.ExclusiveWASAPI,
@@ -44,6 +47,40 @@ public class SoundManager   // : CSound
 	private static ESoundDeviceType SoundDeviceType {
 		get; set;
 	}
+
+	/// <summary>True when this build can play through PipeWire directly.</summary>
+	public static bool IsPipeWireAvailable => PipeWireNative.Available;
+	/// <summary>True when PipeWire was asked for but another output plays instead.</summary>
+	public static bool PipeWireFellBack => requestedDeviceType == ESoundDeviceType.PipeWire && SoundDevice is not CSoundDevicePipeWire;
+	/// <summary>True when that other output is the silent one, as PipeWire does not answer.</summary>
+	public static bool PipeWireFrozen => PipeWireFellBack && CSoundDevicePipeWire.ServerFrozen;
+	private static PipeWireRecovery? pipeWireRecovery;   // while something else plays instead of it
+	private static bool mayReturnToPipeWire;
+
+	/// <summary>Looks for PipeWire in the background while another output plays instead; call it every frame.
+	/// Once it is back, <see cref="IsDeviceChangeDue"/> turns true, but not while <paramref name="songPlays"/>
+	/// on an output that can be heard, as switching interrupts the sound.</summary>
+	public static void tPollPipeWire(bool songPlays) {
+		if (pipeWireRecovery == null) return;
+		mayReturnToPipeWire = !songPlays || PipeWireFrozen;
+		var (rate, frames, target) = (pipeWireRate, pipeWireFrames, pipeWireTarget);
+		pipeWireRecovery.Poll(Environment.TickCount64, () => CSoundDevicePipeWire.CanOpen(rate, frames, target));
+	}
+
+	private static void UpdatePipeWireRecovery() {
+		if (!PipeWireFellBack) pipeWireRecovery = null;
+		else if (pipeWireRecovery == null) pipeWireRecovery = new PipeWireRecovery(Environment.TickCount64);
+		else pipeWireRecovery.Failed(Environment.TickCount64);
+	}
+
+	// BASS on its default output would hang as well: the silent device keeps the game going
+	private static bool NeedsSilentBass(ESoundDeviceType type)
+		=> type == ESoundDeviceType.Bass && requestedDeviceType == ESoundDeviceType.PipeWire && CSoundDevicePipeWire.ServerFrozen;
+	public const int PipeWireDefaultFrames = 256;
+	private static int pipeWireRate = 48000;
+	private static int pipeWireFrames = PipeWireDefaultFrames;
+	private static string pipeWireTarget = "";
+	private static bool pipeWireForceGraphRate;
 	[AllowNull] public static CSoundTimer PlayTimer = null!;   // set when the sound device opens; null again after tEnd
 	public static bool bUseOSTimer = false;     // OSのタイマーを使うか、CSoundTimerを使うか。DTXCではfalse, DTXManiaではtrue。
 												// DTXC(DirectSound)でCSoundTimerを使うと、内部で無音のループサウンドを再生するため
@@ -181,6 +218,10 @@ public class SoundManager   // : CSound
 	public void SetSoundDelayASIO(int value) {
 		SoundDelayASIO = value;
 	}
+	/// <summary>The sample rate ASIO opens the driver at, in Hz; 0 keeps the rate set in the driver. Read when ASIO opens.</summary>
+	public static int ASIOSampleRate = 0;
+	/// <summary>The buffer ASIO asks the driver for, in frames; 0 keeps the length set in the driver. Read when ASIO opens.</summary>
+	public static int ASIOBufferFrames = 0;
 	public static int ASIODevice = 0;
 	public int GetASIODevice() {
 		return ASIODevice;
@@ -201,6 +242,22 @@ public class SoundManager   // : CSound
 		}
 	}
 
+	/// <summary>The output as the window title shows it, the same on every system: "ASIO 48 kHz, 32 frames, 3.5 ms".</summary>
+	public string GetSoundTitle() {
+		string name = GetCurrentSoundDeviceType();
+		if (SoundDevice == null || name == "DirectSound") return name;
+		return FormatSoundTitle(name, SoundDevice.SampleRate, SoundDevice.BufferFrames, SoundDevice.TitleDelayMs);
+	}
+
+	/// <summary>"ASIO 48 kHz, 32 frames, 3.5 ms": the parts an output does not know (0) are left out.</summary>
+	public static string FormatSoundTitle(string name, int sampleRate, int bufferFrames, double delayMs) {
+		var parts = new List<string>();
+		if (sampleRate > 0) parts.Add(FormattableString.Invariant($"{sampleRate / 1000.0:0.#} kHz"));
+		if (bufferFrames > 0) parts.Add($"{bufferFrames} frames");
+		if (delayMs >= 0) parts.Add(FormattableString.Invariant($"{delayMs:0.#} ms"));
+		return parts.Count == 0 ? name : name + " " + string.Join(", ", parts);
+	}
+
 	public static long nBytesPerSec => SoundDevice!.nBytesPerSec;
 	#endregion
 
@@ -213,11 +270,11 @@ public class SoundManager   // : CSound
 	/// <param name="nSoundDelayExclusiveWASAPI"></param>
 	/// <param name="nSoundDelayASIO"></param>
 	/// <param name="nASIODevice"></param>
-	public SoundManager(IWindow window, ESoundDeviceType soundDeviceType, int nSoundDelayBASS, int nSoundDelayExclusiveWASAPI, int nSoundDelayASIO, int nASIODevice, bool _bUseOSTimer) {
+	public SoundManager(IWindow window, ESoundDeviceType soundDeviceType, int nSoundDelayBASS, int nSoundDelayExclusiveWASAPI, int nSoundDelayASIO, int nASIODevice, bool _bUseOSTimer, int pipeWireRate = 48000, int pipeWireFrames = PipeWireDefaultFrames, string pipeWireTarget = "", bool forceGraphRate = false) {
 		Window_ = window;
 		SoundDevice = null;
 		//bUseOSTimer = false;
-		tInitialize(soundDeviceType, nSoundDelayBASS, nSoundDelayExclusiveWASAPI, nSoundDelayASIO, nASIODevice, _bUseOSTimer);
+		tInitialize(soundDeviceType, nSoundDelayBASS, nSoundDelayExclusiveWASAPI, nSoundDelayASIO, nASIODevice, _bUseOSTimer, pipeWireRate, pipeWireFrames, pipeWireTarget, forceGraphRate);
 	}
 
 	public void Dispose() {
@@ -240,7 +297,7 @@ public class SoundManager   // : CSound
 		tInitialize(soundDeviceType, _nSoundDelayBASS, _nSoundDelayExclusiveWASAPI, _nSoundDelayASIO, _nASIODevice, false);
 	}
 
-	public void tInitialize(ESoundDeviceType soundDeviceType, int _nSoundDelayBASS, int _nSoundDelayExclusiveWASAPI, int _nSoundDelayASIO, int _nASIODevice, bool _bUseOSTimer) {
+	public void tInitialize(ESoundDeviceType soundDeviceType, int _nSoundDelayBASS, int _nSoundDelayExclusiveWASAPI, int _nSoundDelayASIO, int _nASIODevice, bool _bUseOSTimer, int pipeWireRate = 48000, int pipeWireFrames = PipeWireDefaultFrames, string pipeWireTarget = "", bool forceGraphRate = false) {
 		//SoundDevice = null;						// 後で再初期化することがあるので、null初期化はコンストラクタに回す
 		// a running play timer stays: tReloadSoundDeviceAndSound moves it to the new device, and the input thread
 		// reads it at every key press and release while the device is being rebuilt
@@ -252,6 +309,10 @@ public class SoundManager   // : CSound
 		SoundDelayASIO = _nSoundDelayASIO;
 		ASIODevice = _nASIODevice;
 		bUseOSTimer = _bUseOSTimer;
+		SoundManager.pipeWireRate = pipeWireRate;
+		SoundManager.pipeWireFrames = pipeWireFrames;
+		SoundManager.pipeWireTarget = pipeWireTarget;
+		SoundManager.pipeWireForceGraphRate = forceGraphRate;
 
 		requestedDeviceType = soundDeviceType;
 		if (!OperatingSystem.IsWindows() && soundDeviceType is ESoundDeviceType.ExclusiveWASAPI or ESoundDeviceType.SharedWASAPI or ESoundDeviceType.ASIO)
@@ -259,6 +320,7 @@ public class SoundManager   // : CSound
 		foreach (var deviceType in DeviceTryOrder(soundDeviceType, OperatingSystem.IsWindows())) {
 			if (deviceType is ESoundDeviceType.ASIO && CSoundDeviceASIO.DriverAbandoned) continue;   // until a restart
 			SoundDeviceType = deviceType;
+			silentFallback = NeedsSilentBass(deviceType);
 			try {
 				tReloadSoundDeviceAndSound();
 				break;
@@ -269,9 +331,13 @@ public class SoundManager   // : CSound
 					Trace.TraceError(string.Format("Failed to initialize the sound device."));
 					break;
 				}
+			} finally {
+				silentFallback = false;
 			}
 		}
 		onSilentDevice = false;
+		pipeWireRecovery = null;
+		UpdatePipeWireRecovery();
 		WatchOutputDevices();
 		if (IsDeviceTypeSupported(soundDeviceType)) {
 			//Bass.BASS_SetConfig( BASSConfig.BASS_CONFIG_UPDATETHREADS, 4 );
@@ -304,6 +370,7 @@ public class SoundManager   // : CSound
 		if (SoundDevice != null) {
 			// an ASIO driver stops asking for sound before anything it reads is released
 			(SoundDevice as CSoundDeviceASIO)?.StopOutput();
+			(SoundDevice as CSoundDevicePipeWire)?.StopOutput();
 
 			// what goes on across the new device, read while the old one is still there: the play timer's time,
 			// what each sound was doing, and how long the old output has been silent (so the sounds go on from
@@ -332,6 +399,9 @@ public class SoundManager   // : CSound
 		#region [ 新しいサウンドデバイスを構築する。]
 		//-----------------
 		switch (SoundDeviceType) {
+			case ESoundDeviceType.PipeWire:
+				SoundDevice = new CSoundDevicePipeWire(pipeWireRate, pipeWireFrames, pipeWireTarget, pipeWireForceGraphRate);
+				break;
 			case ESoundDeviceType.Bass:
 				SoundDevice = new CSoundDeviceBASS(updatePeriod: SoundUpdatePeriodBASS, bufferSize: SoundDelayBASS, device: silentFallback ? 0 : -1);
 				break;
@@ -345,7 +415,7 @@ public class SoundManager   // : CSound
 				break;
 
 			case ESoundDeviceType.ASIO:
-				SoundDevice = new CSoundDeviceASIO(SoundDelayASIO, ASIODevice);
+				SoundDevice = new CSoundDeviceASIO(SoundDelayASIO, ASIODevice, ASIOSampleRate, ASIOBufferFrames);
 				break;
 
 			default:
@@ -410,7 +480,9 @@ public class SoundManager   // : CSound
 	public static bool IsDeviceChangeDue {
 		get {
 			long tick = Interlocked.Read(ref deviceChangeTick);
-			return (tick >= 0 && Environment.TickCount64 - tick >= DeviceChangeSettleMs) || AsioCrashGuard.CrashPending;
+			return (tick >= 0 && Environment.TickCount64 - tick >= DeviceChangeSettleMs) || AsioCrashGuard.CrashPending
+				|| SoundDevice is CSoundDevicePipeWire { HasFailed: true }
+				|| (mayReturnToPipeWire && pipeWireRecovery is { Ready: true });
 		}
 	}
 
@@ -426,6 +498,10 @@ public class SoundManager   // : CSound
 			Trace.TraceWarning("The ASIO driver crashed; its thread was stopped instead of the game.");
 			if (SoundDevice is not CSoundDeviceASIO crashed) return;   // already off that driver
 			crashed.Abandon();
+		} else if (SoundDevice is CSoundDevicePipeWire { HasFailed: true }) {
+			Trace.TraceWarning("PipeWire disconnected or stopped playing; reopening the sound device.");
+		} else if (pipeWireRecovery is { Ready: true }) {
+			Trace.TraceInformation("PipeWire can be opened again; switching back to it.");
 		} else if (requestedDeviceType is ESoundDeviceType.ASIO && !CSoundDeviceASIO.DriverAbandoned) {
 			string? reason = AsioReopenReason();
 			if (reason == null) return;
@@ -438,13 +514,17 @@ public class SoundManager   // : CSound
 			if (deviceType is ESoundDeviceType.Unknown) continue;
 			if (deviceType is ESoundDeviceType.ASIO && (requestedDeviceType is not ESoundDeviceType.ASIO || CSoundDeviceASIO.DriverAbandoned)) continue;
 			SoundDeviceType = deviceType;
+			silentFallback = NeedsSilentBass(deviceType);
 			try {
 				tReloadSoundDeviceAndSound();
-				onSilentDevice = false;
+				onSilentDevice = silentFallback;
+				UpdatePipeWireRecovery();
 				Trace.TraceInformation($"Sound device reopened ({deviceType}).");
 				return;
 			} catch (Exception e) {
 				Trace.TraceWarning($"Reopening the sound device as {deviceType} failed: {e.Message}");
+			} finally {
+				silentFallback = false;
 			}
 		}
 		// no output opens (none is plugged in): a silent device until Windows reports one again
@@ -453,6 +533,7 @@ public class SoundManager   // : CSound
 		try {
 			tReloadSoundDeviceAndSound();
 			onSilentDevice = true;
+			UpdatePipeWireRecovery();
 			Trace.TraceWarning("No output device can be opened; sounds play silently until one is available.");
 		} catch (Exception e) {
 			Trace.TraceError("Even the silent sound device could not be opened: " + e);
@@ -583,6 +664,8 @@ public class SoundManager   // : CSound
 		switch (SoundDeviceType) {
 			case ESoundDeviceType.Bass:
 				return "Bass";
+			case ESoundDeviceType.PipeWire:
+				return "PipeWire";
 			case ESoundDeviceType.ExclusiveWASAPI:
 				return "Exclusive WASAPI";
 			case ESoundDeviceType.SharedWASAPI:

@@ -35,4 +35,11 @@ public class SoundDeviceFallbackTests {
 		Assert.Equal(new[] { ESoundDeviceType.Bass, ESoundDeviceType.Unknown }, Order(ESoundDeviceType.Unknown, true));
 		Assert.Equal(new[] { ESoundDeviceType.Bass, ESoundDeviceType.Unknown }, Order((ESoundDeviceType)42, false));
 	}
+
+	[Fact]
+	public void PipeWireFallsBackToBass() {
+		Assert.Equal(new[] { ESoundDeviceType.PipeWire, ESoundDeviceType.Bass, ESoundDeviceType.Unknown }, Order(ESoundDeviceType.PipeWire, false));
+		Assert.Equal(new[] { ESoundDeviceType.Bass, ESoundDeviceType.Unknown }, Order(ESoundDeviceType.PipeWire, true));
+	}
+
 }
