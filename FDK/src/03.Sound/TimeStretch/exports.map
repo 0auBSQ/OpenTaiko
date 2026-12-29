@@ -1,0 +1,4 @@
+{
+	global: ots_*;
+	local: *;
+};

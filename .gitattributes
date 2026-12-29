@@ -1,2 +1,4 @@
 # Prevent line end changes from breaking scripts. https://github.com/actions/checkout/issues/135
 * -text
+# Signalsmith Stretch, vendored unchanged: folded away in diffs
+FDK/src/03.Sound/TimeStretch/signalsmith/** linguist-generated
