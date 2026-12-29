@@ -7,6 +7,12 @@ internal interface ISoundDevice : IDisposable {
 	int nMasterVolume { get; set; }
 	long OutputDelay { get; }
 	long BufferSize { get; }
+	/// <summary>The sample rate the output runs at (0: not known); the window title shows it.</summary>
+	int SampleRate => 0;
+	/// <summary>The frames the output asks for at a time (0: not known); the window title shows it.</summary>
+	int BufferFrames => 0;
+	/// <summary>The delay the window title shows, in ms.</summary>
+	double TitleDelayMs => BufferSize;
 	long ElapsedTimeMs { get; }
 	double dbElapsedTimeMs { get; }
 	long UpdateSystemTimeMs { get; }

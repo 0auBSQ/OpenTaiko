@@ -54,69 +54,33 @@ namespace OpenTaiko.AviUtl2 {
 		}
 	}
 
-	// Left and right of a playing sound mixed together by a share, on the sound's own streams.
+	// Left and right of a playing sound mixed together by a share. The mixer does it with its matrix
+	// (CSound.StereoBlend), so the mixing thread runs no .NET code for it.
 	internal sealed class Aup2MonoMix {
 		private static readonly FieldInfo? Pair = typeof(CSkin.CSystemSound).GetField("rSound", BindingFlags.Instance | BindingFlags.NonPublic);
 
-		private readonly DSPProcedure _proc;
-		private readonly List<(int stream, int dsp)> _set = new();
-		private readonly List<int> _streams = new();
-		private volatile float _ratio;
+		private readonly List<CSound> _sounds = new();
+		private readonly List<CSound> _now = new();
 
-		public Aup2MonoMix() { _proc = Process; }
-
-		// ratio: 0 as recorded .. 1 both sides the same. The streams are looked at again on every call,
-		// since a sound makes new ones when the output device changes.
+		// ratio: 0 as recorded .. 1 both sides the same. The sounds are looked at again on every call, since a
+		// system sound can change the sounds it plays; a sound keeps its blend when the output device changes.
 		public void Set(CSkin.CSystemSound? sound, double ratio) {
-			_ratio = (float)Math.Clamp(ratio, 0, 1);
-			_streams.Clear();
-			if (sound != null) {
-				if (Pair?.GetValue(sound) is CSound[] pair) {
-					foreach (var s in pair) {
-						int h = s == null ? 0 : (int)s.Pointer;
-						if (h > 0 && !_streams.Contains(h)) _streams.Add(h);
-					}
-				} else if ((int)sound.Pointer > 0) {
-					_streams.Add((int)sound.Pointer);
-				}
+			float blend = (float)Math.Clamp(ratio, 0, 1);
+			_now.Clear();
+			if (sound != null && Pair?.GetValue(sound) is CSound?[] pair) {
+				foreach (var s in pair)
+					if (s != null && !_now.Contains(s)) _now.Add(s);
 			}
-			bool same = _streams.Count == _set.Count;
-			for (int i = 0; same && i < _set.Count; i++) same = _set[i].stream == _streams[i];
-			if (same) return;
-			Remove();
-			foreach (int h in _streams) {
-				if (!Bass.ChannelGetInfo(h, out var info) || info.Channels != 2) continue;
-				// what the samples are: 1 float, 2 16-bit
-				int format = (info.Flags & BassFlags.Float) != 0 || Bass.FloatingPointDSP ? 1 : (info.Flags & BassFlags.Byte) != 0 ? 0 : 2;
-				if (format == 0) continue;
-				int dsp = Bass.ChannelSetDSP(h, _proc, (IntPtr)format);
-				if (dsp != 0) _set.Add((h, dsp));
-			}
+			foreach (var s in _sounds)
+				if (!_now.Contains(s)) s.StereoBlend = 0;
+			foreach (var s in _now) s.StereoBlend = blend;
+			_sounds.Clear();
+			_sounds.AddRange(_now);
 		}
 
 		public void Remove() {
-			foreach (var (stream, dsp) in _set) Bass.ChannelRemoveDSP(stream, dsp);
-			_set.Clear();
-		}
-
-		private unsafe void Process(int handle, int channel, IntPtr buffer, int length, IntPtr user) {
-			float k = _ratio * 0.5f;
-			if (k <= 0 || buffer == IntPtr.Zero) return;
-			if ((int)user == 1) {
-				float* p = (float*)buffer;
-				for (int n = length / 8; n > 0; n--, p += 2) {
-					float l = p[0], r = p[1];
-					p[0] = l + (r - l) * k;
-					p[1] = r + (l - r) * k;
-				}
-			} else {
-				short* p = (short*)buffer;
-				for (int n = length / 4; n > 0; n--, p += 2) {
-					float l = p[0], r = p[1];
-					p[0] = (short)(l + (r - l) * k);
-					p[1] = (short)(r + (l - r) * k);
-				}
-			}
+			foreach (var s in _sounds) s.StereoBlend = 0;
+			_sounds.Clear();
 		}
 	}
 

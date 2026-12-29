@@ -730,6 +730,7 @@ public class CSound : IDisposable {
 		GC.SuppressFinalize(this);
 	}
 	private void Dispose(bool deleteWithManaged, bool deleteInstance, bool keepFileData = false) {
+		if (this.IsUserStream) UserStreamPump.Remove(this);   // before its stream is freed
 		if (this.IsBassSound) {
 			#region [ ASIO, WASAPI の解放 ]
 			//-----------------
@@ -839,12 +840,19 @@ public class CSound : IDisposable {
 	private double _PlaySpeed = 1.0;
 	private bool IsNormalSpeed = true;
 
-	// A stream fed from code through a BASS stream procedure (a video's audio track). The owner holds the
+	// A stream fed from code through a stream procedure (a video's audio track). The owner holds the
 	// samples and the position, so the BASS position calls are no-ops here; pause, resume and volume work as
 	// on any other sound, and the speed is applied live on the stream in the mixer (SetSpeedWhilePlaying). When the
 	// sound device is rebuilt it is rebuilt in place around the same procedure.
+	// BASS does not call the procedure itself: the stream is a push stream, which BASS plays from its own queue,
+	// and UserStreamPump keeps that queue filled from the procedure on its own thread. So the mixing thread never
+	// runs .NET code for it, and a .NET garbage collection, which stops every thread that does, does not stop the sound.
 	public bool IsUserStream { get; private set; }
-	private StreamProcedure? _userProc;   // referenced for as long as BASS may call it
+	private StreamProcedure? _userProc;   // called by UserStreamPump
+	internal StreamProcedure? UserProc => this._userProc;
+	internal int UserPushStream => this.IsUserStream && this.IsBassSound ? this._hBassStream : 0;
+	internal int UserFrameBytes => Math.Max(1, this._userChannels) * sizeof(float);
+	internal bool UserStreamEnded;   // the procedure said so; the pump stops asking
 	private int _userFrequency, _userChannels;
 	private double _userSeconds;
 
@@ -876,36 +884,44 @@ public class CSound : IDisposable {
 
 		// Without mixer: playable stream (direct output). With mixer: decoding-only stream (output from mixer).
 		var flags = BassFlags.Float | ((hMixer == NoMixerHandle) ? 0 : BassFlags.Decode);
-		this._hBassStream = Bass.CreateStream(frequency, channels, flags, proc, IntPtr.Zero);
+		this._hBassStream = Bass.CreateStream(frequency, channels, flags, StreamProcedureType.Push);
 		if (this._hBassStream == 0)
 			throw new Exception(string.Format("サウンドストリームの生成に失敗しました。(BASS_StreamCreate user)[{0}]", Bass.LastError.ToString()));
+		this.UserStreamEnded = false;
 
 		nBytes = durationSeconds > 0 ? Bass.ChannelSeconds2Bytes(this._hBassStream, durationSeconds) : long.MaxValue;
 
 		tBASSSoundCreate_StreamCreateAfterCommonProcess(hMixer, timeStretch);
+		UserStreamPump.Add(this);   // fills the queue right away, so there is sound to start with
 	}
 
-	/// <summary>Bytes taken from the stream procedure and not yet heard: the mixer's buffering, or BASS's own playback buffer without a mixer.</summary>
+	/// <summary>Bytes taken from the stream procedure and not yet heard: the push stream's queue, and the mixer's buffering or BASS's own playback buffer without a mixer.</summary>
 	public long UserStreamBufferedBytes {
 		get {
 			if (!this.IsBassSound) return 0;
+			int queued = Bass.StreamPutData(this._hBassStream, IntPtr.Zero, 0);
+			long buffered = queued < 0 ? 0 : queued;
 			if (this.hMixer == NoMixerHandle) {
-				int buffered = Bass.ChannelGetData(this.hBassStream, IntPtr.Zero, (int)DataFlags.Available);
-				return buffered < 0 ? 0 : buffered;
+				int playback = Bass.ChannelGetData(this.hBassStream, IntPtr.Zero, (int)DataFlags.Available);
+				return buffered + (playback < 0 ? 0 : playback);
 			}
 			long pulled = Bass.ChannelGetPosition(this.hBassStream);
 			long output = BassMix.ChannelGetPosition(this.hBassStream);
-			if (pulled < 0 || output < 0) return 0;
-			return Math.Max(0, pulled - output);
+			if (pulled < 0 || output < 0) return buffered;
+			return buffered + Math.Max(0, pulled - output);
 		}
 	}
 
-	/// <summary>Drops what the mixer still buffers from the stream (a seek); false when BASS refuses.</summary>
+	/// <summary>Drops what the push stream's queue and the mixer still hold from the stream (a seek); false when BASS refuses.</summary>
 	public bool UserStreamFlush() {
 		if (!this.IsBassSound) return false;
-		return this.hMixer == NoMixerHandle
-			? Bass.ChannelSetPosition(this.hBassStream, 0)
-			: BassMix.ChannelSetPosition(this.hBassStream, 0);
+		// not while the pump is between taking samples from the procedure and queueing them: those would be from before the seek
+		lock (UserStreamPump.Gate) {
+			this.UserStreamEnded = false;
+			return this.hMixer == NoMixerHandle
+				? Bass.ChannelSetPosition(this.hBassStream, 0)
+				: BassMix.ChannelSetPosition(this.hBassStream, 0);
+		}
 	}
 
 	public long UserStreamBytesPerSecond => this.IsBassSound ? Bass.ChannelSeconds2Bytes(this._hBassStream, 1.0) : 0;
@@ -1088,12 +1104,18 @@ public class CSound : IDisposable {
 		if (this.hMixer == NoMixerHandle) return true;    // direct playback uses no mixer
 		if (BassMix.ChannelGetMixer(hBassStream) == 0) {
 			BassFlags bf = BassFlags.SpeakerFront | BassFlags.MixerChanNoRampin | BassFlags.MixerChanPause;
+			// stereo sources mix through a matrix, which can blend the sides (StereoBlend); the default matrix
+			// mixes them as without it. Not for mono: its default matrix would put it on the left only.
+			bool matrix = Bass.ChannelGetInfo(this.hBassStream, out var info) && info.Channels == 2;
+			if (matrix) bf |= BassFlags.MixerChanMatrix;
 			Interlocked.Increment(ref SoundManager.nMixing);
 
 			// preloadされることを期待して、敢えてflagからはBASS_MIXER_PAUSEを外してAddChannelした上で、すぐにPAUSEする
 			// -> ChannelUpdateでprebufferできることが分かったため、BASS_MIXER_PAUSEを使用することにした
 
 			bool b1 = BassMix.MixerAddChannel(this.hMixer, this.hBassStream, bf);
+			this._matrixMixing = b1 && matrix;
+			if (this._matrixMixing && this._stereoBlend > 0) this.ApplyStereoBlend();
 			//bool b2 = BassMix.BASS_Mixer_ChannelPause( this.hBassStream );
 			tSetPositionToBegin();   // StreamAddChannelの後で再生位置を戻さないとダメ。逆だと再生位置が変わらない。
 									//Trace.TraceInformation( "Add Mixer: " + Path.GetFileName( this.strファイル名 ) + " (" + hBassStream + ")" + " MixedStreams=" + CSound管理.nMixing );
@@ -1101,6 +1123,29 @@ public class CSound : IDisposable {
 			return b1;  // &b2;
 		}
 		return true;
+	}
+
+	private bool _matrixMixing;   // added to the mixer with a matrix (a stereo source)
+	private float _stereoBlend;
+
+	/// <summary>
+	/// Mixes the two sides of a stereo sound towards each other: 0 as recorded, 1 both sides the same (mono).
+	/// Done by the mixer's matrix, so nothing but BASS runs on the mixing thread for it. It stays with the sound
+	/// when it is added to the mixer again. No effect without a mixer or on a sound that is not stereo.
+	/// </summary>
+	public float StereoBlend {
+		get => this._stereoBlend;
+		set {
+			float blend = Math.Clamp(value, 0f, 1f);
+			if (blend == this._stereoBlend) return;
+			this._stereoBlend = blend;
+			if (this._matrixMixing && this.IsBassSound && BassMix.ChannelGetMixer(this.hBassStream) != 0) this.ApplyStereoBlend();
+		}
+	}
+
+	private void ApplyStereoBlend() {
+		float k = this._stereoBlend * 0.5f;
+		BassMix.ChannelSetMatrix(this.hBassStream, new float[,] { { 1 - k, k }, { k, 1 - k } });
 	}
 
 	#endregion
