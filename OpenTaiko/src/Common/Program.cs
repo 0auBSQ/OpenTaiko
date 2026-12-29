@@ -81,7 +81,7 @@ internal class Program {
 		// app-level CLI: --mode=record (offline video export) / --mode=checkgl (graphics self-test).
 		// Both run as their own process even while the game is open, so they bypass the single-instance lock.
 		CommandLineArgs cli = CommandLineArgs.Parse(args);
-		bool bVideoExport = cli.Mode == AppMode.Record && VideoExporter.Begin(cli);
+		bool bVideoExport = cli.Mode is AppMode.Record or AppMode.Benchmark && VideoExporter.Begin(cli);
 		if (cli.Mode == AppMode.CheckGl) { FDK.Game.GraphicsSelfTest = true; Environment.ExitCode = 70; }
 		bool bSpecialMode = cli.Mode != AppMode.Normal;
 

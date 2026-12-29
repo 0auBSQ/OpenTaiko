@@ -34,6 +34,9 @@ public class CInputMouse : CInputButtonsBase, IInputDevice, IDisposable {
 		mouse.MouseUp += Mouse_MouseUp;
 		mouse.MouseMove += Mouse_MouseMove;
 		mouse.Scroll += Mouse_Scroll;
+		// the buttons report their use themselves
+		mouse.MouseMove += (_, _) => IdlePowerSaver.NotifyActivity();
+		mouse.Scroll += (_, _) => IdlePowerSaver.NotifyActivity();
 	}
 
 	public (uint isPressed, int state)[] MouseStates => this.ButtonStates;

@@ -68,6 +68,7 @@ namespace OpenTaiko {
 		public LuaTexture Texture {
 			get {
 				if (_video != null) {
+					if (_video.bPlaying && !_video.IsFinishedPlaying) IdlePowerSaver.NotifyActivity();   // watching needs no input
 					_video.GetNowFrame(ref _tmpTex);
 
 					LuaTexture frametex = new LuaTexture(_tmpTex);

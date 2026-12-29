@@ -242,8 +242,6 @@ internal class CActImplMtaiko : CActivity {
 		}
 
 
-		int[] nLVUPY = new int[] { 127, 127, 0, 0 };
-
 		for (int i = 0; i < OpenTaiko.ConfigIni.nPlayerCount; i++) {
 			if (OpenTaiko.ConfigIni.nPlayerCount > 2 || OpenTaiko.ConfigIni.SimpleMode) break;
 
@@ -260,7 +258,6 @@ internal class CActImplMtaiko : CActivity {
 				//2017.08.21 kairera0467 t3D描画に変更。
 				float fScale = 1.0f;
 				int nAlpha = 255;
-				float[] fY = new float[] { 206, -206, 0, 0 };
 				if (this.ctLevelUpDown[i].CurrentValue >= 0 && this.ctLevelUpDown[i].CurrentValue <= 20) {
 					nAlpha = 60;
 					fScale = 1.14f;

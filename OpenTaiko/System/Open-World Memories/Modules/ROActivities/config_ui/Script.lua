@@ -137,7 +137,8 @@ local function makeControl(opt)
         return w, false
     elseif kind == "Int" then
         local custom = (opt:Display() ~= tostring(opt.Value))
-        local w = ui:slider{ w = W_SLIDER, h = CONTROLS.slider_h, min = opt.Min, max = opt.Max, step = opt.Step,
+        local valueW = VALUE_W - 25   -- glyph box padding: the number starts 25 px further right
+        local w = ui:slider{ w = W_SLIDER + valueW, valueW = valueW, h = CONTROLS.slider_h, min = opt.Min, max = opt.Max, step = opt.Step,
             value = opt.Value, showValue = not custom or function () return opt:Display() end,
             onChange = function(v) opt:SetValue(floor(v + 0.5)) end }
         return w, custom

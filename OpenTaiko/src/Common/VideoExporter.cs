@@ -29,11 +29,19 @@ internal static class VideoExporter {
 	public static bool Active { get; private set; }
 
 	private static string _uid = "";
+	private static string _benchmarkChart = "";
 	private static int[] _diffs = Array.Empty<int>();
 	private static int _fps = 60;
 	private static int _reqW = 0, _reqH = 0;
 	private static int _sampleRate = 48000;
 	private static string _pathOut = "";
+	private static bool _benchmark;
+	private static bool _benchmarkChartEnded;
+	private static GameplayFrameBenchmark? _benchmarkFrames;
+	private static string _benchmarkRenderer = "";
+	private static int _benchmarkWarmup;
+	private static bool _benchmarkGpuSync;
+	private static GameplayFrameBenchmark? _benchmarkSubmissionFrames;
 
 	private enum Phase { Boot, WaitSongs, Loading, Capturing, Done }
 	private static Phase _phase = Phase.Boot;
@@ -103,8 +111,16 @@ internal static class VideoExporter {
 	/// <summary>Arm the exporter from the parsed CLI. Exits the process with code 2 on a usage error
 	/// (missing/invalid options). Returns true once armed.</summary>
 	public static bool Begin(CommandLineArgs cli) {
-		if (string.IsNullOrWhiteSpace(cli.Uid)) {
-			Console.Error.WriteLine("--mode=record requires --uid <chartUniqueId>.");
+		if (string.IsNullOrWhiteSpace(cli.Uid) && (cli.Mode != AppMode.Benchmark || string.IsNullOrWhiteSpace(cli.BenchmarkChart))) {
+			Console.Error.WriteLine("--mode=record requires --uid; benchmark requires --uid or --chart.");
+			Environment.Exit(2);
+		}
+		if (cli.Mode == AppMode.Benchmark && !string.IsNullOrWhiteSpace(cli.Uid) && !string.IsNullOrWhiteSpace(cli.BenchmarkChart)) {
+			Console.Error.WriteLine("Choose either --uid or --chart, not both.");
+			Environment.Exit(2);
+		}
+		if (cli.BenchmarkError != null) {
+			Console.Error.WriteLine(cli.BenchmarkError);
 			Environment.Exit(2);
 		}
 		if (cli.DifficultiesError != null) {
@@ -115,11 +131,19 @@ internal static class VideoExporter {
 			Console.Error.WriteLine(warn);
 
 		_uid = cli.Uid;
+		_benchmarkChart = string.IsNullOrWhiteSpace(cli.BenchmarkChart) ? "" : Path.GetFullPath(cli.BenchmarkChart);
 		_diffs = cli.Difficulties;
 		_fps = cli.Fps;
 		_reqW = cli.Width; _reqH = cli.Height;
 		_sampleRate = cli.SampleRate;
 		_pathOut = cli.OutPath;
+		_benchmark = cli.Mode == AppMode.Benchmark;
+		_benchmarkWarmup = cli.BenchmarkWarmup;
+		_benchmarkGpuSync = cli.BenchmarkGpuSync;
+		if (_benchmark) {
+			_benchmarkFrames = new GameplayFrameBenchmark(cli.BenchmarkWarmup, cli.BenchmarkFrames);
+			_benchmarkSubmissionFrames = new GameplayFrameBenchmark(cli.BenchmarkWarmup, cli.BenchmarkFrames);
+		}
 		Active = true;
 
 		// WinExe → reattach stdout to the calling terminal (Windows only; on Linux/macOS the process
@@ -134,7 +158,8 @@ internal static class VideoExporter {
 		} catch { /* legacy console */ }
 		_lineMode = Console.IsOutputRedirected;
 		Console.WriteLine();
-		Status($"video export: uid={_uid} difficulties={string.Join(",", _diffs)} fps={_fps} sample-rate={_sampleRate} -> {_pathOut}");
+		if (_benchmark) Status($"gameplay benchmark: uid={_uid} difficulties={string.Join(",", _diffs)} virtual-fps={_fps} frames={cli.BenchmarkFrames} warmup={cli.BenchmarkWarmup}");
+		else Status($"video export: uid={_uid} difficulties={string.Join(",", _diffs)} fps={_fps} sample-rate={_sampleRate} -> {_pathOut}");
 		Status("booting the game (hidden)...");
 		return true;
 	}
@@ -177,8 +202,10 @@ internal static class VideoExporter {
 					try {
 						Bass.GlobalStreamVolume = 0;
 					} catch { /* keep exporting even if mute fails */ }
-					CSound.SoundPlayCapture = OnSoundPlay;
-					CSound.SoundStopCapture = OnSoundStop;
+					if (!_benchmark) {
+						CSound.SoundPlayCapture = OnSoundPlay;
+						CSound.SoundStopCapture = OnSoundStop;
+					}
 					Status("waiting for the song list...");
 					_phase = Phase.WaitSongs;
 					break;
@@ -189,11 +216,12 @@ internal static class VideoExporter {
 					if (OpenTaiko.EnumSongs != null && OpenTaiko.EnumSongs.IsSongListEnumCompletelyDone
 						&& OpenTaiko.SongManager != null && OpenTaiko.rCurrentStage?.eStageID == CStage.EStage.CUSTOM
 						) {
-						CSongListNode? node = FindByUid(OpenTaiko.SongManager.listSongRoot, _uid);
+						CSongListNode? node = _benchmarkChart.Length > 0 ? FindByChart(OpenTaiko.SongManager.listSongRoot, _benchmarkChart) : FindByUid(OpenTaiko.SongManager.listSongRoot, _uid);
 						if (node == null) {
-							Fail(game, $"No chart with unique id '{_uid}' was found in the song list.");
+							Fail(game, _benchmarkChart.Length > 0 ? $"Chart '{_benchmarkChart}' was not found in the song list." : $"No chart with unique id '{_uid}' was found in the song list.");
 							break;
 						}
+						if (_benchmark) _uid = node.tGetUniqueId();
 
 						var missing = _diffs.Where(d => node.score[d] == null).ToArray();
 						if (missing.Length > 0) {
@@ -224,22 +252,26 @@ internal static class VideoExporter {
 
 				case Phase.Loading:
 					if (ReferenceEquals(OpenTaiko.rCurrentStage, OpenTaiko.stageGameScreen)) {
-						StartCapture();
+						if (_benchmark) StartBenchmark();
+						else StartCapture();
 						_msFrameworkTime0 = Game.VirtualClockMs;
 						_phase = Phase.Capturing;
-						CaptureFrame();          // the stage already drew its first frame this tick
+						if (!_benchmark) CaptureFrame();          // the stage already drew its first frame this tick
 					}
 					break;
 
 				case Phase.Capturing:
-					CaptureFrame();
-					DrawProgress(false);
+					if (!_benchmark) {
+						CaptureFrame();
+						DrawProgress(false);
+					}
 					if (stageReturn == (int)EGameplayScreenReturnValue.StageCleared
 						|| stageReturn == (int)EGameplayScreenReturnValue.StageFailed
 						|| stageReturn == (int)EGameplayScreenReturnValue.PerformanceInterrupted
 						) {
 						stageReturn = 0;         // suppress the results screen; we are done
-						Finish(game);
+						if (_benchmark) _benchmarkChartEnded = true;
+						else Finish(game);
 					}
 					break;
 			}
@@ -307,7 +339,53 @@ internal static class VideoExporter {
 		return null;
 	}
 
+	private static CSongListNode? FindByChart(List<CSongListNode>? roots, string chartPath) {
+		if (roots == null) return null;
+		var pending = new Stack<CSongListNode>(roots);
+		var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+		while (pending.Count > 0) {
+			var node = pending.Pop();
+			foreach (var score in node.score) {
+				string? file = score?.FileInfo.FileAbsolutePath;
+				if (!string.IsNullOrEmpty(file) && string.Equals(Path.GetFullPath(file), chartPath, comparison)) return node;
+			}
+			if (node.childrenList != null)
+				foreach (var child in node.childrenList) pending.Push(child);
+		}
+		return null;
+	}
+
 	// ── frame capture ────────────────────────────────────────────────────────────────────────────
+	private static void StartBenchmark() {
+		_benchmarkRenderer = Game.Gl.GetStringS(StringName.Renderer);
+		Game.BenchmarkSynchronizeGpu = _benchmarkGpuSync;
+		Game.BenchmarkFrameCompleted = RecordBenchmarkFrame;
+		Status("measuring complete game-loop frames (hidden, muted, virtual clock, vsync off)...");
+	}
+
+	private static void RecordBenchmarkFrame(double frameMs, double completedMs, long allocatedBytes) {
+		if (_benchmarkFrames == null || _benchmarkSubmissionFrames == null) return;
+		_benchmarkSubmissionFrames.Record(frameMs, allocatedBytes);
+		_benchmarkFrames.Record(completedMs, allocatedBytes);
+		if (!_benchmarkFrames.Complete && !_benchmarkChartEnded) return;
+		Game.BenchmarkFrameCompleted = null;
+		bool complete = _benchmarkFrames.Complete;
+		if (_benchmarkFrames.Count == 0) {
+			Console.Error.WriteLine("Benchmark ended before any frames were measured.");
+			Environment.Exit(2);
+		}
+		Console.WriteLine("[gamebench] " + System.Text.Json.JsonSerializer.Serialize(new {
+			uid = _uid, chart = _benchmarkChart, difficulties = _diffs, virtualFps = _fps, width = _reqW, height = _reqH,
+			viewportWidth = Game.ViewPortSize.X, viewportHeight = Game.ViewPortSize.Y,
+			warmup = _benchmarkWarmup, renderer = _benchmarkRenderer, gpuSynchronized = _benchmarkGpuSync, complete,
+			submission = _benchmarkSubmissionFrames.Report(), result = _benchmarkFrames.Report()
+		}));
+		CFrameProfiler.Stop();
+		Trace.Flush();
+		Console.Out.Flush();
+		_phase = Phase.Done;
+		Environment.Exit(complete ? 0 : 2);
+	}
 
 	private static unsafe void StartCapture() {
 		int w = Game.ViewPortSize.X & ~1,
@@ -383,6 +461,7 @@ internal static class VideoExporter {
 	}
 
 	private static void Fail(OpenTaiko game, string message) {
+		Game.BenchmarkFrameCompleted = null;
 		if (!_lineMode)
 			Console.WriteLine();
 		Trace.TraceError("[export] FAILED: " + message);

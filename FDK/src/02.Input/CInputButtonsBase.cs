@@ -99,6 +99,7 @@ public abstract class CInputButtonsBase : IInputDevice, IDisposable {
 	}
 
 	protected void ButtonDown(int idxBtn, int velocity = 0) {
+		IdlePowerSaver.NotifyActivity();
 		uint isPressed;
 		lock (this.ButtonStates) { // update thread and input thread
 			isPressed = Interlocked.Exchange(ref this.ButtonStates[idxBtn].isPressed, 1U);
@@ -127,8 +128,10 @@ public abstract class CInputButtonsBase : IInputDevice, IDisposable {
 
 	protected void ButtonUp(int idxBtn) {
 		var isPressed = Interlocked.Exchange(ref this.ButtonStates[idxBtn].isPressed, 0U);
-		if (isPressed != 0)
+		if (isPressed != 0) {
+			IdlePowerSaver.NotifyActivity();
 			this.AddReleasedEvent(idxBtn, NowTimestamp());
+		}
 	}
 
 	// the play timer's time; 0 before the sound device exists (input arrives from the start)

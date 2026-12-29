@@ -8,6 +8,7 @@ internal enum AppMode {
 	Normal,    // play the game (default)
 	Record,    // --mode=record : offline gameplay-video export (see VideoExporter)
 	CheckGl,   // --mode=checkgl : boot the window + GL context, report, and quit (Linux/Wayland test)
+	Benchmark,
 }
 
 /// <summary>
@@ -35,17 +36,33 @@ internal sealed class CommandLineArgs {
 	public string OutPath = "";
 	public string? DifficultiesError;   // set when --difficulties was malformed (surfaced by the consumer)
 	public List<string> Warns = [];
+	public int BenchmarkFrames = 600;
+	public int BenchmarkWarmup = 120;
+	public bool BenchmarkGpuSync;
+	public string BenchmarkChart = "";
+	public string? BenchmarkError;
 
 	public static CommandLineArgs Parse(string[] args) {
 		var cli = new CommandLineArgs();
 		cli.Mode = (Get(args, "--mode") ?? "").ToLowerInvariant() switch {
 			"record" => AppMode.Record,
 			"checkgl" => AppMode.CheckGl,
+			"benchmark" => AppMode.Benchmark,
 			_ => AppMode.Normal,
 		};
 		cli.Hidden = args.Any(a => a.Equals("--hidden", StringComparison.OrdinalIgnoreCase));
 		cli.Stage = (Get(args, "--stage") ?? "").Trim();
-		if (cli.Mode != AppMode.Record) return cli;
+		if (cli.Mode != AppMode.Record && cli.Mode != AppMode.Benchmark) return cli;
+		if (cli.Mode == AppMode.Benchmark) {
+			cli.BenchmarkGpuSync = args.Any(a => a.Equals("--gpu-sync", StringComparison.OrdinalIgnoreCase));
+			cli.BenchmarkChart = (Get(args, "--chart") ?? "").Trim();
+			string? frames = Get(args, "--frames");
+			string? warmup = Get(args, "--warmup");
+			if (frames != null && (!int.TryParse(frames, out cli.BenchmarkFrames) || cli.BenchmarkFrames < 1 || cli.BenchmarkFrames > 100000))
+				cli.BenchmarkError = "--frames must be between 1 and 100000.";
+			else if (warmup != null && (!int.TryParse(warmup, out cli.BenchmarkWarmup) || cli.BenchmarkWarmup < 0 || cli.BenchmarkWarmup > 100000))
+				cli.BenchmarkError = "--warmup must be between 0 and 100000.";
+		}
 
 		cli.Uid = (Get(args, "--uid") ?? "").Trim();
 
