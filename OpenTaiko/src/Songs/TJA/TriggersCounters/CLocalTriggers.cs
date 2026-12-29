@@ -14,7 +14,8 @@
 		}
 
 		public void Store(string triggerName, string expr) {
-			this._localTriggers[triggerName] = CTExpression.Evaluate(expr, _player) != 0;
+			CTExpression.TryEvaluate(expr, _player, out var value);
+			this._localTriggers[triggerName] = (value != 0);
 		}
 
 		public void Elevate(string triggerName) {
