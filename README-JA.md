@@ -39,6 +39,14 @@ MITライセンスのルールのもと、改造・再配布を行うことは�
 外部スキンや、譜面パッケージを同梱する場合は、それぞれの制作者のルールや規約を守ってください。
 これらにOpenTaikoのライセンスは適用されません。
 
+### ソースからのビルド
+
+.NET SDK を入れたうえで（Ubuntu、Debian、Fedora、Arch Linux では `install-dotnet-sdk.sh` で入ります）、リポジトリのフォルダで:
+
+- `build-win-x64-fast.bat`、`build-win-x86-fast.bat`、`build-linux-x64-fast.sh`、`build-osx-x64-fast.sh`: 変更を試すための速い差分ビルド。出力先は `OpenTaiko/bin/Release/net10.0/<runtime>/`。実行には .NET ランタイムが必要です。
+- `build-win-x64.bat`、`build-win-x86.bat`、`build-linux-x64.sh`、`build-osx-x64.sh`: 単体で動くリリース用パッケージ。出力先は `OpenTaiko/bin/Release/net10.0/<runtime>/publish/`。
+- `build-win-x64-debug.bat`: 同じパッケージのデバッグ用ビルド。出力先は `OpenTaiko/bin/Debug/net10.0/win-x64/publish/`。
+
 ### 目標・目標ではない物事
 
 **目標**
