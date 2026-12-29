@@ -117,6 +117,8 @@
 		"SETTINGS_SYSTEM_DISPLAYPUCHI_DESC": "Zeigt PuchiChara-Bilder an.",
 		"SETTINGS_SYSTEM_SIMPLEMODE": "Einfachmodus",
 		"SETTINGS_SYSTEM_SIMPLEMODE_DESC": "Vereinfacht die Darstellung, indem die meisten visuellen Effekte und Verzierungen im Spiel ausgeblendet werden.",
+		"SETTINGS_SYSTEM_LANEEFFECTS": "Spureffekte",
+		"SETTINGS_SYSTEM_LANEEFFECTS_DESC": "Färbt die Notenspur während der GOGO TIME und lässt sie bei Trommelschlägen aufblitzen. Ausschalten für eine ruhige Spur; andere Effekte bleiben erhalten.",
 
 		"SETTINGS_SYSTEM_SKIN": "Thema",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Wähle ein Skin aus dem Systemordner aus.",

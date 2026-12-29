@@ -117,6 +117,8 @@
 		"SETTINGS_SYSTEM_DISPLAYPUCHI_DESC": "显示迷你角色图像。",
 		"SETTINGS_SYSTEM_SIMPLEMODE": "简化模式",
 		"SETTINGS_SYSTEM_SIMPLEMODE_DESC": "通过游玩期间隐藏多数视觉火焰和效果简化描绘。",
+		"SETTINGS_SYSTEM_LANEEFFECTS": "轨道效果",
+		"SETTINGS_SYSTEM_LANEEFFECTS_DESC": "在 GOGO TIME 期间为谱面轨道上色，并在击打时让轨道闪烁。关闭后轨道保持不变；其他效果保留。",
 
 		"SETTINGS_SYSTEM_SKIN": "主题",
 		"SETTINGS_SYSTEM_SKIN_DESC": "从 System 文件夹中选择皮肤。（安装皮肤时请将皮肤文件夹放入 System 文件夹中，重启游戏并在此选择）",

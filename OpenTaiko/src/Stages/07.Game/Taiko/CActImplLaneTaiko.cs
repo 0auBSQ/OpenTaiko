@@ -146,6 +146,9 @@ internal class CActImplLaneTaiko : CActivity {
 					this.ctGoGo.Tick();
 				}
 
+				// ctGoGo keeps ticking above even when the lane is not drawn: it also drives the GOGO flame animation.
+				if (!OpenTaiko.ConfigIni.LaneEffects) continue;
+
 				if (this.ctGoGo.CurrentValue <= 4) {
 					OpenTaiko.Tx.Lane_Background_GoGo.vcScaleRatio.Y = 0.2f;
 					OpenTaiko.Tx.Lane_Background_GoGo.t2DDraw(x[i], y[i] + 54);

@@ -117,6 +117,8 @@
 		"SETTINGS_SYSTEM_DISPLAYPUCHI_DESC": "Показывает изображения пти-персонажа.",
 		"SETTINGS_SYSTEM_SIMPLEMODE": "Режим просто",
 		"SETTINGS_SYSTEM_SIMPLEMODE_DESC": "Упрощает рисование, скрывая большинство визуальных бликов и эффектов во время геймплея.",
+		"SETTINGS_SYSTEM_LANEEFFECTS": "Эффекты дорожки",
+		"SETTINGS_SYSTEM_LANEEFFECTS_DESC": "Окрашивает дорожку нот во время GOGO TIME и заставляет её вспыхивать при ударах. Выключите для неизменной дорожки; остальные эффекты остаются.",
 
 		"SETTINGS_SYSTEM_SKIN": "Тема",
 		"SETTINGS_SYSTEM_SKIN_DESC": "Выбрать скин для использования в папке System.",

@@ -47,6 +47,7 @@ public class PlayerLane {
 	}
 	public void Start(FlashType flashType, EGameType gameType) {
 		if (flashType == FlashType.Total) return;
+		if (!OpenTaiko.ConfigIni.LaneEffects) return;
 		Flash[(int)gameType, (int)flashType].Start();
 	}
 	public void Draw() {
