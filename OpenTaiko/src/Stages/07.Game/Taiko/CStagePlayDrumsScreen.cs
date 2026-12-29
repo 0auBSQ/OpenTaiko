@@ -175,6 +175,8 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 
 	public override System.Collections.Generic.IEnumerator<float> ActivateSteps() {
 		LoudnessMetadataScanner.StopBackgroundScanning(joinImmediately: false);
+		if (SongLibraryLoudness.TakeNewTarget() is { } loudnessTarget)
+			OpenTaiko.ConfigIni.AutoLoudnessTargetValue = loudnessTarget;
 
 		this.ctHandHold = new CCounter(0, 60, 20, OpenTaiko.Timer);
 

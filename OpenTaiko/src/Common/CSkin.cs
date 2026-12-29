@@ -65,6 +65,10 @@ internal class CSkin : IDisposable {
 		public bool bExclusive;
 		public string strFileName = "";
 
+		// a song's preview: played with the same loudness correction as the song in gameplay
+		internal bool IsSongPreview;
+		private bool _loudnessApplied;
+
 		// a BGM started during a transition waits until the fade-in ends; it reads as playing meanwhile
 		internal bool HoldExempt;                    // a transition's own sounds play at once
 		private bool _held, _heldResume;
@@ -118,7 +122,7 @@ internal class CSkin : IDisposable {
 			get => nextSound?.SoundPosition ?? 0;
 			set => nextSound?.SetPanning(value);
 		}
-		public double VolumePercent => this.nowSound?.GetGainPercent() ?? 100;
+		public double VolumePercent => (_loudnessApplied ? this.nowSound?.AutomationLevel : this.nowSound?.GetGainPercent()) ?? 100;
 		public float nAutomationLevel_CurrentSound {
 			get => this.nowSound?.AutomationLevel ?? 0;
 			set {
@@ -204,6 +208,16 @@ internal class CSkin : IDisposable {
 			}
 			this.bLoadedSuccessfuly = true;
 			this.bDisposed = false;
+			if (IsSongPreview && OpenTaiko.ConfigIni.ApplyLoudnessMetadata && OpenTaiko.SongGainController != null)
+				ApplyLoudness(LoudnessMetadataScanner.LoadForAudioPath(CSkin.Path(this.strFileName)), OpenTaiko.SongGainController);
+		}
+
+		// the correction takes the gain, so SetVolume moves to the automation level; not measured yet: nothing changes
+		internal void ApplyLoudness(LoudnessMetadata? loudness, SongGainController gainController) {
+			_loudnessApplied = loudness.HasValue;
+			if (!_loudnessApplied) return;
+			foreach (CSound? sound in this.rSound)
+				if (sound != null) gainController.Set(CSound.DefaultSongVol, loudness, sound);
 		}
 		public void tPlay(bool resume, double? msFrameworkTime = null) {
 			if (HoldBack) {
@@ -260,6 +274,11 @@ internal class CSkin : IDisposable {
 		}
 
 		public void SetVolume(double vol) {
+			if (_loudnessApplied) {
+				foreach (CSound? sound in this.rSound)
+					if (sound != null) sound.AutomationLevel = (float)vol;
+				return;
+			}
 			this.rSound[0]?.SetGain(vol);
 			this.rSound[1]?.SetGain(vol);
 		}

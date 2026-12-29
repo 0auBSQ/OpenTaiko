@@ -12,17 +12,20 @@ namespace OpenTaiko;
 /// </summary>
 internal static class ConfigIniToSongGainControllerBinder {
 	internal static void Bind(CConfigIni configIni, SongGainController songGainController) {
-		songGainController.ApplyLoudnessMetadata = configIni.ApplyLoudnessMetadata;
-		songGainController.TargetLoudness = new Lufs(configIni.TargetLoudness);
+		void BindLoudness() {
+			songGainController.ApplyLoudnessMetadata = configIni.CorrectsLoudness;
+			songGainController.TargetLoudness = new Lufs(configIni.AutoLoudnessTarget ? configIni.AutoLoudnessTargetValue : configIni.TargetLoudness);
+		}
+		BindLoudness();
 		songGainController.ApplySongVol = configIni.ApplySongVol;
 
 		configIni.PropertyChanged += (sender, args) => {
 			switch (args.PropertyName) {
 				case nameof(CConfigIni.ApplyLoudnessMetadata):
-					songGainController.ApplyLoudnessMetadata = configIni.ApplyLoudnessMetadata;
-					break;
 				case nameof(CConfigIni.TargetLoudness):
-					songGainController.TargetLoudness = new Lufs(configIni.TargetLoudness);
+				case nameof(CConfigIni.AutoLoudnessTarget):
+				case nameof(CConfigIni.AutoLoudnessTargetValue):
+					BindLoudness();
 					break;
 				case nameof(CConfigIni.ApplySongVol):
 					songGainController.ApplySongVol = configIni.ApplySongVol;
