@@ -68,6 +68,7 @@ internal class CSkin : IDisposable {
 		// a BGM started during a transition waits until the fade-in ends; it reads as playing meanwhile
 		internal bool HoldExempt;                    // a transition's own sounds play at once
 		private bool _held, _heldResume;
+		private int _pausedCloneMask;
 		private long? _heldTimestamp;
 		private static readonly List<CSystemSound> _heldSounds = [];
 
@@ -104,6 +105,10 @@ internal class CSkin : IDisposable {
 
 		private CSound? nowSound => this.rSound[1 - this.nNextPlayingSoundNumber];
 		private CSound? nextSound => this.rSound[this.nNextPlayingSoundNumber];
+		internal static int NextSoundIndexAfterPlayback(int nextIndex, bool resume)
+			=> resume ? nextIndex : 1 - nextIndex;
+		internal static int PlayingCloneMask(bool firstPlaying, bool secondPlaying)
+			=> (firstPlaying ? 1 : 0) | (secondPlaying ? 2 : 0);
 		public bool bIsPlaying {
 			get => _held || (this.nowSound?.IsPlaying ?? false);
 		}
@@ -226,14 +231,17 @@ internal class CSkin : IDisposable {
 				rLastPlaybackExclusiveSystemSound = this;
 			}
 			if (resume) {
-				this.rSound[0]?.Resume(this.bLoop, msFrameworkTime);
-				this.rSound[1]?.Resume(this.bLoop, msFrameworkTime);
+				for (int i = 0; i < 2; i++) {
+					if ((_pausedCloneMask & (1 << i)) == 0) continue;
+					this.rSound[i]?.Resume(this.bLoop, msFrameworkTime);
+				}
+				_pausedCloneMask = 0;
 			} else {
 				this.nextSound?.PlayStart(this.bLoop, msFrameworkTime);
 			}
 
 			this.bPlayed = true;
-			this.nNextPlayingSoundNumber = 1 - this.nNextPlayingSoundNumber;
+			this.nNextPlayingSoundNumber = NextSoundIndexAfterPlayback(this.nNextPlayingSoundNumber, resume);
 		}
 		public void tPlay(double? msFrameworkTime = null) => tPlay(resume: false, msFrameworkTime: msFrameworkTime);
 		public void tResume(double? msFrameworkTime = null) => tPlay(resume: true, msFrameworkTime: msFrameworkTime);
@@ -242,9 +250,12 @@ internal class CSkin : IDisposable {
 			this.bPlayed = false;
 
 			if (pause) {
-				this.rSound[0]?.Pause(msFrameworkTime);
-				this.rSound[1]?.Pause(msFrameworkTime);
+				int playingMask = PlayingCloneMask(this.rSound[0]?.IsPlaying == true, this.rSound[1]?.IsPlaying == true);
+				_pausedCloneMask |= playingMask;
+				for (int i = 0; i < 2; i++)
+					if ((playingMask & (1 << i)) != 0) this.rSound[i]?.Pause(msFrameworkTime);
 			} else {
+				_pausedCloneMask = 0;
 				this.rSound[0]?.tStop(msFrameworkTime);
 				this.rSound[1]?.tStop(msFrameworkTime);
 			}
@@ -311,6 +322,7 @@ internal class CSkin : IDisposable {
 		//-----------------
 		public void Dispose() {
 			DropHold();
+			_pausedCloneMask = 0;
 			if (!this.bDisposed) {
 				for (int i = 0; i < 2; i++) {
 					if (this.rSound[i] != null) {
