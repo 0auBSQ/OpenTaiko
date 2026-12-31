@@ -109,6 +109,7 @@ namespace OpDk {
 
 		// ── start-up and end of life ──
 		private void WantCode(MaterialCode? code, bool shadows, bool pushed) {
+			if (!_codeAsked.Add((code?.ShadowId ?? 0, pushed))) return;
 			if (shadows && pushed && code is not { ShadowId: not 0 } && _pushDepth == null) Want(PushedVertex, ShadowFragment);
 			if (shadows && code is { ShadowId: not 0, Error: "" } && !_lookDepths.ContainsKey(pushed ? ~code.ShadowId : code.ShadowId)) Want(ShadowVertex(code, pushed), ShadowFragment, own: true);
 		}

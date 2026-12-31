@@ -169,8 +169,15 @@ namespace OpDk {
 			if (s._environment?.Box != null) bits |= MatBits.EnvBox;
 			return bits;
 		}
+		private readonly HashSet<LookProgram> _lookAsked = new();   // in this pass: their long texts are compared once
+		private readonly HashSet<(int, bool)> _codeAsked = new();
+		private void WantLook(MatKey key, MaterialCode? code) {
+			var p = LookEntry(key, code);
+			if (p.Id == 0 && !p.Failed && _lookAsked.Add(p)) Want(p.Vs, p.Fs, own: code != null);
+		}
 		private void GatherLooks(Scene3D s, bool shadows) {
 			if (s._liveLooks == 0) return;
+			_lookAsked.Clear(); _codeAsked.Clear();
 			var frame = LookFrame(s, shadows, GridLikely(s)) | ScreenBits;
 			var used = new HashSet<Material>();
 			void Add(Material m, MatBits batch, int texture, bool lit, bool solid = false, bool overlay = false) {
@@ -184,8 +191,7 @@ namespace OpDk {
 					var copied = s_noSceneGl != Gl ? SceneKey(key, m) : key;
 					void Need(MatKey one) {
 						if (_lookPrograms.Count >= LOOK_CAP && !_lookPrograms.ContainsKey(one)) return;
-						var p = LookEntry(one, code);
-						if (p.Id == 0 && !p.Failed) Want(p.Vs, p.Fs, own: code != null);
+						WantLook(one, code);
 					}
 					Need(copied);
 					if (_sawViews && copied != key) Need(key);   // mirrors and environment faces

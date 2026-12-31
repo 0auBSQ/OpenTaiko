@@ -203,6 +203,7 @@ public sealed class Engine : IDisposable {
 
 	private bool _started;
 	internal void Start(EngineGame game) {
+		ShaderCache.Open(Path.Combine(UserFolder, "shaders"));
 		if (game.Devices is { } context) {
 			_devices = new CInputManager(game.Window_!, context, true, false, Input.Deadzone);
 			if (context.Keyboards.Count > 0) Input.Listen(context.Keyboards[0]);
@@ -371,6 +372,7 @@ public sealed class Engine : IDisposable {
 		Trace.Listeners.Remove(_log);
 		Game.VirtualClockEnabled = false;
 		Game.FrameGrab = null;
+		ShaderCache.Close();
 		if (Current == this) Current = null;
 	}
 

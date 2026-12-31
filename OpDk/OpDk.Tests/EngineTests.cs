@@ -328,6 +328,24 @@ public class EngineTests {
 	}
 
 	[Fact]
+	public void ShadersAreKeptForTheNextStart() {
+		const string vertex = "#version 300 es\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }";
+		const string fragment = "#version 300 es\nprecision mediump float; out vec4 c; void main() { c = vec4(0.25); }";
+		string user = Shared.NewFolder(), folder = Path.Combine(user, "shaders");
+		using (Shared.Open(user: user)) {
+			if (!GraphicsInfo.ProgramBinary) return;
+			ShaderHelper.CreateShaderProgramFromSource(vertex, fragment);
+			for (int i = 0; i < 200 && Directory.GetFiles(folder, "*.bin").Length == 0; i++) Thread.Sleep(10);
+		}
+		Assert.False(ShaderCache.Enabled);
+		using (Shared.Open(user: user)) {
+			int hits = ShaderCache.Hits;
+			ShaderHelper.CreateShaderProgramFromSource(vertex, fragment);
+			Assert.Equal(hits + 1, ShaderCache.Hits);
+		}
+	}
+
+	[Fact]
 	public void ACaptureEndsWithItsEngine() {
 		bool taken = false;
 		using (var e = Shared.Open()) { e.Frame(); e.Capture((_, _, _) => taken = true); }

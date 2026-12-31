@@ -13,6 +13,7 @@ namespace OpDk {
 			private Exception? _error;
 			internal bool Done { get; private set; }
 			internal bool Ready => Done || _work?.Ready == true;
+			internal bool Kept { get; private set; }   // came from the disk
 
 			internal void Start() {
 				if (!Done) _work ??= ShaderHelper.BeginProgram(vs, fs);
@@ -23,6 +24,7 @@ namespace OpDk {
 				try {
 					Start();
 					_program = _work!.Finish();
+					Kept = _work.FromCache;
 				} catch (Exception e) { _error = e; }
 				Close();
 			}
@@ -258,7 +260,7 @@ namespace OpDk {
 				if (build.Done) continue;
 				if (busy || !build.Ready && GraphicsInfo.ParallelCompile) { left++; continue; }
 				build.Settle();
-				busy = !GraphicsInfo.ParallelCompile || Stopwatch.GetElapsedTime(start).TotalMilliseconds > 4;
+				busy = !GraphicsInfo.ParallelCompile && !build.Kept || Stopwatch.GetElapsedTime(start).TotalMilliseconds > 4;
 			}
 			List<string>? done = null;
 			foreach (var (key, build) in SharedBuilds) if (build.Done) (done ??= new()).Add(key);

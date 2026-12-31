@@ -294,10 +294,7 @@ namespace OpDk {
 				return null;
 			}
 		}
-		private void WantPreLook(MatKey main, MaterialCode? code) {
-			var p = LookEntry(PreKey(main), code);
-			if (p.Id == 0 && !p.Failed) Want(p.Vs, p.Fs, own: code != null);
-		}
+		private void WantPreLook(MatKey main, MaterialCode? code) => WantLook(PreKey(main), code);
 		private void WantScreen(Scene3D s, bool cells) {
 			void Shaped(Shape shape) {
 				var (vs, fs) = PreSource(s, shape, Screens(Screen.Motion), s._instanceProps && !Screens(Screen.Motion | Screen.Ids));

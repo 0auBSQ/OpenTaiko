@@ -278,16 +278,16 @@ namespace OpDk {
 			}
 			return left;
 		}
-		// true: programs are still on their way. Without parallel compile one is built at each call
+		// true: programs are still on their way. Without parallel compile one is built at each call, finished ones are only taken
 		private bool BuildsLooks() {
 			foreach (var p in _lookPrograms.Values) {
 				if (p.Id != 0 || p.Failed || p.Key.Code != 0) continue;
 				string source = SourceKey(p.Vs, p.Fs);
-				if (IsBuilt(source) || GraphicsInfo.ParallelCompile && !SharedBuilds.ContainsKey(source)) continue;
-				if (GraphicsInfo.ParallelCompile) return true;
+				bool built = IsBuilt(source);
+				if (GraphicsInfo.ParallelCompile) { if (built || !SharedBuilds.ContainsKey(source)) continue; return true; }
 				try { p.Id = CachedProg(p.Vs, p.Fs); Locate(p); CountLook(p); }
 				catch (Exception e) { p.Id = 0; p.Failed = true; p.Log = e.Message; Trace.TraceError($"{p.Key}\n{e}"); }
-				return true;
+				if (!built) return true;
 			}
 			return GraphicsInfo.ParallelCompile && SharedBuilds.ContainsKey(SourceKey(LookDepthVertex, Ascii(ShaderSources.Full("depth_mat.frag"))));
 		}
