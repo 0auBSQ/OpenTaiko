@@ -14,7 +14,7 @@ public sealed class BassSound : ISoundPart, IDisposable {
 		var part = new BassSound { Manager = () => manager, FullPath = path => path, HoldsNewMusic = () => false };
 		manager = new SoundManager(null!, OperatingSystem.IsWindows() ? ESoundDeviceType.SharedWASAPI : ESoundDeviceType.Bass, 15, 0, 0, 0, false);
 		part._own = manager;
-		if (info.Hidden) SoundManager.MuteMasterOutput();
+		manager.nMasterVolume = info.Hidden ? 0 : 100;
 		return part;
 	}
 	public void Dispose() => _own?.Dispose();

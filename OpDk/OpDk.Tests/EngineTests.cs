@@ -361,6 +361,15 @@ public class EngineTests {
 		Assert.Equal((0, 0, 0), at(100, 10));
 	}
 
+	[Theory]
+	[InlineData(false, 100)]
+	[InlineData(true, 0)]
+	public void OnlyHiddenGamesAreSilent(bool hidden, int volume) {
+		using var e = Engine.OpenOffscreen(new GameInfo("test", 160, 90) { Hidden = hidden, UserFolder = Shared.NewFolder(), Sound = BassSound.Start });
+		if (e.Sound is not BassSound sound) return;   // a computer without sound
+		Assert.Equal(volume, sound.Manager()!.nMasterVolume);
+	}
+
 	[Fact]
 	public void SoundsInGroups() {
 		string folder = Shared.NewFolder();
