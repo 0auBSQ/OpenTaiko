@@ -222,7 +222,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void OwnersAreChecked() {
-			using var a = new Lua3DScene(); using var b = new Lua3DScene();
+			using var a = new Scene3D(); using var b = new Scene3D();
 			var m = new Material(a, 0);
 			m.CheckOwner(a);
 			Assert.Equal("ObjSetMaterial: this material belongs to another scene", Error(() => m.CheckOwner(b)));

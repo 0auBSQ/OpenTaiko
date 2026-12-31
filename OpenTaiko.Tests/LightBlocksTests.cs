@@ -118,13 +118,13 @@ namespace OpenTaikoTests {
 		}
 
 		// ── path tracer ──
-		private static Lua3DScene Floor() {
-			var s = new Lua3DScene(); s.SetSky(0, 0, 0, 0, 0, 0, 0); s.SetAmbient(0, 0, 0); s.SetSun(0, 1, 0, 0, 0, 0);
+		private static Scene3D Floor() {
+			var s = new Scene3D(); s.SetSky(0, 0, 0, 0, 0, 0, 0); s.SetAmbient(0, 0, 0); s.SetSun(0, 1, 0, 0, 0, 0);
 			int m = s.NewMaterial(); s.MatSetType(m, "diffuse"); s.MatSetAlbedo(m, 0.8, 0.8, 0.8);
 			s.AddPlane(0, 0, 0, 0, 1, 0, m);
 			return s;
 		}
-		private static void Lamp(Lua3DScene s, params (string Key, object Value)[] values) => s._lights.Add(new Light(null!).Apply("test", values.Select(v => new System.Collections.Generic.KeyValuePair<string, object?>(v.Key, v.Value))).Now);
+		private static void Lamp(Scene3D s, params (string Key, object Value)[] values) => s._lights.Add(new Light(null!).Apply("test", values.Select(v => new System.Collections.Generic.KeyValuePair<string, object?>(v.Key, v.Value))).Now);
 
 		[Fact]
 		public void TracedRectangle() {

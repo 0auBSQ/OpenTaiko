@@ -1,8 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Drawing;
 using System.Numerics;
-using FDK;
-using FDK.ExtensionMethods;
 
 namespace OpenTaiko;
 
@@ -207,7 +205,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		// all (they share one screen/clock). ONLINE it is per-player: every spot but you is an auto-played
 		// remote whose scroll is cosmetic, and forcing it would change YOUR scroll for a choice you never
 		// made — so don't share it, and clear it off the remote spots so only spot 0 (you) can drive it.
-		bool _onlineDynBeat = LuaNetworking.Active?.PlaySyncActive == true;
+		bool _onlineDynBeat = Rooms.Active?.PlaySyncActive == true;
 		if (_onlineDynBeat) {
 			for (int i = 1; i < OpenTaiko.ConfigIni.nPlayerCount; i++)
 				if (OpenTaiko.ConfigIni.nFunMods[i] == EFunMods.DynamicBeat)
@@ -2088,7 +2086,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	private void UpdateComboMilestone(CChip pChip, int nPlayer) {
 		if (NotesManager.IsMissableNote(pChip)) {
 			// a remote lane that fell back by its own sampled miss does not show again the milestones it already showed
-			if (LuaNetworking.Active?.IsRemoteSpot(nPlayer) == true) {
+			if (Rooms.Active?.IsRemoteSpot(nPlayer) == true) {
 				if (this.actCombo.nCurrentCombo[nPlayer] <= this.onlineComboMark[nPlayer])
 					return;
 				this.onlineComboMark[nPlayer] = this.actCombo.nCurrentCombo[nPlayer];
@@ -2437,7 +2435,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 			|| ((!OpenTaiko.ConfigIni.bTokkunMode || nUsePlayer > 0) && OpenTaiko.ConfigIni.bAutoPlay[nUsePlayer]) //2020.05.18 Mr-Ojii オート時の入力キャンセル
 			|| OpenTaiko.bReplayMode[nUsePlayer]   // replay playback: ignore live input, inputs come from the recording
 			|| (nUsePlayer == 1 && OpenTaiko.ConfigIni.bAIBattleMode)
-			|| (LuaNetworking.Active != null && LuaNetworking.Active.IsRemoteSpot(nUsePlayer))   // online VS: spots 2-5 are remote players — ignore any local input mapped to them
+			|| (Rooms.Active != null && Rooms.Active.IsRemoteSpot(nUsePlayer))   // online VS: spots 2-5 are remote players — ignore any local input mapped to them
 			);
 
 	// tells HitSoundOnArrival whose drum presses are processed now
@@ -2496,7 +2494,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 			}
 			*/
 			else if (keyboard.KeyPressed((int)SlimDXKeys.Key.Escape) || keyboard.KeyPressed((int)SlimDXKeys.Key.F1)) {    // escape (exit)
-				if (LuaNetworking.Active?.PlaySyncActive == true) {
+				if (Rooms.Active?.PlaySyncActive == true) {
 					// online play: pause (and the restart that lives in the pause menu) is disabled for fairness
 					LogNotification.PopInfo("Pause is disabled during online play.");
 				} else if (!this.actPauseMenu.bIsActivePopupMenu && this.bPAUSE == false) {
@@ -2777,7 +2775,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	public bool IsStageFailed(int iPlayer) => stageAbortType[iPlayer] != EStageAbort.None;
 	// the special mod this machine judges the player under
 	public ESpecialMod JudgedSpecialMod(int iPlayer)
-		=> SpecialMods.Judged(OpenTaiko.ConfigIni, iPlayer, LuaNetworking.Active?.IsRemoteSpot(iPlayer) == true);
+		=> SpecialMods.Judged(OpenTaiko.ConfigIni, iPlayer, Rooms.Active?.IsRemoteSpot(iPlayer) == true);
 	public EStageAbort MinStageAbortType {
 		get {
 			int n = Math.Min(OpenTaiko.ConfigIni.nPlayerCount, stageAbortType.Length);
@@ -4407,7 +4405,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 	protected bool IsNoteIfVisible(CChip chip, int nPlayer) {
 		if (string.IsNullOrEmpty(chip.NoteIfTrigger)) return true;
 		if (!this.IsNoteIfMet(chip, nPlayer)) return false;
-		if (chip.msNoteIfShown < 0) chip.msNoteIfShown = FDK.Game.TimeMs;
+		if (chip.msNoteIfShown < 0) chip.msNoteIfShown = OpDk.Game.TimeMs;
 		return true;
 	}
 
@@ -5029,7 +5027,7 @@ internal abstract partial class CStagePlayScreenCommon : CStage {
 		// Online VS: a remote player's auto-hit judge is sampled to match their broadcast good/ok/bad rates (per
 		// mille), so their lane shows the chart being hit with a realistic judge mix. Only applies during an online
 		// play round (IsRemoteSpot is else false).
-		var _onl = LuaNetworking.Active;
+		var _onl = Rooms.Active;
 		if (_onl != null && _onl.IsRemoteSpot(player)) {
 			if (reroll) nDice = OpenTaiko.Random.Next(1000);
 			int _bad = _onl.GetSpotBadOdds(player), _good = _onl.GetSpotGoodOdds(player);

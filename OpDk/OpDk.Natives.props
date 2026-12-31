@@ -1,0 +1,16 @@
+<Project>
+  <!-- native files of the current system beside a program; import it in the project of the program -->
+  <PropertyGroup>
+    <OpDkNativeFiles Condition="'$(OpDkNativeFiles)' == ''">$(MSBuildThisFileDirectory)../OpenTaiko/Libs/</OpDkNativeFiles>
+    <OpDkVideoFiles Condition="'$(OpDkVideoFiles)' == ''">$(MSBuildThisFileDirectory)../OpenTaiko/FFmpeg/</OpDkVideoFiles>
+    <OpDkSystem Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</OpDkSystem>
+    <OpDkSystem Condition="'$(OpDkSystem)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</OpDkSystem>
+    <OpDkSystem Condition="'$(OpDkSystem)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-x64</OpDkSystem>
+    <OpDkSystem Condition="'$(OpDkSystem)' == ''">linux-x64</OpDkSystem>
+    <CETCompat>false</CETCompat>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(OpDkNativeFiles)$(OpDkSystem)/*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(OpDkVideoFiles)$(OpDkSystem)/*" Link="FFmpeg/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="'$(OpDkVideo)' == 'true'" />
+  </ItemGroup>
+</Project>

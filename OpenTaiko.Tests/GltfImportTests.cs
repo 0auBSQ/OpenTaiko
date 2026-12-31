@@ -67,12 +67,12 @@ namespace OpenTaikoTests {
 		private static readonly string Red = Uri(Picture(2, 2, (_, _) => SKColors.Red));
 
 		// corners of an object: x, y, z, u, v
-		private static (double, double, double, double, double)[] Corners(Lua3DScene scene, int id) {
+		private static (double, double, double, double, double)[] Corners(Scene3D scene, int id) {
 			var o = scene._objects[id];
 			return Enumerable.Range(0, o.N * 3).Select(c => { int p = c / 3 * PrimLayout.TexTriStride + c % 3 * 5; return (o.D[p], o.D[p + 1], o.D[p + 2], o.D[p + 3], o.D[p + 4]); }).ToArray();
 		}
 		private static double[] Xs(GltfModel m, int part = -1) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			int rest = scene.NewObject(), one = scene.NewObject();
 			if (part >= 0) m.SetPartObject(part, one);
 			m.Pose(scene, rest, -1, 0, 0, 0, 0, 0, 1);
@@ -289,7 +289,7 @@ namespace OpenTaikoTests {
 			var (g, rest) = TwoSkins();
 			var m = Load(g, rest);
 			Assert.Equal((1, 4), (m.JointCount(), m.PartCount()));
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			for (int i = 1; i <= 4; i++) { scene.NewObject(); m.SetPartObject(i - 1, i); }
 			m.Pose(scene, 1, -1, 0, 0, 0, 0, 0, 1);
 			Assert.Equal((0.0, 0.0, 0.0), At(scene, 1));
@@ -305,7 +305,7 @@ namespace OpenTaikoTests {
 			Assert.Equal((4.0, 5.0, 0.0), At(scene, 2));
 			Assert.Equal((0.0, 0.0, 7.0), At(scene, 3));
 			Assert.Equal((3.0, 0.0, 0.0), At(scene, 4));
-			static (double, double, double) At(Lua3DScene s, int id) { var c = Corners(s, id)[0]; return (Math.Round(c.Item1, 9), Math.Round(c.Item2, 9), Math.Round(c.Item3, 9)); }
+			static (double, double, double) At(Scene3D s, int id) { var c = Corners(s, id)[0]; return (Math.Round(c.Item1, 9), Math.Round(c.Item2, 9), Math.Round(c.Item3, 9)); }
 		}
 
 		// ---- lights and materials ----
@@ -435,9 +435,9 @@ namespace OpenTaikoTests {
 			var m = Load(g, $"\"images\":[{{{Uri(Picture(4, 4, (_, _) => SKColors.Red, SKEncodedImageFormat.Webp), "image/webp")}}},{{{Uri(Ktx(37, blue), "image/ktx2")}}},{{{Uri(Ktx(145, new byte[16]), "image/ktx2")}}},{{{Red}}}],"
 				+ "\"textures\":[{\"extensions\":{\"EXT_texture_webp\":{\"source\":0}}},{\"source\":1},{\"source\":2},{\"source\":3,\"extensions\":{\"EXT_texture_webp\":{\"source\":0}}}],\"extensionsRequired\":[\"EXT_texture_webp\"],"
 				+ $"\"materials\":[{Base(0)},{Base(1)},{Base(2)},{Base(3)}]," + Quad);
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			m.Register(scene);
-			var tex = Enumerable.Range(0, 4).Select(i => scene._tex[Lua3DScene.ModelTextureFirst + i]).ToArray();
+			var tex = Enumerable.Range(0, 4).Select(i => scene._tex[Scene3D.ModelTextureFirst + i]).ToArray();
 			Assert.Equal((4, 0xFF0000), (tex[0].W, tex[0].Pix![0]));
 			Assert.Equal((4, 0x0000FF), (tex[1].W, tex[1].Pix![0]));
 			Assert.True(tex[1].Pix![5] < 0);
@@ -490,7 +490,7 @@ namespace OpenTaikoTests {
 		[InlineData("{vertexColor = 'tint'}", "MODEL:Load: 'vertexColor' needs true, false,")]
 		public void WrongOptionsThrow(string table, string text) {
 			using var lua = LuaState();
-			lua["MODEL"] = new LuaModelFunc(_dir);
+			lua["MODEL"] = new Models(_dir);
 			// the engine logs the inner message
 			string Said(string call) => Assert.Throws<NLua.Exceptions.LuaScriptException>(() => lua.DoString($"MODEL:{call}('none.glb', {table})")).InnerException!.Message;
 			Assert.Contains(text, Said("Load"));
@@ -504,7 +504,7 @@ namespace OpenTaikoTests {
 			var noise = Picture(1500, 750, (x, y) => new SKColor((byte)(x / 8), (byte)(y / 4), 77));
 			string name = Path.GetFileName(Write(g, $"\"images\":[{{{Uri(noise)}}}],\"samplers\":[{{\"magFilter\":9729}}],\"textures\":[{{\"source\":0,\"sampler\":0}}],\"materials\":[{{\"pbrMetallicRoughness\":{{\"metallicFactor\":0,\"baseColorTexture\":{{\"index\":0}}}}}}]," + Quad));
 			using var lua = LuaState();
-			lua["MODEL"] = new LuaModelFunc(_dir); lua["f"] = name;
+			lua["MODEL"] = new Models(_dir); lua["f"] = name;
 			GltfModel Get(string arguments) => (GltfModel)lua.DoString($"return MODEL:Load({arguments})")[0];
 			var plain = Get("f");
 			Assert.Same(plain, Get("f, nil")); Assert.Same(plain, Get("f, {}")); Assert.Same(plain, Get("f, {cull = false, maps = true, maxSize = 512}"));
@@ -516,7 +516,7 @@ namespace OpenTaikoTests {
 			Assert.False(Get("f, {smooth = false}").GetSmoothShading());
 
 			// both in one scene, each with its own texture; released pixels come back in the asked size
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			plain.Register(scene); large.Register(scene);
 			var sizes = scene._tex.Values.Select(t => (t.W, t.H, t.Filter)).ToArray();
 			Same([(512, 256, 0), (1024, 512, 34)], sizes);
@@ -557,7 +557,7 @@ namespace OpenTaikoTests {
 		public void ADefaultLoadIgnoresMetal() {
 			var g = new Gltf();
 			g.Add("VEC3", Tri); g.Add("SCALAR", new ushort[] { 0, 1, 2 });
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var made = new List<(double[], int)>();
 			foreach (int metal in new[] { 0, 1 }) {
 				var m = Load(g, $"\"materials\":[{{\"emissiveFactor\":[{metal},0,0],\"pbrMetallicRoughness\":{{\"baseColorFactor\":[0.5,0.5,0.5,1],\"metallicFactor\":{metal}}}}}]," + Quad);
@@ -625,7 +625,7 @@ namespace OpenTaikoTests {
 			string Named(string list) => Path.GetFileName(Write(g, $"\"extensionsRequired\":[{list}]," + Quad));
 			string draco = Named("\"KHR_materials_ior\",\"KHR_draco_mesh_compression\",\"KHR_texture_basisu\""), avatar = Named("\"VRMC_vrm\",\"KHR_mesh_quantization\"");
 			using var lua = LuaState();
-			lua["MODEL"] = new LuaModelFunc(_dir); lua["f"] = draco; lua["v"] = avatar;
+			lua["MODEL"] = new Models(_dir); lua["f"] = draco; lua["v"] = avatar;
 			Assert.Equal("", lua.DoString("return MODEL:LastError()")[0]);
 			Assert.Null(lua.DoString("return MODEL:Load(f)")[0]);
 			string text = $"MODEL {draco}: needs KHR_draco_mesh_compression, KHR_texture_basisu, not supported";

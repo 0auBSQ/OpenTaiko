@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- bind: reads the engine. list: reads the functions of the library -->
+    <DefineConstants Condition="'$(ApiStep)' == 'list'">$(DefineConstants);LIST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OpDk/OpDk.csproj" />
+    <ProjectReference Include="../OpDk.Bass/OpDk.Bass.csproj" />
+    <ProjectReference Include="../OpDk.Net/OpDk.Net.csproj" />
+    <ProjectReference Include="../OpDk.UI/OpDk.UI.csproj" />
+    <ProjectReference Include="../OpDk.Native/OpDk.Native.csproj" Condition="'$(ApiStep)' == 'list'" />
+  </ItemGroup>
+</Project>

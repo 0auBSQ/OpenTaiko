@@ -1,7 +1,6 @@
 ﻿using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
-using FDK;
 
 namespace OpenTaiko;
 

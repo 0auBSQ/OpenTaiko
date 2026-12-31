@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
-using FDK;
 using OpenTaiko;
 using Xunit;
 using static OpenTaikoTests.Gl.HdrChecks;

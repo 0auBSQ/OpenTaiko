@@ -1,5 +1,4 @@
 ﻿using System.Runtime.InteropServices;
-using FDK;
 using Color = System.Drawing.Color;
 using Rectangle = System.Drawing.Rectangle;
 using RectangleF = System.Drawing.RectangleF;

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OpDk>$OPDK$</OpDk>
+  </PropertyGroup>
+  <Import Project="$(OpDk)/OpDk.Natives.props" />
+  <ItemGroup>
+    <ProjectReference Include="$(OpDk)/OpDk/OpDk.csproj" />
+    <ProjectReference Include="$(OpDk)/OpDk.Bass/OpDk.Bass.csproj" />
+    <Content Include="assets/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

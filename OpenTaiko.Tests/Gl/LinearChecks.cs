@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using FDK;
 using OpenTaiko;
 using Xunit;
 
@@ -73,7 +72,7 @@ namespace OpenTaikoTests.Gl {
 			}
 			foreach (int grey in new[] { 60, 128, 200 }) {
 				using var stage = new Stage(Kinds + $"\ns = lit(); cards(s, {grey})");
-				stage.Scene().GrassTileHeights(new LuaHeightfield(new ushort[33 * 33], 33, 33), 0, 1, 1);
+				stage.Scene().GrassTileHeights(new Heightfield(new ushort[33 * 33], 33, 33), 0, 1, 1);
 				double want = Display(Light(grey / 255.0) * (Amb + Sun)) * 255;
 				BothTargets(stage, (target, px, by) => {
 					int hits = Enumerable.Range(0, px.Length / 4).Count(i => Math.Abs(px[i * 4] - want) <= by + 0.5 && px[i * 4] == px[i * 4 + 1] && px[i * 4] == px[i * 4 + 2]);
@@ -138,7 +137,7 @@ namespace OpenTaikoTests.Gl {
 				Assert.Equal("", stage.Scene().GetShaderError());
 			}
 			using (var stage = new Stage(Kinds + "\ns = lit(); cards(s, 128); s:SetStyleHook('card', 'Card', 'col *= 1.;')")) {
-				stage.Scene().GrassTileHeights(new LuaHeightfield(new ushort[33 * 33], 33, 33), 0, 1, 1);
+				stage.Scene().GrassTileHeights(new Heightfield(new ushort[33 * 33], 33, 33), 0, 1, 1);
 				BothTargets(stage, (target, px, by) => {
 					int hits = Enumerable.Range(0, px.Length / 4).Count(i => Math.Abs(px[i * 4] - 128) <= by + 0.5 && px[i * 4] == px[i * 4 + 1] && px[i * 4] == px[i * 4 + 2]);
 					Assert.True(hits > Size * Size / 10, $"card hook, {target}: {hits} pixels keep the colour");

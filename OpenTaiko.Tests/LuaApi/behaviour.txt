@@ -1,0 +1,266 @@
+int 2.6 = i2
+long 2.6 = i2
+float 2.6 = f2.5999999
+double 2.6 = f2.6
+byte 2.6 = i2
+int -2.6 = i-2
+long -2.6 = i-2
+float -2.6 = f-2.5999999
+double -2.6 = f-2.6
+byte -2.6 = i254
+int 2.5 = i2
+long 2.5 = i2
+float 2.5 = f2.5
+double 2.5 = f2.5
+byte 2.5 = i2
+int 7 = i7
+long 7 = i7
+float 7 = f7
+double 7 = f7
+byte 7 = i7
+int 1000000000000.0 = i2147483647
+long 1000000000000.0 = i1000000000000
+float 1000000000000.0 = f9.99999996e+11
+double 1000000000000.0 = f1e+12
+byte 1000000000000.0 = i255
+int 0.1 = i0
+long 0.1 = i0
+float 0.1 = f0.100000001
+double 0.1 = f0.1
+byte 0.1 = i0
+int nil = i0
+int text ERROR past pcall = 
+int word ERROR past pcall = 
+double text ERROR past pcall = 
+double nil = f0
+bool = true, false
+bool nil = false
+bool number = true
+text = "ドン"
+text nil = nil
+text number ERROR past pcall = 
+text bool ERROR past pcall = 
+huge = finf, f-inf
+nan = true
+too few ERROR = "userdata"
+too many ERROR = "userdata"
+default used = "1 3"
+default given = "1 5"
+default nil = "1 0"
+params none = "a0"
+params three = "a3"
+over none = "none"
+over number = "number"
+over text = "text"
+over table = "table"
+over two = "both"
+over again = "number", "text", "number"
+tuple = i1, "two", f3.5
+out = true, i6, "t"
+void = 
+null = nil
+array = i3, i7, i9
+array end ERROR past pcall = 
+array # ERROR = "string"
+list = i2, "a", "b"
+list end ERROR = "userdata"
+dict = i1, "2", i2
+dict missing ERROR = "userdata"
+dict ints = "row"
+field = i4
+property = "p"
+read only ERROR = "userdata"
+missing = nil
+missing call ERROR = "string"
+missing write ERROR = "userdata"
+enum = userdata
+same object = true, true
+hidden = nil
+throws ERROR = "userdata"
+lua error ERROR = "string"
+lua error table ERROR = "table"
+table = "5 6 7 True 3"
+function = f8
+function text = "b"
+global ACTIVITY:userdata
+global AVIUTL2:userdata
+global CANVAS:userdata
+global CHARACTER:userdata
+global COLLIDERS:userdata
+global COLOR:userdata
+global CONFIG:userdata
+global COUNTER:userdata
+global DANBUILDER:userdata
+global DATABASE:userdata
+global DEACTIVATE:userdata
+global GLOBALCAMERA:userdata
+global GRADIENT:userdata
+global GRAPHICS:userdata
+global GenerateSongListSettings:userdata
+global GetSaveFile:userdata
+global HEIGHTMAP:userdata
+global HITSOUNDSLIST:userdata
+global INILOADER:userdata
+global INPUT:userdata
+global IsSongsEnumDone:userdata
+global IsSongsEnumerating:userdata
+global JSONLOADER:userdata
+global LANG:userdata
+global LOADING:table
+global MATRIX2:userdata
+global MATRIX3:userdata
+global MATRIX4:userdata
+global MATRIX:userdata
+global MODEL:userdata
+global MODICONS:userdata
+global NAMEPLATE:userdata
+global NAMEPLATESLIST:userdata
+global NET:userdata
+global PATHFIND:userdata
+global PHYSICS:userdata
+global PLAYSTATE:userdata
+global QUATERNION:userdata
+global REPLAY:userdata
+global ROACTIVITY:userdata
+global RequestSongList:userdata
+global SCENE3D:userdata
+global SHARED:userdata
+global SIZE:userdata
+global SONGMOUNT:userdata
+global SOUND:userdata
+global SQL:userdata
+global STAGES:userdata
+global STORAGE:userdata
+global TEXT:userdata
+global TEXTURE:userdata
+global THEME:userdata
+global VECTOR2:userdata
+global VECTOR3:userdata
+global VECTOR4:userdata
+global VECTOR:userdata
+global VIDEO:userdata
+global VIRTUALSLOTS:userdata
+global _G:table
+global _VERSION:string
+global assert:function
+global collectgarbage:function
+global coroutine:table
+global debugLog:userdata
+global error:function
+global fps:userdata
+global getmetatable:function
+global import:function
+global info:userdata
+global ipairs:function
+global load:function
+global math:table
+global next:function
+global os:table
+global package:table
+global pairs:function
+global pcall:function
+global print:function
+global rawequal:function
+global rawget:function
+global rawlen:function
+global rawset:function
+global require:function
+global run:function
+global select:function
+global setmetatable:function
+global string:table
+global table:table
+global tonumber:function
+global tostring:function
+global type:function
+global utf8:table
+global warn:function
+global xpcall:function
+library os date difftime time
+library package cpath loaded path preload searchers
+library string byte char dump find format gmatch gsub len lower match pack packsize rep reverse sub unpack upper
+library table concat insert move pack remove sort unpack
+library math abs acos asin atan ceil cos deg exp floor fmod huge log max maxinteger min mininteger modf pi rad random randomseed sin sqrt tan tointeger type ult
+library coroutine close create isyieldable resume running status wrap yield
+library utf8 char charpattern codepoint codes len offset
+canvas = i16, i8, true
+canvas fill = 
+canvas options = 
+canvas ellipse = 
+canvas polygon = 
+canvas polygon options = 
+canvas polygon bad = 
+canvas few ERROR = "userdata"
+canvas text ERROR past pcall = 
+surface = i1280, i720
+mouse = f-1, f-1
+mouse xy = f-1, f-1
+mouse delta = f0, f0
+scroll = f0, f0
+mouse button = false, false, false
+mouse no button = false
+key ERROR = "userdata"
+no key = false
+pad ERROR = "userdata"
+no pad = false
+bindings = i2
+events = i0
+vector2 = f5, f4, f3, f4
+vector2 rotate = f-1.74497702, f4.68562218
+vector3 = f14, f-1, f2, f-1
+vector3 text = "(1, 2, 3)"
+vector4 = f0.182574186, f0.365148372, f0.547722558, f0.730296743
+vector n = i3, f5, f0
+matrix2 = f-2, f-0.841470985
+matrix3 = f-0.0587266449, f1
+matrix4 = f1, f0
+matrix n = f7, i3
+quaternion = f0, f0.366272529, f0, f0.930507622
+quaternion turn = f0.540302306, f0, f-0.841470985
+size = i3, i4
+color = i2, i3, i4, i1
+color hex = i16, i32, i48, i255
+color default = i255
+color big = i44
+collide = true, false
+collide other = false
+collider ray = f4, f-1
+collider tag = true, i1
+capsule = f1.5, true
+path = i4, f0.5, f3
+path none = nil, i5, i5
+physics = f1.13333333, f0.5, f-1.75000002e-15
+physics rigid = f2.18333333, f0.5, f-1.03365791e-15
+physics speed = f0.266666667, f0, f-3.80939651e-15
+physics ray = true, f5, f0, f1, f0
+physics ground = f0, true, i2
+counter = f0, false
+counter listen = true, false
+storage = true, "one", true
+storage none = nil, false, true
+storage outside = false
+storage files = i0
+json = i1, i5, i1, "e", i3
+json any ERROR = "userdata"
+json bad ERROR = "userdata"
+json node = f1, "e"
+ini = i1, f2.5, i3, "none", false
+database = "v", nil
+sql = i2, i3, "x", nil
+shared = "s", ""
+language = true, "string"
+camera = f3, f2, f0
+info = true, "string", "number"
+net = userdata, userdata
+save = "userdata"
+save outside = nil
+songs = false, false
+model missing = nil
+model options ERROR = "userdata"
+model bad option ERROR = "userdata"
+scene quality = "string"
+heights missing = i4
+gradient = true
+require = i5, true
+require none ERROR = "string"
+load = i2

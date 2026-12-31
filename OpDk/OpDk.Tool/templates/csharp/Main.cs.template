@@ -1,0 +1,43 @@
+// $NAME$
+using OpDk;
+
+// opdk run --hidden --frames 60 --shot picture.png
+string? Word(string name) => Array.IndexOf(args, name) is >= 0 and var at ? args[at + 1] : null;
+return Engine.Run(new GameInfo("$ID$", 1280, 720) {
+	Title = "$NAME$", Sound = BassSound.Start, Hidden = args.Contains("--hidden"),
+}, new Main { Frames = int.Parse(Word("--frames") ?? "0"), Shot = Word("--shot") }) ? 0 : 1;
+
+class Main : Scene {
+	const float Floor = 600, Size = 48;
+	float _x = 640, _y = Floor, _speed;
+	GlyphFont _font = null!;
+	public int Frames;
+	public string? Shot;
+
+	public override void Load() {
+		_font = Assets.GlyphFont(28);
+		Input.Bind("move", "-key:Left", "key:Right", "-key:A", "key:D", "pad:LeftX");
+		Input.Bind("jump", "key:Space", "pad:A");
+	}
+
+	// 60 times per second
+	public override void FixedUpdate(float dt) {
+		_x = Math.Clamp(_x + Input.Axis("move") * 500 * dt, Size / 2, 1280 - Size / 2);
+		_speed += 2600 * dt;
+		_y = Math.Min(Floor, _y + _speed * dt);
+		if (_y == Floor) _speed = 0;
+	}
+
+	// every frame
+	public override void Update(float dt) {
+		if (Shot != null && Engine.Frame == Frames - 1) Engine.Capture(Shot);
+		if (Input.Pressed("jump") && _y == Floor) _speed = -1000;
+		if (Input.KeyboardPressed("Escape") || Frames > 0 && Engine.Frame >= Frames) Engine.Quit();
+	}
+
+	public override void Draw() {
+		Painter.Rectangle(0, Floor, 1280, 720 - Floor, new Color4(0.24f, 0.35f, 0.27f, 1));
+		Painter.Rectangle(_x - Size / 2, _y - Size, Size, Size, new Color4(1, 0.75f, 0.3f, 1));
+		Painter.Text(_font, "Arrow keys move, space jumps", 40, 40);
+	}
+}

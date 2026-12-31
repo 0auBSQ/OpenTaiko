@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using FDK;
 
 namespace OpenTaiko;
 

@@ -7,7 +7,7 @@ using Xunit;
 namespace OpenTaikoTests {
 	// simulation of emitters
 	public class EmitterTests {
-		private static Emitter Make(Lua3DScene scene, params (string Key, object? Value)[] values) {
+		private static Emitter Make(Scene3D scene, params (string Key, object? Value)[] values) {
 			var e = new Emitter(scene);
 			return e.Apply("CreateEmitter", values.Append(("max", 1000.0)).Append(("share", 1.0)).Select(v => new KeyValuePair<string, object?>(v.Item1, v.Item2)));
 		}
@@ -15,14 +15,14 @@ namespace OpenTaikoTests {
 
 		[Theory, InlineData(1 / 60.0), InlineData(1 / 7.0), InlineData(1.0)]
 		public void RateAndBurstsDoNotDependOnTheStep(double dt) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("rate", 30.0), ("life", 100.0), ("bursts", new object?[] { L(0, 5), L(1, 10, 1, 3) }));
 			double t = 0; while (t < 5 - 1e-9) { double d = Math.Min(dt, 5 - t); e.Update(d); t += d; }
 			Assert.InRange(e.Count, 5 + 30 + 149, 5 + 30 + 151);
 		}
 		[Fact]
 		public void DurationStopsAndStartRepeats() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("rate", 100.0), ("life", 100.0), ("duration", 0.5));
 			for (int i = 0; i < 60; i++) e.Update(1 / 60.0);
 			Assert.InRange(e.Count, 49, 51); Assert.False(e.Running);
@@ -33,7 +33,7 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void ParticlesDieAndTheLimitHolds() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("rate", 100.0), ("life", L(.2, .4)));
 			for (int i = 0; i < 100; i++) { e.Update(1 / 30.0); for (int k = 0; k < e.Count; k++) Assert.True(e.Parts[k].Age < e.Parts[k].Life); }
 			Assert.InRange(e.Count, 20, 41);
@@ -42,14 +42,14 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void FallsLikeAStone() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("life", 100.0), ("speed", 0.0), ("gravity", 10.0));
 			e.Emit(1); for (int i = 0; i < 60; i++) e.Update(1 / 60.0);
 			Assert.InRange(e.Parts[0].Y, -5.3, -4.8);
 		}
 		[Fact]
 		public void BouncesOnAPlaneAndStaysOver() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("position", L(0, 3, 0)), ("life", 100.0), ("speed", 1.0), ("spread", 60.0), ("gravity", 10.0), ("collide", new Dictionary<string, object?> { ["y"] = 1.0, ["bounce"] = .5, ["radius"] = .1 }));
 			e.Emit(50); bool up = false;
 			for (int i = 0; i < 300; i++) { e.Update(1 / 60.0); for (int k = 0; k < e.Count; k++) { Assert.True(e.Parts[k].Y > 1.0999f); up |= i > 60 && e.Parts[k].VY > .5; } }
@@ -60,16 +60,16 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void FollowsAHeightMap() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			// a slope up along x
-			var map = new LuaHeightfield(Enumerable.Range(0, 81).Select(i => (ushort)(i % 9 * 8000)).ToArray(), 9, 9);
+			var map = new Heightfield(Enumerable.Range(0, 81).Select(i => (ushort)(i % 9 * 8000)).ToArray(), 9, 9);
 			var e = Make(scene, ("position", L(4, 6, 4)), ("life", 100.0), ("speed", 0.0), ("gravity", 10.0), ("collide", new Dictionary<string, object?> { ["heights"] = map, ["scale"] = 4.0, ["bounce"] = 0.0, ["friction"] = 0.0 }));
 			e.Emit(1); for (int i = 0; i < 90; i++) { e.Update(1 / 60.0); if (e.Parts[0].X > 0) Assert.True(e.Parts[0].Y > map.Sample(e.Parts[0].X, 4) * 4 - .05); }
 			Assert.True(e.Parts[0].X < 3.5, "it does not slide down");
 		}
 		[Fact]
 		public void TheSameSeedGivesTheSameParticles() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			Emitter One() { var e = Make(scene, ("rate", 50.0), ("spread", 180.0), ("shape", "sphere"), ("area", 2.0), ("trail", .5), ("seed", 9.0)); for (int i = 0; i < 90; i++) e.Update(1 / 60.0); return e; }
 			var a = One(); var b = One();
 			Assert.Equal(a.Count, b.Count);
@@ -77,7 +77,7 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void TrailsStayWithTheirParticle() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("rate", 60.0), ("life", L(.2, 1)), ("speed", 2.0), ("spread", 180.0), ("trail", .2));
 			for (int i = 0; i < 200; i++) e.Update(1 / 60.0);
 			int points = e.Spec.TrailPoints;
@@ -89,7 +89,7 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void NoMemoryPerFrame() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("rate", 300.0), ("life", 1.0), ("trail", .3), ("gravity", 5.0), ("collide", new Dictionary<string, object?> { ["y"] = -1.0 }), ("sizeOver", L(1, 0)));
 			for (int i = 0; i < 300; i++) e.Update(1 / 60.0);
 			long before = GC.GetAllocatedBytesForCurrentThread();
@@ -98,7 +98,7 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void CurvesGoThroughTheirPoints() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var e = Make(scene, ("sizeOver", L(0, 1, 0)), ("alphaOver", new object?[] { L(0, 1), L(.25, 0), L(1, .5) }), ("colorOver", new object?[] { L(0, 1, 0, 0), L(1, 0, 0, 1, .5) }));
 			var s = e.Spec;
 			Assert.Equal(0, Emitter.At(s.SizeOver!, 0), 4); Assert.Equal(1, Emitter.At(s.SizeOver!, .5f), 4); Assert.Equal(.5, Emitter.At(s.SizeOver!, .25f), 4);
@@ -108,14 +108,14 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void HeightFogKeepsItsValues() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			Assert.Null(scene._air); scene.SetHeightFog(true); Assert.Equal(.03, scene._air!.Density);
 			scene.SetHeightFog(null); Assert.Null(scene._air);
 			Assert.Throws<ArgumentException>(() => scene.SetHeightFog(5.0));
 		}
 		[Fact]
 		public void VolumetricFogAsHeightFog() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetVolumetricFog(new Dictionary<string, object?> { ["density"] = .2, ["y"] = 3.0, ["height"] = 5.0, ["start"] = 1.0 });
 			var air = scene.Air!;
 			Assert.Equal((.2, 3.0, 5.0, 1.0, 0.0), (air.Density, air.Y, air.Height, air.Start, air.Sun));
@@ -137,7 +137,7 @@ namespace OpenTaikoTests {
 		}
 		[Fact]
 		public void FogBoxFollowsItsPlace() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var box = scene.CreateFogVolume(new Dictionary<string, object?> { ["position"] = new object?[] { 1.0, 2.0, 3.0 }, ["size"] = new object?[] { 2.0, 4.0, 6.0 }, ["rotation"] = 90.0 });
 			double At(int row, double x, double y, double z) => box.Rows[row * 4] * x + box.Rows[row * 4 + 1] * y + box.Rows[row * 4 + 2] * z + box.Rows[row * 4 + 3];
 			Assert.Equal(0, At(0, 1, 2, 3), 6); Assert.Equal(1, At(1, 1, 4, 3), 6); Assert.Equal(1, At(2, 4, 2, 3), 6);

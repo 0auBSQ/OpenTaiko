@@ -1,18 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <!-- BuildingAsLibrary is local to OpenTaiko. Undefine it here and below to avoid rebuilding FDK
-         when not needed. -->
-    <ProjectReference Include="..\FDK\FDK.csproj" UndefineProperties="BuildingAsLibrary" />
-    <!-- The iOS build sets UseVendoredFFmpeg=true and compiles from source instead of using Nuget.
-         See third_party/FFmpeg.AutoGen/README.md. -->
-    <PackageReference Include="FFmpeg.AutoGen" Version="5.1.1" Condition="'$(UseVendoredFFmpeg)' != 'true'" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../third_party/FFmpeg.AutoGen/FFmpeg.AutoGen.csproj" Condition="'$(UseVendoredFFmpeg)' == 'true'" UndefineProperties="BuildingAsLibrary" />
+    <!-- BuildingAsLibrary is local to OpenTaiko. Undefine it here to avoid rebuilding OpDk when not needed. -->
+    <ProjectReference Include="..\OpDk\OpDk\OpDk.csproj" UndefineProperties="BuildingAsLibrary" />
+    <ProjectReference Include="..\OpDk\OpDk.Bass\OpDk.Bass.csproj" UndefineProperties="BuildingAsLibrary" />
+    <ProjectReference Include="..\OpDk\OpDk.Video\OpDk.Video.csproj" UndefineProperties="BuildingAsLibrary" />
+    <ProjectReference Include="..\OpDk\OpDk.Data\OpDk.Data.csproj" UndefineProperties="BuildingAsLibrary" />
+    <ProjectReference Include="..\OpDk\OpDk.Net\OpDk.Net.csproj" UndefineProperties="BuildingAsLibrary" />
+    <ProjectReference Include="..\OpDk\OpDk.Lua\OpDk.Lua.csproj" UndefineProperties="BuildingAsLibrary" />
+    <ProjectReference Include="..\OpDk\OpDk.AviUtl2\OpDk.AviUtl2.csproj" UndefineProperties="BuildingAsLibrary" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="OpDk" />
+    <Using Include="DiscordRPC.Assets" Alias="Assets" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="LightningDB" Version="0.18.1" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.14" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="ReadJEnc" Version="1.3.1.2" />
     <PackageReference Include="SevenZip" Version="19.0.0" />
     <PackageReference Include="NLua" Version="1.7.3" />
     <PackageReference Include="DiscordRichPresence" Version="1.2.1.24" />
@@ -47,10 +53,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>OpenTaiko.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup>
-    <!-- GLSL sources of the 3D renderers, read through ShaderSources -->
-    <EmbeddedResource Include="src/Lua/3D/Shaders/*.vert;src/Lua/3D/Shaders/*.frag;src/Lua/3D/Shaders/*.comp;src/Lua/3D/Shaders/*.glsl" LogicalName="OpenTaiko.Shaders.%(Filename)%(Extension)" />
-  </ItemGroup>
   <!-- lightningdb's targets add lmdb.dll as a plain file: same as above -->
   <Target Name="KeepLmdbOutsideSingleFile" AfterTargets="LightningDBIncludeNativeDll">
     <ItemGroup>

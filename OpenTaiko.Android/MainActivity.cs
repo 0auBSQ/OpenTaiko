@@ -217,7 +217,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 			});
 		}
 
-		EnsureRenderTarget(FDK.GameWindowSize.Width, FDK.GameWindowSize.Height);
+		EnsureRenderTarget(OpDk.GameWindowSize.Width, OpDk.GameWindowSize.Height);
 		_game.HostRenderTargetFbo = (uint)_fbo;
 		_game.RenderHostedFrame(delta);
 
@@ -268,11 +268,11 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 		var audioManager = (AudioManager?)GetSystemService(AudioService);
 		if (audioManager != null) {
 			if (int.TryParse(audioManager.GetProperty(AudioManager.PropertyOutputSampleRate), out int rate))
-				FDK.CSoundDeviceBASS.AndroidSampleRate = rate;
+				OpDk.CSoundDeviceBASS.AndroidSampleRate = rate;
 			if (int.TryParse(audioManager.GetProperty(AudioManager.PropertyOutputFramesPerBuffer), out int frames))
-				FDK.CSoundDeviceBASS.AndroidFramesPerBuffer = frames;
+				OpDk.CSoundDeviceBASS.AndroidFramesPerBuffer = frames;
 			global::Android.Util.Log.Info("OpenTaiko",
-				$"Audio device: rate={FDK.CSoundDeviceBASS.AndroidSampleRate} framesPerBuffer={FDK.CSoundDeviceBASS.AndroidFramesPerBuffer}");
+				$"Audio device: rate={OpDk.CSoundDeviceBASS.AndroidSampleRate} framesPerBuffer={OpDk.CSoundDeviceBASS.AndroidFramesPerBuffer}");
 			RequestAudioFocus(audioManager);
 		}
 
@@ -291,7 +291,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
 		// 3) Input + GL context, then the game itself.
 		_input = new CInputKeyboard_Android();
-		global::OpenTaiko.OpenTaiko.ExternalInputDevices = new List<FDK.IInputDevice> { _input };
+		global::OpenTaiko.OpenTaiko.ExternalInputDevices = new List<OpDk.IInputDevice> { _input };
 
 		_glContext = new AndroidGLContext();
 		_glContext.CreateWindowSurface(_surfaceView!.Holder!.Surface!);
@@ -300,7 +300,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 
 		// The exit stage calls Game.Exit(): end the render loop, which shuts the game down
 		// (config/score save via ShutdownHosted) and then closes the activity.
-		FDK.Game.HostExitRequested = () => { _exitRequested = true; _running = false; _wake.Set(); };
+		OpDk.Game.HostExitRequested = () => { _exitRequested = true; _running = false; _wake.Set(); };
 
 		_game = new global::OpenTaiko.OpenTaiko();
 		_game.InitWithExternalContext(_glContext, _surfaceW, _surfaceH);
@@ -402,7 +402,7 @@ public class MainActivity : Activity, ISurfaceHolderCallback {
 		base.OnTrimMemory(level);
 		if (level >= TrimMemory.RunningLow) {
 			_renderActions.Enqueue(() =>
-				FDK.CTexture.EvictLeastRecentlyDrawnDownTo(512L * 1024 * 1024));
+				OpDk.CTexture.EvictLeastRecentlyDrawnDownTo(512L * 1024 * 1024));
 			_wake.Set();
 		}
 	}

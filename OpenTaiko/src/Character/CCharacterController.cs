@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using FDK;
-using OpenTaiko.Animations;
 
 namespace OpenTaiko {
 	internal class CCharacterController {

@@ -12,7 +12,7 @@ namespace OpenTaikoTests {
 	public class TextureFileTests : IDisposable {
 		private readonly string _dir = Path.Combine(Path.GetTempPath(), "texfile-" + Guid.NewGuid().ToString("N"));
 		private readonly Lua _lua = new();
-		private readonly Lua3DScene _scene = new();
+		private readonly Scene3D _scene = new();
 		public TextureFileTests() {
 			Directory.CreateDirectory(_dir);
 			_scene._dir = _dir;
@@ -72,7 +72,7 @@ namespace OpenTaikoTests {
 			}
 			e.ReleaseUploaded();
 			Assert.True(e.Restore());
-			Assert.Equal(e.Pix!, Lua3DScene.ImageRgba(e.Pix!.SelectMany(p => new[] { (byte)(p >> 16), (byte)(p >> 8), (byte)p, (byte)((p >> 24) ^ 128) }).ToArray()));
+			Assert.Equal(e.Pix!, Scene3D.ImageRgba(e.Pix!.SelectMany(p => new[] { (byte)(p >> 16), (byte)(p >> 8), (byte)p, (byte)((p >> 24) ^ 128) }).ToArray()));
 		}
 
 		[Fact]
@@ -124,8 +124,8 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void SizeFollowsTheQualityLevel() {
-			Assert.Equal(new[] { 512, 1024, 2048, 4096 }, new[] { "low", "medium", "high", "ultra" }.Select(q => Lua3DScene.TextureLimit(q, 0)));
-			Assert.Equal((2048, 1024), (Lua3DScene.TextureLimit("ultra", 2048), Lua3DScene.TextureLimit("medium", 16384)));
+			Assert.Equal(new[] { 512, 1024, 2048, 4096 }, new[] { "low", "medium", "high", "ultra" }.Select(q => Scene3D.TextureLimit(q, 0)));
+			Assert.Equal((2048, 1024), (Scene3D.TextureLimit("ultra", 2048), Scene3D.TextureLimit("medium", 16384)));
 			Png("wide.png", 5000, 2, _ => SkiaSharp.SKColors.Red);
 			Png("small.png", 300, 200, _ => SkiaSharp.SKColors.Red);
 			var ini = typeof(OpenTaiko.OpenTaiko).GetProperty("ConfigIni");
@@ -150,14 +150,14 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void StageFolderAndCacheFolder() {
-			using var scene = new Lua3DScene { _dir = _dir };
+			using var scene = new Scene3D { _dir = _dir };
 			scene.SetTextureCache("small");
 			Assert.Equal(Path.Combine(_dir, "small"), scene._blockFolder);
 			scene.SetTextureCache(null);
 			Assert.Null(scene._blockFolder);
-			new LuaModelFunc(_dir).SetCompressedImages(scene, true);
+			new Models(_dir).SetCompressedImages(scene, true);
 			Assert.Equal(Path.Combine(_dir, "texture-cache"), scene._blockFolder);
-			new LuaModelFunc(_dir).SetCompressedImages(scene, false);
+			new Models(_dir).SetCompressedImages(scene, false);
 			Assert.Null(scene._blockFolder);
 		}
 	}

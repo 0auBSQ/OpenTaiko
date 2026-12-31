@@ -33,7 +33,7 @@ public class LuaMemberAccessTests {
 	[Fact]
 	public void EngineApiStillWorks() {
 		using var lua = LuaLibraryTrimTests.NewState();
-		lua["VECTOR2"] = new LuaVector2Func();
+		lua["VECTOR2"] = new Vec2s();
 		Assert.Equal(5.0, Eval(lua, "return VECTOR2:CreateVector2(3, 4):Length()"));
 		Assert.Equal(4.0, Eval(lua, "return VECTOR2:One():Add(VECTOR2:CreateVector2(3, 0)).X"));
 	}
@@ -60,7 +60,7 @@ public class LuaMemberAccessTests {
 	public void GetTypeIsHidden() {
 		using var lua = LuaLibraryTrimTests.NewState();
 		lua["obj"] = new Sample();
-		lua["vec"] = new LuaVector2Func();
+		lua["vec"] = new Vec2s();
 		Assert.Equal(true, Eval(lua, "return obj.GetType == nil and vec.GetType == nil"));
 		Assert.Equal(false, Eval(lua, "return (pcall(function() return obj:GetType() end))"));
 	}
@@ -93,7 +93,7 @@ public class LuaMemberAccessTests {
 	[InlineData(typeof(Sample), "Kinds", true)]
 	[InlineData(typeof(Sample), "Twice", false)]
 	[InlineData(typeof(Sample), "Name", false)]
-	[InlineData(typeof(LuaVector2Func), "CreateVector2", false)]
+	[InlineData(typeof(Vec2s), "CreateVector2", false)]
 	public void PolicyPerMember(Type type, string name, bool hidden) {
 		Assert.Equal(hidden, LuaSecurity.IsMemberHidden(Activator.CreateInstance(type), name));
 	}

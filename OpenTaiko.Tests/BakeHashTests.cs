@@ -12,7 +12,7 @@ namespace OpenTaikoTests {
 	// finding objects again, and what counts as a change
 	public sealed class BakeHashTests : IDisposable {
 		private readonly string _dir = Directory.CreateTempSubdirectory("bake-hash-").FullName;
-		private readonly List<Lua3DScene> _scenes = new();
+		private readonly List<Scene3D> _scenes = new();
 		private readonly Lua _lua = new();
 		public BakeHashTests() => Picture(200);
 		public void Dispose() { foreach (var s in _scenes) s.Dispose(); _lua.Dispose(); GltfModel.PurgeFileCache(); Directory.Delete(_dir, true); }
@@ -22,17 +22,17 @@ namespace OpenTaikoTests {
 			using var png = bmp.Encode(SKEncodedImageFormat.Png, 100);
 			File.WriteAllBytes(Path.Combine(_dir, "wall.png"), png.ToArray());
 		}
-		private Lua3DScene Scene() { var s = new Lua3DScene { _dir = _dir }; _scenes.Add(s); return s; }
+		private Scene3D Scene() { var s = new Scene3D { _dir = _dir }; _scenes.Add(s); return s; }
 
 		// ── shapes ──
-		private static int Wall(Lua3DScene s, double x, double z = 5, double size = 2, bool back = false, int tex = 1) {
+		private static int Wall(Scene3D s, double x, double z = 5, double size = 2, bool back = false, int tex = 1) {
 			int id = s.NewObject();
 			if (back) s.ObjAddQuadTex(id, x + size, 0, z, x + size, size, z, x, size, z, x, 0, z, tex, 1, 1, 1);
 			else s.ObjAddQuadTex(id, x, 0, z, x, size, z, x + size, size, z, x + size, 0, z, tex, 1, 1, 1);
 			return id;
 		}
 		// tiles of a floor, two of them in the other order
-		private static int Floor(Lua3DScene s, int n, int swap = -1) {
+		private static int Floor(Scene3D s, int n, int swap = -1) {
 			int id = s.NewObject();
 			for (int i = 0; i < n; i++) {
 				int k = i == swap ? i + 1 : swap >= 0 && i == swap + 1 ? i - 1 : i, x = k % 32, z = k / 32;
@@ -40,7 +40,7 @@ namespace OpenTaikoTests {
 			}
 			return id;
 		}
-		private static Dictionary<int, int> Found(Lua3DScene from, Lua3DScene to) => BakeHash.Match(to._objects, FakeBake.Of(from).Objects);
+		private static Dictionary<int, int> Found(Scene3D from, Scene3D to) => BakeHash.Match(to._objects, FakeBake.Of(from).Objects);
 
 		[Fact]
 		public void AnotherOrderFindsTheSameRows() {
@@ -68,7 +68,7 @@ namespace OpenTaikoTests {
 			Assert.Single(Found(c, With(Scene(), s => Floor(s, 1000))));
 
 			// two sides of one wall in one object, the other way around
-			int Both(Lua3DScene s, bool turned) {
+			int Both(Scene3D s, bool turned) {
 				int id = Wall(s, 0, back: turned);
 				if (turned) s.ObjAddQuadTex(id, 0, 0, 5, 0, 2, 5, 2, 2, 5, 2, 0, 5, 1, 1, 1, 1); else s.ObjAddQuadTex(id, 2, 0, 5, 2, 2, 5, 0, 2, 5, 0, 0, 5, 1, 1, 1, 1);
 				return id;
@@ -80,7 +80,7 @@ namespace OpenTaikoTests {
 			var one = With(Scene(), s => Wall(s, 0));
 			Assert.Empty(Found(one, With(Scene(), s => s.ObjAddQuadTex(s.NewObject(), 0, 2, 5, 2, 2, 5, 2, 0, 5, 0, 0, 5, 1, 1, 1, 1))));
 		}
-		private static Lua3DScene With(Lua3DScene s, Action<Lua3DScene> fill) { fill(s); return s; }
+		private static Scene3D With(Scene3D s, Action<Scene3D> fill) { fill(s); return s; }
 
 		[Theory]
 		[InlineData(1e-7, true)]
@@ -108,7 +108,7 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void ModelsNeedTheirOwnUv() {
 			string file = MappedModel.Write(Path.Combine(_dir, "m.gltf"), ["{}"], [], uv2: true);
-			SceneObject Posed(Lua3DScene s, string? options) {
+			SceneObject Posed(Scene3D s, string? options) {
 				var m = GltfModel.Load(file, null, options == null ? null : MappedModel.Options(options)); m.Register(s);
 				int id = s.NewObject(); m.Pose(s, id, -1, 0, 1, 0, 3, 0, 1);
 				return s._objects[id];
@@ -122,7 +122,7 @@ namespace OpenTaikoTests {
 		}
 
 		// ── inputs ──
-		private Lua3DScene Room(bool turned = false) {
+		private Scene3D Room(bool turned = false) {
 			var s = Scene();
 			Assert.True(s.LoadTexture(1, "wall.png"));
 			s._linearLight = true;
@@ -133,8 +133,8 @@ namespace OpenTaikoTests {
 			s.SetSun(.3, .8, -.4, 1, 1, .9); s.SetAmbient(.1, .1, .1);
 			return s;
 		}
-		private static BakeKey[] Sums(Lua3DScene s, BakeSettings? set = null) => BakeHash.Inputs(s, set ?? new());
-		private static void Lamp(Lua3DScene s, int i, Func<SceneLight, SceneLight> change) => s._lights[i] = change(s._lights[i]);
+		private static BakeKey[] Sums(Scene3D s, BakeSettings? set = null) => BakeHash.Inputs(s, set ?? new());
+		private static void Lamp(Scene3D s, int i, Func<SceneLight, SceneLight> change) => s._lights[i] = change(s._lights[i]);
 
 		public static IEnumerable<object[]> Changes => new (string Name, string Groups)[] {
 			("nothing", ""), ("camera", ""), ("fog", ""), ("exposure", ""), ("sprite", ""), ("live lamp", ""), ("hidden", ""), ("sky environment", ""),

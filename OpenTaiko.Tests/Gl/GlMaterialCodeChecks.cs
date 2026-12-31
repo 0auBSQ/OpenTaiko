@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Threading;
-using FDK;
 using OpenTaiko;
 using Xunit;
 

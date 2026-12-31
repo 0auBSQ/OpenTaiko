@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using FDK;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
 using Xunit;
@@ -9,7 +8,7 @@ using static OpenTaikoTests.Gl.HdrChecks;
 namespace OpenTaikoTests.Gl {
 	// temporal upscale, screen reflections, motion blur
 	internal static class TemporalChecks {
-		private static bool Has(Lua3DScene s, string counter) => (" " + s.GetRenderCounters()).Contains($" {counter}=1");
+		private static bool Has(Scene3D s, string counter) => (" " + s.GetRenderCounters()).Contains($" {counter}=1");
 		private static int Red(byte[] px, int x, int y) => px[(y * Size + x) * 4];
 		private static double Apart(byte[] a, byte[] b) {
 			double sum = 0;
@@ -58,7 +57,7 @@ namespace OpenTaikoTests.Gl {
 			stage.Do("s:SetRenderScale(1); s:SetAntialias('taa'); s:CameraCut()");
 			double after = Apart(Shown(stage, 40), moved);
 			Assert.True(after < sharp, $"{after:0.0} after a step, {sharp:0.0} with one frame");
-			Shown(stage, Lua3DScene.SpareFrames + 130);   // freed every 120 frames
+			Shown(stage, Scene3D.SpareFrames + 130);   // freed every 120 frames
 			Assert.Null(Part(Renderer(stage.Scene()), "_up"));
 		}
 
@@ -128,7 +127,7 @@ namespace OpenTaikoTests.Gl {
 				Assert.Equal("", stage.Scene().GetShaderError());
 			}
 			stage.Do("s:SetToneMap('none'); s:SetAntialias('none'); s:SetAmbientOcclusion(nil); s:SetScreenReflections(nil); s:ObjSetMaterial(ground, mirror)");
-			Same(plain, stage.Picture(frames: Lua3DScene.SpareFrames + 130), 0, "off again");
+			Same(plain, stage.Picture(frames: Scene3D.SpareFrames + 130), 0, "off again");
 			Assert.Null(Part(Part(Renderer(stage.Scene()), "_size")!, "Screen"));
 		}
 
@@ -155,7 +154,7 @@ namespace OpenTaikoTests.Gl {
 			px = stage.Picture();
 			Assert.True(Between(24, 36) >= 2, "the camera does not blur");
 			stage.Do("s:SetMotionBlur(nil); s:SetCameraPosition(0, 0, 0)");
-			Same(plain, stage.Picture(frames: Lua3DScene.SpareFrames + 2), 0, "off");
+			Same(plain, stage.Picture(frames: Scene3D.SpareFrames + 2), 0, "off");
 			Assert.Equal("", stage.Scene().GetShaderError());
 		}
 

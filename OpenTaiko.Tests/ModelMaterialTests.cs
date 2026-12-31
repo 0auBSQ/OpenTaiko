@@ -55,7 +55,7 @@ namespace OpenTaikoTests {
 	// materials of model files, without a graphics card
 	public class ModelMaterialTests : IDisposable {
 		private readonly string _dir = Directory.CreateTempSubdirectory("model-mat-").FullName;
-		private readonly Lua3DScene _scene = new();
+		private readonly Scene3D _scene = new();
 		private int _files;
 		public void Dispose() { _scene.Dispose(); GltfModel.PurgeFileCache(); Directory.Delete(_dir, true); }
 

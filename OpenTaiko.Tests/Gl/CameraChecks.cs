@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using FDK;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
 using Xunit;
@@ -156,7 +155,7 @@ namespace OpenTaikoTests.Gl {
 			Assert.Equal(s._canvas.Pointer, s.Pointer);
 			Assert.Contains("unknown filter", stage.Error("s:SetRenderScale(0.5, 'best')"));
 		}
-		private static unsafe byte[] Shown(Lua3DScene s) {
+		private static unsafe byte[] Shown(Scene3D s) {
 			var gl = Game.Gl;
 			var px = new byte[Size * Size * 4];
 			uint fbo = gl.GenFramebuffer();

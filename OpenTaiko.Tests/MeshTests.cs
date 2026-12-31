@@ -10,7 +10,7 @@ namespace OpenTaikoTests {
 	// CreateMesh and the CPU side of packed meshes
 	public class MeshTests : IDisposable {
 		private readonly Lua _lua = new();
-		private readonly Lua3DScene _scene = new();
+		private readonly Scene3D _scene = new();
 		public MeshTests() { _lua["scene"] = _scene; }
 		public void Dispose() { _scene.Dispose(); _lua.Dispose(); }
 
@@ -63,7 +63,7 @@ namespace OpenTaikoTests {
 			_lua.DoString("mesh:Dispose() mesh:Dispose()");
 			Assert.Contains("disposed", Vertices("''"));
 			Assert.Contains("disposed", Error("scene:ObjSetMesh(scene:NewObject(), mesh)"));
-			using var other = new Lua3DScene();
+			using var other = new Scene3D();
 			_lua["other"] = other;
 			Assert.Contains("another scene", Error("other:ObjSetMesh(other:NewObject(), scene:CreateMesh{ attributes = {'position'}, count = 3 })"));
 		}
@@ -243,10 +243,10 @@ namespace OpenTaikoTests {
 			o.MeshMirror = true; o.MeshShade = true; o.ShadeYaw = 40;
 			Assert.Equal(new double[] { -1, -2, -3 }, o.D[..3]);
 			Assert.Equal(.5 + .5 * .82, o.VN![0], 1e-6);
-			Assert.Equal(Lua3DScene.WHITE_TEX, o.D[PrimLayout.TexTriTex]);
-			Assert.True(_scene.TryTex(Lua3DScene.WHITE_TEX, out _));
+			Assert.Equal(Scene3D.WHITE_TEX, o.D[PrimLayout.TexTriTex]);
+			Assert.True(_scene.TryTex(Scene3D.WHITE_TEX, out _));
 			_scene.PurgeModelTextures();
-			Assert.True(_scene.TryTex(Lua3DScene.WHITE_TEX, out _));
+			Assert.True(_scene.TryTex(Scene3D.WHITE_TEX, out _));
 			Assert.Equal(17 * 8 + 12 * 8 + 3 * 24, _scene.GetObjectBytes(1));
 			_scene.TrimMemory(double.MaxValue);
 			Assert.Equal(3 * 24, _scene.GetObjectBytes(1));

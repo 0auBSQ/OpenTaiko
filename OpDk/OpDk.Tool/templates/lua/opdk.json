@@ -1,0 +1,9 @@
+{
+	"id": "$ID$",
+	"name": "$NAME$",
+	"version": "0.1.0",
+	"opdk": "$VERSION$",
+	"width": 1280,
+	"height": 720,
+	"addons": ["sound"]
+}

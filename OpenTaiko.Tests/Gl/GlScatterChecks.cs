@@ -8,19 +8,19 @@ using Xunit;
 namespace OpenTaikoTests.Gl {
 	// scatters and impostors
 	internal static unsafe partial class GlMeshChecks {
-		private static Scatter Plants(Lua3DScene s, SceneMesh mesh, string keys, params (string, object)[] more) {
+		private static Scatter Plants(Scene3D s, SceneMesh mesh, string keys, params (string, object)[] more) {
 			using var lua = new NLua.Lua();
 			lua["mesh"] = mesh;
 			foreach (var (name, value) in more) lua[name] = value;
 			return s.CreateScatter(lua.DoString("return {" + keys + "}")[0]);
 		}
-		private static Impostor Pictures(Lua3DScene s, object source, string keys) {
+		private static Impostor Pictures(Scene3D s, object source, string keys) {
 			using var lua = new NLua.Lua();
 			return s.CreateImpostor(source, lua.DoString("return {" + keys + "}")[0]);
 		}
-		private static int Plant(Lua3DScene s, string name) => Regex.Match(s.GetRenderCounters(), $@"\b{name}=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+		private static int Plant(Scene3D s, string name) => Regex.Match(s.GetRenderCounters(), $@"\b{name}=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 		// their programs may still be building
-		private static byte[] Shown(Lua3DScene s, Func<bool> done) {
+		private static byte[] Shown(Scene3D s, Func<bool> done) {
 			var px = Draw(s, 2);
 			for (int i = 0; i < 1000 && !(done() && Plant(s, "matWaits") == 0); i++) { Thread.Sleep(10); px = Draw(s); }
 			Assert.True(done(), s.GetRenderCounters());

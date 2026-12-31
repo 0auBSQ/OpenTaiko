@@ -279,13 +279,13 @@ namespace OpenTaikoTests {
 		}
 
 		// ── light, against closed formulas ──
-		private static Lua3DScene Dark() { var s = new Lua3DScene(); s.SetSky(0, 0, 0, 0, 0, 0, 0); return s; }
-		private static int Material(Lua3DScene s, string type, double r, double g, double b, double rough = 0) {
+		private static Scene3D Dark() { var s = new Scene3D(); s.SetSky(0, 0, 0, 0, 0, 0, 0); return s; }
+		private static int Material(Scene3D s, string type, double r, double g, double b, double rough = 0) {
 			int m = s.NewMaterial(); s.MatSetType(m, type); s.MatSetAlbedo(m, r, g, b); s.MatSetRoughness(m, rough); return m;
 		}
 		private static void Near(double want, double got, double share, string what = "") => Assert.True(Math.Abs(got - want) <= share * Math.Abs(want), $"{what} {got} instead of {want}");
 		// straight down on the floor at (x, z)
-		private static (double R, double G, double B) Floor(Lua3DScene s, double x, double z, int n = 16, bool linear = true) => Raytracer.Probe(s, x, 0.5, z, 0, -1, 0, n, linear);
+		private static (double R, double G, double B) Floor(Scene3D s, double x, double z, int n = 16, bool linear = true) => Raytracer.Probe(s, x, 0.5, z, 0, -1, 0, n, linear);
 		private static double Fall(double d2, double r) { double x = r > 0 ? d2 / (r * r) : 0, w = Math.Max(1 - x * x, 0); return r > 0 ? w * w / (1 + 32 * x) : 1 / (d2 + 1); }
 
 		[Theory]

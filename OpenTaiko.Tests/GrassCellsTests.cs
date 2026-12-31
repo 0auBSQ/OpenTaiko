@@ -16,7 +16,7 @@ namespace OpenTaikoTests {
 			var pixels = new byte[64 * 64 * 4];
 			for (int i = 2; i < pixels.Length; i += 4) pixels[i] = 180;
 			pixels[(8 * 64 + 12) * 4] = 255;
-			var map = new LuaSplatmap(new byte[64 * 64], pixels, 64, 64);
+			var map = new Splatmap(new byte[64 * 64], pixels, 64, 64);
 			var cells = new GpuRasterizer.GrassCells(map);
 			var p = Layers();
 			Assert.False(cells.Empty(6, 6, 64, 64, p));
@@ -46,7 +46,7 @@ namespace OpenTaikoTests {
 				pixels[i + 2] = (byte)rnd.Next(256);
 				pixels[i + 3] = (byte)rnd.Next(256);
 			}
-			var map = new LuaSplatmap(new byte[w * h], pixels, w, h);
+			var map = new Splatmap(new byte[w * h], pixels, w, h);
 			var cells = new GpuRasterizer.GrassCells(map);
 			var p = Layers();
 			int skipped = 0;

@@ -82,7 +82,7 @@ internal class Program {
 		// Both run as their own process even while the game is open, so they bypass the single-instance lock.
 		CommandLineArgs cli = CommandLineArgs.Parse(args);
 		bool bVideoExport = cli.Mode == AppMode.Record && VideoExporter.Begin(cli);
-		if (cli.Mode == AppMode.CheckGl) { FDK.Game.GraphicsSelfTest = true; Environment.ExitCode = 70; }
+		if (cli.Mode == AppMode.CheckGl) { OpDk.Game.GraphicsSelfTest = true; Environment.ExitCode = 70; }
 		bool bSpecialMode = cli.Mode != AppMode.Normal;
 
 		mutexDoubleStartupPrevent = new Mutex(false, bSpecialMode ? "OpenTaiko-" + Guid.NewGuid().ToString("N") : "DTXManiaMutex");

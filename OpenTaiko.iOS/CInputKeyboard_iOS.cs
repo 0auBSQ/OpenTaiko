@@ -1,5 +1,5 @@
 using SlimDXKeys;
-using FDK;
+using OpDk;
 
 namespace OpenTaiko.iOS;
 

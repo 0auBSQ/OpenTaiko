@@ -18,7 +18,7 @@ throws `PlatformNotSupportedException` for anything else. iOS and Android match 
 iOS is Darwin, so the macOS code paths (dylib naming, `dlsym`, `EAGAIN=35`) are correct for it.
 Android is Linux-like (`EAGAIN=11`) but bionic has no `libdl.so.2`, so it gets its own
 `AndroidNativeMethods` (`libdl.so`); the Android host also overrides `ffmpeg.GetOrLoadLibrary`
-to load the unversioned `lib*.so` names an APK requires (see `FDK CVideoDecoder`).
+to load the unversioned `lib*.so` names an APK requires (see `OpDk.Video CVideoDecoder`).
 Upstream only added non-desktop platforms in the 6.0/8.1 rewrite, which replaced the static
 bindings with runtime-generated delegates that throw `NotSupportedException` under iOS AOT, so
 5.1.1 is the only mobile-viable line for the ffmpeg 5.1 ABI our native builds ship.

@@ -1,10 +1,9 @@
 using System.Collections.Generic;
-using FDK;
 using OpenTaiko;
 using Xunit;
 
 namespace OpenTaikoTests {
-	// The CPU gradient map used for 3D sprites (Lua3DScene.RegisterSpriteFromTextureGradient) must match the 2D
+	// The CPU gradient map used for 3D sprites (Scene3D.RegisterSpriteFromTextureGradient) must match the 2D
 	// texture shader: luminance → linear sample of the 256-texel LUT (clamped), colour mixed by the blend, alpha
 	// multiplied by the sampled alpha. No GL here: only the LUT and the pixel maths are exercised.
 	public class GradientSpriteTests {
@@ -80,11 +79,11 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void SpritePixelsPackAsArgbAndKeepTheSource() {
 			byte[] src = Px(255, 255, 255, 255, 0x12, 0x34, 0x56, 0x78);
-			int[] plain = Lua3DScene.ToSpriteArgb(src, 2, 1);
+			int[] plain = Scene3D.ToSpriteArgb(src, 2, 1);
 			Assert.Equal(unchecked((int)0xFFFFFFFF), plain[0]);
 			Assert.Equal(0x78123456, plain[1]);
 
-			int[] mapped = Lua3DScene.ToSpriteArgb(src, 2, 1, RedToBlue, 1f);
+			int[] mapped = Scene3D.ToSpriteArgb(src, 2, 1, RedToBlue, 1f);
 			Assert.Equal(unchecked((int)0xFF0000FF), mapped[0]);
 			Assert.Equal(new byte[] { 255, 255, 255, 255, 0x12, 0x34, 0x56, 0x78 }, src);   // the cached pixels stay as loaded
 		}

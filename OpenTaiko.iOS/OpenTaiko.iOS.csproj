@@ -18,7 +18,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\FDK\FDK.csproj" />
+    <ProjectReference Include="..\OpDk\OpDk\OpDk.csproj" />
+    <ProjectReference Include="..\OpDk\OpDk.Bass\OpDk.Bass.csproj" />
+    <ProjectReference Include="..\OpDk\OpDk.Video\OpDk.Video.csproj" />
     <ProjectReference Include="..\OpenTaiko\OpenTaiko.csproj" AdditionalProperties="BuildingAsLibrary=true" />
   </ItemGroup>
 

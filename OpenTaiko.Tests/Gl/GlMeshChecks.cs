@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using FDK;
 using OpenTaiko;
 using Silk.NET.Maths;
 using Silk.NET.OpenGLES;
@@ -16,7 +15,7 @@ namespace OpenTaikoTests.Gl {
 		private static bool s_ready;
 		private static GL Gl => Game.Gl;
 
-		private static Lua3DScene Scene() {
+		private static Scene3D Scene() {
 			if (!s_ready) {
 				s_ready = true;
 				Game.Camera = Matrix4X4<float>.Identity;
@@ -26,7 +25,7 @@ namespace OpenTaikoTests.Gl {
 				CTexture.Init();
 				GpuRasterizer.CheckVao = true;
 			}
-			var s = new Lua3DScene(W, H);
+			var s = new Scene3D(W, H);
 			var stone = new int[256]; var holes = new int[256];
 			for (int i = 0; i < 256; i++) { stone[i] = (i * 7919 & 0x7F7F7F) + 0x404040; holes[i] = (i % 16 / 4 + i / 64) % 2 == 0 ? 0xE0B040 : -1; }
 			s.RegisterTexturePixels(1, stone, 16, 16);
@@ -34,7 +33,7 @@ namespace OpenTaikoTests.Gl {
 			s.RegisterTexturePixels(3, stone.Reverse().ToArray(), 16, 16);
 			return s;
 		}
-		private static byte[] Draw(Lua3DScene s, int frames = 1) {
+		private static byte[] Draw(Scene3D s, int frames = 1) {
 			for (int i = 0; i < frames; i++) {
 				s.SetTime(1);
 				s.FillRect(0, 0, W, H, 40, 60, 90, 255);
@@ -58,7 +57,7 @@ namespace OpenTaikoTests.Gl {
 			return px;
 		}
 		private static object? Field(object o, string name) => o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(o);
-		private static int Counter(Lua3DScene s, string name) => int.Parse(Regex.Match(s.GetRenderCounters(), $@"\b{name}=(\d+)").Groups[1].Value);
+		private static int Counter(Scene3D s, string name) => int.Parse(Regex.Match(s.GetRenderCounters(), $@"\b{name}=(\d+)").Groups[1].Value);
 
 		// ── vertices ──
 		// a point per vertex, the bits of the unpacked values
@@ -209,18 +208,18 @@ void main(){
 			index = ix.SelectMany(BitConverter.GetBytes).ToArray();
 			return v.SelectMany(BitConverter.GetBytes).ToArray();
 		}
-		internal static SceneMesh RingMesh(Lua3DScene s, float x, float y, float z, int texture, float uvMax) {
+		internal static SceneMesh RingMesh(Scene3D s, float x, float y, float z, int texture, float uvMax) {
 			using var lua = new NLua.Lua();
 			var vertices = Ring(x, y, z, uvMax, out var index);
 			var mesh = s.CreateMesh((NLua.LuaTable)lua.DoString($"return {{ attributes = {{ 'position', 'normal', 'uv' }}, count = {vertices.Length / 32}, texture = {texture} }}")[0]);
 			mesh.SetVertices(vertices); mesh.SetIndices(index);
 			return mesh;
 		}
-		private static void Quad(Lua3DScene s, int id, double x, double y, double z, double w, double h, double d, int tex, double uv, double shade = 1) =>
+		private static void Quad(Scene3D s, int id, double x, double y, double z, double w, double h, double d, int tex, double uv, double shade = 1) =>
 			s.ObjAddQuadTex(id, x, y, z, x, y + h, z + d, x + w, y + h, z + d, x + w, y, z, tex, uv, uv, shade);
 
 		// every kind of draw on the right side, meshes on the left; the light comes from the right
-		private static Lua3DScene Mixed(bool meshes, bool hooks) {
+		private static Scene3D Mixed(bool meshes, bool hooks) {
 			var s = Scene();
 			s.SetLighting(true); s.SetAmbient(.4, .4, .5); s.SetSun(.6, .8, -.1, .8, .8, .7);
 			s.SetShadows(true); s.SetShadowFocus(0, 0, 0); s.SetShadowArea(12);
@@ -283,7 +282,7 @@ void main(){
 		}
 
 		public static void SameProgramsForBothLayouts() {
-			int Built(Lua3DScene s) { int n = 0; for (int i = 0; i < 5; i++) { Draw(s); n += Counter(s, "programCompiles"); } return n; }
+			int Built(Scene3D s) { int n = 0; for (int i = 0; i < 5; i++) { Draw(s); n += Counter(s, "programCompiles"); } return n; }
 			// a text of its own: nothing of it is built yet
 			using var first = Mixed(false, true); using var plain = Mixed(false, true); using var mixed = Mixed(true, true);
 			Built(first);   // the programs all scenes share
@@ -368,7 +367,7 @@ void main(){
 		}
 
 		// ── shadows ──
-		private static byte[] ShadowMap(Lua3DScene s, out int size) {
+		private static byte[] ShadowMap(Scene3D s, out int size) {
 			var raster = Field(s, "_gpuRasterizer")!;
 			uint depth = (uint)Field(raster, "_shadowTex")!;
 			size = (int)typeof(GpuRasterizer).GetField("SHADOW_SIZE", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;

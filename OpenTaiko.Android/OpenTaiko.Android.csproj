@@ -42,13 +42,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\FDK\FDK.csproj" />
+    <ProjectReference Include="..\OpDk\OpDk\OpDk.csproj" />
+    <ProjectReference Include="..\OpDk\OpDk.Bass\OpDk.Bass.csproj" />
+    <ProjectReference Include="..\OpDk\OpDk.Video\OpDk.Video.csproj" />
     <ProjectReference Include="..\OpenTaiko\OpenTaiko.csproj" AdditionalProperties="BuildingAsLibrary=true" />
   </ItemGroup>
 
   <!-- Fail loudly when UseVendoredFFmpeg is missing: the NuGet binding it would silently fall
        back to throws PlatformNotSupportedException on Android. Pass it globally on the command
-       line (see README) so FDK and OpenTaiko build against the patched vendored source. -->
+       line (see README) so OpDk and OpenTaiko build against the patched vendored source. -->
   <Target Name="_RequireVendoredFFmpeg" BeforeTargets="CoreCompile" Condition="'$(UseVendoredFFmpeg)' != 'true'">
     <Error Text="Build the Android app with -p:UseVendoredFFmpeg=true. Without it FFmpeg.AutoGen resolves to the desktop NuGet package, which throws PlatformNotSupportedException on Android. Fetch the binding source first with scripts/fetch-ffmpeg-autogen.ps1 and the natives with scripts/download-ffmpeg.ps1." />
   </Target>
@@ -56,7 +58,7 @@
   <!-- csc-optimized IL crashes the Mono 8.0.10 Android interpreter at boot ("Assertion: should
        not be reached at interp.c:3847", SIGABRT a few seconds into skin loading). Bisected on the
        emulator: Debug+Optimize=true crashes identically; unoptimized IL boots and plays. The flag
-       must be GLOBAL (-p:Optimize=false) so it also reaches FDK/OpenTaiko; scripts/build.ps1
+       must be GLOBAL (-p:Optimize=false) so it also reaches OpDk/OpenTaiko; scripts/build.ps1
        -Release passes it. Revisit when the .NET runtime is upgraded past 8.0.10. -->
   <Target Name="_RequireUnoptimizedIL" BeforeTargets="CoreCompile" Condition="'$(Configuration)' == 'Release' And '$(Optimize)' != 'false'">
     <Error Text="Build Android Release with -p:Optimize=false (scripts/build.ps1 -Release does this automatically): csc-optimized IL crashes the Mono interpreter at boot on Android." />
@@ -65,7 +67,7 @@
   <ItemGroup>
     <PackageReference Include="SkiaSharp.NativeAssets.Android" Version="2.88.8" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Version="7.3.0.2" />
-    <!-- Host-side Bass.Pause()/Bass.Start() on activity lifecycle (same version FDK uses). -->
+    <!-- Host-side Bass.Pause()/Bass.Start() on activity lifecycle (same version OpDk uses). -->
     <PackageReference Include="ManagedBass" Version="3.1.1" />
     <!-- KeraLua and LightningDB both ship android-arm64 natives in their NuGet packages
          (runtimes/android-*/native), unlike iOS where they had to be built from source. -->

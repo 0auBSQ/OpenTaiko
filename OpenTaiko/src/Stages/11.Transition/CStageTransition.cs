@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using FDK;
 
 namespace OpenTaiko;
 
@@ -170,7 +169,7 @@ internal class CStageTransition : CStage {
 		_phase = Phase.FadeOut;
 		_phaseStart = Stopwatch.GetTimestamp();
 		base.IsDeActivated = false;
-		CSkin.CSystemSound.DropHeld();
+		CSystemSound.DropHeld();
 	}
 
 	private static double Elapsed(long since) => Stopwatch.GetElapsedTime(since).TotalSeconds;
@@ -303,7 +302,7 @@ internal class CStageTransition : CStage {
 		CancelTarget = null;
 		_phase = Phase.Idle;
 		base.IsDeActivated = true;
-		if (targetLeaving) CSkin.CSystemSound.DropHeld();
-		else CSkin.CSystemSound.ReleaseHeld();
+		if (targetLeaving) CSystemSound.DropHeld();
+		else CSystemSound.ReleaseHeld();
 	}
 }

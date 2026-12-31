@@ -10,7 +10,7 @@ namespace OpenTaikoTests {
 	// grid, parents, layers and levels of the 3D scene
 	public class SceneIndexTests : IDisposable {
 		private readonly Lua _lua = new();
-		private readonly Lua3DScene _scene = new();
+		private readonly Scene3D _scene = new();
 		public SceneIndexTests() { _lua["scene"] = _scene; }
 		public void Dispose() { _scene.Dispose(); _lua.Dispose(); }
 

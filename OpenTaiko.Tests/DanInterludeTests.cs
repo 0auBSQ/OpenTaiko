@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
-using FDK;
 using FFmpeg.AutoGen;
 using OpenTaiko;
 using Xunit;

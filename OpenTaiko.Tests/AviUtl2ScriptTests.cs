@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
-using OpenTaiko.AviUtl2;
+using OpDk.AviUtl2;
 using Xunit;
 using Xunit.Abstractions;
 

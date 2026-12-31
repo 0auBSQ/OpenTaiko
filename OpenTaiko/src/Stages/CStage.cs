@@ -1,5 +1,4 @@
-﻿using FDK;
-
+﻿
 namespace OpenTaiko;
 
 public class CStage : CActivity {

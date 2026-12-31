@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Drawing;
 using System.Text;
-using FDK;
 
 namespace OpenTaiko;
 

@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-using FDK;
 using SkiaSharp;
 using Xunit;
 

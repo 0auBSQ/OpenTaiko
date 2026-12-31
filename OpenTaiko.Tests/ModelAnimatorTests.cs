@@ -13,7 +13,7 @@ namespace OpenTaikoTests {
 	[Collection("model cache")]
 	public class ModelAnimatorTests : IDisposable {
 		private readonly string _path = WriteModel();
-		private readonly Lua3DScene _scene = new();
+		private readonly Scene3D _scene = new();
 		private readonly Lua _lua = new();
 		private readonly GltfModel _m;
 		public ModelAnimatorTests() { _m = GltfModel.Load(_path); }
@@ -238,7 +238,7 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void ScriptsReadTheTuples() {
 			using var lua = new Lua();
-			lua["MODEL"] = new LuaModelFunc(Path.GetDirectoryName(_path)!); lua["file"] = Path.GetFileName(_path);
+			lua["MODEL"] = new Models(Path.GetDirectoryName(_path)!); lua["file"] = Path.GetFileName(_path);
 			var got = lua.DoString("""
 				local a = MODEL:CreateAnimator(MODEL:Load(file))
 				a:Play("move", {loop = false}); a:AddEvent("move", 0.5, "step"); a:Update(1)

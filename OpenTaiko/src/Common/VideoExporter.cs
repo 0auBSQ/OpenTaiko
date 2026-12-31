@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using FDK;
 using FFmpeg.AutoGen;
 using ManagedBass;
 using ManagedBass.Mix;
@@ -14,11 +13,11 @@ namespace OpenTaiko;
 //
 // Boots the game with a hidden window, waits for the song list, jumps straight into an auto-play
 // of the requested chart (one player per difficulty, up to 5), and renders the whole play on a
-// VIRTUAL CLOCK: one fixed timestep per rendered frame (FDK.Game.VirtualClockMs), so the output
+// VIRTUAL CLOCK: one fixed timestep per rendered frame (OpDk.Game.VirtualClockMs), so the output
 // video is perfectly smooth no matter how fast or slow the machine renders. Every frame is read
 // back from the GL backbuffer and encoded into an MP4 via the FFmpeg libraries that already ship
 // with the game; every sound the engine actually plays during the take is logged at its virtual
-// time (FDK.CSound.SoundPlayCapture) and reproduced offline into the audio track — so hit sounds,
+// time (OpDk.CSound.SoundPlayCapture) and reproduced offline into the audio track — so hit sounds,
 // voices, balloon pops and the BGM land exactly where the game put them.
 //
 // Everything export-specific lives in this file; the rest of the game carries only tiny hooks

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace OpenTaikoTests {
 	// flying notes fly in the 1 and 2 player layouts only, and an online round follows the same rule as a local game
-	[Collection("net")]   // sets LuaNetworking.Active, which the networking tests also use
+	[Collection("net")]   // sets Rooms.Active, which the networking tests also use
 	public class FlyingNotesTests {
 		private static CConfigIni Config(int playerCount, bool aiBattle = false) {
 			var cfg = new CConfigIni();
@@ -31,18 +31,18 @@ namespace OpenTaikoTests {
 		[InlineData(4, false)]
 		[InlineData(5, false)]
 		public void OnlineRoundFliesLikeALocalGame(int playerCount, bool flies) {
-			var previous = LuaNetworking.Active;
-			var net = new LuaNetworking();
+			var previous = Rooms.Active;
+			var net = new Rooms();
 			try {
-				LuaNetworking.Active = net;
+				Rooms.Active = net;
 				net.SetPlaySpots("[" + string.Join(",", Enumerable.Range(1, playerCount)) + "]");
 				net.BeginPlaySync("me");
-				Assert.True(LuaNetworking.Active.PlaySyncActive);
+				Assert.True(Rooms.Active.PlaySyncActive);
 				Assert.True(net.IsRemoteSpot(playerCount - 1));
 				Assert.Equal(flies, FlyingNotes.Flies(Config(playerCount), NotesManager.ENoteType.Don));
 			} finally {
 				net.EndPlaySync();
-				LuaNetworking.Active = previous;
+				Rooms.Active = previous;
 			}
 		}
 

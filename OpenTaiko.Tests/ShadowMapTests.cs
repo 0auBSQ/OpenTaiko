@@ -59,7 +59,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void CallTakesACountAndAuto() {
-			using var s = new Lua3DScene();
+			using var s = new Scene3D();
 			s.SetShadowCascades(3.0); Assert.Equal(3, s._cascades!.Count);
 			s.SetShadowCascades("auto"); Assert.Equal(0, s._cascades!.Count);
 			foreach (object? off in new object?[] { 2L, null, 2L, false, 2L, 0L }) { s.SetShadowCascades(off); Assert.Equal(off is 2L, s._cascades != null); }
@@ -67,8 +67,8 @@ namespace OpenTaikoTests {
 			Assert.Null(s._cascades);
 			s.SetLampShadows(null);
 			foreach (string quality in new[] { "low", "medium", "high", "ultra" }) {
-				var l = Lua3DScene.LimitsOf(quality);
-				Assert.True(l.Cascades is >= 1 and <= Lua3DScene.MAX_CASCADES && l.Tiles is 0 or >= 6 and <= Lua3DScene.MAX_TILES && l.PerFrame >= 1 && l.Taps <= 16);
+				var l = Scene3D.LimitsOf(quality);
+				Assert.True(l.Cascades is >= 1 and <= Scene3D.MAX_CASCADES && l.Tiles is 0 or >= 6 and <= Scene3D.MAX_TILES && l.PerFrame >= 1 && l.Taps <= 16);
 			}
 		}
 
@@ -76,7 +76,7 @@ namespace OpenTaikoTests {
 		public void TablesOfTheCallsAreChecked() {
 			using var lua = new NLua.Lua();
 			NLua.LuaTable T(string text) => (NLua.LuaTable)lua.DoString("return " + text)[0];
-			using var s = new Lua3DScene();
+			using var s = new Scene3D();
 			s.SetShadowCascades(T("{ count = 'auto', distance = 60, blend = 0.2, contact = true }"));
 			Assert.Equal((0, 60, .2, 1, -1), (s._cascades!.Count, s._cascades.Distance, s._cascades.Blend, s._cascades.Contact, s._cascades.Near));
 			s.SetLampShadows(T("{ tiles = 12, perFrame = 3 }"));

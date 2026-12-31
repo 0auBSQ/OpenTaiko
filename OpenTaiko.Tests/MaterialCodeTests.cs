@@ -11,16 +11,16 @@ namespace OpenTaikoTests {
 	public sealed class MaterialCodeTests : IDisposable {
 		private readonly string _dir = Path.Combine(Path.GetTempPath(), "OpenTaiko.Tests", "code-" + Guid.NewGuid().ToString("N"));
 		private readonly Lua _lua = new();
-		private readonly HashSet<Lua3DScene> _scenes = new();
+		private readonly HashSet<Scene3D> _scenes = new();
 		public MaterialCodeTests() {
 			Directory.CreateDirectory(Path.Combine(_dir, "look"));
 			File.WriteAllText(Path.Combine(_dir, "look", "noise.glsl"), "#include \"look/more.glsl\"\nfloat noise(vec2 p){ return more(p); }\n");
 			File.WriteAllText(Path.Combine(_dir, "look", "more.glsl"), "float more(vec2 p){ return p.x; }");
-			var scene = new Lua3DScene { _dir = _dir };
+			var scene = new Scene3D { _dir = _dir };
 			_scenes.Add(scene); _lua["s"] = scene;
 		}
 		public void Dispose() { foreach (var s in _scenes.ToList()) s.Dispose(); _lua.Dispose(); Directory.Delete(_dir, true); }
-		private Lua3DScene Scene => (Lua3DScene)_lua["s"];
+		private Scene3D Scene => (Scene3D)_lua["s"];
 		private object[] Run(string code) => _lua.DoString(code);
 		private string Fails(string code) { var e = Assert.ThrowsAny<Exception>(() => Run(code)); while (e.InnerException != null) e = e.InnerException; return e.Message; }
 		private static Material Coded(params (string Slot, string Text)[] code) { var m = new Material(null, 3); foreach (var (slot, text) in code) m.SetCode(slot, text); return m; }

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../OpDk/OpDk.csproj" />
+    <PackageReference Include="NLua" Version="1.7.3" />
+  </ItemGroup>
+</Project>

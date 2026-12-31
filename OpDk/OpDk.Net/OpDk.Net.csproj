@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../OpDk/OpDk.csproj" />
+  </ItemGroup>
+</Project>

@@ -6,7 +6,6 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
-using FDK;
 using NLua;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
@@ -67,14 +66,14 @@ namespace OpenTaikoTests.Gl {
 
 		private sealed class Stage : IDisposable {
 			private readonly Lua _lua = new();
-			private readonly HashSet<Lua3DScene> _scenes = new();
+			private readonly HashSet<Scene3D> _scenes = new();
 			internal Stage(string script) {
 				_lua.State.Encoding = System.Text.Encoding.UTF8;
-				_lua["SCENE3D"] = new Lua3DSceneFunc(_scenes);
+				_lua["SCENE3D"] = new Scenes3D(_scenes);
 				_lua.DoString(Tools, "tools");
 				Do(script);
 			}
-			internal Lua3DScene Scene => (Lua3DScene)_lua["s"];
+			internal Scene3D Scene => (Scene3D)_lua["s"];
 			internal void Do(string script) { _lua.DoString(script, "check"); NoError(); }
 			internal byte[] Picture(int frames = 4) {
 				Do($"draw(s, {frames})");
@@ -97,11 +96,11 @@ namespace OpenTaikoTests.Gl {
 			public void Dispose() { foreach (var s in _scenes.ToList()) s.Dispose(); _lua.Dispose(); NoError(); }
 		}
 		private static void NoError() => Assert.Equal(GLEnum.NoError, Game.Gl.GetError());
-		private static object Renderer(Lua3DScene s) => typeof(Lua3DScene).GetField("_gpuRasterizer", Any)!.GetValue(s)!;
-		private static object Part(Lua3DScene s, string name) => typeof(GpuRasterizer).GetField(name, Any)!.GetValue(Renderer(s))!;
-		private static int Held(Lua3DScene s, string name) => ((ICollection)Part(s, name)).Count;
+		private static object Renderer(Scene3D s) => typeof(Scene3D).GetField("_gpuRasterizer", Any)!.GetValue(s)!;
+		private static object Part(Scene3D s, string name) => typeof(GpuRasterizer).GetField(name, Any)!.GetValue(Renderer(s))!;
+		private static int Held(Scene3D s, string name) => ((ICollection)Part(s, name)).Count;
 
-		private static unsafe byte[] Read(Lua3DScene scene) {
+		private static unsafe byte[] Read(Scene3D scene) {
 			var gl = Game.Gl; int w = scene._canvas._w, h = scene._canvas._h;
 			var px = new byte[w * h * 4];
 			uint fbo = gl.GenFramebuffer();
@@ -133,7 +132,7 @@ namespace OpenTaikoTests.Gl {
 				Assert.True(now[0] > 60, "the material is not drawn");
 			}
 			Compare(0, 1, "display light"); Compare(.75, 2, "display light");
-			if (typeof(Lua3DScene).GetMethod("SetLinearLight") == null) return;
+			if (typeof(Scene3D).GetMethod("SetLinearLight") == null) return;
 			stage.Do("s:SetLinearLight(true)");
 			foreach (double nl in new[] { 0, .25, .5, .75, 1 }) Compare(nl, 1, "linear light");
 		}

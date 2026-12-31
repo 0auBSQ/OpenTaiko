@@ -164,7 +164,7 @@ acquire_build_lock() {
 clean_build_outputs() {
   local config="$1"
   rm -rf "OpenTaiko.iOS/obj/${config}" "OpenTaiko.iOS/bin/${config}" \
-         "FDK/obj/${config}" "FDK/bin/${config}" \
+         OpDk/*/obj/"${config}" OpDk/*/bin/"${config}" \
          "OpenTaiko/obj/${config}" "OpenTaiko/bin/${config}"
 }
 
@@ -192,7 +192,7 @@ ios_build() {
     echo "==> An earlier ${config} build did not finish; wiping its generated output..."
     clean_build_outputs "$config"
   elif $CLEAN_AND_UNINSTALL || $CLEAN_BUILD; then
-    echo "==> Clean build: wiping ${config} obj/bin (OpenTaiko.iOS, FDK, OpenTaiko)..."
+    echo "==> Clean build: wiping ${config} obj/bin (OpenTaiko.iOS, OpDk, OpenTaiko)..."
     clean_build_outputs "$config"
   fi
   local log rc attempt
@@ -530,7 +530,7 @@ do_clean() {
 
   mkdir -p "$BUILD_STATE_DIR"
   printf '%s %s\n' "$$" "$(date +%s)" > "$marker"
-  echo "==> Wiping ${CONFIG} obj/bin (OpenTaiko.iOS, FDK, OpenTaiko)..."
+  echo "==> Wiping ${CONFIG} obj/bin (OpenTaiko.iOS, OpDk, OpenTaiko)..."
   clean_build_outputs "$CONFIG"
   rm -f "$marker"
   echo "==> Build cache clean. Installed apps and their data were not touched."

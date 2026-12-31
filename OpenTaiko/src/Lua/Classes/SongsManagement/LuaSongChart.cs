@@ -159,9 +159,9 @@
 			}
 		}
 
-		public LuaColor DanTickColor {
+		public Rgba DanTickColor {
 			get {
-				LuaColorFunc lfc = new LuaColorFunc();
+				Colors lfc = new Colors();
 				if (_chartInfo != null) {
 					CScore.STChartInfo _cinfo = (CScore.STChartInfo)_chartInfo;
 					return lfc.CreateColorFromRGBA(_cinfo.cDanTickColor.R, _cinfo.cDanTickColor.G, _cinfo.cDanTickColor.B, _cinfo.cDanTickColor.A);

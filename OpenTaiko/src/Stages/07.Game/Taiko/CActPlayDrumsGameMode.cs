@@ -1,5 +1,4 @@
-﻿using FDK;
-using Rectangle = System.Drawing.Rectangle;
+﻿using Rectangle = System.Drawing.Rectangle;
 
 namespace OpenTaiko;
 
@@ -99,7 +98,7 @@ internal class CActPlayDrumsGameMode : CActivity {
 				addedSeconds = timer.AddedSeconds;
 				if (timer.IsStarted && !timer.IsRunning)
 					digitOpacity = 128;
-			} else if (this.remoteTimers[i] is RemoteTimer remote && LuaNetworking.Active?.IsRemoteSpot(i) == true) {
+			} else if (this.remoteTimers[i] is RemoteTimer remote && Rooms.Active?.IsRemoteSpot(i) == true) {
 				msElapsed = remote.MsElapsed;
 				showDigits = remote.MsElapsed >= 0;
 				addedSeconds = remote.AddedSeconds;

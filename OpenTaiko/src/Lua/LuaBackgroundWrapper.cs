@@ -1,4 +1,3 @@
-using FDK;
 
 namespace OpenTaiko;
 
@@ -177,7 +176,7 @@ public sealed class LuaBackgroundState {
 }
 
 /// <summary>
-/// Hosts ONE background module (a <c>Script.lua</c> rewritten to the ROActivity LuaTexture API) as a per-instance
+/// Hosts ONE background module (a <c>Script.lua</c> rewritten to the ROActivity Texture API) as a per-instance
 /// Lua VM, the replacement for the old <c>ScriptBG</c>. Unlike <see cref="LuaROActivityWrapper"/> (a name-keyed
 /// singleton in a static registry), a background is created per host on stage entry and disposed on exit, so Up+Down
 /// (+ Mob, clear-anims, kusudama…) can be live simultaneously and a random/preset variant is chosen per play.

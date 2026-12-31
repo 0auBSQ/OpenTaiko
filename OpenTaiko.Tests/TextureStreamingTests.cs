@@ -11,7 +11,7 @@ namespace OpenTaikoTests {
 	public class TextureStreamingTests {
 		[Fact]
 		public void FoliageNormalsAreOptInAndClearedOnSpriteReuse() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetSpriteNormalMap(7, 42);
 			Assert.False(scene._sprites.ContainsKey(7));
 			scene.RegisterSprite(7, [1], 1, 1);
@@ -134,7 +134,7 @@ namespace OpenTaikoTests {
 		[InlineData(true)]
 		[InlineData(false)]
 		public async Task KnownOpacityLetsWorkerReadBlocksWithoutDecodingPixels(bool opaque) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetImageStreaming(true, false, false);
 			scene._blockFolder = "fixture";
 			var gpu = new GpuRasterizer();
@@ -152,7 +152,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void PackedTrimIsOptInAndNeverExpandsTheOnlyCopy() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var pixels = new int[512 * 512];
 			for (int i = 0; i < pixels.Length; i++) pixels[i] = i;
 			var packed = PendingImage.Pack(pixels, false);
@@ -174,7 +174,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void CacheWarningsAreOptInAndAppearOncePerImageAndSize() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var entry = new TexEntry { W = 128, H = 128, Source = "atlas.png" };
 			scene.CacheBlocks(entry, "abc");
 			Assert.DoesNotContain("blockWarning", scene.GetMemoryReport());
@@ -193,7 +193,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void CoverRetriesOnceAndInvalidatesSpriteCasters() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			Assert.False(scene._streamImages || scene._retryOnCover || scene._warmSprites);
 			Assert.Null(scene._blockFolder);
 			scene.SetImageStreaming(true, true, true);
@@ -219,7 +219,7 @@ namespace OpenTaikoTests {
 		[InlineData(false)]
 		[InlineData(true)]
 		public async Task WorkerDoesNotBlockAndDiscardsReplacedImages(bool replace) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetImageStreaming(true, true, true);
 			var gpu = new GpuRasterizer();
 			using var gate = new ManualResetEventSlim();
@@ -243,7 +243,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void TravelBuffersAndShadowFastPathAreOptIn() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var entry = scene._tex[2] = new TexEntry { Material = ("model", 1), Opaque = true, MissedPrefetch = 0 };
 			Assert.Null(scene._decodes);
 			Assert.False(GpuRasterizer.SolidMaterial(scene, 2));
@@ -304,7 +304,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public async Task TravelWindowIncludesWorkerAndResets() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var gpu = new GpuRasterizer();
 			var e = scene._tex[7] = new TexEntry { W = 256, H = 256, Reload = () => new int[65536] };
 			e.EvictPixels();

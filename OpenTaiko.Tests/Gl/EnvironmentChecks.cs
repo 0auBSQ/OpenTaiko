@@ -4,7 +4,6 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using FDK;
 using NLua;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
@@ -49,24 +48,24 @@ namespace OpenTaikoTests.Gl {
 
 		private sealed class Stage : IDisposable {
 			private readonly Lua _lua = new();
-			private readonly HashSet<Lua3DScene> _scenes = new();
+			private readonly HashSet<Scene3D> _scenes = new();
 			public Stage(string script) {
-				_lua["SCENE3D"] = new Lua3DSceneFunc(_scenes);
+				_lua["SCENE3D"] = new Scenes3D(_scenes);
 				_lua.DoString(Tools, "tools");
 				Do(script);
 			}
 			public void Do(string script) { _lua.DoString(script, "check"); Assert.Equal(GLEnum.NoError, Game.Gl.GetError()); }
 			public string Error(string script) { try { _lua.DoString(script, "check"); return ""; } catch (NLua.Exceptions.LuaException e) { return (e.InnerException ?? e).Message; } }
-			public Lua3DScene Scene(string name = "s") => (Lua3DScene)_lua[name];
+			public Scene3D Scene(string name = "s") => (Scene3D)_lua[name];
 			public void Dispose() { foreach (var s in _scenes.ToList()) s.Dispose(); _lua.Dispose(); Assert.Equal(GLEnum.NoError, Game.Gl.GetError()); }
 		}
 
 		private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-		private static GpuRasterizer Renderer(Lua3DScene s) => (GpuRasterizer)typeof(Lua3DScene).GetField("_gpuRasterizer", Any)!.GetValue(s)!;
-		private static object? Part(Lua3DScene s, string name) => typeof(GpuRasterizer).GetField(name, Any)!.GetValue(Renderer(s));
-		private static long Bytes(Lua3DScene s) => (long)typeof(GpuRasterizer).GetMethod("EnvironmentBytes", Any)!.Invoke(Renderer(s), null)!;
-		private static int Steps(Lua3DScene s) => Regex.Match(s.GetRenderCounters(), @"\benvSteps=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
-		private static uint Front(Lua3DScene s) => Renderer(s).EnvironmentFor(s, out uint tex, out _) ? tex : 0;
+		private static GpuRasterizer Renderer(Scene3D s) => (GpuRasterizer)typeof(Scene3D).GetField("_gpuRasterizer", Any)!.GetValue(s)!;
+		private static object? Part(Scene3D s, string name) => typeof(GpuRasterizer).GetField(name, Any)!.GetValue(Renderer(s));
+		private static long Bytes(Scene3D s) => (long)typeof(GpuRasterizer).GetMethod("EnvironmentBytes", Any)!.Invoke(Renderer(s), null)!;
+		private static int Steps(Scene3D s) => Regex.Match(s.GetRenderCounters(), @"\benvSteps=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+		private static uint Front(Scene3D s) => Renderer(s).EnvironmentFor(s, out uint tex, out _) ? tex : 0;
 		private static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
 
 		// both kinds of target
@@ -100,7 +99,7 @@ namespace OpenTaikoTests.Gl {
 			public Vector3 Pixel(int x, int y) { int i = (y * _w + x) * 4; return new(_px[i], _px[i + 1], _px[i + 2]); }
 			public (float Least, float Most) Range() { var v = _px.Where((_, i) => i % 4 != 3).ToArray(); return (v.Min(), v.Max()); }
 		}
-		private static Layer Read(Lua3DScene s, int layer, bool bytes) {
+		private static Layer Read(Scene3D s, int layer, bool bytes) {
 			uint tex = Front(s);
 			Assert.NotEqual(0u, tex);
 			int size = s._environment!.Source.Size;
@@ -166,7 +165,7 @@ namespace OpenTaikoTests.Gl {
 			with.Do("local p = {} for i = 1, 16 do p[i] = 0xFFFFFFFF end s:SetSpriteRGBA(1, p, 4, 4); up = s:NewObject(); s:ObjAddSprite(up, 6, -3, 0, 6, 6, 1, 1, 1); s:ObjSetLit(up, false); s:SetEnvironment{position = {0, 0, 0}}; draw(s, 60)");
 			Near(Vector3.One, Read(with.Scene(), 0, !GraphicsInfo.HalfFloatTargets).At(Vector3.UnitX), .1, "upright sprite");
 		}
-		private static unsafe byte[] Picture(Lua3DScene scene) {
+		private static unsafe byte[] Picture(Scene3D scene) {
 			var gl = Game.Gl; int w = scene._canvas._w, h = scene._canvas._h;
 			var px = new byte[w * h * 4];
 			uint fbo = gl.GenFramebuffer();

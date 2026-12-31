@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using DiscordRPC;
-using FDK;
 using Point = System.Drawing.Point;
 using Rectangle = System.Drawing.Rectangle;
 namespace OpenTaiko;
@@ -379,9 +378,9 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 			// Online VS: hold at the very START of the gameplay screen until EVERY player has reached it too (the
 			// real sync point). Report once, then wait for all peers or a 30s timeout (host then drops laggards so
 			// they vanish). The song clock hasn't started yet (IsFirstDraw still pending). No-op when offline.
-			if (base.IsFirstDraw && LuaNetworking.Active?.PlaySyncActive == true) {
-				LuaNetworking.Active.ReportLoaded();
-				if (!LuaNetworking.Active.LoadBarrierReady(30000)) {
+			if (base.IsFirstDraw && Rooms.Active?.PlaySyncActive == true) {
+				Rooms.Active.ReportLoaded();
+				if (!Rooms.Active.LoadBarrierReady(30000)) {
 					OnlinePlaySync.DrawWaiting("Waiting for all players...");
 					base.sw.Stop();
 					return 0;
@@ -704,10 +703,10 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 
 						actTokkun.tMatchWithTheChartDisplayPosition(true);
 						base.ePhaseID = CStage.EPhase.Common_NORMAL;
-					} else if (LuaNetworking.Active?.PlaySyncActive == true) {
+					} else if (Rooms.Active?.PlaySyncActive == true) {
 						// Online VS: wait for every still-active player to finish, THEN play all clear anims with the
 						// gathered results (correct clear/fail/full-combo), before moving to the result screen.
-						if (LuaNetworking.Active.FinishBarrierReady(20000)) {
+						if (Rooms.Active.FinishBarrierReady(20000)) {
 							if (!this._onlEndAnimsDone) {
 								this.ApplyOnlineRemoteResults();   // sync remote spots' judges to the result screen
 								for (int i = 0; i < OpenTaiko.ConfigIni.nPlayerCount; i++) this.tEndClearAnim(i, isTower);
@@ -721,10 +720,10 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 				}
 			} else if (this.IsEndOfPlay(bIsChartEnded, bIsFinishedPlaying)) {
 				if (!OpenTaiko.ConfigIni.bTokkunMode) {
-					if (LuaNetworking.Active?.PlaySyncActive == true) {
+					if (Rooms.Active?.PlaySyncActive == true) {
 						// Online VS: gather my final result now; DEFER all clear anims until everyone finishes (played
 						// in the Game_EndChart finish barrier above, so they reflect the gathered results).
-						LuaNetworking.Active.ReportFinished(this.BuildOnlineFinishJson());
+						Rooms.Active.ReportFinished(this.BuildOnlineFinishJson());
 					} else {
 						for (int i = 0; i < OpenTaiko.ConfigIni.nPlayerCount; i++) this.tEndClearAnim(i, isTower);
 					}
@@ -765,7 +764,7 @@ internal partial class CStagePlayDrumsScreen : CStagePlayScreenCommon {
 	// Play spot i's end clear animation. Online-aware: a REMOTE spot uses the gathered broadcast result (so the
 	// clear/fail/full-combo shown is correct); local/normal spots use the live gauge as before.
 	private void tEndClearAnim(int i, bool isTower) {
-		int onl = (LuaNetworking.Active?.IsRemoteSpot(i) == true) ? LuaNetworking.Active.GetSpotClearLevel(i) : -2;
+		int onl = (Rooms.Active?.IsRemoteSpot(i) == true) ? Rooms.Active.GetSpotClearLevel(i) : -2;
 		// a dan ends in the pose of its result, like its end animation
 		bool danFailed = OpenTaiko.SongMount.nChoosenSongDifficulty[0] == (int)Difficulty.Dan
 			&& (this.IsStageFailed(i) || this.IsStageFailed_Fast() || Dan_Cert.GetFailedAllChallenges(this.actDan.GetExam(), OpenTaiko.SongMount.rChoosenSong!.DanSongs!));

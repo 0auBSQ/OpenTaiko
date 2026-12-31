@@ -1,11 +1,10 @@
 using System;
-using FDK;
 using Newtonsoft.Json.Linq;
 using Color = System.Drawing.Color;
 
 namespace OpenTaiko {
 	// ── OnlinePlaySync - runs the remote player spots during an ONLINE song ──────────────────────────────
-	// One guarded call from the drum performance screen's Draw(). No-op unless LuaNetworking.Active.PlaySyncActive
+	// One guarded call from the drum performance screen's Draw(). No-op unless Rooms.Active.PlaySyncActive
 	// (i.e. the onlinelobby bracketed this play round with NET:BeginPlaySync), so normal solo/local play is
 	// untouched. Each frame it:
 	//   • broadcasts the local spot-0 running score + gauge + good/ok/bad counts (~6-7x/sec) on "ps", with its Timed
@@ -20,7 +19,7 @@ namespace OpenTaiko {
 	internal static class OnlinePlaySync {
 		private static long _lastSend;
 		private static int _epoch = -1;
-		private static LuaNetworking? _net;
+		private static Rooms? _net;
 		private static CCachedFontRenderer? _waitFont;
 		private static CTexture? _waitTex;
 		private static string? _waitText;
@@ -82,11 +81,11 @@ namespace OpenTaiko {
 		internal static bool WireDropped(int wire, int? lastWire) => lastWire != null && wire < lastWire;
 
 		// A new play round: its number changed, or it runs on another connection, whose rounds are numbered from 1 again.
-		internal static bool IsNewRound(LuaNetworking? lastNet, int lastEpoch, LuaNetworking net)
+		internal static bool IsNewRound(Rooms? lastNet, int lastEpoch, Rooms net)
 			=> !ReferenceEquals(lastNet, net) || lastEpoch != net.PlaySyncEpoch;
 
 		public static void Tick(CStagePlayDrumsScreen screen) {
-			var net = LuaNetworking.Active;
+			var net = Rooms.Active;
 			if (net == null || !net.PlaySyncActive) return;
 			try {
 				if (IsNewRound(_net, _epoch, net)) {

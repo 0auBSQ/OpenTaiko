@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using FDK;
 using OpenTaiko;
 using SkiaSharp;
 using Xunit;

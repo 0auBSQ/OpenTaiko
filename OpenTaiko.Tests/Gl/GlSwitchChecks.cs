@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using FDK;
 using OpenTaiko;
 using Xunit;
 using static OpenTaikoTests.Gl.HdrChecks;

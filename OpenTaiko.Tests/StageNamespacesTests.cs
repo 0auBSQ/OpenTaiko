@@ -54,7 +54,7 @@ namespace OpenTaikoTests {
 
 			WriteGlobal("Stages", Path.Combine(D, "Script.lua"), $"STAGES:SetNamespace(\"{Ns}\", {{ title = \"D\" }})\n");
 			WriteGlobal("Stages", Path.Combine(Probe, "Script.lua"), ProbeScript("global_list"));
-			FDK.CTexture.ClearFileListCache();
+			OpDk.CTexture.ClearFileListCache();
 
 			var config = typeof(OpenTaiko.OpenTaiko).GetProperty(nameof(OpenTaiko.OpenTaiko.ConfigIni))!;
 			if (config.GetValue(null) == null) config.SetValue(null, new CConfigIni());

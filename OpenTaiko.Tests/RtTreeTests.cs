@@ -257,7 +257,7 @@ namespace OpenTaikoTests {
 		// ── shapes from code ──
 		[Fact]
 		public void ShapesFromCodeGoIntoTheKernel() {
-			using var lua = new Lua(); using var scene = new Lua3DScene(); lua["s"] = scene;
+			using var lua = new Lua(); using var scene = new Scene3D(); lua["s"] = scene;
 			string Error(string text) { try { lua.DoString(text); return ""; } catch (NLua.Exceptions.LuaException e) { return (e.InnerException ?? e).Message; } }
 			Assert.Equal("CreateShape: code is missing", Error("s:CreateShape{}"));
 			Assert.Equal("CreateShape: unknown option 'size'", Error("s:CreateShape{ code = 'return 1.0;', size = 2 }"));

@@ -1,16 +1,16 @@
 namespace OpenTaiko {
 	/// <summary>
 	/// Lua-side wrapper around a <see cref="CPuchichara"/> instance.
-	/// Owns its own <see cref="LuaTexture"/> objects (loaded from the puchichara folder)
+	/// Owns its own <see cref="Texture"/> objects (loaded from the puchichara folder)
 	/// and exposes metadata and unlock-condition helpers to Lua scripts.
 	/// Lifetime is managed by <see cref="LuaPuchicharaDatabase"/>.
 	/// </summary>
 	public class LuaPuchichara : IDisposable {
 		/// <summary>The sprite-sheet texture (Chara.png).</summary>
-		public LuaTexture tx { get; }
+		public Texture tx { get; }
 
 		/// <summary>The full render texture (Render.png).</summary>
-		public LuaTexture render { get; }
+		public Texture render { get; }
 
 		/// <summary>Localised display name.</summary>
 		public string Name => _metadata.tGetName();
@@ -58,12 +58,12 @@ namespace OpenTaiko {
 			render = LoadTexture(Path.Combine(puchi._path, "Render.png"));
 		}
 
-		private static LuaTexture LoadTexture(string path) {
-			if (!File.Exists(path)) return new LuaTexture();
+		private static Texture LoadTexture(string path) {
+			if (!File.Exists(path)) return new Texture();
 			try {
-				return new LuaTexture(OpenTaiko.tTextureCreate(path));
+				return new Texture(OpenTaiko.tTextureCreate(path));
 			} catch {
-				return new LuaTexture();
+				return new Texture();
 			}
 		}
 

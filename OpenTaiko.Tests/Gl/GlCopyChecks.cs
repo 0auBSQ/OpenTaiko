@@ -9,20 +9,20 @@ using Xunit;
 namespace OpenTaikoTests.Gl {
 	// objects drawn together
 	internal static unsafe partial class GlMeshChecks {
-		private static (int Copies, int Draws) Together(Lua3DScene s) =>
+		private static (int Copies, int Draws) Together(Scene3D s) =>
 			Regex.Match(s.GetRenderCounters(), @"\bcopies=(\d+) copyDraws=(\d+)") is { Success: true } m ? (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)) : (0, 0);
 		// their programs may still be building
-		private static byte[] Ready(Lua3DScene s) {
+		private static byte[] Ready(Scene3D s) {
 			var px = Draw(s, 2);
 			for (int i = 0; i < 500 && Together(s).Copies == 0; i++) { Thread.Sleep(10); px = Draw(s); }
 			return px;
 		}
-		private static GpuRasterizer Renderer(Lua3DScene s) => (GpuRasterizer)Field(s, "_gpuRasterizer")!;
+		private static GpuRasterizer Renderer(Scene3D s) => (GpuRasterizer)Field(s, "_gpuRasterizer")!;
 		private static T Alone<T>(Func<T> draw) {
 			GpuRasterizer.NoCopies = true;
 			try { return draw(); } finally { GpuRasterizer.NoCopies = false; }
 		}
-		private static Lua3DScene Lit() {
+		private static Scene3D Lit() {
 			var s = Scene();
 			s.SetLighting(true); s.SetAmbient(.4, .4, .5); s.SetSun(.6, .8, -.1, .8, .8, .7);
 			s.SetShadows(true); s.SetShadowFocus(0, 0, 0); s.SetShadowArea(14);
@@ -31,23 +31,23 @@ namespace OpenTaikoTests.Gl {
 			Quad(s, ground, -12, 0, -12, 24, 0, 24, 1, 12);
 			return s;
 		}
-		private static void Put(Lua3DScene s, int id, int i, double size = 1) {
+		private static void Put(Scene3D s, int id, int i, double size = 1) {
 			double a = i * .4, c = Math.Cos(a) * size, d = Math.Sin(a) * size;
 			s.ObjSetTransform16(id, c, 0, d, i % 8 * 1.6 - 5.6, 0, size, 0, i % 3 * .3, -d, 0, c, i / 8 * 1.6 - 4, 0, 0, 0, 1);
 			s.ObjSetTint(id, .3 + i % 7 * .1, .3 + i % 5 * .15, .4 + i % 3 * .3);
 			if (i % 6 == 0) s.ObjSetEmissive(id, .2, .1, 0);
 		}
-		private static int Card(Lua3DScene s, int texture) {
+		private static int Card(Scene3D s, int texture) {
 			int id = s.NewObject();
 			Quad(s, id, -.5, 0, 0, 1, 1.2, .1, texture, 1, .8);
 			return id;
 		}
-		private static Material Made(Lua3DScene s, string keys) {
+		private static Material Made(Scene3D s, string keys) {
 			using var lua = new NLua.Lua();
 			return s.CreateMaterial(lua.DoString("return {" + keys + "}")[0]);
 		}
 
-		private static readonly Dictionary<string, Action<Lua3DScene>> Crowds = new() {
+		private static readonly Dictionary<string, Action<Scene3D>> Crowds = new() {
 			["floats"] = s => { for (int i = 0; i < 80; i++) { int id = Card(s, 1 + i % 2); Put(s, id, i); if (i % 9 == 0) s.ObjSetColor(id, .2, .8, .4); } },
 			["meshes"] = s => { var m = RingMesh(s, 0, 1, 0, 1, 3); for (int i = 0; i < 40; i++) { int id = s.NewObject(); s.ObjSetMesh(id, m); Put(s, id, i, .4); } },
 			["materials"] = s => {
@@ -130,7 +130,7 @@ namespace OpenTaikoTests.Gl {
 			Ready(s);
 			Assert.Equal((52, 1), Together(s));
 		}
-		private static List<int> LoneQuads(Lua3DScene s, int count) {
+		private static List<int> LoneQuads(Scene3D s, int count) {
 			var ids = new List<int>();
 			for (int i = 0; i < count; i++) { int id = s.NewObject(); Quad(s, id, -.5, 0, 0, 1, 1 + i * .002, .1, 1, 1, .8); Put(s, id, i); ids.Add(id); }
 			return ids;

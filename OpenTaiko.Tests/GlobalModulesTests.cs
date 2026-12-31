@@ -45,7 +45,7 @@ namespace OpenTaikoTests {
 			WriteGlobal("ROActivities", Path.Combine(Ro, "Script.lua"), RoScript("global"));
 			WriteGlobal("Stages", Path.Combine(Stage, "Script.lua"), Probe("global"));
 			// require checks files through a per-folder listing cache, and each test adds new files to the same Global/Modules/Lib
-			FDK.CTexture.ClearFileListCache();
+			OpDk.CTexture.ClearFileListCache();
 
 			var config = typeof(OpenTaiko.OpenTaiko).GetProperty(nameof(OpenTaiko.OpenTaiko.ConfigIni))!;
 			if (config.GetValue(null) == null) config.SetValue(null, new CConfigIni());

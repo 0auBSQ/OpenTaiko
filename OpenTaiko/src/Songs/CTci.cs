@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
-using FDK;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 

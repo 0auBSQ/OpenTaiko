@@ -15,7 +15,7 @@ namespace OpenTaikoTests {
 	public class NetworkingTests {
 		public NetworkingTests() {
 			// TjaParsingTests installs a process-wide ConfigIni (CTja needs one) whose DEFAULT gates
-			// LuaNetworking off — which silently killed every networking test that ran after it.
+			// Rooms off — which silently killed every networking test that ran after it.
 			// The gate is a product safety default, not what these tests probe: force it open here.
 			if (OpenTaiko.OpenTaiko.ConfigIni != null)
 				OpenTaiko.OpenTaiko.ConfigIni.bAllowLuaNetworkingConnections = true;
@@ -24,14 +24,14 @@ namespace OpenTaikoTests {
 		private static int _portSeq = 42400;
 		private static int NextPort() => Interlocked.Increment(ref _portSeq);
 
-		private static LuaNetworking NewNet(int port, string info = "{}") {
-			var n = new LuaNetworking { PortOverride = port };
+		private static Rooms NewNet(int port, string info = "{}") {
+			var n = new Rooms { PortOverride = port };
 			n.SetLocalPlayer(info);
 			return n;
 		}
 
 		/// <summary>Drain Poll() until an event of the given type arrives (or time runs out).</summary>
-		private static NetEvent WaitEvent(LuaNetworking n, string type, int timeoutMs = 5000) {
+		private static NetEvent WaitEvent(Rooms n, string type, int timeoutMs = 5000) {
 			var sw = Stopwatch.StartNew();
 			while (sw.ElapsedMilliseconds < timeoutMs) {
 				var e = n.Poll();
@@ -211,10 +211,10 @@ namespace OpenTaikoTests {
 		// pinned for the whole class: keeps every test hermetic (no real broker connections) and makes
 		// CreateRoom's broker-pin wait instant
 		static NetworkingTests() {
-			OpenTaiko.LuaNetworking.SignalFactory = _ => new MemorySignal();
+			OpDk.Rooms.SignalFactory = _ => new MemorySignal();
 		}
 
-		private sealed class MemorySignal : OpenTaiko.LuaNetworking.IOtonSignal {
+		private sealed class MemorySignal : OpDk.Rooms.IOtonSignal {
 			private static readonly Dictionary<string, List<Action<byte[]>>> _bus = new();
 			private readonly List<(string, Action<byte[]>)> _mine = new();
 			public bool Open() => true;
@@ -419,8 +419,8 @@ namespace OpenTaikoTests {
 		// a new connection numbers its rounds from 1 again: the same number on another connection is a new round
 		[Fact]
 		public void IsNewRound_SeesANewNumberOrANewConnection() {
-			var a = new LuaNetworking();
-			var b = new LuaNetworking();
+			var a = new Rooms();
+			var b = new Rooms();
 			try {
 				a.BeginPlaySync("A");
 				b.BeginPlaySync("B");
@@ -441,19 +441,19 @@ namespace OpenTaikoTests {
 		[InlineData("2001:db8:abcd:12::1", "2x:x")]
 		[InlineData("[2001:db8::5]:41234", "2x:x")]        // bracketed v6 with port
 		public void MaskIp_KeepsOnlyTheFirstDigit(string input, string expected) {
-			Assert.Equal(expected, LuaNetworking.MaskIp(input));
+			Assert.Equal(expected, Rooms.MaskIp(input));
 		}
 
 		[Fact]
 		public void DerivedSignalBroker_IsDeterministicPerToken() {
 			// host and joiner derive the rendezvous broker from the room token alone (no coordination),
 			// so the same token MUST always map to the same broker, and always to a real configured one.
-			string a = LuaNetworking.DerivedSignalBroker("abc123");
-			Assert.Equal(a, LuaNetworking.DerivedSignalBroker("abc123"));   // stable
+			string a = Rooms.DerivedSignalBroker("abc123");
+			Assert.Equal(a, Rooms.DerivedSignalBroker("abc123"));   // stable
 			Assert.Contains(a, MiniMqtt.PublicBrokers);                     // a real broker
 			// different tokens generally land on (any of) the configured brokers — never crash / empty
 			foreach (var tok in new[] { "", "0", "ffffff", "deadbeef", "OTON" })
-				Assert.Contains(LuaNetworking.DerivedSignalBroker(tok), MiniMqtt.PublicBrokers);
+				Assert.Contains(Rooms.DerivedSignalBroker(tok), MiniMqtt.PublicBrokers);
 		}
 	}
 

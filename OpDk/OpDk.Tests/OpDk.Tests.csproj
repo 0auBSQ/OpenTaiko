@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../OpDk.Natives.props" />
+  <PropertyGroup>
+    <Nullable>annotations</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
+    <PackageReference Include="xunit" Version="2.8.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OpDk.Bass/OpDk.Bass.csproj" />
+    <ProjectReference Include="../OpDk.Data/OpDk.Data.csproj" />
+    <ProjectReference Include="../OpDk.Lua/OpDk.Lua.csproj" />
+    <ProjectReference Include="../OpDk.Native/OpDk.Native.csproj" />
+    <ProjectReference Include="../OpDk.Net/OpDk.Net.csproj" />
+    <ProjectReference Include="../OpDk.UI/OpDk.UI.csproj" />
+    <ProjectReference Include="../OpDk.Video/OpDk.Video.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../bindings/opdk_api.json" Link="opdk_api.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../bindings/c/opdk.h;../bindings/python/opdk.py;../bindings/luajit/opdk.lua;../bindings/rust/src/lib.rs" LinkBase="languages" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

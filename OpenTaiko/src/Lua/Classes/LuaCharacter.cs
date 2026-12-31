@@ -1,4 +1,3 @@
-using FDK;
 using NLua;
 
 namespace OpenTaiko {
@@ -60,9 +59,9 @@ namespace OpenTaiko {
 				if (_player >= 0) PaletteManager.SetSlot(_player, null);
 				return;
 			}
-			var list = PaletteManager.ParseLuaStops(stops);
+			var list = GradientCache.Stops(Table.Need(stops, "SetPaletteGradient"));
 			if (list.Count < 2) return;
-			_paletteEntry = PaletteManager.GetOrCreate(PaletteManager.BuildCacheKey(list, blend), list, blend);
+			_paletteEntry = GradientCache.GetOrCreate(GradientCache.BuildCacheKey(list, blend), list, blend);
 			if (_player >= 0) PaletteManager.SetSlot(_player, _paletteEntry);
 		}
 
@@ -79,8 +78,8 @@ namespace OpenTaiko {
 		/// <summary>Sets scale applied before every draw call. Use negative X to mirror horizontally.</summary>
 		public void SetScale(float scaleX, float scaleY)       { _scaleX = scaleX; _scaleY = scaleY; }
 		/// <summary>Sets RGB colour tint (0.0–1.0 per channel).</summary>
-		public void SetColor(LuaColor color)                   { _colorR = color.R / 255f; _colorG = color.G / 255f; _colorB = color.B / 255f; }
-		/// <inheritdoc cref="SetColor(LuaColor)"/>
+		public void SetColor(Rgba color)                   { _colorR = color.R / 255f; _colorG = color.G / 255f; _colorB = color.B / 255f; }
+		/// <inheritdoc cref="SetColor(Rgba)"/>
 		public void SetColor(float r, float g, float b)        { _colorR = r; _colorG = g; _colorB = b; }
 		/// <summary>Sets rotation in degrees.</summary>
 		public void SetRotation(float degrees)                 => _rotation  = degrees;
@@ -91,7 +90,7 @@ namespace OpenTaiko {
 
 		// ── Getters ──────────────────────────────────────────────────────────────
 
-		public LuaVector2 GetScale()                           => new(_scaleX, _scaleY);
+		public Vec2 GetScale()                           => new(_scaleX, _scaleY);
 		public (float Red, float Green, float Blue) GetColor() => (_colorR, _colorG, _colorB);
 		public float  GetRotation()                            => _rotation;
 		public string GetBlendMode()                           => _blendMode;
@@ -109,7 +108,7 @@ namespace OpenTaiko {
 		// Resolve the gradient for this draw call:
 		// - player-bound: resolve dynamically through the virtual slot system (save-scoped)
 		// - name-bound (_player < 0): only use _paletteEntry; never bleed a slot from another player
-		private LuaGradientMap? DrawGradient => _player >= 0
+		private GradientMap? DrawGradient => _player >= 0
 			? PaletteManager.GetEffectivePalette(_player)?.LuaMap
 			: _paletteEntry?.LuaMap;
 
@@ -164,8 +163,8 @@ namespace OpenTaiko {
 		}
 
 		/// <summary>Returns the drawn dimensions of the current animation frame scaled to the theme resolution. Returns (X=0, Y=0) if unavailable.</summary>
-		public LuaVector2 GetAnimationSize(string animation) {
-			return Character?.GetDrawSize(animation) ?? new LuaVector2(0, 0);
+		public Vec2 GetAnimationSize(string animation) {
+			return Character?.GetDrawSize(animation) ?? new Vec2(0, 0);
 		}
 
 		#endregion
@@ -273,7 +272,7 @@ namespace OpenTaiko {
 		/// Returns the active palette gradient map for the given player slot, or null if no palette is set.
 		/// Use with <c>GRADIENT:SetActive</c>/<c>GRADIENT:ClearActive</c> to apply the palette to arbitrary textures.
 		/// </summary>
-		public LuaGradientMap? GetPlayerGradientMap(int player) {
+		public GradientMap? GetPlayerGradientMap(int player) {
 			return PaletteManager.GetEffectivePalette(player)?.LuaMap;
 		}
 

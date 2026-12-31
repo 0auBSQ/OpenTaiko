@@ -14,12 +14,12 @@ namespace OpenTaikoTests.Gl {
 			for (int i = 0; i < want.Length; i += 4) if (Enumerable.Range(i, 3).Any(k => Math.Abs(want[k] - got[k]) > by)) off++;
 			Assert.True(off <= edges, $"{what}: {off} pixels differ");
 		}
-		private static bool SkinsOn(Lua3DScene s) => ((GpuRasterizer)Field(s, "_gpuRasterizer")!).SkinsOn;
+		private static bool SkinsOn(Scene3D s) => ((GpuRasterizer)Field(s, "_gpuRasterizer")!).SkinsOn;
 		private static void Model(string node, Action<string> body) {
 			string path = ModelAnimatorTests.WriteModel(node);
 			try { body(path); } finally { GltfModel.PurgeFileCache(); File.Delete(path); }
 		}
-		private static Lua3DScene Lit(bool shadows = true) {
+		private static Scene3D Lit(bool shadows = true) {
 			var s = Scene();
 			s.SetLighting(true); s.SetAmbient(.5, .5, .5); s.SetSun(.4, .8, -.3, .7, .7, .7);
 			s.SetShadows(shadows); s.SetShadowFocus(0, 0, 0); s.SetShadowArea(12);

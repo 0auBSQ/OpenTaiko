@@ -16,26 +16,26 @@ namespace OpenTaikoTests {
 	[Collection("net")]
 	public class NetworkingConnectTests : IDisposable {
 		private static readonly string[] Brokers = { "a", "b", "c" };
-		private readonly Func<IPAddress, int, TcpListener> _listenerFactory = LuaNetworking.ListenerFactory;
+		private readonly Func<IPAddress, int, TcpListener> _listenerFactory = Rooms.ListenerFactory;
 
 		public NetworkingConnectTests() {
 			if (OpenTaiko.OpenTaiko.ConfigIni != null)
 				OpenTaiko.OpenTaiko.ConfigIni.bAllowLuaNetworkingConnections = true;
 			Bus.Reset();
-			LuaNetworking.SignalFactory = b => new BusSignal(b);
+			Rooms.SignalFactory = b => new BusSignal(b);
 		}
 
 		public void Dispose() {
 			Bus.Reset();
-			LuaNetworking.SignalFactory = b => new BusSignal(b);
-			LuaNetworking.ListenerFactory = _listenerFactory;
+			Rooms.SignalFactory = b => new BusSignal(b);
+			Rooms.ListenerFactory = _listenerFactory;
 		}
 
 		private static int _portSeq = 42600;
 		private static int NextPort() => Interlocked.Increment(ref _portSeq);
 
-		private static LuaNetworking NewNet(int port, params string[] brokers) {
-			var n = new LuaNetworking {
+		private static Rooms NewNet(int port, params string[] brokers) {
+			var n = new Rooms {
 				PortOverride = port,
 				SignalBrokers = brokers.Length > 0 ? brokers : Brokers,
 				JoinTimeoutMs = 4000, P2PTimeoutMs = 3000, OfferRepeatMs = 150, SignalCheckMs = 50, SignalRetryMs = 100,
@@ -44,7 +44,7 @@ namespace OpenTaikoTests {
 			return n;
 		}
 
-		private static NetEvent WaitEvent(LuaNetworking n, string type, int timeoutMs = 5000) {
+		private static NetEvent WaitEvent(Rooms n, string type, int timeoutMs = 5000) {
 			var sw = Stopwatch.StartNew();
 			while (sw.ElapsedMilliseconds < timeoutMs) {
 				var e = n.Poll();
@@ -55,7 +55,7 @@ namespace OpenTaikoTests {
 		}
 
 		/// <summary>Every event that arrives within the time.</summary>
-		private static List<NetEvent> Collect(LuaNetworking n, int ms) {
+		private static List<NetEvent> Collect(Rooms n, int ms) {
 			var got = new List<NetEvent>();
 			var sw = Stopwatch.StartNew();
 			while (sw.ElapsedMilliseconds < ms) {
@@ -91,7 +91,7 @@ namespace OpenTaikoTests {
 			public static bool IsDown(string broker) { lock (Subs) return Down.Contains(broker); }
 		}
 
-		private sealed class BusSignal : LuaNetworking.IOtonSignal {
+		private sealed class BusSignal : Rooms.IOtonSignal {
 			private readonly string _broker;
 			private readonly List<(string, Action<byte[]>)> _mine = new();
 			public BusSignal(string broker) { _broker = broker ?? ""; }
@@ -214,7 +214,7 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void Host_SubscribesAgain_AfterTheBrokerDropsItsLink() {
 			using var broker = new FakeBroker { DropAfterSubscribe = n => n == 1 };
-			LuaNetworking.SignalFactory = b => new LuaNetworking.MqttSignal(b);
+			Rooms.SignalFactory = b => new Rooms.MqttSignal(b);
 			var host = NewNet(NextPort(), broker.Address);
 			try {
 				Assert.False(string.IsNullOrEmpty(host.CreateRoom("s", "", 8)));
@@ -269,7 +269,7 @@ namespace OpenTaikoTests {
 				Assert.True(cli.JoinRoom(code));
 				var e = WaitEvent(cli, "error");
 				Assert.NotNull(e);
-				Assert.Equal(LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.SignalUnreachable, null), e.Data);
+				Assert.Equal(Rooms.JoinFailMessage(Rooms.JoinFail.SignalUnreachable, null), e.Data);
 			} finally { cli.Leave(); host.Leave(); }
 		}
 
@@ -293,7 +293,7 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void Listeners_FallBackToIPv4_WhenTheDualStackBindFails() {
 			var binds = new List<IPAddress>();
-			LuaNetworking.ListenerFactory = (addr, p) => {
+			Rooms.ListenerFactory = (addr, p) => {
 				lock (binds) binds.Add(addr);
 				if (addr.Equals(IPAddress.IPv6Any)) throw new SocketException((int)SocketError.AddressFamilyNotSupported);
 				return _listenerFactory(addr, p);
@@ -340,7 +340,7 @@ namespace OpenTaikoTests {
 				Assert.True(cli.JoinRoom(old));
 				var e = WaitEvent(cli, "error");
 				Assert.NotNull(e);
-				Assert.Equal(LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.StaleCode, null), e.Data);
+				Assert.Equal(Rooms.JoinFailMessage(Rooms.JoinFail.StaleCode, null), e.Data);
 				Assert.Contains("older room", e.Data);
 				Assert.Equal(1, host.PeerCount());
 
@@ -420,7 +420,7 @@ namespace OpenTaikoTests {
 				Assert.True(cli.JoinRoom(code));
 				var e = WaitEvent(cli, "error");
 				Assert.NotNull(e);
-				Assert.Equal(LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.VersionMismatch, null), e.Data);
+				Assert.Equal(Rooms.JoinFailMessage(Rooms.JoinFail.VersionMismatch, null), e.Data);
 				Assert.Contains("different game version", e.Data);
 			} finally { try { other?.Stop(); } catch { } cli.Leave(); host.Leave(); }
 		}
@@ -428,27 +428,27 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void JoinFail_TheMostSpecificReasonWins_WhateverTheOrder() {
 			var J = new[] {
-				LuaNetworking.JoinFail.NoRoute, LuaNetworking.JoinFail.SignalUnreachable, LuaNetworking.JoinFail.StaleCode,
-				LuaNetworking.JoinFail.VersionMismatch, LuaNetworking.JoinFail.Rejected,
+				Rooms.JoinFail.NoRoute, Rooms.JoinFail.SignalUnreachable, Rooms.JoinFail.StaleCode,
+				Rooms.JoinFail.VersionMismatch, Rooms.JoinFail.Rejected,
 			};
 			// rejected by the host > version mismatch > stale code > matchmaking unreachable > no route
 			for (int hi = 0; hi < J.Length; hi++)
 				for (int lo = 0; lo <= hi; lo++) {
-					Assert.Equal(J[hi], LuaNetworking.MoreSpecific(J[lo], J[hi]));
-					Assert.Equal(J[hi], LuaNetworking.MoreSpecific(J[hi], J[lo]));
+					Assert.Equal(J[hi], Rooms.MoreSpecific(J[lo], J[hi]));
+					Assert.Equal(J[hi], Rooms.MoreSpecific(J[hi], J[lo]));
 				}
-			foreach (var j in J) Assert.Equal(j, LuaNetworking.MoreSpecific(LuaNetworking.JoinFail.None, j));
-			Assert.Equal(LuaNetworking.JoinFail.Rejected, J.Reverse().Aggregate(LuaNetworking.JoinFail.None, LuaNetworking.MoreSpecific));
-			Assert.Equal(LuaNetworking.JoinFail.VersionMismatch, new[] { J[3], J[0], J[2], J[1], J[0] }.Aggregate(LuaNetworking.JoinFail.None, LuaNetworking.MoreSpecific));
+			foreach (var j in J) Assert.Equal(j, Rooms.MoreSpecific(Rooms.JoinFail.None, j));
+			Assert.Equal(Rooms.JoinFail.Rejected, J.Reverse().Aggregate(Rooms.JoinFail.None, Rooms.MoreSpecific));
+			Assert.Equal(Rooms.JoinFail.VersionMismatch, new[] { J[3], J[0], J[2], J[1], J[0] }.Aggregate(Rooms.JoinFail.None, Rooms.MoreSpecific));
 
 			// each reason has its own text; the host's reason is passed on as it is
-			Assert.Equal("Room is full", LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.Rejected, "Room is full"));
-			Assert.Contains("different game version", LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.VersionMismatch, "x"));
-			Assert.Contains("older room", LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.StaleCode, "x"));
-			Assert.Contains("matchmaking service is unreachable", LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.SignalUnreachable, "x"));
-			Assert.Contains("Host did not respond at 1x.x.x.x", LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.NoRoute, "Host did not respond at 1x.x.x.x"));
-			Assert.Contains("no route to the host", LuaNetworking.JoinFailMessage(LuaNetworking.JoinFail.NoRoute, null));
-			Assert.Equal(5, J.Select(j => LuaNetworking.JoinFailMessage(j, "d")).Distinct().Count());
+			Assert.Equal("Room is full", Rooms.JoinFailMessage(Rooms.JoinFail.Rejected, "Room is full"));
+			Assert.Contains("different game version", Rooms.JoinFailMessage(Rooms.JoinFail.VersionMismatch, "x"));
+			Assert.Contains("older room", Rooms.JoinFailMessage(Rooms.JoinFail.StaleCode, "x"));
+			Assert.Contains("matchmaking service is unreachable", Rooms.JoinFailMessage(Rooms.JoinFail.SignalUnreachable, "x"));
+			Assert.Contains("Host did not respond at 1x.x.x.x", Rooms.JoinFailMessage(Rooms.JoinFail.NoRoute, "Host did not respond at 1x.x.x.x"));
+			Assert.Contains("no route to the host", Rooms.JoinFailMessage(Rooms.JoinFail.NoRoute, null));
+			Assert.Equal(5, J.Select(j => Rooms.JoinFailMessage(j, "d")).Distinct().Count());
 		}
 
 		// ── session lifetime ─────────────────────────────────────────────────────────────────────────────

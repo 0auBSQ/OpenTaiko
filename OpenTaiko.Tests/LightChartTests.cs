@@ -11,16 +11,16 @@ namespace OpenTaikoTests {
 	// rooms for the tests of bakes
 	internal static class BakeRooms {
 		internal static Vector3 V(double x, double y, double z) => new((float)x, (float)y, (float)z);
-		internal static Lua3DScene Linear() => new() { _linearLight = true };
+		internal static Scene3D Linear() => new() { _linearLight = true };
 		/// <summary>One quad a, b, c, d, lit on the side it turns left from.</summary>
-		internal static int Quad(Lua3DScene s, Vector3 a, Vector3 b, Vector3 c, Vector3 d, int id = -1, double shade = 1) {
+		internal static int Quad(Scene3D s, Vector3 a, Vector3 b, Vector3 c, Vector3 d, int id = -1, double shade = 1) {
 			if (id < 0) id = s.NewObject();
 			s.ObjAddQuadTex(id, a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z, d.X, d.Y, d.Z, -1, 1, 1, shade);
 			return id;
 		}
-		internal static int Floor(Lua3DScene s, double x0, double z0, double x1, double z1, double y = 0, int id = -1) => Quad(s, V(x0, y, z0), V(x0, y, z1), V(x1, y, z1), V(x1, y, z0), id);
+		internal static int Floor(Scene3D s, double x0, double z0, double x1, double z1, double y = 0, int id = -1) => Quad(s, V(x0, y, z0), V(x0, y, z1), V(x1, y, z1), V(x1, y, z0), id);
 		/// <summary>sides: which of top, bottom, -z, +z, -x, +x. inward: a room.</summary>
-		internal static int Box(Lua3DScene s, Vector3 a, Vector3 b, string sides = "tbnfwe", bool inward = false, int id = -1) {
+		internal static int Box(Scene3D s, Vector3 a, Vector3 b, string sides = "tbnfwe", bool inward = false, int id = -1) {
 			if (id < 0) id = s.NewObject();
 			void Side(Vector3 p, Vector3 q, Vector3 r, Vector3 t) { if (inward) Quad(s, t, r, q, p, id); else Quad(s, p, q, r, t, id); }
 			foreach (char c in sides) switch (c) {
@@ -33,10 +33,10 @@ namespace OpenTaikoTests {
 			}
 			return id;
 		}
-		internal static void Lamp(Lua3DScene s, double x, double y, double z, double power, LightMode mode = LightMode.Baked, double size = 0) =>
+		internal static void Lamp(Scene3D s, double x, double y, double z, double power, LightMode mode = LightMode.Baked, double size = 0) =>
 			s._lights.Add(new SceneLight { X = x, Y = y, Z = z, R = power, G = power, B = power, Mode = mode, Size = size });
 
-		internal static BakeData Bake(Lua3DScene s, BakeSettings set) {
+		internal static BakeData Bake(Scene3D s, BakeSettings set) {
 			using var work = RtBaker.Start(s, set); double last = 0;
 			while (!work.Step(1)) { Assert.True(work.Progress >= last); last = work.Progress; Thread.Sleep(2); }
 			Assert.Equal("done", work.Stage); Assert.Equal(1, work.Progress);
@@ -59,7 +59,7 @@ namespace OpenTaikoTests {
 	// places of surfaces on the page of a bake
 	[Collection("bake")]
 	public class LightChartTests {
-		private static (ChartMap Map, RtScene Rays) Charts(Lua3DScene s, double density = 16) {
+		private static (ChartMap Map, RtScene Rays) Charts(Scene3D s, double density = 16) {
 			var rays = Raytracer.ForBake(s, null, 0, 1).Rays; rays.MarkSolids();
 			return (LightCharts.Build(s._objects.Where(o => LightCharts.Takes(o.Value)).OrderBy(o => o.Key).Select(o => (o.Key, o.Value)).ToList(), rays, new BakeSettings { TexelsPerUnit = density }), rays);
 		}

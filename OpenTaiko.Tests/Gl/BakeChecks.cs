@@ -3,7 +3,6 @@ using System.Collections;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
-using FDK;
 using OpenTaiko;
 using Xunit;
 
@@ -13,7 +12,7 @@ namespace OpenTaikoTests.Gl {
 		private static float Lin(double c) => (float)(c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4));
 		private static Vector3 Ambient => new(Lin(.38), Lin(.4), Lin(.45));   // that of new()
 		private static int[] Ids(Stage stage) => stage.Scene._objects.Keys.OrderBy(k => k).ToArray();
-		private static uint PageTexture(Lua3DScene s) => (uint)typeof(GpuRasterizer).GetMethod("BakeTexture", Any)!.Invoke(Renderer(s), new object[] { s })!;
+		private static uint PageTexture(Scene3D s) => (uint)typeof(GpuRasterizer).GetMethod("BakeTexture", Any)!.Invoke(Renderer(s), new object[] { s })!;
 
 		// until it is shown. The frame that shows it builds nothing
 		private static byte[] Show(Stage stage, LoadedBake bake) {

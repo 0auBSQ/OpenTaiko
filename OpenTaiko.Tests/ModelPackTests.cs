@@ -11,7 +11,7 @@ namespace OpenTaikoTests {
 	[Collection("model cache")]
 	public class ModelPackTests : IDisposable {
 		private readonly string _path = WriteModel();
-		private readonly Lua3DScene _scene = new();
+		private readonly Scene3D _scene = new();
 		public void Dispose() { _scene.Dispose(); GltfModel.PurgeFileCache(); File.Delete(_path); }
 
 		// three closed cubes: textured on a turning node, one colour, moved by a joint

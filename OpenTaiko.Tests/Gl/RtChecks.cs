@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
-using FDK;
 using OpenTaiko;
 using Xunit;
 using static OpenTaikoTests.Gl.HdrChecks;
@@ -133,7 +132,7 @@ namespace OpenTaikoTests.Gl {
 			using var stage = new Stage("s = new(); " + Lit + " for i = 3, 12 do local p = {} for k = 1, 256 do p[k] = 0x404040 end s:RegisterTexture(i, p, 16, 16); s:ObjSetLit(card(s, i - 9, -2, i - 8, 2, 4, i), false) end");
 			Traced(stage, "raytrace", 4);
 			var any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-			var tracer = (GpuRaytracer)typeof(Lua3DScene).GetField("_gpuRaytracer", any)!.GetValue(stage.Scene())!;
+			var tracer = (GpuRaytracer)typeof(Scene3D).GetField("_gpuRaytracer", any)!.GetValue(stage.Scene())!;
 			int packed = tracer.Repacks; var before = Traced(stage, "raytrace", 4);
 			for (int i = 0; i < 4; i++) stage.Do($"local p = {{}} for k = 1, 256 do p[k] = 0xFFFFFF end s:RegisterTexture({5 + i}, p, 16, 16); s:RegisterTexture({9 + i}, p, 32, 8); s:Render(); s:Upload()");
 			var after = Traced(stage, "raytrace", 4);

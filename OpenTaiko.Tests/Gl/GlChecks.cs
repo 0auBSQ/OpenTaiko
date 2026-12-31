@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using FDK;
 using Silk.NET.OpenGLES;
 using Xunit;
 

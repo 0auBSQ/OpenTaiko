@@ -51,7 +51,7 @@ internal class CSongManager {
 	public List<CSongListNode> listSongRoot_Dan = new List<CSongListNode>();          // 起動時にフォルダ検索して構築されるlist
 	public HashSet<CSongListNode> SongRootsTower = [];
 	public List<CSongListNode> listSongRoot_Tower = new List<CSongListNode>();          // 起動時にフォルダ検索して構築されるlist
-	public static List<FDK.CTexture> listCustomBGs = new List<FDK.CTexture>();
+	public static List<OpDk.CTexture> listCustomBGs = new List<OpDk.CTexture>();
 	public bool bIsCanceled { get; set; }
 	public bool bIsSuspending                           // 外部スレッドから、内部スレッドのsuspendを指示する時にtrueにする
 	{                                                   // 再開時は、これをfalseにしてから、次のautoReset.Set()を実行する

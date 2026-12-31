@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using FDK;
 using SkiaSharp;
 using Color = System.Drawing.Color;
 

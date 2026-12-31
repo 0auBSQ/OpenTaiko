@@ -2,13 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using FDK;
 using OpenTaiko;
 using Xunit;
 
 namespace OpenTaikoTests {
 	// Headless tests for the glyph-text layout engine (GlyphTextLayout): color-tag tokenizing, word wrap,
-	// squish math — plus a CPU-only sanity check of the new FDK font measurement (SkiaSharp needs no GPU).
+	// squish math — plus a CPU-only sanity check of the new engine font measurement (SkiaSharp needs no GPU).
 	public class GlyphTextLayoutTests {
 		// fixed-width advance: 10 per rune (spaces included) unless overridden
 		private static double Adv(int cp) => 10;
@@ -257,7 +256,7 @@ namespace OpenTaikoTests {
 			}
 		}
 
-		// ── CPU-only FDK font measurement (embedded fallback font; no GPU) ─────────
+		// ── CPU-only engine font measurement (embedded fallback font; no GPU) ─────────
 
 		[Fact]
 		public void FontRenderer_MeasureText_IsAdditive_AndSpacesCount() {
@@ -275,7 +274,7 @@ namespace OpenTaikoTests {
 
 		// Verifies the actual bake: a <g.#top.#bottom> tag paints a vertical gradient, while a plain string does
 		// not (the pre-fix bug baked flat because the renderer only gradients tagged tokens, ignoring the
-		// DrawMode.Gradation flag). LuaGlyphText baked gradient glyphs by wrapping them in this tag.
+		// DrawMode.Gradation flag). GlyphFont baked gradient glyphs by wrapping them in this tag.
 		[Fact]
 		public void DrawText_GradientTag_PaintsVerticalGradient_PlainDoesNot() {
 			using var font = new CFontRenderer(null, 60);

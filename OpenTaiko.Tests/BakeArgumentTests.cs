@@ -16,7 +16,7 @@ namespace OpenTaikoTests {
 	public sealed class BakeArgumentTests : IDisposable {
 		private readonly string _dir = Directory.CreateTempSubdirectory("bake-args-").FullName;
 		private readonly Lua _lua = new();
-		private readonly Lua3DScene _s = new();
+		private readonly Scene3D _s = new();
 		private BakeSettings? _set; private FakeBake? _work; private string? _error;
 		public BakeArgumentTests() {
 			_s._dir = _dir;
@@ -159,7 +159,7 @@ namespace OpenTaikoTests {
 			Do("j = s:Bake{}; j:Step(1); j:Dispose()");
 			Assert.True(_work!.Disposed);
 			Assert.True(Get<bool>("j:Step(1)"));
-			var s = new Lua3DScene { _dir = _dir }; FakeBake? work = null;
+			var s = new Scene3D { _dir = _dir }; FakeBake? work = null;
 			s._bakeWork = (x, set) => work = new FakeBake(x, set);
 			var job = s.Bake(null)!; job.Step(1);
 			s.Dispose();

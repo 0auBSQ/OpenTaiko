@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;
-using FDK;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
 using Xunit;
@@ -11,9 +10,9 @@ namespace OpenTaikoTests.Gl {
 	// prepass, ambient occlusion, contact shadows, motion, temporal antialiasing
 	internal static class ScreenChecks {
 		private static string Show(string input, string value) => $"\ns:SetPostPass('p', {{ source = 'uniform highp sampler2D a; void main(){{ vec4 v = texelFetch(a, ivec2(gl_FragCoord.xy), 0); frag = vec4({value}, 1.); }}', phase = 'final', inputs = {{ a = '{input}' }} }})";
-		private static int Of(Lua3DScene s, string counter) => int.TryParse(Regex.Match(s.GetRenderCounters(), $@"\b{counter}=(\d+)").Groups[1].Value, out int n) ? n : 0;
+		private static int Of(Scene3D s, string counter) => int.TryParse(Regex.Match(s.GetRenderCounters(), $@"\b{counter}=(\d+)").Groups[1].Value, out int n) ? n : 0;
 		private static int[] Pixel(byte[] px, int x, int y) { int k = (y * Size + x) * 4; return new int[] { px[k], px[k + 1], px[k + 2] }; }
-		private static object? Pictures(Lua3DScene s) => Part(Part(Renderer(s), "_size")!, "Screen");
+		private static object? Pictures(Scene3D s) => Part(Part(Renderer(s), "_size")!, "Screen");
 
 		// a floor under a wall, both with a material
 		private const string Corner = """
@@ -40,7 +39,7 @@ namespace OpenTaikoTests.Gl {
 			Same(plain, stage.Picture(frames: 2), 0, way + ": with every target");
 			Assert.True(stage.Scene().GetShaderError() == "", stage.Scene().GetShaderError());
 			stage.Do("s:RemovePostPass('side')");
-			Same(plain, stage.Picture(frames: Lua3DScene.SpareFrames + 130), 0, way + ": off again");   // freed every 120 frames
+			Same(plain, stage.Picture(frames: Scene3D.SpareFrames + 130), 0, way + ": off again");   // freed every 120 frames
 			Assert.Null(Pictures(stage.Scene()));
 		});
 
@@ -151,7 +150,7 @@ namespace OpenTaikoTests.Gl {
 			stage.Do("s:SetCameraPosition(3, 0, 0); s:CameraCut()");
 			px = stage.Picture();
 			Assert.True(Steps(px) <= hard + 12, $"{Steps(px)} pixels of the last place are left");
-			stage.Do("s:SetAntialias('none')"); stage.Picture(frames: Lua3DScene.SpareFrames + 130);   // freed every 120 frames
+			stage.Do("s:SetAntialias('none')"); stage.Picture(frames: Scene3D.SpareFrames + 130);   // freed every 120 frames
 			Assert.Null(Pictures(stage.Scene()));
 		}
 

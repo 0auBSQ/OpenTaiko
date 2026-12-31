@@ -106,12 +106,12 @@
 		private bool PushResolution() {
 			int w = lcStageScript?.ResolutionWidth ?? 0, h = lcStageScript?.ResolutionHeight ?? 0;
 			if (w <= 0 || h <= 0) return false;
-			FDK.Game.PushLogicalResolution(w, h);
+			OpDk.Game.PushLogicalResolution(w, h);
 			return true;
 		}
 
 		private static void PopResolution(bool pushed) {
-			if (pushed) FDK.Game.PopLogicalResolution();
+			if (pushed) OpDk.Game.PopLogicalResolution();
 		}
 
 		public void DisposeStage() {
@@ -234,7 +234,7 @@
 		public override int Draw() {
 			bool pushed = PushResolution();
 			try {
-				if (this.eFadeOutReturnValue == EReturnValue.Continuation) lcStageScript?.Update(FDK.Game.TimeMs);
+				if (this.eFadeOutReturnValue == EReturnValue.Continuation) lcStageScript?.Update(OpDk.Game.TimeMs);
 				lcStageScript?.Draw();
 			} finally { PopResolution(pushed); }
 

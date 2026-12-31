@@ -1,5 +1,4 @@
-﻿using FDK;
-
+﻿
 namespace OpenTaiko {
 	/// <summary>
 	/// Writable derivation of <see cref="LuaROConfigIniFunc"/>.

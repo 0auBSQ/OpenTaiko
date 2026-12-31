@@ -7,7 +7,7 @@ using OpenTaiko;
 using Xunit;
 
 namespace OpenTaikoTests {
-	// The GLSL sources embedded from src/Lua/3D/Shaders: they load, hold only ASCII (ANGLE rejects any other byte,
+	// The GLSL sources embedded from OpDk/OpDk/3D/Shaders: they load, hold only ASCII (ANGLE rejects any other byte,
 	// comments included), and the path tracer kernel's constants follow the layout the C# side writes.
 	public class ShaderSourcesTests {
 		private static string[] Files => typeof(ShaderSources).Assembly.GetManifestResourceNames()
@@ -27,7 +27,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void EveryShaderFileOfTheProjectIsEmbedded() {
-			string folder = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "OpenTaiko", "src", "Lua", "3D", "Shaders");
+			string folder = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "OpDk", "OpDk", "3D", "Shaders");
 			Assert.Equal(Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal), Files.Order(StringComparer.Ordinal));
 			foreach (string name in new[] { "curve", "color", "light", "tonemap", "vertex" }) Assert.Contains(name + ".glsl", Files);
 		}
@@ -129,7 +129,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void PostPassOrderAndInputsAreSceneLocal() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			Assert.Empty(scene._effects);
 			scene.SetPostShader("legacy");
 			scene.SetPostPass("a", "first", .5, "add", "opaque");
@@ -160,7 +160,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void HookEditsLeaveOtherTargetsAndDefaultsIntact() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			var world = ShaderSources.Get("world.frag");
 			var terrain = ShaderSources.Get("terrain.frag");
 			Assert.Same(world, ShaderSources.Compose(scene, "world", world));

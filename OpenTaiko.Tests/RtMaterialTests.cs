@@ -7,14 +7,14 @@ using Xunit;
 namespace OpenTaikoTests {
 	// materials and environments in the path tracers, without GL
 	public class RtMaterialTests {
-		private static Lua3DScene Dark() { var s = new Lua3DScene(); s.SetSky(0, 0, 0, 0, 0, 0, 0); return s; }
+		private static Scene3D Dark() { var s = new Scene3D(); s.SetSky(0, 0, 0, 0, 0, 0, 0); return s; }
 		private static Dictionary<string, object?> Table(params (string Key, object? Value)[] values) => values.ToDictionary(v => v.Key, v => v.Value);
-		private static Material Make(Lua3DScene s, params (string, object?)[] values) => s.CreateMaterial(Table(values));
+		private static Material Make(Scene3D s, params (string, object?)[] values) => s.CreateMaterial(Table(values));
 		private static object?[] Grey(double c) => Rgb(c, c, c);
 		private static object?[] Rgb(double r, double g, double b) => new object?[] { LightConvert.ToDisplay(r), LightConvert.ToDisplay(g), LightConvert.ToDisplay(b) };
 		private static void Near(double want, double got, double by, string what = "") => Assert.True(Math.Abs(got - want) <= by * Math.Abs(want), $"{what} {got} instead of {want}");
-		private static (double R, double G, double B) Down(Lua3DScene s, double x = 0, double z = 0, int n = 16, double y = .5) => Raytracer.Probe(s, x, y, z, 0, -1, 0, n, true);
-		private static void White(Lua3DScene s, double strength = 1) => s.SetEnvironment(Table(("from", "gradient"), ("horizon", Grey(1)), ("strength", strength)));
+		private static (double R, double G, double B) Down(Scene3D s, double x = 0, double z = 0, int n = 16, double y = .5) => Raytracer.Probe(s, x, y, z, 0, -1, 0, n, true);
+		private static void White(Scene3D s, double strength = 1) => s.SetEnvironment(Table(("from", "gradient"), ("horizon", Grey(1)), ("strength", strength)));
 
 		/// <summary>Scale and bias of the reflection table, filtered.</summary>
 		internal static (double X, double Y) Reflected(double nv, double rough) {
@@ -194,7 +194,7 @@ namespace OpenTaikoTests {
 		}
 
 		// ── surroundings ──
-		private static void Spot(Lua3DScene s, double turn) {
+		private static void Spot(Scene3D s, double turn) {
 			var px = new int[64 * 32];
 			for (int i = 0; i < px.Length; i++) px[i] = 0x203040;
 			for (int y = 6; y < 9; y++) for (int x = 40; x < 44; x++) px[y * 64 + x] = 0xFFFFFF;

@@ -1,5 +1,4 @@
 ﻿using System.Drawing;
-using FDK;
 
 
 namespace OpenTaiko;

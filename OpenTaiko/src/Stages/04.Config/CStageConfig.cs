@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using FDK;
 
 namespace OpenTaiko;
 
@@ -130,7 +129,7 @@ internal class CStageConfig : CStage {
 				OpenTaiko.app.EnterRefreshSkinStage(isSavedBeforeUpdate: true);   // resolution change reloads the skin too
 			}
 			tApplySoundDeviceIfChanged();
-			FDK.SoundManager.bIsTimeStretch = OpenTaiko.ConfigIni.bTimeStretch;
+			OpDk.SoundManager.bIsTimeStretch = OpenTaiko.ConfigIni.bTimeStretch;
 
 			for (int i = 0; i < OpenTaiko.MAX_PLAYERS; i++) {
 				OpenTaiko.Databases.DBNameplateUnlockables.tResolveNameplate(OpenTaiko.SaveFileInstances[i].data);

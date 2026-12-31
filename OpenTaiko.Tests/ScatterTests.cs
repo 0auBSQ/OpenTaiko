@@ -9,7 +9,7 @@ namespace OpenTaikoTests {
 	// places of the plants, values of CreateScatter and CreateImpostor
 	public class ScatterTests : IDisposable {
 		private readonly Lua _lua = new();
-		private readonly Lua3DScene _scene = new();
+		private readonly Scene3D _scene = new();
 		public ScatterTests() {
 			_lua["scene"] = _scene;
 			_lua.DoString("m = scene:CreateMesh{ attributes = { 'position' }, count = 3 } m:SetVertices(string.pack('<fffffffff', 0, 0, 0, 0, 1, 0, 1, 0, 0))");
@@ -65,7 +65,7 @@ namespace OpenTaikoTests {
 			var s = Make("area = {0, 0, 10, 10}, density = 4");
 			Assert.InRange(s.count, 380, 400);
 			_lua["s"] = s;
-			_lua["h"] = new LuaHeightfield(Enumerable.Range(0, 121).Select(i => (ushort)(Math.Max(i % 11 - 5, 0) * 13107)).ToArray(), 11, 11);
+			_lua["h"] = new Heightfield(Enumerable.Range(0, 121).Select(i => (ushort)(Math.Max(i % 11 - 5, 0) * 13107)).ToArray(), 11, 11);
 			_lua.DoString("s:Set('mask', h)");
 			Assert.InRange(s.count, 40, 160);
 			Assert.All(s.Field.Plants, p => Assert.True(p.X >= 4.9));

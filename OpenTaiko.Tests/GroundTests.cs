@@ -10,10 +10,10 @@ using Xunit;
 namespace OpenTaikoTests {
 	// CreateTerrain without a graphics card
 	public class GroundTests {
-		private static LuaHeightfield Hills(int w, int h) {
+		private static Heightfield Hills(int w, int h) {
 			var d = new ushort[w * h];
 			for (int z = 0; z < h; z++) for (int x = 0; x < w; x++) d[z * w + x] = (ushort)(30000 + 14000 * Math.Sin(x * 0.21) * Math.Cos(z * 0.17) + (x * 7919 + z * 104729) % 900);
-			return new LuaHeightfield(d, w, h);
+			return new Heightfield(d, w, h);
 		}
 		private static Dictionary<string, object?> Given(params (string, object?)[] values) => values.ToDictionary(v => v.Item1, v => v.Item2);
 		private static object?[] Items(params object?[] values) => values;
@@ -70,7 +70,7 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void HeightIsOnTheTriangles() {
 			var field = Hills(20, 12);
-			using var s = new Lua3DScene();
+			using var s = new Scene3D();
 			int id = s.CreateTerrain(Given(("heights", field), ("cell", 2.0), ("minY", 1.0), ("maxY", 11.0)));
 			double Y(int x, int z) => 1 + field.At(x, z) * 10;
 			Assert.Equal(Y(3, 4), s.TerrainHeight(id, 6, 8)!.Value, 9);
@@ -85,7 +85,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void RulesLieOverPaintedLayers() {
-			var map = new LuaSplatmap(new byte[] { 1 }, new byte[] { 60, 180, 0, 0 }, 1, 1);
+			var map = new Splatmap(new byte[] { 1 }, new byte[] { 60, 180, 0, 0 }, 1, 1);
 			var g = Make(("heights", Hills(4, 4)), ("weights", map), ("layers", Items(Given(("size", 2.0)), Given(), Given(("slope", Items(30.0, 90.0, 10.0))), Given(("altitude", Items(5.0, 9.0, 2.0)), ("weight", 2.0)))));
 			void Is(double[] want, double[] got) { for (int i = 0; i < want.Length; i++) Assert.Equal(want[i], got[i], 6); }
 			Is(new[] { .25, .75, 0, 0 }, g.Shares(1, 1, 0, 0));
@@ -99,7 +99,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void WrongValuesAreErrors() {
-			using var s = new Lua3DScene();
+			using var s = new Scene3D();
 			var field = Hills(4, 4);
 			string Error(params (string, object?)[] values) => Assert.Throws<ArgumentException>(() => s.CreateTerrain(Given(values))).Message;
 			Assert.Equal("CreateTerrain: 'heights' is missing", Error(("cell", 1.0)));
@@ -108,7 +108,7 @@ namespace OpenTaikoTests {
 			Assert.Contains("up to 8 layers, got 9", Error(("heights", field), ("layers", Enumerable.Range(0, 9).Select(_ => (object?)Given()).ToArray())));
 			Assert.Equal("CreateTerrain: layer 2: unknown key 'colour'. Did you mean 'color'?", Error(("heights", field), ("layers", Items(Given(), Given(("colour", 1.0))))));
 			Assert.Contains("ends before it begins", Error(("heights", field), ("layers", Items(Given(("slope", Items(50.0, 20.0)))))));
-			Assert.Contains("the same size", Error(("heights", field), ("weights", Items(new LuaSplatmap(new byte[1], new byte[4], 1, 1), new LuaSplatmap(new byte[4], new byte[16], 2, 2)))));
+			Assert.Contains("the same size", Error(("heights", field), ("weights", Items(new Splatmap(new byte[1], new byte[4], 1, 1), new Splatmap(new byte[4], new byte[16], 2, 2)))));
 			Assert.Empty(s._objects);
 			int id = s.CreateTerrain(Given(("heights", field)));
 			Assert.Throws<ArgumentException>(() => s.SetTerrain(id, Given(("cell", 0.0))));
@@ -120,7 +120,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void TheOtherRenderersGetACoarseCopy() {
-			using var s = new Lua3DScene();
+			using var s = new Scene3D();
 			int id = s.CreateTerrain(Given(("heights", Hills(300, 200)), ("layers", Items(Given(("color", 5.0), ("size", 3.0))))));
 			var o = s._objects[id];
 			Assert.Empty(o.Data);
@@ -141,7 +141,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void TablesOfLua() {
-			using var lua = new Lua(); using var s = new Lua3DScene();
+			using var lua = new Lua(); using var s = new Scene3D();
 			lua["s"] = s; lua["hf"] = Hills(8, 8);
 			lua.DoString("id = s:CreateTerrain { heights = hf, cell = 2, layers = { { size = 3, tint = { 1, .5, .5 } }, { slope = { 30, 90 }, steep = true } } }; y = s:TerrainHeight(id, 2, 2); out = s:TerrainHeight(id, -5, 0); s:SetTerrain(id, { blend = .2 })");
 			var g = s._objects[Convert.ToInt32(lua["id"])].Ground!;
@@ -158,7 +158,7 @@ namespace OpenTaikoTests {
 				byte[] texels = { 200, 40, 10, 20, 0, 0, 0, 90, 17, 0, 255, 1, 50, 60, 70, 255 };
 				using (var image = SKImage.FromPixelCopy(new SKImageInfo(4, 1, SKColorType.Rgba8888, SKAlphaType.Unpremul), texels))
 				using (var png = image.Encode(SKEncodedImageFormat.Png, 100)) File.WriteAllBytes(Path.Combine(dir, "w.png"), png.ToArray());
-				var map = new LuaHeightmapFunc(dir).LoadSplat("w.png");
+				var map = new Heightmaps(dir).LoadSplat("w.png");
 				Assert.Equal((4, 1), (map.W(), map.H()));
 				Assert.Equal(new byte[] { 200, 40, 10, 20, 0, 0, 0, 90, 17, 0, 255, 1, 50, 60, 70, 0 }, map.Channels);   // 255: no fourth layer
 				Assert.Equal(new[] { 1, 4, 3, 3 }, Enumerable.Range(0, 4).Select(x => map.At(x, 0)));

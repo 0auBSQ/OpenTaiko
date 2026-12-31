@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>OpDk</RootNamespace>
+    <Version>0.1.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpDk.Bass;OpDk.Video;OpDk.Data;OpDk.Net;OpDk.Lua;OpDk.AviUtl2;OpDk.Native;OpDk.UI;OpDk.Tests" />
+    <InternalsVisibleTo Include="OpenTaiko;OpenTaiko.Tests;OpenTaiko.iOS;OpenTaiko.Android" />
+  </ItemGroup>
+</Project>

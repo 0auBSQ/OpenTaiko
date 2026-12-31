@@ -1,4 +1,3 @@
-using FDK;
 
 namespace OpenTaiko;
 
@@ -146,22 +145,22 @@ class CNamePlate {
 	private readonly object[][] _drawArgs = [new object[6], new object[6], new object[6], new object[6], new object[6]];
 
 	/// <summary>Draws only the dan plate (used in My Room gallery).</summary>
-	public void DrawDan(double x, double y, int opacity, int danGrade, LuaTexture text) {
+	public void DrawDan(double x, double y, int opacity, int danGrade, Texture text) {
 		Script?.Draw(DrawModeDan, x, y, opacity, danGrade, text);
 	}
 
-	/// <inheritdoc cref="DrawDan(double,double,int,int,LuaTexture)"/>
+	/// <inheritdoc cref="DrawDan(double,double,int,int,Texture)"/>
 	public void DrawDan(double x, double y, int opacity, int danGrade, CTexture text) =>
-		DrawDan(x, y, opacity, danGrade, new LuaTexture(text));
+		DrawDan(x, y, opacity, danGrade, new Texture(text));
 
 	/// <summary>Draws only the title plate (used in My Room gallery and modal).</summary>
-	public void DrawTitlePlate(double x, double y, int opacity, int type, LuaTexture text, int rarity, string nameplateId) {
+	public void DrawTitlePlate(double x, double y, int opacity, int type, Texture text, int rarity, string nameplateId) {
 		Script?.Draw(DrawModeTitle, x, y, opacity, type, text, rarity, nameplateId);
 	}
 
-	/// <inheritdoc cref="DrawTitlePlate(double,double,int,int,LuaTexture,int,string)"/>
+	/// <inheritdoc cref="DrawTitlePlate(double,double,int,int,Texture,int,string)"/>
 	public void DrawTitlePlate(double x, double y, int opacity, int type, CTexture text, int rarity, string nameplateId) =>
-		DrawTitlePlate(x, y, opacity, type, new LuaTexture(text), rarity, nameplateId);
+		DrawTitlePlate(x, y, opacity, type, new Texture(text), rarity, nameplateId);
 
 	/// <summary>Advances nameplate animation state; call once per frame.</summary>
 	public void Update() {

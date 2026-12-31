@@ -3,7 +3,6 @@ using System.Drawing;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using FDK;
 using ImGuiNET;
 
 namespace OpenTaiko;
@@ -738,12 +737,12 @@ public static class ImGuiDebugWindow {
 	}
 
 	private static uint lastPlayedSoundPointer = 0;
-	private static void CResourcePopup(CSkin.CSystemSound? sound, string label) {
+	private static void CResourcePopup(CSystemSound? sound, string label) {
 		if (ImGui.TreeNodeEx(label, ImGuiTreeNodeFlags.Framed)) {
 			ImGui.BeginDisabled(sound == null);
 			ImGui.InputText("Path", ref reloadResourcePath, 2048);
 			if (ImGui.Button($"Update via. Path###SOUND_UPDATE_{label}")) {
-				CSkin.CSystemSound new_snd = new(reloadResourcePath, sound!.bLoop, sound.bExclusive, sound.bCompactTarget, sound.SoundGroup);
+				CSystemSound new_snd = new(reloadResourcePath, sound!.bLoop, sound.bExclusive, sound.bCompactTarget, sound.SoundGroup);
 				sound.UpdateSound(new_snd);
 			}
 			ImGui.EndDisabled();
@@ -774,7 +773,7 @@ public static class ImGuiDebugWindow {
 
 		Action<IDisposable?, string> popup =
 			(typeof(T) == typeof(CTexture)) ? (resc, label) => CResourcePopup((CTexture?)resc, label)
-			: (typeof(T) == typeof(CSkin.CSystemSound)) ? (resc, label) => CResourcePopup((CSkin.CSystemSound?)resc, label)
+			: (typeof(T) == typeof(CSystemSound)) ? (resc, label) => CResourcePopup((CSystemSound?)resc, label)
 			: (resc, label) => { };
 
 		try {
@@ -803,12 +802,12 @@ public static class ImGuiDebugWindow {
 		if (typeof(T) == typeof(CTexture))
 			return CResourceListPopup(resourceType, script.listDisposables.OfType<CTexture>()
 				.Concat(script.TextureList.Select(x => x._texture))
-				.Concat(script.VideoList.Select(x => x._tmpTex))
+				.Concat(script.All<Video>().Select(x => x._tmpTex))
 				.Concat(script.TextList.SelectMany(x => x._titles.Values.Select(x => x._texture))),
 				label, id);
-		if (typeof(T) == typeof(CSkin.CSystemSound))
+		if (typeof(T) == typeof(CSystemSound))
 			return CResourceListPopup(resourceType,
-				script.listDisposables.OfType<LuaSound>()
+				script.listDisposables.OfType<Sound>()
 				.Concat(script.SoundList).Select(x => x._sound), label, id);
 		return 0;
 	}
@@ -831,7 +830,7 @@ public static class ImGuiDebugWindow {
 	private static void DrawForImGui(nint texture, Vector2 image_size, Vector2 pos, Vector2 size) {
 		ImGui.Image(texture, image_size, pos, size);
 	}
-	private static void DrawForImGui(CSkin.CSystemSound sound, bool play) {
+	private static void DrawForImGui(CSystemSound sound, bool play) {
 		bool isLastPlayedSound = (lastPlayedSoundPointer == sound.Pointer);
 		ImGui.Text(!sound.bIsPlaying ? "Hover to play" : isLastPlayedSound ? "Playing..." : "(Already played)");
 		if (!sound.bIsPlaying && play) {
@@ -849,7 +848,7 @@ public static class ImGuiDebugWindow {
 	private static Vector4 ColorToVector4(Color color) {
 		return new Vector4((float)color.R / 255, (float)color.G / 255, (float)color.B / 255, (float)color.A / 255);
 	}
-	private static long GetResourceMemAllocation(CSkin.CSystemSound? sound, long orDefault = 0) {
+	private static long GetResourceMemAllocation(CSystemSound? sound, long orDefault = 0) {
 		if (sound == null || !sound.bLoadedSuccessfuly)
 			return orDefault;
 		return (long)Math.Ceiling((sound.nLength_of(0) + sound.nLength_of(1)) * SoundManager.nBytesPerSec / 1000);
@@ -857,7 +856,7 @@ public static class ImGuiDebugWindow {
 	private static long GetResourceMemAllocation<T>(T? resource, long orDefault = 0) {
 		return resource switch {
 			CTexture tex => GetResourceMemAllocation(tex, orDefault),
-			CSkin.CSystemSound sound => GetResourceMemAllocation(sound, orDefault),
+			CSystemSound sound => GetResourceMemAllocation(sound, orDefault),
 			_ => orDefault,
 		};
 	}
@@ -867,10 +866,10 @@ public static class ImGuiDebugWindow {
 	}
 
 	private static int GetResourceID(CTexture? tex) => tex != null ? (int)tex.Pointer : -1;
-	private static int GetResourceID(CSkin.CSystemSound? sound) => sound != null ? (int)sound.Pointer : -1;
+	private static int GetResourceID(CSystemSound? sound) => sound != null ? (int)sound.Pointer : -1;
 	private static int GetResourceID<T>(T? resc) => resc switch {
 		CTexture tex => GetResourceID(tex),
-		CSkin.CSystemSound sound => GetResourceID(sound),
+		CSystemSound sound => GetResourceID(sound),
 		_ => -1,
 	};
 	#endregion

@@ -28,7 +28,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void RestoringLaterMaterialDoesNotRefillEarlierGpuOnlyPixels() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetMemoryOptions(true, false, false, false);
 			scene.SetGpuOnlyPixels(128 * 128);
 			string path = TwoMaterials(128);
@@ -36,7 +36,7 @@ namespace OpenTaikoTests {
 				long before = GltfModel.CacheStats().pix;
 				var model = GltfModel.Load(path);
 				model.Register(scene);
-				int id = Lua3DScene.ModelTextureFirst;
+				int id = Scene3D.ModelTextureFirst;
 				var first = scene._tex[id];
 				first.ReleaseUploaded();
 				scene.UnregisterTexture(id + 1);
@@ -50,7 +50,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void DefaultRegistrationReleaseAndRestoreKeepLegacyThresholdAndIds() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			Assert.Equal(0, scene._gpuOnlyMin);
 			Assert.False(scene._releasePixels);
 			Assert.DoesNotContain("gpuTextureBytes", scene.GetMemoryReport());
@@ -59,7 +59,7 @@ namespace OpenTaikoTests {
 			try {
 				var model = GltfModel.Load(path);
 				model.Register(scene);
-				int id = Lua3DScene.ModelTextureFirst;
+				int id = Scene3D.ModelTextureFirst;
 				var entry = scene._tex[id];
 				var pixels = entry.Pix;
 				Assert.Equal(0xff0000, pixels![0]);
@@ -86,7 +86,7 @@ namespace OpenTaikoTests {
 		[InlineData(511, false)]
 		[InlineData(512, true)]
 		public void GeneratedTexturesAndSpritesKeepLargeImageRelease(int width, bool release) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetMemoryOptions(true, false, false, false);
 			scene.SetGpuOnlyPixels(128 * 128);
 			var pixels = new int[width * 512];
@@ -103,7 +103,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void LivePoseReservesItsTextureIdsAcrossPurge() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetMemoryOptions(false, false, false, true);
 			int first = scene.ModelTextureBase("a", 1);
 			scene._objects[1] = new SceneObject { Pose = new PoseStamp() };
@@ -143,13 +143,13 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void TerrainRestoresExactQuadsWithoutReemittingCollision() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetResidencyOptions(false, false, true, false, false);
 			scene.SetReflectionGpu(true);
 			var physics = new PhysicsWorld();
-			var map = new LuaHeightmapFunc("");
+			var map = new Heightmaps("");
 			int id = scene.NewObject();
-			var heights = new LuaHeightfield(new ushort[] { 0, 100, 200, 1000, 1500, 300 }, 3, 2);
+			var heights = new Heightfield(new ushort[] { 0, 100, 200, 1000, 1500, 300 }, 3, 2);
 			map.BuildTerrain(scene, id, physics, heights, null!, 3, 2, -2, 640, 2.1, 21, 22, 23, 24, 0, 0);
 			var floor = scene._objects[id];
 			var original = floor.D;
@@ -208,7 +208,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void CliffsRequireShortBoomOnlyForNearbyProps() {
-			var field = new LuaHeightfield(new ushort[] { 0, 0, 0, 65535 }, 2, 2);
+			var field = new Heightfield(new ushort[] { 0, 0, 0, 65535 }, 2, 2);
 			Assert.True(ModelImagePlan.NearCliff(field, 4, 30, 0, 0, 60));
 			Assert.False(ModelImagePlan.NearCliff(field, 4, 30, 90, 0, 60));
 			Assert.False(ModelImagePlan.NearCliff(field, 4, 5, 0, 0, 60));
@@ -216,7 +216,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void ColdUploadsShareOneLruAndRestoreEvictedPixels() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			Assert.False(scene._deferUploads);
 			Assert.False(scene._reuseTextures);
 			Assert.Equal(0L, scene._packedLimit);
@@ -279,7 +279,7 @@ namespace OpenTaikoTests {
 					"textures":[{"source":0}],"materials":[{"extras":{"maxSize":256,"filter":"mipmap"},
 					"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]}
 					""");
-				using var scene = new Lua3DScene();
+				using var scene = new Scene3D();
 				var plain = GltfModel.Load(file);
 				var painted = GltfModel.Load(file, plan);
 				Assert.NotSame(plain, painted);
@@ -331,7 +331,7 @@ namespace OpenTaikoTests {
 				using var blue = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
 				File.WriteAllBytes(alternate, blue.ToArray());
 				plan.Include(file, 1, 720, 30, 30, 128);
-				using var scene = new Lua3DScene();
+				using var scene = new Scene3D();
 				var painted = GltfModel.Load(file, plan);
 				painted.Register(scene);
 				var image = Assert.Single(scene._tex).Value;
@@ -385,7 +385,7 @@ namespace OpenTaikoTests {
 				plan.Include(b, 2, 720, 30, 30);
 				int size = ModelImagePlan.Limit(Math.Sqrt(8), 720, 30, 30);
 				Assert.InRange(size, 126, 128);
-				using var scene = new Lua3DScene();
+				using var scene = new Scene3D();
 				var first = GltfModel.Load(a, plan);
 				first.Register(scene);
 				var second = GltfModel.Load(b, plan);
@@ -422,7 +422,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void RegisteringAgainSendsNothing() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			string image = TwoMaterials(32), flat = BindPoseFile();
 			try {
 				foreach (string path in new[] { image, flat }) {
@@ -433,7 +433,7 @@ namespace OpenTaikoTests {
 					Assert.Equal((rev, all), (scene._tex.Values.Sum(e => e.Rev), scene._texRevision));
 				}
 				// other pixels under the id are replaced
-				int id = Lua3DScene.ModelTextureFirst;
+				int id = Scene3D.ModelTextureFirst;
 				scene.RegisterTexturePixels(id, new[] { 1, 2, 3, 4 }, 2, 2);
 				GltfModel.Load(image).Register(scene);
 				Assert.Equal(0xff0000, scene._tex[id].Pix![0]);
@@ -461,7 +461,7 @@ namespace OpenTaikoTests {
 		[InlineData(false)]
 		[InlineData(true)]
 		public void CpuReflectionsRestoreAllPosesAndPreventRelease(bool failure) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			string path = BindPoseFile();
 			try {
 				var model = GltfModel.Load(path);
@@ -501,7 +501,7 @@ namespace OpenTaikoTests {
 		}
 
 		[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-		private static WeakReference ReleasePose(Lua3DScene scene, int id, string path) {
+		private static WeakReference ReleasePose(Scene3D scene, int id, string path) {
 			var model = GltfModel.Load(path);
 			model.PackLimit = 0;
 			model.SetSmoothShading(true);
@@ -518,7 +518,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void ReleasedPoseCanReloadAfterModelCollection() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			string path = BindPoseFile();
 			try {
 				scene.SetMemoryOptions(false, true, false, false);
@@ -537,7 +537,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void IdenticalBindPosesShareUntilOneIsEdited() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			string path = BindPoseFile();
 			try {
 				var model = GltfModel.Load(path);
@@ -567,7 +567,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void UploadedRoutedPoseReloadsFromCacheWithoutChangingPlacementOrVersion() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			string path = BindPoseFile();
 			try {
 				var model = GltfModel.Load(path);
@@ -609,7 +609,7 @@ namespace OpenTaikoTests {
 		[InlineData(false)]
 		[InlineData(true)]
 		public void FailedOutdoorRestoreRetriesOnCoverOrDraw(bool draw) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			int reads = 0;
 			var entry = scene._tex[7] = new TexEntry {
 				W = 2, H = 1, Pix = new[] { 1, 2 }, Outdoor = true,
@@ -636,7 +636,7 @@ namespace OpenTaikoTests {
 		[InlineData(true, 16, 8)]
 		[InlineData(false, 32, 16)]
 		public void FileTextureSizingAndOutdoorRestoreKeepDimensionsAndPixels(bool fit, int width, int height) {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			scene.SetResidencyOptions(true, false, false, fit, false);
 			using var bmp = new SkiaSharp.SKBitmap(32, 16);
 			bmp.Erase(SkiaSharp.SKColors.Red);
@@ -644,7 +644,7 @@ namespace OpenTaikoTests {
 			string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".png");
 			File.WriteAllBytes(path, png.ToArray());
 			try {
-				var textures = new LuaTextureFunc(new(), Path.GetDirectoryName(path)!);
+				var textures = new Textures(new(), Path.GetDirectoryName(path)!);
 				var (ok, w, h) = textures.RegisterSceneImage(scene, 2, Path.GetFileName(path), false, true, 16);
 				Assert.True(ok);
 				Assert.Equal((width, height), (w, h));
@@ -668,7 +668,7 @@ namespace OpenTaikoTests {
 			Assert.Equal(0L, GpuRasterizer.MipBytes(2048, 2048, 0));
 			Assert.Equal(24L, GpuRasterizer.MipBytes(8, 2, 2));
 			Assert.Equal(28L, GpuRasterizer.MipBytes(8, 2, 32));
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			Assert.Empty(scene.GetResidencyReport(10));
 			scene.SetResidencyOptions(true, false, false, false, false);
 			Assert.Contains("soundQueuedBytes=", scene.GetMemoryReport());

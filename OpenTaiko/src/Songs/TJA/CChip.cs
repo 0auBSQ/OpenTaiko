@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-using FDK;
 using static OpenTaiko.CTja;
 
 namespace OpenTaiko;

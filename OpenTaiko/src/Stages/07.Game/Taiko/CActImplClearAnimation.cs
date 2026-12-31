@@ -1,5 +1,4 @@
-﻿using FDK;
-
+﻿
 namespace OpenTaiko;
 
 internal class CActImplClearAnimation : CActivity {

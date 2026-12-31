@@ -13,7 +13,7 @@ internal abstract partial class CStagePlayScreenCommon {
 
 	// the AI battle's AI, whose notes the planner hits
 	private static bool IsAIHitPlayer(int nPlayer)
-		=> nPlayer == AIPlayer && OpenTaiko.ConfigIni.bAIBattleMode && !(LuaNetworking.Active?.IsRemoteSpot(nPlayer) ?? false);
+		=> nPlayer == AIPlayer && OpenTaiko.ConfigIni.bAIBattleMode && !(Rooms.Active?.IsRemoteSpot(nPlayer) ?? false);
 
 	// the AI hits only while the play takes autoplay hits from it
 	private bool CanAIHit(int nPlayer)

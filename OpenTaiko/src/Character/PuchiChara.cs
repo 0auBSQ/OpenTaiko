@@ -1,5 +1,4 @@
-﻿using FDK;
-using Silk.NET.Maths;
+﻿using Silk.NET.Maths;
 using Rectangle = System.Drawing.Rectangle;
 
 namespace OpenTaiko;

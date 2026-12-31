@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;
-using FDK;
 using OpenTaiko;
 using Xunit;
 using static OpenTaikoTests.Gl.HdrChecks;
@@ -12,9 +11,9 @@ namespace OpenTaikoTests.Gl {
 		private const string Grey = "s:SetVolumetricFog{ density = .1733, height = 1e6, y = 1e5, color = { .8, .8, .8 }, sun = 0, lamps = 0, history = 0 }; ";
 		private const string Lit = "s:SetLighting(true); s:SetAmbient(0, 0, 0); s:SetSun(0, 1, 0, 0, 0, 0); ";
 		private static int Middle(byte[] px) => At(px, 1, 3)[0];
-		private static int Cells(Lua3DScene s) => Regex.Match(s.GetRenderCounters(), @"\bfogCells=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+		private static int Cells(Scene3D s) => Regex.Match(s.GetRenderCounters(), @"\bfogCells=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 		private static void With(Action body) {
-			if (!GraphicsInfo.Compute || Lua3DSceneFunc.Quality() == "low") throw new GlSkip("no volumetric fog here");
+			if (!GraphicsInfo.Compute || Scenes3D.Quality() == "low") throw new GlSkip("no volumetric fog here");
 			GpuRasterizer.TestVolumeWait = true;
 			try { body(); } finally { GpuRasterizer.TestVolumeWait = false; }
 		}
@@ -95,7 +94,7 @@ namespace OpenTaikoTests.Gl {
 			}
 			using var plainAgain = new Stage("s = new(); full(s); s:SetVolumetricFog(true); draw(s, 4); s:SetVolumetricFog(nil)");
 			Same(plain, plainAgain.Picture(frames: 3), 0, "off again"); Assert.Equal(0, Cells(plainAgain.Scene()));
-			plainAgain.Picture(frames: Lua3DScene.SpareFrames + 130); Assert.Equal(0u, Part(Renderer(plainAgain.Scene()), "_volSum"));
+			plainAgain.Picture(frames: Scene3D.SpareFrames + 130); Assert.Equal(0u, Part(Renderer(plainAgain.Scene()), "_volSum"));
 			Assert.True(made >= 0);
 		});
 

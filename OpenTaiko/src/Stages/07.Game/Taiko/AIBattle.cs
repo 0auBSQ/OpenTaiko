@@ -1,5 +1,4 @@
 ﻿using System.Drawing;
-using FDK;
 
 // Minimalist menu class to use for custom menus
 namespace OpenTaiko;

@@ -1,12 +1,11 @@
-﻿using FDK;
-using Silk.NET.Maths;
+﻿using Silk.NET.Maths;
 
 
 namespace OpenTaiko;
 
 class CPuchichara {
 	public CTexture? tx;
-	public CSkin.CSystemSound welcome;
+	public CSystemSound welcome;
 	public DBPuchichara.PuchicharaData metadata;
 	public DBPuchichara.PuchicharaEffect effect;
 	public CUnlockCondition? unlock;
@@ -54,7 +53,7 @@ class CPuchichara {
 		}
 
 		// Puchichara welcome sfx
-		welcome = new CSkin.CSystemSound($@"{path}{Path.DirectorySeparatorChar}Welcome.ogg", false, false, true, ESoundGroup.Voice);
+		welcome = new CSystemSound($@"{path}{Path.DirectorySeparatorChar}Welcome.ogg", false, false, true, ESoundGroup.Voice);
 
 		metadata = ConfigManager.ReadOr(Path.Combine(path, "Metadata.json"), ConfigManager.GetConfig<DBPuchichara.PuchicharaData>, new DBPuchichara.PuchicharaData());
 		effect = ConfigManager.ReadOr(Path.Combine(path, "Effects.json"), ConfigManager.GetConfig<DBPuchichara.PuchicharaEffect>, new DBPuchichara.PuchicharaEffect());

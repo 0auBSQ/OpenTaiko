@@ -28,10 +28,10 @@ namespace OpenTaikoTests.Gl {
 			private string Write(string name, byte[] data) { File.WriteAllBytes(Path.Combine(Dir, name), data); return name; }
 			public void Dispose() { try { Directory.Delete(Dir, true); } catch (IOException) { } }
 		}
-		private static double Report(Lua3DScene s, string name) =>
+		private static double Report(Scene3D s, string name) =>
 			Regex.Match(s.GetMemoryReport(), $@"\b{name}=([\d.]+)") is { Success: true } m ? double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : -1;
-		private static int OnCard(Lua3DScene s, int id) => Renderer(s).UploadedImages().Where(i => i.kind == "texture" && i.id == id).Select(i => i.w).FirstOrDefault();
-		private static byte[] Until(Lua3DScene s, Func<bool> done, string what) {
+		private static int OnCard(Scene3D s, int id) => Renderer(s).UploadedImages().Where(i => i.kind == "texture" && i.id == id).Select(i => i.w).FirstOrDefault();
+		private static byte[] Until(Scene3D s, Func<bool> done, string what) {
 			byte[] px = Draw(s, 5);
 			for (int i = 0; i < 400 && !done(); i++) { Thread.Sleep(5); px = Draw(s, 2); }
 			Assert.True(done(), $"{what}: {s.GetMemoryReport()}");
@@ -40,9 +40,9 @@ namespace OpenTaikoTests.Gl {
 
 		public static void TexturesFollowTheirSize() {
 			using var files = new Folder();
-			int whole = Math.Min(1024, Lua3DScene.TextureLimit());   // 512 at low quality
+			int whole = Math.Min(1024, Scene3D.TextureLimit());   // 512 at low quality
 			foreach (string file in new[] { files.Png("a.png", 1024, 1024), files.Ktx("a.ktx2", 1024) }) {
-				Lua3DScene Made(bool limit) {
+				Scene3D Made(bool limit) {
 					var s = Lit();
 					s._dir = files.Dir;
 					if (limit) s.SetTextureMemory(64L);
@@ -115,7 +115,7 @@ namespace OpenTaikoTests.Gl {
 			s.FillRect(0, 0, W, H, 0, 0, 0, 255); s.Render(); s.Upload();
 		}
 
-		private static Lua3DScene Town(bool arrays) {
+		private static Scene3D Town(bool arrays) {
 			var s = Lit();
 			if (arrays) s.SetTextureArrays(true);
 			for (int t = 0; t < 12; t++) s.RegisterTexturePixels(20 + t, Enumerable.Range(0, 32 * 32).Select(i => (i * 7919 * (t + 3) & 0x7F7F7F) + 0x203040 + t * 0x080400).ToArray(), 32, 32);
@@ -130,7 +130,7 @@ namespace OpenTaikoTests.Gl {
 			var want = Draw(one, 80);
 			Until(many, () => Report(many, "texArrayN") > 0, "no array");
 			var got = Draw(many, 80);
-			int Draws(Lua3DScene s) => Counter(s, "mergedDraws") + Together(s).Draws;
+			int Draws(Scene3D s) => Counter(s, "mergedDraws") + Together(s).Draws;
 			Assert.True(Draws(many) < Draws(one), $"{Draws(one)} to {Draws(many)}");
 			int off = 0;
 			for (int i = 0; i < want.Length; i++) if (Math.Abs(want[i] - got[i]) > 1) off++;

@@ -1,5 +1,4 @@
-﻿using FDK;
-
+﻿
 
 namespace OpenTaiko;
 //クラスの設置位置は必ず演奏画面共通に置くこと。

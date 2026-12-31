@@ -1,5 +1,4 @@
-﻿using FDK;
-using NLua;
+﻿using NLua;
 
 namespace OpenTaiko {
 	class CLuaCharacterScript : CLuaScript {
@@ -94,7 +93,7 @@ namespace OpenTaiko {
 			return false;
 		}
 
-		public void Draw(string animationType, float x, float y, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, LuaColor? color = null, string? contextType = null, float rotation = 0f, string? blendMode = null, string? wrapMode = null, LuaGradientMap? gradientMap = null) {
+		public void Draw(string animationType, float x, float y, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, Rgba? color = null, string? contextType = null, float rotation = 0f, string? blendMode = null, string? wrapMode = null, GradientMap? gradientMap = null) {
 			if (animationType == CCharacter.ANIM_NONE) return;
 			SetDrawArgs(animationType, x, y, scaleX, scaleY, opacity, color, contextType, rotation, blendMode, wrapMode, gradientMap);
 			_drawArgs[8] = null;
@@ -105,7 +104,7 @@ namespace OpenTaiko {
 			RunLuaCode(lfDraw, _drawArgs);
 		}
 
-		public void DrawAtAnchor(string animationType, float x, float y, string anchor, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, LuaColor? color = null, string? contextType = null, float? clipW = null, float? clipH = null, float clipX = 0f, float clipY = 0f, float rotation = 0f, string? blendMode = null, string? wrapMode = null, LuaGradientMap? gradientMap = null) {
+		public void DrawAtAnchor(string animationType, float x, float y, string anchor, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, Rgba? color = null, string? contextType = null, float? clipW = null, float? clipH = null, float clipX = 0f, float clipY = 0f, float rotation = 0f, string? blendMode = null, string? wrapMode = null, GradientMap? gradientMap = null) {
 			if (animationType == CCharacter.ANIM_NONE) return;
 			SetDrawArgs(animationType, x, y, scaleX, scaleY, opacity, color, contextType, rotation, blendMode, wrapMode, gradientMap);
 			_drawArgs[8] = anchor;
@@ -117,14 +116,14 @@ namespace OpenTaiko {
 		}
 
 		// draw(animationType, x, y, scaleX, scaleY, opacity, color, contextType, anchor, clipW, clipH, clipX, clipY, rotation, blendMode, wrapMode, gradientMap)
-		private void SetDrawArgs(string animationType, float x, float y, float scaleX, float scaleY, int opacity, LuaColor? color, string? contextType, float rotation, string? blendMode, string? wrapMode, LuaGradientMap? gradientMap) {
+		private void SetDrawArgs(string animationType, float x, float y, float scaleX, float scaleY, int opacity, Rgba? color, string? contextType, float rotation, string? blendMode, string? wrapMode, GradientMap? gradientMap) {
 			_drawArgs[0] = animationType;
 			SetArg(_drawArgs, 1, x);
 			SetArg(_drawArgs, 2, y);
 			SetArg(_drawArgs, 3, scaleX);
 			SetArg(_drawArgs, 4, scaleY);
 			SetArg(_drawArgs, 5, opacity);
-			_drawArgs[6] = color ?? new LuaColor(255, 255, 255);
+			_drawArgs[6] = color ?? new Rgba(255, 255, 255);
 			_drawArgs[7] = contextType;
 			SetArg(_drawArgs, 13, rotation);
 			_drawArgs[14] = blendMode;
@@ -132,14 +131,14 @@ namespace OpenTaiko {
 			_drawArgs[16] = gradientMap;
 		}
 
-		public LuaVector2 GetDrawSize(string animationType) {
+		public Vec2 GetDrawSize(string animationType) {
 			object[] result = RunLuaCode(lfGetDrawSize, NameArgs(animationType)) ?? [];
 			if (result != null && result.Length >= 2) {
 				double w = result[0] is double dw ? dw : 0;
 				double h = result[1] is double dh ? dh : 0;
-				return new LuaVector2(w, h);
+				return new Vec2(w, h);
 			}
-			return new LuaVector2(0, 0);
+			return new Vec2(0, 0);
 		}
 
 		public (float x, float y)? GetAIBattlePosition(int player, float charaScale = 1.0f) {

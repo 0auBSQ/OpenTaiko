@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using FDK;
 using OpenTaiko;
 using Silk.NET.Maths;
 using Silk.NET.OpenGLES;
@@ -21,7 +20,7 @@ namespace OpenTaikoTests.Gl {
 
 		private static int[] Pixels(bool holes) => Enumerable.Range(0, 256).Select(i => holes && (i % 16 / 4 + i / 64) % 2 != 0 ? -1 : (i * 7919 & 0x7F7F7F) + 0x404040).ToArray();
 		// lit from behind, seen from above
-		private static Lua3DScene Scene() {
+		private static Scene3D Scene() {
 			if (!s_ready) {
 				s_ready = true;
 				Game.Camera = Matrix4X4<float>.Identity;
@@ -30,7 +29,7 @@ namespace OpenTaikoTests.Gl {
 				BlendHelper.SetBlend(BlendType.Normal);
 				CTexture.Init();
 			}
-			var s = new Lua3DScene(W, H);
+			var s = new Scene3D(W, H);
 			s.RegisterTexturePixels(Stone, Pixels(false), 16, 16);
 			s.RegisterTexturePixels(Holes, Pixels(true), 16, 16);
 			s.RegisterTexturePixels(Plain, Enumerable.Repeat(0xC0C0C0, 4).ToArray(), 2, 2);
@@ -42,7 +41,7 @@ namespace OpenTaikoTests.Gl {
 			s.ObjSetCastShadow(ground, false);
 			return s;
 		}
-		private static byte[] Draw(Lua3DScene s, int frames = 3, double time = 1, bool broken = false) {
+		private static byte[] Draw(Scene3D s, int frames = 3, double time = 1, bool broken = false) {
 			for (int i = 0; i < frames; i++) {
 				s.SetTime(time);
 				s.FillRect(0, 0, W, H, 40, 60, 90, 255);
@@ -61,24 +60,24 @@ namespace OpenTaikoTests.Gl {
 			return px;
 		}
 		private static object? Field(object o, string name) => o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(o);
-		private static GpuRasterizer Raster(Lua3DScene s) => (GpuRasterizer)Field(s, "_gpuRasterizer")!;
-		private static int Cuts(Lua3DScene s) => ((ICollection)Field(Raster(s), "_shadowCuts")!).Count;
-		private static bool Bent(Lua3DScene s) => (bool)Field(Raster(s), "_bent")!;
-		private static int Counter(Lua3DScene s, string name) => Regex.Match(s.GetRenderCounters(), $@"\b{name}=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+		private static GpuRasterizer Raster(Scene3D s) => (GpuRasterizer)Field(s, "_gpuRasterizer")!;
+		private static int Cuts(Scene3D s) => ((ICollection)Field(Raster(s), "_shadowCuts")!).Count;
+		private static bool Bent(Scene3D s) => (bool)Field(Raster(s), "_bent")!;
+		private static int Counter(Scene3D s, string name) => Regex.Match(s.GetRenderCounters(), $@"\b{name}=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 		private static int Far(byte[] a, byte[] b, int limit) => Enumerable.Range(0, W * H).Count(i => Enumerable.Range(i * 4, 4).Any(k => Math.Abs(a[k] - b[k]) > limit));
 		private static void Same(byte[] a, byte[] b, string what, int limit = 0) { int n = Far(a, b, limit), most = Enumerable.Range(0, a.Length).Max(i => Math.Abs(a[i] - b[i])); Assert.True(n == 0, $"{what}: {n} pixels differ, at most by {most}"); }
 		private static void Differ(byte[] a, byte[] b, string what, int least = 200) { int n = Far(a, b, 4); Assert.True(n >= least, $"{what}: only {n} pixels differ"); }
 
-		private static int Wall(Lua3DScene s, double x, double z, int texture, int id = 0) {
+		private static int Wall(Scene3D s, double x, double z, int texture, int id = 0) {
 			if (id == 0) id = s.NewObject();
 			s.ObjAddQuadTex(id, x, 0, z, x, 2.5, z, x + 2, 2.5, z + 1, x + 2, 0, z + 1, texture, 1, 1, .9);
 			return id;
 		}
-		private static void Place(Lua3DScene s, int id, double x) => s.ObjSetTransform16(id, 1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+		private static void Place(Scene3D s, int id, double x) => s.ObjSetTransform16(id, 1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 
 		// ── cut-out textures ──
 		public static void Cutouts() {
-			Lua3DScene Walls(int texture, bool merged) {
+			Scene3D Walls(int texture, bool merged) {
 				var s = Scene();
 				for (int i = 0; i < 3; i++) { int id = Wall(s, i * 3 - 5, i - 2, texture); if (!merged) Place(s, id, 0); }
 				return s;
@@ -119,7 +118,7 @@ namespace OpenTaikoTests.Gl {
 
 		// ── Bend hooks ──
 		// flat, solid, holes, card and a turned one with mirrored scale
-		private static Lua3DScene Casters(string bend, bool shadow = true, double x = 0, int tag = Moved) {
+		private static Scene3D Casters(string bend, bool shadow = true, double x = 0, int tag = Moved) {
 			var s = Scene();
 			if (bend != "") s.SetStyleHook("worldVertex", "Bend", bend, shadow);
 			void Caster(int id) { s._objects[id].Tag = tag; s._objects[id].GeomVersion++; }
@@ -149,7 +148,7 @@ namespace OpenTaikoTests.Gl {
 			Same(Draw(read), picture, "moved by the normal and shade", 1);
 
 			// packed meshes, solid and with holes
-			Lua3DScene Meshes(double x, int tag) {
+			Scene3D Meshes(double x, int tag) {
 				var s = Scene();
 				s.SetStyleHook("worldVertex", "Bend", "if (uTag == 5) wp.x += 3. * step(.5, length(aNormal)) * step(.1, aShade) * step(-1., aUV.x);");
 				for (int i = 0; i < 2; i++) {
@@ -222,7 +221,7 @@ namespace OpenTaikoTests.Gl {
 			// turned every frame
 			using var a = Casters(Push); using var b = Casters(Push);
 			int id = a._objects.Keys.Max();
-			void Turn(Lua3DScene to, double angle) { var (n, c) = Math.SinCos(angle); to.ObjSetTransform16(id, -c, 0, n, 0, 0, 1, 0, 0, n, 0, c, -1, 0, 0, 0, 1); }
+			void Turn(Scene3D to, double angle) { var (n, c) = Math.SinCos(angle); to.ObjSetTransform16(id, -c, 0, n, 0, 0, 1, 0, 0, n, 0, c, -1, 0, 0, 0, 1); }
 			for (int i = 0; i <= 90; i++) { Turn(a, i * .05); Draw(a, 1); }
 			Turn(b, 4.5);
 			Same(Draw(a, 1), Draw(b), "turned every frame");
@@ -236,7 +235,7 @@ namespace OpenTaikoTests.Gl {
 		public static void BendMerged() {
 			// still surfaces drawn together and one by one
 			const string lean = "wp.x += wp.y * .8;";
-			Lua3DScene Walls(bool merged) {
+			Scene3D Walls(bool merged) {
 				var s = Scene();
 				s.SetStyleHook("worldVertex", "Bend", lean);
 				for (int i = 0; i < 4; i++) { int id = Wall(s, i * 3 - 7, i - 2, 1 + i % 2); if (!merged) Place(s, id, 0); }
@@ -248,7 +247,7 @@ namespace OpenTaikoTests.Gl {
 			Assert.True(Counter(together, "mergedDraws") > 0 && Bent(together));
 
 			// ground with maps is drawn without the hook
-			Lua3DScene Hill(string bend) {
+			Scene3D Hill(string bend) {
 				var s = Scene(); s.SetStyleHook("worldVertex", "Bend", bend);
 				int hill = s.NewObject();
 				s.ObjAddTriTex(hill, -4, 0, -3, 0, 0, 0, 3, 0, 1, 0, 3, 0, -3, 0, 1, Stone, 1);
@@ -311,7 +310,7 @@ namespace OpenTaikoTests.Gl {
 					var model = GltfModel.Load(path);
 					foreach (bool smooth in new[] { true, false }) foreach (bool lit in new[] { true, false }) {
 						string what = $"normals {normals}, smooth {smooth}, lit {lit}";
-						Lua3DScene Field(bool together) {
+						Scene3D Field(bool together) {
 							var s = Scene();
 							s.SetLighting(lit); s.SetShadowFilter(1.5, 0); s.SetInstanceProps(together);
 							model.Register(s);

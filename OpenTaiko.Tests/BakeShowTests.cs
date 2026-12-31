@@ -9,7 +9,7 @@ namespace OpenTaikoTests {
 	// places of a bake, light modes and probes, without GL
 	public sealed class BakeShowTests : IDisposable {
 		private readonly Lua _lua = new();
-		private readonly Lua3DScene _s = new();
+		private readonly Scene3D _s = new();
 		public BakeShowTests() {
 			_lua["s"] = _s;
 			Run("""

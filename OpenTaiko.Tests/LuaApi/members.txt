@@ -1,0 +1,2851 @@
+AABBCollider.BoundRadius() Double
+AABBCollider.CollideWith(any) Boolean
+AABBCollider.Cx Double field
+AABBCollider.Cy Double field
+AABBCollider.Cz Double field
+AABBCollider.GetTag() any
+AABBCollider.HitsRay(Ray) Boolean
+AABBCollider.Hx Double field
+AABBCollider.Hy Double field
+AABBCollider.Hz Double field
+AABBCollider.Raycast(Double, Double, Double, Double, Double, Double, Double) Double
+AABBCollider.RaycastUnit(Double, Double, Double, Double, Double, Double, Double) Double
+AABBCollider.SetCenter(Double, Double, Double) Void
+AABBCollider.SetHalfExtents(Double, Double, Double) Void
+AABBCollider.SetTag(any) Void
+AABBCollider.Tag any field
+BakeJob.Dispose() Void
+BakeJob.Progress() Double
+BakeJob.Save(String) Boolean
+BakeJob.Status() String
+BakeJob.Step(Double) Boolean
+CBPM.bpm_change_bmscroll_time Complex field
+CBPM.bpm_change_course ECourse field
+CBPM.bpm_change_scroll Complex field
+CBPM.bpm_change_time Double field
+CBPM.dbBPMValue Double field
+CBPM.hispeed Complex field
+CBPM.ms_delay_duration Double field
+CBPM.nInternalNumber Int32 field
+CBPM.nNotationTopNumber Int32 field
+CBPM.next_bpm_change CBPM field
+CBPM.point_type EBPMPointType field
+CBPM.scroll_mode EScrollMode field
+CBPM.th16BeatDrift Complex field
+CBPM.time_signness Int32 field
+CChip.BranchLcKey String field
+CChip.BranchLt1Key String field
+CChip.BranchLt2Key String field
+CChip.Clone() any
+CChip.CommandIfTrigger String field
+CChip.CompareTo(CChip) Int32
+CChip.ElevateCKey String field
+CChip.ElevateTKey String field
+CChip.FirstMultiLink CChip get
+CChip.ForEachTargetBranch(Action<ECourse>) Void
+CChip.GetDuration() Int32
+CChip.GiantNoteGoodTrigger String field
+CChip.GiantNoteLink Boolean field
+CChip.GiantNoteOkTrigger String field
+CChip.IsEndedBranching Boolean field
+CChip.IsFixedSENote Boolean field
+CChip.IsForBranch(ECourse) Boolean
+CChip.IsGiantNote Boolean field
+CChip.IsHitted Boolean field
+CChip.IsMissed Boolean field
+CChip.IsPartnerNote Boolean field
+CChip.IsSuddenHideRoll Boolean field
+CChip.KusudamaCount Int32 get set
+CChip.KusudamaEnd CChip get
+CChip.KusudamaRollCount Int32 get set
+CChip.NoteIfGlow Boolean field
+CChip.NoteIfTrigger String field
+CChip.ResetRollEffect() Void
+CChip.RollDelay CCounter field
+CChip.RollEffectLevel Int32 field
+CChip.RollInputTime CCounter field
+CChip.SetAsSearchChip(Int64, Boolean) Void
+CChip.SongJumpDifficulty Int32 field
+CChip.SongJumpUniqueId String field
+CChip.StoreCExpression String field
+CChip.StoreCKey String field
+CChip.StoreTExpression String field
+CChip.StoreTKey String field
+CChip.VideoStartTimeMs Int32 field
+CChip.bAutoPlaySoundChannel Boolean get
+CChip.bBranch Boolean field
+CChip.bGOGOTIME Boolean field
+CChip.bHideBarLine Boolean field
+CChip.bHit Boolean field
+CChip.bPlayEndAfterPlaybackContinuesChip Boolean field
+CChip.bProcessed Boolean field
+CChip.bShow Boolean field
+CChip.bShowSudden Boolean field
+CChip.bVisible Boolean field
+CChip.borderColor Color4 field
+CChip.bpmPoint CBPM field
+CChip.canShowBody Boolean field
+CChip.danInterlude DanInterlude field
+CChip.dbAnimInterval Double field
+CChip.dbBPM Double field
+CChip.dbChipSizeRatio Double field
+CChip.dbDoubleValue Double field
+CChip.dbHISPEED Complex field
+CChip.dbSCROLL Complex field
+CChip.dbSoundPos Double field
+CChip.dbSoundTimems Double get set
+CChip.eBranchCondition ValueTuple<Type,EBranchCondBig> field
+CChip.eBranchConditionRange CTExprRange field
+CChip.eGameType EGameType? field
+CChip.eNoteState ENoteState field
+CChip.eScrollMode EScrollMode field
+CChip.end CChip field
+CChip.fBMSCROLLTime Complex field
+CChip.fNow_Measure_m Single field
+CChip.fNow_Measure_s Single field
+CChip.fObjEnd Single field
+CChip.fObjStart Single field
+CChip.fObjTimeMs Double field
+CChip.fObjX Single field
+CChip.fObjY Single field
+CChip.hasLevelHold Boolean[] field
+CChip.idxBranchSection Int32 field
+CChip.idxDefine Int32 field
+CChip.intFrame Int32 field
+CChip.msAutoLastHit Double get set
+CChip.msFirstMultiHit Double get set
+CChip.msKusudamaBonusBorder Double get set
+CChip.msMoveOffset Double field
+CChip.msNoteIfShown Double field
+CChip.msShowOffset Double field
+CChip.multiLink CChip[] field
+CChip.nBalloon Int32 field
+CChip.nBranch ECourse field
+CChip.nBranchCondition1_Professional Double field
+CChip.nBranchCondition2_Master Double field
+CChip.nBranchTimems Double get set
+CChip.nChannelNo Int32 field
+CChip.nHorizontalChipDistance Int32 field
+CChip.nIntValue Int32 field
+CChip.nIntValue_InternalNumber Int32 field
+CChip.nLag Int32 field
+CChip.nOpacity Int32 field
+CChip.nRollCount Int32 field
+CChip.nScrollDirection Int32 field
+CChip.nSenote Int32 field
+CChip.nSoundPos Int32 field
+CChip.nSoundTimems Int32 get set
+CChip.nTextCount Int32 field
+CChip.nVerticalChipDistance Int32 field
+CChip.obj CSongObject field
+CChip.objCalcType CalcType field
+CChip.padStoredHit EPad field
+CChip.start CChip field
+CChip.strConfigValue String field
+CChip.strNewPath String field
+CChip.strObjEaseType String field
+CChip.strObjName String field
+CChip.strTargetTxName String field
+CChip.tInitialize() Void
+CChip.th16DBeatPreMove Complex field
+CCounter.BeginValue Double get
+CCounter.ChangeInterval(Double) Void
+CCounter.CurrentValue Int32 get set
+CCounter.EndValue Double get set
+CCounter.IsEnded Boolean get
+CCounter.IsStarted Boolean get set
+CCounter.IsStopped Boolean get
+CCounter.IsTicked Boolean get
+CCounter.IsUnEnded Boolean get
+CCounter.KeyIntervalFunc(Boolean, KeyProcess) Void
+CCounter.Start(Double, Double, Double, CSoundTimer) Void
+CCounter.Start(Double, Double, Double, CTimer) Void
+CCounter.Stop() Void
+CCounter.Tick() Void
+CCounter.TickDB() Void
+CCounter.TickLoop() Void
+CCounter.TickLoopDB() Void
+CCounter._msInterval Double get set
+CCounter.msNowTime Double get set
+CLocalizationData.GetAllStrings() String[]
+CLocalizationData.GetString(String) String
+CLocalizationData.SetString(String, String) Void
+CLocalizationData.Strings Dictionary<String,String> field
+CLuaFps.deltaTime Double get
+CLuaFps.fps Int32 get
+CLuaFps.ms Double get
+CLuaInfo.dir String get init
+CLuaInfo.gameVersion String get
+CLuaInfo.lang String get
+CLuaInfo.online Boolean get
+CLuaInfo.p1IsBlue Boolean get
+CLuaInfo.playerCount Int32 get
+CLuaInfo.simplemode Boolean get
+CLuaInfo.skinCreator String get
+CLuaInfo.skinName String get
+CLuaInfo.skinVersion String get
+CLuaKeyAction.Desc String get init
+CLuaKeyAction.Group String get init
+CLuaKeyAction.Name String get init
+CLuaKeyAction.Pad Int32 get init
+CLuaKeyAction.Part String get init
+CLuaKeyConfigService.CancelCapture() Void
+CLuaKeyConfigService.ClearBinding(CLuaKeyAction, Int32) Void
+CLuaKeyConfigService.FirstFreeSlot(CLuaKeyAction) Int32
+CLuaKeyConfigService.GetAllBindings(CLuaKeyAction) String
+CLuaKeyConfigService.GetBindingDisplay(CLuaKeyAction, Int32) String
+CLuaKeyConfigService.GetBindingDisplays(CLuaKeyAction) String[]
+CLuaKeyConfigService.GetPrimaryBinding(CLuaKeyAction) String
+CLuaKeyConfigService.IsCapturing Boolean get
+CLuaKeyConfigService.KeyLabel(String) String
+CLuaKeyConfigService.LastBoundSlot(CLuaKeyAction) Int32
+CLuaKeyConfigService.ListActions(String) IList<CLuaKeyAction>
+CLuaKeyConfigService.PollCaptureFrame() ValueTuple<Boolean,Boolean>
+CLuaKeyConfigService.StartCapture(CLuaKeyAction, Int32, any) Void
+CLuaKeyConfigService.StartKeyNameCapture(any) Void
+CScore.ChartInfo STChartInfo field
+CScore.FileInfo STFileInfo field
+CScore.ScoreIniInfo STScoreIniInfo field
+CScore.bHadCacheInSongDB Boolean field
+CScore.bScoreEnabled Boolean get
+CSongListNode.BackColor Color field
+CSongListNode.BgColor Color field
+CSongListNode.BgType String field
+CSongListNode.BoxChara String field
+CSongListNode.BoxColor Color field
+CSongListNode.BoxType String field
+CSongListNode.Clone() CSongListNode
+CSongListNode.Compat ETjaCompat field
+CSongListNode.CutSceneIntro CutSceneDef field
+CSongListNode.CutSceneOutros List<CutSceneDef> field
+CSongListNode.DanSongs List<DanSongs> field
+CSongListNode.Dan_C Dan_C[] field
+CSongListNode.ForeColor Color field
+CSongListNode.IsChangedBackColor Boolean field
+CSongListNode.IsChangedForeColor Boolean field
+CSongListNode.Openindex Int32 field
+CSongListNode.bBranch Boolean field
+CSongListNode.bExplicit Boolean field
+CSongListNode.bIsOpenFolder Boolean field
+CSongListNode.bMovie Boolean field
+CSongListNode.cDanTickColor Color field
+CSongListNode.childrenList List<CSongListNode> field
+CSongListNode.customMetadataCScope Dictionary<String,String>[] field
+CSongListNode.customMetadataGScope Dictionary<String,String> field
+CSongListNode.dLevel Double[] field
+CSongListNode.difficultiesCount Int32 field
+CSongListNode.difficultyLabel String[] field
+CSongListNode.isChangedBgColor Boolean field
+CSongListNode.isChangedBgType Boolean field
+CSongListNode.isChangedBoxChara Boolean field
+CSongListNode.isChangedBoxColor Boolean field
+CSongListNode.isChangedBoxType Boolean field
+CSongListNode.isChangedCompat Boolean field
+CSongListNode.ldSubtitle CLocalizationData field
+CSongListNode.ldTitle CLocalizationData field
+CSongListNode.msMovieOffset Int32 field
+CSongListNode.nDanTick Int32 field
+CSongListNode.nID Int32 get
+CSongListNode.nLevel Int32[] field
+CSongListNode.nLevelIcon ELevelIcon[] field
+CSongListNode.nLife Int32 field
+CSongListNode.nSide ESide field
+CSongListNode.nTotalFloor Int32 field
+CSongListNode.nTowerType String field
+CSongListNode.nodeType ENodeType field
+CSongListNode.rParentNode CSongListNode field
+CSongListNode.randomList List<CSongListNode> field
+CSongListNode.score CScore[] field
+CSongListNode.shortcutIds List<String> field
+CSongListNode.shortcutIsParsed Boolean field
+CSongListNode.songGenre String field
+CSongListNode.songGenrePanel String field
+CSongListNode.strBoxText CLocalizationData[] field
+CSongListNode.strBreadcrumbs String field
+CSongListNode.strMaker String field
+CSongListNode.strMovieFileName String field
+CSongListNode.strNotesDesigner String[] field
+CSongListNode.strScenePresets String field
+CSongListNode.strSelectBGPath String field
+CSongListNode.strSkinPath String field
+CSongListNode.tGetUniqueId() String
+CSongListNode.uniqueId CSongUniqueID field
+CSongObject.ResetStates() Void
+CSongObject.color Color4 field
+CSongObject.frame Int32 field
+CSongObject.isVisible Boolean field
+CSongObject.name String field
+CSongObject.opacity Int32 field
+CSongObject.rotation Single field
+CSongObject.tDispose() Void
+CSongObject.tDraw() Void
+CSongObject.tStartAnimation(Double, Boolean) Void
+CSongObject.tStopAnimation() Void
+CSongObject.textures CTexture[] field
+CSongObject.x Single field
+CSongObject.xScale Single field
+CSongObject.y Single field
+CSongObject.yScale Single field
+CSongUniqueID.data Data field
+CSongUniqueID.filePath String field
+CSongUniqueID.tAttachOnlineAddress(String) Void
+CSongUniqueID.tGenerateUniqueID() Void
+CSongUniqueID.tSongUniqueID() Void
+CSound.AddBassSoundFromMixer() Boolean
+CSound.AutomationLevel Single get set
+CSound.CreateBassSound(String, Int32, BassFlags = Default, ESoundDeviceType = Bass) Void
+CSound.CreateBassUserSound(Int32, Int32, Double, Int32, StreamProcedure, ESoundDeviceType = Bass, Boolean = False) Void
+CSound.Dispose() Void
+CSound.DisposeSound(CSound) Void
+CSound.FileName String field
+CSound.Frequency Double get set
+CSound.GetGainLufs() Lufs
+CSound.GetGainPercent() Double
+CSound.GroupLevel Single set
+CSound.IsFinishedPlaying Boolean get
+CSound.IsPaused Boolean get
+CSound.IsPlaying Boolean get
+CSound.IsStreamPlay Boolean get
+CSound.IsUserStream Boolean get
+CSound.Pause(Double? = nil) Void
+CSound.PlaySpeed Double get set
+CSound.PlayStart(Boolean, Double? = nil) Void
+CSound.PlayStart(Double? = nil) Void
+CSound.Pointer UInt32 get
+CSound.RemoveBassSoundFromMixer(Int32) Boolean
+CSound.Resume(Boolean, Double? = nil) Void
+CSound.Resume(Int64, Double? = nil) Void
+CSound.SetGain(Double) Void
+CSound.SetGain(Lufs, Lufs?) Void
+CSound.SetLoop(Boolean) Void
+CSound.SetPanning(Single) Void
+CSound.SetSpeedWhilePlaying(Double) Void
+CSound.SoundBufferSize Int32 get
+CSound.SoundGroup ESoundGroup field fixed
+CSound.SoundPosition Single get set
+CSound.StopReset(Double? = nil) Void
+CSound.StreamBytes() ValueTuple<Int64,Int64,Int64>
+CSound.TotalPlayTime Int32 get
+CSound.UserStreamBufferedBytes Int64 get
+CSound.UserStreamBytesPerSecond Int64 get
+CSound.UserStreamFlush() Boolean
+CSound.bPlayEndAfterPlaybackContinuesChip Boolean field
+CSound.bSpeedRaiseTooProblem Boolean field
+CSound.dbTotalPlayTime Double get
+CSound.tDispose() Void
+CSound.tDispose(Boolean) Void
+CSound.tGetChannelLevels() ValueTuple<Single,Single>
+CSound.tGetPlayPosition(out ref Int64, out ref Double) Void
+CSound.tGetPositionWallTimeMs() Int64
+CSound.tPlay(Boolean, Double? = nil) Void
+CSound.tPlay(Double? = nil) Void
+CSound.tRemoveFromMixer() Boolean
+CSound.tSetPosition(Int64) Void
+CSound.tSetPositionToBegin() Void
+CSound.tStop(Double? = nil) Void
+CSound.tStopAndRemoveFromMixer(Double? = nil) Void
+CTexture.CacheKeys Dictionary<IDictionary,any> field fixed
+CTexture.ClearGradientMap() Void
+CTexture.Dispose() Void
+CTexture.ImageReloader(Int32, Int32) Func<Byte[]>
+CTexture.IsDisposed Boolean get
+CTexture.MakeTexture(SKBitmap, Boolean) Void
+CTexture.MakeTexture(String, Boolean) Void
+CTexture.MakeTexture(String, Boolean, Int32) Void
+CTexture.Opacity Int32 get set
+CTexture.Pointer UInt32 get
+CTexture.ReadImageRGBA(out ref Int32, out ref Int32) Byte[]
+CTexture.ReadPixelsIntoRGBA(Byte[], out ref Int32, out ref Int32) Byte[]
+CTexture.ReadPixelsRGBA(out ref Int32, out ref Int32) Byte[]
+CTexture.RealizeIfDeferred() Void
+CTexture.SetGradientMap(UInt32, Single = 1) Void
+CTexture.SetLogicalSize(Int32, Int32) Void
+CTexture.SetTextureWrapMode(TextureWrapMode) Void
+CTexture.UpdatePixelBuffer(Byte[], Int32, Int32) Void
+CTexture.UpdatePixelBufferRegion(Byte[], Int32, Int32, Int32, Int32, Int32, Int32) Void
+CTexture.UpdateSubRegionTight(Byte[], Int32, Int32, Int32, Int32) Void
+CTexture.UpdateTexture(CTexture, Int32, Int32) Void
+CTexture.UpdateTexture(IntPtr, Int32, Int32, PixelFormat) Void
+CTexture.UploadPending Boolean get
+CTexture.WhenUploaded(Action) Void
+CTexture.WrapMode TextureWrapMode get set
+CTexture.bAddBlend Boolean get set
+CTexture.bMultiplyBlend Boolean get set
+CTexture.bScreenBlend Boolean get set
+CTexture.bSubtractBlend Boolean get set
+CTexture.bUseNoiseEffect Boolean get set
+CTexture.blendType BlendType field
+CTexture.color4 Color4 field
+CTexture.fZAxisCenterRotate Single get set
+CTexture.fZRotation Single get set
+CTexture.szImageSize Size get
+CTexture.szTextureSize Size get
+CTexture.t2DBottomCenterBasedDraw(Int32, Int32) Void
+CTexture.t2DBottomCenterBasedDraw(Int32, Int32, Rectangle) Void
+CTexture.t2DCenterBasedDraw(Int32, Int32) Void
+CTexture.t2DCenterBasedDraw(Int32, Int32, Rectangle) Void
+CTexture.t2DCenterBasedDraw(Single, Single) Void
+CTexture.t2DCenterBasedDraw(Single, Single, Rectangle) Void
+CTexture.t2DCenterBasedDraw(Single, Single, Single, Rectangle) Void
+CTexture.t2DCenterBasedDrawMirrored(Int32, Int32) Void
+CTexture.t2DCenterBasedDrawMirrored(Single, Single) Void
+CTexture.t2DDraw(Int32, Int32) Void
+CTexture.t2DDraw(Int32, Int32, RectangleF) Void
+CTexture.t2DDraw(Int32, Int32, Single, Rectangle) Void
+CTexture.t2DDraw(Single, Single) Void
+CTexture.t2DDraw(Single, Single, RectangleF) Void
+CTexture.t2DDraw(Single, Single, Single, RectangleF, Boolean = False, Boolean = False, Boolean = False) Void
+CTexture.t2DDrawSongObj(Single, Single, Single, Single) Void
+CTexture.t2DFlipHDraw(Int32, Int32) Void
+CTexture.t2DFlipHDraw(Int32, Int32, Rectangle) Void
+CTexture.t2DFlipHDraw(Single, Single) Void
+CTexture.t2DFlipHDraw(Single, Single, Single, Rectangle) Void
+CTexture.t2DFlipVDraw(Int32, Int32) Void
+CTexture.t2DFlipVDraw(Int32, Int32, Rectangle) Void
+CTexture.t2DFlipVDraw(Int32, Int32, Single, Rectangle) Void
+CTexture.t2DFlipVDraw(Point) Void
+CTexture.t2DFlipVDraw(Point, Rectangle) Void
+CTexture.t2DFlipVDraw(Point, Single, Rectangle) Void
+CTexture.t2DScaledBottomBasedDraw(Int32, Int32) Void
+CTexture.t2DScaledBottomBasedDraw(Int32, Int32, Rectangle) Void
+CTexture.t2DScaledBottomBasedDraw(Single, Single) Void
+CTexture.t2DScaledBottomBasedDraw(Single, Single, RectangleF) Void
+CTexture.t2DScaledBottomCenterBasedDraw(Int32, Int32) Void
+CTexture.t2DScaledBottomCenterBasedDraw(Int32, Int32, Rectangle) Void
+CTexture.t2DScaledBottomCenterBasedDraw(Single, Single) Void
+CTexture.t2DScaledBottomCenterBasedDraw(Single, Single, Rectangle) Void
+CTexture.t2DScaledBottomCenterBasedDrawMirrored(Int32, Int32) Void
+CTexture.t2DScaledBottomCenterBasedDrawMirrored(Single, Single) Void
+CTexture.t2DScaledCenterBasedDraw(Int32, Int32) Void
+CTexture.t2DScaledCenterBasedDraw(Int32, Int32, RectangleF) Void
+CTexture.t2DScaledCenterBasedDraw(Single, Single) Void
+CTexture.t2DScaledCenterBasedDraw(Single, Single, RectangleF) Void
+CTexture.t2DScaledCenterBasedDrawMirrored(Single, Single) Void
+CTexture.t2DScaledDraw(RefPnt, Single, Single) Void
+CTexture.t2DScaledDraw(RefPnt, Single, Single, Rectangle) Void
+CTexture.t2DScaledDraw(RefPnt, Single, Single, Single, Rectangle) Void
+CTexture.t2DScaledTopCenterBasedDraw(Int32, Int32) Void
+CTexture.t2DScaledTopCenterBasedDraw(Int32, Int32, RectangleF) Void
+CTexture.t2D_DisplayImage(Int32, Int32) Void
+CTexture.t2D_DisplayImage(Int32, Int32, Rectangle) Void
+CTexture.t2D_DisplayImage(Int32, Int32, RectangleF) Void
+CTexture.t2D_DisplayImage_AnchorCenter(Int32, Int32) Void
+CTexture.t2D_DisplayImage_AnchorCenter(Int32, Int32, Rectangle) Void
+CTexture.t2D_DisplayImage_AnchorCenter(Int32, Int32, RectangleF) Void
+CTexture.t2D_DisplayImage_AnchorCenterLeft(Int32, Int32, RectangleF) Void
+CTexture.t2D_DisplayImage_AnchorUpRight(Int32, Int32, RectangleF) Void
+CTexture.t2D_DisplayImage_RollNote(Int32, Int32, RectangleF) Void
+CTexture.tSetScale(Single, Single) Void
+CTexture.tUpdateColor4(Color4) Void
+CTexture.tUpdateOpacity(Int32) Void
+CTexture.vcScaleRatio Vector3D<Single> field
+CWAV.Dispose() Void
+CWAV.Dispose(Boolean) Void
+CWAV.PlayChip CChip field
+CWAV.SongLoudnessMetadata LoudnessMetadata? field
+CWAV.SongVol Int32 field
+CWAV.bDoNotUseAsBGM Boolean get set
+CWAV.bIsBGMSound Boolean field
+CWAV.bIsDrumsSound Boolean field
+CWAV.bIsSESound Boolean field
+CWAV.bUseAsBGM Boolean field
+CWAV.listThisWAVUseChannelNumberSet List<Int32> field
+CWAV.nChipSize Int32 field
+CWAV.nCurrentPlaybackSoundNumber Int32 field
+CWAV.nInitialSeekMs Int64 field
+CWAV.nInternalNumber Int32 field
+CWAV.nNotationTopNumber Int32 field
+CWAV.nPauseTime Int64[] field
+CWAV.nPlaybackStartTime Int64[] field
+CWAV.nPosition Int32 field
+CWAV.rSound CSound[] field
+CWAV.strCommentText String field
+CWAV.strFileName String field
+CapsuleCollider.BoundRadius() Double
+CapsuleCollider.CollideWith(any) Boolean
+CapsuleCollider.Cx Double field
+CapsuleCollider.Cy Double field
+CapsuleCollider.Cz Double field
+CapsuleCollider.GetTag() any
+CapsuleCollider.HitsRay(Ray) Boolean
+CapsuleCollider.Hsx Double field
+CapsuleCollider.Hsy Double field
+CapsuleCollider.Hsz Double field
+CapsuleCollider.R Double field
+CapsuleCollider.Raycast(Double, Double, Double, Double, Double, Double, Double) Double
+CapsuleCollider.RaycastUnit(Double, Double, Double, Double, Double, Double, Double) Double
+CapsuleCollider.SetCenter(Double, Double, Double) Void
+CapsuleCollider.SetTag(any) Void
+CapsuleCollider.Tag any field
+Color4.Alpha Single field
+Color4.Blue Single field
+Color4.Green Single field
+Color4.Red Single field
+CutSceneDef.ClearRequirement EClearStatus field
+CutSceneDef.FullPath String field
+CutSceneDef.RepeatMode ECutSceneRepeatMode field
+CutSceneDef.RequirementRange String field
+DanInterlude.FullPath String field
+DanInterlude.MsLength Double field
+DanInterlude.VideoKey Int32 field
+DanSongs.Dan_C Dan_C[] field
+DanSongs.Difficulty Int32 field
+DanSongs.FileName String field
+DanSongs.Genre String field
+DanSongs.Level Int32 field
+DanSongs.LevelDecimal Double field
+DanSongs.ScoreDiff Int32 field
+DanSongs.ScoreInit Int32 field
+DanSongs.SourceNode CSongListNode field
+DanSongs.SubTitle String field
+DanSongs.SubTitleTex CTexture field
+DanSongs.Title String field
+DanSongs.TitleTex CTexture field
+DanSongs.Wave CWAV field
+DanSongs.bTitleShow Boolean field
+Dan_C.Amount Int32 field
+Dan_C.ExamIsEnable Boolean get
+Dan_C.ExamRange Range get
+Dan_C.ExamType Type get
+Dan_C.GetAmountToPercent() Int32
+Dan_C.GetBetterAmountToPercent() Double
+Dan_C.GetDisplayedAmount() Int32
+Dan_C.GetExamStatus() Status
+Dan_C.GetValue() ReadOnlySpan<Int32>
+Dan_C.ReachStatus ReachStatus field
+Dan_C.SetValue(Int32, Int32) Void
+Dan_C.Update(Int32) Boolean
+Data.id String field
+Data.url String field
+Decal.Dispose() Void
+Decal.Set(String, any) Decal
+Decal.Set(any) Decal
+Emitter.Clear() Void
+Emitter.Count Int32 get
+Emitter.Dispose() Void
+Emitter.Emit(Int32) Void
+Emitter.MoveTo(Double, Double, Double) Void
+Emitter.Running Boolean get
+Emitter.Set(String, any) Emitter
+Emitter.Set(any) Emitter
+Emitter.Start() Void
+Emitter.Stop() Void
+Emitter.Update(Double) Void
+FogVolume.Dispose() Void
+FogVolume.MoveTo(Double, Double, Double) FogVolume
+FogVolume.Set(String, any) FogVolume
+FogVolume.Set(any) FogVolume
+GltfModel.AnimCount() Int32
+GltfModel.AnimName(Int32) String
+GltfModel.BuildCollider(MeshCollider, Double, Double, Double, Double, Double) Void
+GltfModel.ClearPartObjects() Void
+GltfModel.Duration(Int32) Double
+GltfModel.GetBounds() ValueTuple<Double,Double,Double,Double,Double,Double>
+GltfModel.GetSmoothShading() Boolean
+GltfModel.JointCount() Int32
+GltfModel.JointMatrix(Int32, Double, Int32) ValueTuple<Double,Double,Double,Double,Double,Double,Double,ValueTuple<Double,Double,Double,Double,Double,Double,Double,ValueTuple<Double,Double>>>
+GltfModel.JointName(Int32) String
+GltfModel.JointParent(Int32) Int32
+GltfModel.JointPosition(Int32, Double, Int32) ValueTuple<Double,Double,Double>
+GltfModel.Lights() ModelLight[]
+GltfModel.MaterialCount() Int32
+GltfModel.MaterialEmissive(Int32) ValueTuple<Double,Double,Double>
+GltfModel.MaterialInfo(Int32) ModelMaterial
+GltfModel.MaterialName(Int32) String
+GltfModel.MorphCount() Int32
+GltfModel.MorphName(Int32) String
+GltfModel.PartCount() Int32
+GltfModel.PartMaterial(Int32) Int32
+GltfModel.Pose(Lua3DScene, Int32, Int32, Double, Double, Double, Double, Double, Double) Void
+GltfModel.PoseJoints(Lua3DScene, Int32, Int32, Double, any, Double, Double, Double, Double, Double) Void
+GltfModel.Register(Lua3DScene) Void
+GltfModel.SetPartObject(Int32, Int32) Void
+GltfModel.SetShadeYawStep(Double) Void
+GltfModel.SetSmoothShading(Boolean) Void
+GltfModel.Unregister(Lua3DScene) Void
+GltfModel.Warnings() String
+IModel.AnimCount() Int32
+IModel.AnimName(Int32) String
+IModel.Duration(Int32) Double
+IModel.Pose(Lua3DScene, Int32, Int32, Double, Double, Double, Double, Double, Double) Void
+IModel.Register(Lua3DScene) Void
+IModel.Warnings() String
+Impostor.Dispose() Void
+Impostor.Redraw() Void
+Impostor.material Material get
+Impostor.ready Boolean get
+Impostor.size Int32 get
+Impostor.views Int32 get
+Light.Dispose() Void
+Light.Set(String, any) Light
+Light.Set(any) Light
+LoudnessMetadata.Integrated Lufs field fixed
+LoudnessMetadata.TruePeak Lufs? field fixed
+Lua3DScene.AddBox(Double, Double, Double, Double, Double, Double, Int32) Int32
+Lua3DScene.AddBox(Double, Double, Double, Double, Double, Double, Material) Int32
+Lua3DScene.AddLight(Double, Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.AddLightRanged(Double, Double, Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.AddPlane(Double, Double, Double, Double, Double, Double, Int32) Int32
+Lua3DScene.AddPlane(Double, Double, Double, Double, Double, Double, Material) Int32
+Lua3DScene.AddSDF(SdfShape, Double, Double, Double, Double, Double, Double, Int32) Int32
+Lua3DScene.AddSDF(SdfShape, Double, Double, Double, Double, Double, Double, Material) Int32
+Lua3DScene.AddSDF(String, Double, Double, Double, Double, Double, Double, Int32) Int32
+Lua3DScene.AddSDF(String, Double, Double, Double, Double, Double, Double, Material) Int32
+Lua3DScene.AddSphere(Double, Double, Double, Double, Int32) Int32
+Lua3DScene.AddSphere(Double, Double, Double, Double, Material) Int32
+Lua3DScene.AddTorus(Double, Double, Double, Double, Double, Int32, Int32) Int32
+Lua3DScene.AddTorus(Double, Double, Double, Double, Double, Int32, Material) Int32
+Lua3DScene.ApplyOutline(Int32, Int32, Int32, Int32) Void
+Lua3DScene.Bake(any) BakeJob
+Lua3DScene.BeginImageCover() Void
+Lua3DScene.CameraCut() Void
+Lua3DScene.Clear(Int32, Int32, Int32, Int32) Void
+Lua3DScene.ClearDepth() Void
+Lua3DScene.ClearLights() Void
+Lua3DScene.ClearObjects() Void
+Lua3DScene.ClearPrimitives() Void
+Lua3DScene.ClearRaytraceModel() Void
+Lua3DScene.ClearRenderCaches() Void
+Lua3DScene.ClearTransparent() Void
+Lua3DScene.CollectInBackground() Void
+Lua3DScene.CreateDecal(any) Decal
+Lua3DScene.CreateEmitter(any) Emitter
+Lua3DScene.CreateFogVolume(any) FogVolume
+Lua3DScene.CreateImpostor(any, any = nil) Impostor
+Lua3DScene.CreateLight(any) Light
+Lua3DScene.CreateMaterial(any) Material
+Lua3DScene.CreateMesh(any) SceneMesh
+Lua3DScene.CreateScatter(any) Scatter
+Lua3DScene.CreateShape(any) SdfShape
+Lua3DScene.CreateTarget(String, any = nil) SceneTarget
+Lua3DScene.CreateTerrain(any) Int32
+Lua3DScene.DeleteObject(Int32) Void
+Lua3DScene.Dispose() Void
+Lua3DScene.Draw(Int32, Int32) Void
+Lua3DScene.DrawAtAnchor(Int32, Int32, String) Void
+Lua3DScene.DrawLine(Int32, Int32, Int32, Int32, Int32, Int32, Int32) Void
+Lua3DScene.DrawScaled(Int32, Int32, Double, Double, Double, Double, Double, Double, String) Void
+Lua3DScene.EnablePostPass(String, Boolean) Void
+Lua3DScene.FillRect(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) Void
+Lua3DScene.GetCameraForward() ValueTuple<Double,Double,Double>
+Lua3DScene.GetCameraFov() Double
+Lua3DScene.GetCameraNear() Double
+Lua3DScene.GetCameraPitch() Double
+Lua3DScene.GetCameraPosition() ValueTuple<Double,Double,Double>
+Lua3DScene.GetCameraRight() ValueTuple<Double,Double,Double>
+Lua3DScene.GetCameraUp() ValueTuple<Double,Double,Double>
+Lua3DScene.GetCameraYaw() Double
+Lua3DScene.GetFrameStats() ValueTuple<Int32,Int32,Int32,Int32,Int32,Int32>
+Lua3DScene.GetGpuTimings() String
+Lua3DScene.GetMemoryReport() String
+Lua3DScene.GetMemoryStats() ValueTuple<Int32,Int64,Int32,Int32,Int32,Int32>
+Lua3DScene.GetMode() String
+Lua3DScene.GetObjectBytes(Int32) Double
+Lua3DScene.GetProfile() ValueTuple<Double,Double,Double,Double,Double,Double>
+Lua3DScene.GetRaytraceCounters() String
+Lua3DScene.GetRaytracerStatus() String
+Lua3DScene.GetReflectionGpu() Boolean
+Lua3DScene.GetRenderCounters() String
+Lua3DScene.GetRenderScale() Double
+Lua3DScene.GetRenderSize() ValueTuple<Int32,Int32>
+Lua3DScene.GetRendererStats() String
+Lua3DScene.GetResidencyReport(Int32) String
+Lua3DScene.GetSampleCount() Int32
+Lua3DScene.GetShaderError() String
+Lua3DScene.GetTextureReport(Int32) String
+Lua3DScene.GrassAdd(Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.GrassClear() Void
+Lua3DScene.GrassCount() Int32
+Lua3DScene.GrassFade(Double, Double) Void
+Lua3DScene.GrassRemoveRect(Double, Double, Double, Double) Void
+Lua3DScene.GrassSprite(Int32) Void
+Lua3DScene.GrassTileCell(Int32, Double, Double) Void
+Lua3DScene.GrassTileEnable(Boolean) Void
+Lua3DScene.GrassTileFocus(Double, Double) Void
+Lua3DScene.GrassTileHeights(LuaHeightfield, Double, Double, Double) Void
+Lua3DScene.GrassTileMaps(Int32, Double, Double, Int32, Double, Int32, Int32, Double, Int32) Void
+Lua3DScene.GrassTileMaskSprite(Int32) Void
+Lua3DScene.GrassTileOwner(Int32) Void
+Lua3DScene.GrassTileParam(String, Double, Double, Double, Double) Void
+Lua3DScene.GrassTileStats() ValueTuple<Int32,Int32>
+Lua3DScene.Height Int32 get
+Lua3DScene.IsDisposed Boolean get
+Lua3DScene.LoadBake(String) SceneBake
+Lua3DScene.LoadMaterial(String) Material
+Lua3DScene.LoadShaderFile(String) String
+Lua3DScene.LoadTexture(Int32, String) Boolean
+Lua3DScene.LoadTexture(Int32, String, any) Boolean
+Lua3DScene.MakeCrystal(Int32, Int32) Void
+Lua3DScene.MakeSoftCircle(Int32, Int32, Double) Void
+Lua3DScene.MatSetAlbedo(Int32, Double, Double, Double) Void
+Lua3DScene.MatSetEmission(Int32, Double, Double, Double, Double) Void
+Lua3DScene.MatSetIOR(Int32, Double) Void
+Lua3DScene.MatSetNormalMap(Int32, String) Void
+Lua3DScene.MatSetNormalMapTexture(Int32, Int32) Void
+Lua3DScene.MatSetRoughness(Int32, Double) Void
+Lua3DScene.MatSetTexture(Int32, Int32) Void
+Lua3DScene.MatSetType(Int32, String) Void
+Lua3DScene.MeasureResidency(Int32) Void
+Lua3DScene.MovePostPass(String, Int32) Void
+Lua3DScene.NeedsTextureReload() Boolean
+Lua3DScene.NewMaterial() Int32
+Lua3DScene.NewObject() Int32
+Lua3DScene.NewParticleSystem() Int32
+Lua3DScene.ObjAddQuadFlat(Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.ObjAddQuadTex(Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32, Double, Double, Double) Void
+Lua3DScene.ObjAddSprite(Int32, Double, Double, Double, Double, Double, Int32, Int32, Int32) Void
+Lua3DScene.ObjAddSpriteQuad(Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32, Int32) Void
+Lua3DScene.ObjAddTriTex(Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32, Double) Void
+Lua3DScene.ObjBegin(Int32) Void
+Lua3DScene.ObjClearTransform(Int32) Void
+Lua3DScene.ObjSetAfterOpaque(Int32, Boolean) Void
+Lua3DScene.ObjSetAfterPost(Int32, Boolean) Void
+Lua3DScene.ObjSetBounds(Int32, Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.ObjSetCastShadow(Int32, Boolean) Void
+Lua3DScene.ObjSetColor(Int32, Double, Double, Double) Void
+Lua3DScene.ObjSetDepthBias(Int32, Double) Void
+Lua3DScene.ObjSetEmissive(Int32, Double, Double, Double) Void
+Lua3DScene.ObjSetFresnel(Int32, Double) Void
+Lua3DScene.ObjSetLayers(Int32, Double) Void
+Lua3DScene.ObjSetLit(Int32, Boolean) Void
+Lua3DScene.ObjSetLods(Int32, any) Void
+Lua3DScene.ObjSetMaterial(Int32, Int32) Void
+Lua3DScene.ObjSetMaterial(Int32, Int32, Int32) Void
+Lua3DScene.ObjSetMaterial(Int32, Material) Void
+Lua3DScene.ObjSetMaterial(Int32, Material, Int32) Void
+Lua3DScene.ObjSetMesh(Int32, SceneMesh) Void
+Lua3DScene.ObjSetNormal(Int32, Double, Double, Double) Void
+Lua3DScene.ObjSetOverlay(Int32, Boolean) Void
+Lua3DScene.ObjSetParam(Int32, String, any = nil, any = nil, any = nil, any = nil) Void
+Lua3DScene.ObjSetParent(Int32, any = nil) Void
+Lua3DScene.ObjSetPass(Int32, Int32, Double, Double, Double, Int32) Void
+Lua3DScene.ObjSetPostMask(Int32, Int32) Void
+Lua3DScene.ObjSetScreenTex(Int32, Boolean) Void
+Lua3DScene.ObjSetScreenTexRipple(Int32, Double, Double, Double) Void
+Lua3DScene.ObjSetSpriteLight(Int32, Double) Void
+Lua3DScene.ObjSetSpriteSway(Int32, Double, Double) Void
+Lua3DScene.ObjSetStyleTag(Int32, Int32, Double = -1) Void
+Lua3DScene.ObjSetSurfaceShader(Int32, String) Void
+Lua3DScene.ObjSetSurfaceShader(Int32, String, any) Void
+Lua3DScene.ObjSetSurfaceTexture2(Int32, Int32) Void
+Lua3DScene.ObjSetTerrainMaps(Int32, Int32, Int32, Double) Void
+Lua3DScene.ObjSetTerrainSplat(Int32, Int32, Int32, Int32, Int32, Int32, Double, Double, Double) Void
+Lua3DScene.ObjSetTint(Int32, Double, Double, Double) Void
+Lua3DScene.ObjSetTransform(Int32, any) Void
+Lua3DScene.ObjSetTransform16(Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.ObjSetUVScroll(Int32, Double, Double) Void
+Lua3DScene.ObjSetUVWarp(Int32, Double, Double) Void
+Lua3DScene.ObjSetVisible(Int32, Boolean) Void
+Lua3DScene.ObjSetWaterColors(Int32, Double, Double, Double) Void
+Lua3DScene.ObjSetXray(Int32, Double) Void
+Lua3DScene.ObjStampTriangles(Int32, Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.PackColdImages() Void
+Lua3DScene.Pointer UInt32 get
+Lua3DScene.ProbeTextureMemory() String
+Lua3DScene.Project(Double, Double, Double) ValueTuple<Double,Double,Boolean>
+Lua3DScene.PsBurst(Int32, Double, Double, Double, Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32) Void
+Lua3DScene.PsClear(Int32) Void
+Lua3DScene.PsCount(Int32) Int32
+Lua3DScene.PsEmit(Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32) Void
+Lua3DScene.PsSetCap(Int32, Int32) Void
+Lua3DScene.PsSetGain(Int32, Double) Void
+Lua3DScene.PsSetNextCurves(Int32, Int32, Int32) Void
+Lua3DScene.PsSetNextRotation(Int32, Double, Double) Void
+Lua3DScene.PsSetSprite(Int32, Int32) Void
+Lua3DScene.PsUpdate(Int32, Double) Void
+Lua3DScene.PurgeModelTextures() Void
+Lua3DScene.RefreshEnvironment() Void
+Lua3DScene.RegisterSpriteFromTexture(Int32, LuaTexture) Void
+Lua3DScene.RegisterSpriteFromTextureGradient(Int32, LuaTexture, LuaGradientMap) Void
+Lua3DScene.RegisterTexture(Int32, any, Int32, Int32) Void
+Lua3DScene.RegisterTextureFromImage(Int32, LuaTexture) Void
+Lua3DScene.RegisterTextureTinted(Int32, Int32, Int32, Int32, Int32) Void
+Lua3DScene.ReloadMaterial(Material) Boolean
+Lua3DScene.RemovePostPass(String) Void
+Lua3DScene.Render() Void
+Lua3DScene.RenderView(Int32, Double, Double, Double, Double, Double, Double, Int32, Int32, Int32, Int32) Void
+Lua3DScene.RenderViewEx(Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Int32, Int32, Int32) Void
+Lua3DScene.RenderViewReflect(Int32, Double, Double, Double, Double, Double, Double, Int32, Int32, Int32) Void
+Lua3DScene.SavePng(String) Boolean
+Lua3DScene.SavePngBuffered(String) Boolean
+Lua3DScene.SetAmbient(Double, Double, Double) Void
+Lua3DScene.SetAmbientOcclusion(any) Void
+Lua3DScene.SetAntialias(any, Double = 0.3) String
+Lua3DScene.SetBindProps(Boolean) Void
+Lua3DScene.SetBlackSky(Boolean) Void
+Lua3DScene.SetCameraAngles(Double, Double) Void
+Lua3DScene.SetCameraFar(Double) Void
+Lua3DScene.SetCameraFov(Double) Void
+Lua3DScene.SetCameraLayers(Double) Void
+Lua3DScene.SetCameraNear(Double) Void
+Lua3DScene.SetCameraOrtho(Double) Void
+Lua3DScene.SetCameraPosition(Double, Double, Double) Void
+Lua3DScene.SetCameraRoll(Double) Void
+Lua3DScene.SetColor(Single, Single, Single) Void
+Lua3DScene.SetColorGrade(Double, Double, Double, Double) Void
+Lua3DScene.SetContactShadows(any) Void
+Lua3DScene.SetDiorama(Boolean, Double, Double, Double, Double = 0) Void
+Lua3DScene.SetDistanceBlur(Boolean, Double, Double) Void
+Lua3DScene.SetDryTerrain(Boolean) Void
+Lua3DScene.SetEnvironment(any) Void
+Lua3DScene.SetExposure(any) Void
+Lua3DScene.SetFog(Boolean, Double, Double, Double, Double, Double) Void
+Lua3DScene.SetFogSky(Int32, Double, Double, Double, Double) Void
+Lua3DScene.SetGpuOnlyPixels(Int32) Void
+Lua3DScene.SetGpuTimers(Boolean) Void
+Lua3DScene.SetGrassBounds(Boolean) Void
+Lua3DScene.SetGrassCells(LuaSplatmap) Void
+Lua3DScene.SetGrassLight(Boolean) Void
+Lua3DScene.SetGrassTrim(Boolean) Void
+Lua3DScene.SetGroundSpriteLight(Double, Double, Double) Void
+Lua3DScene.SetGroundStyle(Boolean, Boolean) Void
+Lua3DScene.SetHeightFog(any) Void
+Lua3DScene.SetImageStreaming(Boolean, Boolean, Boolean) Void
+Lua3DScene.SetIndexedProps(Boolean) Void
+Lua3DScene.SetInstanceProps(Boolean) Void
+Lua3DScene.SetLampShadows(any) Void
+Lua3DScene.SetLightColor(Int32, Double, Double, Double, Double) Void
+Lua3DScene.SetLightGrid(Boolean) Void
+Lua3DScene.SetLighting(Boolean) Void
+Lua3DScene.SetLinearLight(Boolean) Void
+Lua3DScene.SetLocalLightCells(Boolean) Void
+Lua3DScene.SetMemoryGroup(String, String) Void
+Lua3DScene.SetMemoryOptions(Boolean, Boolean, Boolean, Boolean) Void
+Lua3DScene.SetMergeQuads(Boolean) Void
+Lua3DScene.SetMode(String) Void
+Lua3DScene.SetMotionBlur(any) Void
+Lua3DScene.SetOpacity(Single) Void
+Lua3DScene.SetOutdoorImages(Boolean) Void
+Lua3DScene.SetOutline(Int32, Int32, Int32, Double) Void
+Lua3DScene.SetPassTexture(String, String, Int32) Void
+Lua3DScene.SetPassUniform(String, String, Double, Double = NaN, Double = NaN, Double = NaN) Void
+Lua3DScene.SetPostPass(String, String, Double = 1, String = replace, String = final) Void
+Lua3DScene.SetPostPass(String, any) Void
+Lua3DScene.SetPostShader(String) Void
+Lua3DScene.SetPostUniform(Int32, Double, Double, Double, Double) Void
+Lua3DScene.SetProfile(Boolean) Void
+Lua3DScene.SetProfileSync(Boolean) Void
+Lua3DScene.SetPropBounds(Boolean) Void
+Lua3DScene.SetRayEffect(String, any = nil) Void
+Lua3DScene.SetRaytraceSetting(String, any) Void
+Lua3DScene.SetReflectionGpu(Boolean) Void
+Lua3DScene.SetReflectionScale(Int32) Void
+Lua3DScene.SetReflectionWindow(Double, Double, Double, Double) Void
+Lua3DScene.SetRenderDistance(Double) Void
+Lua3DScene.SetRenderScale(Double, String = nil, Double = 2) Void
+Lua3DScene.SetResidencyOptions(Boolean, Boolean, Boolean, Boolean, Boolean) Void
+Lua3DScene.SetRoomShader(Boolean) Void
+Lua3DScene.SetRoomSolids(Boolean) Void
+Lua3DScene.SetScale(Single, Single) Void
+Lua3DScene.SetScreenReflections(any) Void
+Lua3DScene.SetShadowArea(Double) Void
+Lua3DScene.SetShadowCascades(any) Void
+Lua3DScene.SetShadowFilter(Double, Double) Void
+Lua3DScene.SetShadowFocus(Double, Double, Double) Void
+Lua3DScene.SetShadows(Boolean) Void
+Lua3DScene.SetSky(Double, Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.SetSkyColors(Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.SetSkyShader(String) Void
+Lua3DScene.SetSkyShader(String, any) Void
+Lua3DScene.SetSkyUniform(Int32, Double, Double, Double, Double) Void
+Lua3DScene.SetSpriteFilter(Int32, String) Void
+Lua3DScene.SetSpriteNearFade(Double) Void
+Lua3DScene.SetSpriteNormalMap(Int32, Int32) Void
+Lua3DScene.SetSpriteRGBA(Int32, any, Int32, Int32) Void
+Lua3DScene.SetStyleHook(String, String, String, Boolean = True) Void
+Lua3DScene.SetStyleTexture(String, Int32) Void
+Lua3DScene.SetStyleUniform(String, Double, Double = NaN, Double = NaN, Double = NaN) Void
+Lua3DScene.SetSun(Double, Double, Double, Double, Double, Double) Void
+Lua3DScene.SetSunMode(String, Double = 1) Void
+Lua3DScene.SetSurfaceBounds(Boolean) Void
+Lua3DScene.SetSurfaceUniform(Int32, Double, Double, Double, Double) Void
+Lua3DScene.SetTerrain(Int32, any) Void
+Lua3DScene.SetTerrainCells(Boolean) Void
+Lua3DScene.SetTerrainParam(String, Double, Double, Double, Double) Void
+Lua3DScene.SetTextureArrays(Boolean) Void
+Lua3DScene.SetTextureCache(String) Void
+Lua3DScene.SetTextureFilter(Int32, String) Void
+Lua3DScene.SetTextureMemory(any) Void
+Lua3DScene.SetTextureNormalMap(Int32, Int32) Void
+Lua3DScene.SetThreads(Int32) Void
+Lua3DScene.SetTime(Double) Void
+Lua3DScene.SetToneMap(String) Void
+Lua3DScene.SetToneMap(any) Void
+Lua3DScene.SetToneUniform(Int32, Double, Double, Double, Double) Void
+Lua3DScene.SetTransforms(any, Byte[]) Void
+Lua3DScene.SetTravelStreaming(Boolean, Boolean) Void
+Lua3DScene.SetUploadOptions(Boolean, Boolean, Int32) Void
+Lua3DScene.SetUploadOptions(Boolean, Boolean, Int32, Boolean) Void
+Lua3DScene.SetVegetationStyle(Boolean, Boolean, Double = 0.8, Double = 0.6, Boolean = False) Void
+Lua3DScene.SetVolumetricFog(any) Void
+Lua3DScene.SetWetness(Double) Void
+Lua3DScene.SetWorldTimings(Boolean) Void
+Lua3DScene.SetXrayBeforeGrass(Boolean) Void
+Lua3DScene.ShareCanvasAs(String) Void
+Lua3DScene.SkyShaderActive() Boolean
+Lua3DScene.StreamOutdoorImages() Void
+Lua3DScene.TerrainHeight(Int32, Double, Double) Double?
+Lua3DScene.TravelAllocationsReport(Boolean, LuaModelFunc = nil) String
+Lua3DScene.TravelImagesReady() Boolean
+Lua3DScene.TrimMemory(Double) Double
+Lua3DScene.TrimMemoryCompacting() Double
+Lua3DScene.UnregisterSprite(Int32) Void
+Lua3DScene.UnregisterTexture(Int32) Void
+Lua3DScene.UpdateEmitters(Double) Void
+Lua3DScene.Upload() Void
+Lua3DScene.Warm() Int32
+Lua3DScene.Warm(any) Int32
+Lua3DScene.WarmProgress() Double
+Lua3DScene.WarmRoomPrograms(Boolean, String, String, String) Void
+Lua3DScene.WarmSceneSprites() Void
+Lua3DScene.WarmSurface(Int32) Void
+Lua3DScene.Width Int32 get
+Lua3DScene.WorldToScreen(Double, Double, Double) ValueTuple<Double,Double,Double>
+Lua3DSceneFunc.CreateScene(Int32, Int32) Lua3DScene
+Lua3DSceneFunc.GetCaps() SceneCaps
+Lua3DSceneFunc.GetQuality() String
+LuaActivityFunc.GetActivity(String) LuaActivityWrapper
+LuaActivityFunc.GetROActivity(String) LuaROActivityWrapper
+LuaActivityWrapper.Activate(params any[]) any[]
+LuaActivityWrapper.Call(String, params any[]) any[]
+LuaActivityWrapper.Deactivate(params any[]) any[]
+LuaActivityWrapper.DisposeActivity() Void
+LuaActivityWrapper.Draw(params any[]) any[]
+LuaActivityWrapper.IsActive Boolean get
+LuaActivityWrapper.IsCrashed Boolean get
+LuaActivityWrapper.Update(params any[]) any[]
+LuaAviUtl2Func.LoadProject(String) LuaAviUtl2Project
+LuaAviUtl2Func.LoadProjectFromAbsolutePath(String) LuaAviUtl2Project
+LuaAviUtl2Project.AddScriptFolder(String) Void
+LuaAviUtl2Project.ApproximatedCount Int32 get
+LuaAviUtl2Project.ClearBackground() Void
+LuaAviUtl2Project.ClearImageDrawer(String) Void
+LuaAviUtl2Project.Dispose() Void
+LuaAviUtl2Project.Draw(Double, Double) Void
+LuaAviUtl2Project.DrawFit(Double, Double, Double, Double) Void
+LuaAviUtl2Project.DurationMs Double get
+LuaAviUtl2Project.FrameCount Int32 get
+LuaAviUtl2Project.FrameRate Double get
+LuaAviUtl2Project.GetApproximated() String
+LuaAviUtl2Project.GetFrame() Double
+LuaAviUtl2Project.GetLoop() Boolean
+LuaAviUtl2Project.GetProjectValue(String) String
+LuaAviUtl2Project.GetScene() Int32
+LuaAviUtl2Project.GetSceneName(Int32) String
+LuaAviUtl2Project.GetSceneValue(String) String
+LuaAviUtl2Project.GetScriptErrors() String
+LuaAviUtl2Project.GetSectionName(Int32) String
+LuaAviUtl2Project.GetSpeed() Double
+LuaAviUtl2Project.GetTimestampMs() Double
+LuaAviUtl2Project.GetUnsupported() String
+LuaAviUtl2Project.GetValue(String, String) String
+LuaAviUtl2Project.GetValueAtFrame(Int32, String, String, Double) Double
+LuaAviUtl2Project.GetVolumePercent() Double
+LuaAviUtl2Project.GraphicsMemoryMB Double get
+LuaAviUtl2Project.HasProjectBackground Boolean get
+LuaAviUtl2Project.Height Int32 get
+LuaAviUtl2Project.IsFinished() Boolean
+LuaAviUtl2Project.IsPlaying Boolean get
+LuaAviUtl2Project.Loaded Boolean get
+LuaAviUtl2Project.ObjectCount Int32 get
+LuaAviUtl2Project.Pause() Void
+LuaAviUtl2Project.ProjectBackground Int32 get
+LuaAviUtl2Project.Reset() Void
+LuaAviUtl2Project.Resume() Void
+LuaAviUtl2Project.SceneCount Int32 get
+LuaAviUtl2Project.ScriptErrorCount Int32 get
+LuaAviUtl2Project.SectionCount Int32 get
+LuaAviUtl2Project.SetBackground(Int32, Int32, Int32, Int32) Void
+LuaAviUtl2Project.SetFrame(Double) Void
+LuaAviUtl2Project.SetImageDrawer(String, Int32, Int32, any) Void
+LuaAviUtl2Project.SetLoop(Boolean) Void
+LuaAviUtl2Project.SetOpacity(Single) Void
+LuaAviUtl2Project.SetScale(Single, Single) Void
+LuaAviUtl2Project.SetScene(Int32) Void
+LuaAviUtl2Project.SetSpeed(Double) Void
+LuaAviUtl2Project.SetSurfaceBudgetMB(Double) Void
+LuaAviUtl2Project.SetTimestampMs(Double) Void
+LuaAviUtl2Project.SetVolumePercent(Double) Void
+LuaAviUtl2Project.Start() Void
+LuaAviUtl2Project.Stop() Void
+LuaAviUtl2Project.UnsupportedCount Int32 get
+LuaAviUtl2Project.Version Int32 get
+LuaAviUtl2Project.Width Int32 get
+LuaBestScoreInfo.ClearStatus Int32 get
+LuaBestScoreInfo.HasBeenPlayed Boolean get
+LuaBestScoreInfo.HighScore Int32 get
+LuaBestScoreInfo.PlayCount Int64 get
+LuaBestScoreInfo.ScoreRank Int32 get
+LuaBestScoreInfo.TowerReachedFloor Int32 get
+LuaCanvas.BlitPacked(any, Int32) Void
+LuaCanvas.Clear(Int32, Int32, Int32, Int32) Void
+LuaCanvas.ClearGradientMap() Void
+LuaCanvas.ClearTransparent() Void
+LuaCanvas.CopyFrom(LuaCanvas) Void
+LuaCanvas.Dispose() Void
+LuaCanvas.Draw(Double, Double) Void
+LuaCanvas.DrawAtAnchor(Double, Double, String) Void
+LuaCanvas.DrawCropAtCenter(Double, Double, Int32, Int32, Int32, Int32, Single, Single, Single, Single) Void
+LuaCanvas.DrawPiece(Double, Double, Double, Double, Boolean, Single, Single, Single, Single, Single) Void
+LuaCanvas.DrawRect(Double, Double, Int32, Int32, Int32, Int32) Void
+LuaCanvas.DrawRectAtAnchor(Double, Double, Int32, Int32, Int32, Int32, String) Void
+LuaCanvas.ExtendEdges() Void
+LuaCanvas.FillCapsule(Double, Double, Double, Double, Double, Int32, Int32, Int32, Int32) Void
+LuaCanvas.FillCapsule(Double, Double, Double, Double, Double, Int32, Int32, Int32, Int32, any) Void
+LuaCanvas.FillCircle(Int32, Int32, Int32, Int32, Int32, Int32, Int32) Void
+LuaCanvas.FillEllipse(Double, Double, Double, Double, Int32, Int32, Int32, Int32) Void
+LuaCanvas.FillEllipse(Double, Double, Double, Double, Int32, Int32, Int32, Int32, any) Void
+LuaCanvas.FillPolygon(any, Int32, Int32, Int32, Int32) Void
+LuaCanvas.FillPolygon(any, Int32, Int32, Int32, Int32, any) Void
+LuaCanvas.FillRect(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) Void
+LuaCanvas.FillRoundRect(Double, Double, Double, Double, Double, Int32, Int32, Int32, Int32) Void
+LuaCanvas.FillRoundRect(Double, Double, Double, Double, Double, Int32, Int32, Int32, Int32, any) Void
+LuaCanvas.FillTriangle(Double, Double, Double, Double, Double, Double, Int32, Int32, Int32, Int32) Void
+LuaCanvas.FillTriangle(Double, Double, Double, Double, Double, Double, Int32, Int32, Int32, Int32, any) Void
+LuaCanvas.GetBlendMode() String
+LuaCanvas.GetColor() ValueTuple<Single,Single,Single>
+LuaCanvas.GetOpacity() Single
+LuaCanvas.GetRotation() Single
+LuaCanvas.GetScale() LuaVector2
+LuaCanvas.GetWrapMode() String
+LuaCanvas.Height Int32 get
+LuaCanvas.Loaded Boolean get
+LuaCanvas.PasteTexture(LuaTexture, Int32, Int32) Void
+LuaCanvas.PasteTextureTransformed(LuaTexture, Int32, Int32, Single, Single, String) Void
+LuaCanvas.Pointer UInt32 get
+LuaCanvas.Ready Boolean get
+LuaCanvas.SetBlendMode(String) Void
+LuaCanvas.SetColor(LuaColor) Void
+LuaCanvas.SetColor(Single, Single, Single) Void
+LuaCanvas.SetGradientMap(LuaGradientMap) Void
+LuaCanvas.SetOpacity(Single) Void
+LuaCanvas.SetPixel(Int32, Int32, Int32, Int32, Int32, Int32) Void
+LuaCanvas.SetRotation(Single) Void
+LuaCanvas.SetScale(Single, Single) Void
+LuaCanvas.SetUseNoiseEffect(Boolean) Void
+LuaCanvas.SetWrapMode(String) Void
+LuaCanvas.StrokeLine(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32) Void
+LuaCanvas.Upload() Void
+LuaCanvas.Upload(any) Void
+LuaCanvas.Width Int32 get
+LuaCanvasFunc.CreateCanvas(Int32, Int32) LuaCanvas
+LuaCharacter.AvailableAnimation(String) Boolean
+LuaCharacter.ClearPaletteGradient() Void
+LuaCharacter.DisplayName String get
+LuaCharacter.Dispose() Void
+LuaCharacter.DisposeAnimation(String) Void
+LuaCharacter.DisposeVoice(String) Void
+LuaCharacter.Draw(Single, Single, String, Single = 1, Single = 1, Int32 = 255) Void
+LuaCharacter.DrawAtAnchor(Single, Single, String, String = bottom, Single = 1, Single = 1, Int32 = 255) Void
+LuaCharacter.DrawRect(Single, Single, Single, Single, String, Single = 1, Single = 1, Int32 = 255) Void
+LuaCharacter.DrawRectAtAnchor(Single, Single, Single, Single, String, Int32 = 255, Single = 0, Single = 0) Void
+LuaCharacter.FolderName String get
+LuaCharacter.FullPath String get
+LuaCharacter.GetAnimationSize(String) LuaVector2
+LuaCharacter.GetBlendMode() String
+LuaCharacter.GetColor() ValueTuple<Single,Single,Single>
+LuaCharacter.GetRotation() Single
+LuaCharacter.GetScale() LuaVector2
+LuaCharacter.GetWrapMode() String
+LuaCharacter.IsValid Boolean get
+LuaCharacter.LoadAnimation(String) Void
+LuaCharacter.LoadVoice(String) Void
+LuaCharacter.PlayVoice(String) Void
+LuaCharacter.ResetAnimationCounter(String) Void
+LuaCharacter.SetAnimationCyclesFromBPM(String, Double) Void
+LuaCharacter.SetAnimationDuration(String, Double) Void
+LuaCharacter.SetBlendMode(String) Void
+LuaCharacter.SetColor(LuaColor) Void
+LuaCharacter.SetColor(Single, Single, Single) Void
+LuaCharacter.SetOpacity(Single) Void
+LuaCharacter.SetPaletteGradient(any, Single = 1) Void
+LuaCharacter.SetRotation(Single) Void
+LuaCharacter.SetScale(Single, Single) Void
+LuaCharacter.SetWrapMode(String) Void
+LuaCharacter.Update(String, Boolean = True) Boolean
+LuaCharacterDatabase.Count Int32 get
+LuaCharacterDatabase.Dispose() Void
+LuaCharacterDatabase.GetAll() List<LuaCharacterEntry>
+LuaCharacterDatabase.GetByIndex(Int32) LuaCharacterEntry
+LuaCharacterDatabase.GetByName(String) LuaCharacterEntry
+LuaCharacterEntry.Author String get
+LuaCharacterEntry.Character LuaCharacter get
+LuaCharacterEntry.CoinMultiplier Single get
+LuaCharacterEntry.Description String get
+LuaCharacterEntry.DisplayName String get
+LuaCharacterEntry.Dispose() Void
+LuaCharacterEntry.Effects Dictionary<String,any> get
+LuaCharacterEntry.FolderName String get
+LuaCharacterEntry.Rarity String get
+LuaCharacterEntry.UnlockCondition LuaUnlockCondition get
+LuaCharacterFunc.ANIM_ENTRY_JUMP String get
+LuaCharacterFunc.ANIM_ENTRY_NORMAL String get
+LuaCharacterFunc.ANIM_GAME_10COMBO String get
+LuaCharacterFunc.ANIM_GAME_10COMBO_MAX String get
+LuaCharacterFunc.ANIM_GAME_BALLOON_BREAKING String get
+LuaCharacterFunc.ANIM_GAME_BALLOON_BROKE String get
+LuaCharacterFunc.ANIM_GAME_BALLOON_MISS String get
+LuaCharacterFunc.ANIM_GAME_CLEAR String get
+LuaCharacterFunc.ANIM_GAME_CLEARED String get
+LuaCharacterFunc.ANIM_GAME_CLEAR_IN String get
+LuaCharacterFunc.ANIM_GAME_CLEAR_OUT String get
+LuaCharacterFunc.ANIM_GAME_FAILED String get
+LuaCharacterFunc.ANIM_GAME_GOGO String get
+LuaCharacterFunc.ANIM_GAME_GOGOSTART String get
+LuaCharacterFunc.ANIM_GAME_GOGOSTART_CLEAR String get
+LuaCharacterFunc.ANIM_GAME_GOGOSTART_MAX String get
+LuaCharacterFunc.ANIM_GAME_GOGO_MAX String get
+LuaCharacterFunc.ANIM_GAME_KUSUDAMA_BREAKING String get
+LuaCharacterFunc.ANIM_GAME_KUSUDAMA_BROKE String get
+LuaCharacterFunc.ANIM_GAME_KUSUDAMA_IDLE String get
+LuaCharacterFunc.ANIM_GAME_KUSUDAMA_MISS String get
+LuaCharacterFunc.ANIM_GAME_MAX String get
+LuaCharacterFunc.ANIM_GAME_MAX_IN String get
+LuaCharacterFunc.ANIM_GAME_MAX_OUT String get
+LuaCharacterFunc.ANIM_GAME_MISS String get
+LuaCharacterFunc.ANIM_GAME_MISS_DOWN String get
+LuaCharacterFunc.ANIM_GAME_MISS_DOWN_IN String get
+LuaCharacterFunc.ANIM_GAME_MISS_IN String get
+LuaCharacterFunc.ANIM_GAME_NORMAL String get
+LuaCharacterFunc.ANIM_GAME_RETURN String get
+LuaCharacterFunc.ANIM_GAME_TOWER_CLEAR String get
+LuaCharacterFunc.ANIM_GAME_TOWER_CLEAR_TIRED String get
+LuaCharacterFunc.ANIM_GAME_TOWER_CLIMBING String get
+LuaCharacterFunc.ANIM_GAME_TOWER_CLIMBING_TIRED String get
+LuaCharacterFunc.ANIM_GAME_TOWER_FAIL String get
+LuaCharacterFunc.ANIM_GAME_TOWER_RUNNING String get
+LuaCharacterFunc.ANIM_GAME_TOWER_RUNNING_TIRED String get
+LuaCharacterFunc.ANIM_GAME_TOWER_STANDING String get
+LuaCharacterFunc.ANIM_GAME_TOWER_STANDING_TIRED String get
+LuaCharacterFunc.ANIM_MENU_NORMAL String get
+LuaCharacterFunc.ANIM_MENU_SELECT String get
+LuaCharacterFunc.ANIM_MENU_START String get
+LuaCharacterFunc.ANIM_MENU_WAIT String get
+LuaCharacterFunc.ANIM_PREVIEW String get
+LuaCharacterFunc.ANIM_RENDER String get
+LuaCharacterFunc.ANIM_RESULT_CLEAR String get
+LuaCharacterFunc.ANIM_RESULT_FAILED String get
+LuaCharacterFunc.ANIM_RESULT_FAILED_IN String get
+LuaCharacterFunc.ANIM_RESULT_NORMAL String get
+LuaCharacterFunc.CreateCharacter(String) LuaCharacter
+LuaCharacterFunc.GetPlayerCharacter(Int32) LuaCharacter
+LuaCharacterFunc.GetPlayerGradientMap(Int32) LuaGradientMap
+LuaCharacterFunc.VOICE_END_AIBATTLE_LOSE String get
+LuaCharacterFunc.VOICE_END_AIBATTLE_WIN String get
+LuaCharacterFunc.VOICE_END_ALLPERFECT String get
+LuaCharacterFunc.VOICE_END_CLEAR String get
+LuaCharacterFunc.VOICE_END_FAILED String get
+LuaCharacterFunc.VOICE_END_FULLCOMBO String get
+LuaCharacterFunc.VOICE_MENU_DANSELECTCONFIRM String get
+LuaCharacterFunc.VOICE_MENU_DANSELECTPROMPT String get
+LuaCharacterFunc.VOICE_MENU_DANSELECTSTART String get
+LuaCharacterFunc.VOICE_MENU_DIFFSELECT String get
+LuaCharacterFunc.VOICE_MENU_SONGDECIDE String get
+LuaCharacterFunc.VOICE_MENU_SONGDECIDE_AI String get
+LuaCharacterFunc.VOICE_MENU_SONGSELECT String get
+LuaCharacterFunc.VOICE_RESULT_BESTSCORE String get
+LuaCharacterFunc.VOICE_RESULT_CLEARFAILED String get
+LuaCharacterFunc.VOICE_RESULT_CLEARSUCCESS String get
+LuaCharacterFunc.VOICE_RESULT_DANFAILED String get
+LuaCharacterFunc.VOICE_RESULT_DANGOLDPASS String get
+LuaCharacterFunc.VOICE_RESULT_DANREDPASS String get
+LuaCharacterFunc.VOICE_TITLE_SANKA String get
+LuaCharacterFunc.VOICE_TOWER_MISS String get
+LuaCollidersFunc.Box(Double, Double, Double, Double, Double, Double) AABBCollider
+LuaCollidersFunc.Capsule(Double, Double, Double, Double, Double, Double, Double) CapsuleCollider
+LuaCollidersFunc.CapsuleY(Double, Double, Double, Double, Double) CapsuleCollider
+LuaCollidersFunc.Ray(Double, Double, Double, Double, Double, Double, Double) Ray
+LuaCollidersFunc.Sphere(Double, Double, Double, Double) SphereCollider
+LuaColor.A Byte field
+LuaColor.B Byte field
+LuaColor.G Byte field
+LuaColor.R Byte field
+LuaColorFunc.CreateColorFromARGB(Byte, Byte, Byte, Byte) LuaColor
+LuaColorFunc.CreateColorFromHex(String) LuaColor
+LuaColorFunc.CreateColorFromRGBA(Byte, Byte, Byte, Byte = 255) LuaColor
+LuaConfigIniFunc.AILevel Int32 get set
+LuaConfigIniFunc.AreLuaNetworkingConnectionsAllowed Boolean get
+LuaConfigIniFunc.AreSongUnlockablesDisabled Boolean get
+LuaConfigIniFunc.AsReadOnly() LuaROConfigIniFunc
+LuaConfigIniFunc.ConfigIsNew Boolean get
+LuaConfigIniFunc.DEFAULT_COURSE DefaultCourse field fixed
+LuaConfigIniFunc.FUN FunMod field fixed
+LuaConfigIniFunc.GAMETYPE GameType field fixed
+LuaConfigIniFunc.GetAutoStatus(Int32) Boolean
+LuaConfigIniFunc.GetDefaultCourse(Int32) Int32
+LuaConfigIniFunc.GetFunMod(Int32) Int32
+LuaConfigIniFunc.GetGameType(Int32) Int32
+LuaConfigIniFunc.GetJusticeMod(Int32) Int32
+LuaConfigIniFunc.GetModFlags(Int32) Int64
+LuaConfigIniFunc.GetRandomMod(Int32) Int32
+LuaConfigIniFunc.GetScrollSpeed(Int32) Int32
+LuaConfigIniFunc.GetSpecialMod(Int32) Int32
+LuaConfigIniFunc.GetStealthMod(Int32) Int32
+LuaConfigIniFunc.GetTimingZone(Int32) Int32
+LuaConfigIniFunc.GlobalOffsetMs Int32 get
+LuaConfigIniFunc.IsAIBattleMode Boolean get set
+LuaConfigIniFunc.IsTrainingMode Boolean get set
+LuaConfigIniFunc.JUSTICE JusticeMod field fixed
+LuaConfigIniFunc.LEGACY_SCORING LegacyScoringMethod field fixed
+LuaConfigIniFunc.Language String get
+LuaConfigIniFunc.MasterVolume Int32 get set
+LuaConfigIniFunc.ModFlagsFromState(ModState) Int64
+LuaConfigIniFunc.ModFlagsToState(Int64) ModState
+LuaConfigIniFunc.PlayerCount Int32 get set
+LuaConfigIniFunc.PreviewVolume Int32 get set
+LuaConfigIniFunc.RANDOM RandomMod field fixed
+LuaConfigIniFunc.SCROLLSPEED ScrollSpeedFunc field fixed
+LuaConfigIniFunc.SONGSPEED SongSpeedFunc field fixed
+LuaConfigIniFunc.STEALTH StealthMod field fixed
+LuaConfigIniFunc.SetAutoStatus(Int32, Boolean) Void
+LuaConfigIniFunc.SetDefaultCourse(Int32, Int32) Void
+LuaConfigIniFunc.SetFunMod(Int32, Int32) Void
+LuaConfigIniFunc.SetGameType(Int32, Int32) Void
+LuaConfigIniFunc.SetJusticeMod(Int32, Int32) Void
+LuaConfigIniFunc.SetModFlags(Int32, Int64) Void
+LuaConfigIniFunc.SetRandomMod(Int32, Int32) Void
+LuaConfigIniFunc.SetScrollSpeed(Int32, Int32) Void
+LuaConfigIniFunc.SetSpecialMod(Int32, Int32) Void
+LuaConfigIniFunc.SetStealthMod(Int32, Int32) Void
+LuaConfigIniFunc.SetTimingZone(Int32, Int32) Void
+LuaConfigIniFunc.ShowPuchiChara Boolean get
+LuaConfigIniFunc.SongSpeed Int32 get set
+LuaConfigIniFunc.SongVolume Int32 get set
+LuaConfigIniFunc.SoundEffectVolume Int32 get set
+LuaConfigIniFunc.TIMINGZONE TimingZone field fixed
+LuaConfigIniFunc.UseModernScoringMethod Boolean get set
+LuaConfigIniFunc.UsedLegacyScoringMethod Int32 get set
+LuaConfigIniFunc.VoiceVolume Int32 get set
+LuaCounter.Begin Double field
+LuaCounter.ClearEasing() Void
+LuaCounter.ClearListeners() Void
+LuaCounter.End Double field
+LuaCounter.GetBounce() Boolean
+LuaCounter.GetLoop() Boolean
+LuaCounter.Interval Double field
+LuaCounter.Listen(any) Void
+LuaCounter.Pause() Void
+LuaCounter.Reset() Void
+LuaCounter.Resume() Void
+LuaCounter.SetBounce(Boolean) Void
+LuaCounter.SetEasing(String, String) Void
+LuaCounter.SetLoop(Boolean) Void
+LuaCounter.Start() Void
+LuaCounter.Stop() Void
+LuaCounter.Tick() Void
+LuaCounter.Value Double get set
+LuaCounterFunc.CreateCounter(Double, Double, Double, any = nil) LuaCounter
+LuaCounterFunc.CreateCounterDuration(Double, Double, Double, any = nil) LuaCounter
+LuaCounterFunc.EmptyCounter() LuaCounter
+LuaDanBestPlay.GetExam(Int32) Int32[]
+LuaDanBestPlay.HasRecord Boolean get
+LuaDanBuildFunc.AddSong(LuaSongNode, Int32) Void
+LuaDanBuildFunc.Clear() Void
+LuaDanBuildFunc.GetSong(Int32) LuaSongNode
+LuaDanBuildFunc.GetSongDiff(Int32) Int32
+LuaDanBuildFunc.Mount() Boolean
+LuaDanBuildFunc.SetDanTick(Int32) Void
+LuaDanBuildFunc.SetDanTickColor(Int32, Int32, Int32) Void
+LuaDanBuildFunc.SetGenreColor(Int32, Int32, Int32) Void
+LuaDanBuildFunc.SetGenreTitle(String) Void
+LuaDanBuildFunc.SetGlobalExam(Int32, String, Int32, Int32, Boolean) Void
+LuaDanBuildFunc.SetPerSongExam(Int32, Int32, String, Int32, Int32, Boolean) Void
+LuaDanBuildFunc.SetSubtitle(String) Void
+LuaDanBuildFunc.SetTitle(String) Void
+LuaDanBuildFunc.SongCount Int32 get
+LuaDanTitleEntry.ClearStatus Int32 get
+LuaDanTitleEntry.IsGold Boolean get
+LuaDanTitleEntry.Title String get
+LuaDanplateInfo.ClearStatus Int32 get
+LuaDanplateInfo.Gold Boolean get
+LuaDanplateInfo.Title String get
+LuaDataStorage.AsReadOnly() LuaRODataStorage
+LuaDataStorage.Dispose() Void
+LuaDataStorage.Read(String) String
+LuaDataStorage.Write(String, String) Void
+LuaDataStorageFunc.AsReadOnly() LuaRODataStorageFunc
+LuaDataStorageFunc.OpenGlobalDatabase(String) LuaDataStorage
+LuaDataStorageFunc.OpenGlobalDatabase(String) LuaRODataStorage
+LuaDataStorageFunc.OpenLocalDatabase(String) LuaDataStorage
+LuaDataStorageFunc.OpenLocalDatabase(String) LuaRODataStorage
+LuaGlobalCamera.GetOffsetX() Double
+LuaGlobalCamera.GetOffsetY() Double
+LuaGlobalCamera.GetRotation() Double
+LuaGlobalCamera.GetZoomX() Double
+LuaGlobalCamera.GetZoomY() Double
+LuaGlobalCamera.IsShaking Boolean get
+LuaGlobalCamera.Reset() Void
+LuaGlobalCamera.SetOffset(Double, Double) Void
+LuaGlobalCamera.SetRotation(Double) Void
+LuaGlobalCamera.SetUniformZoom(Double) Void
+LuaGlobalCamera.SetZoom(Double, Double) Void
+LuaGlobalCamera.Shake(Double, Double) Void
+LuaGlobalCamera.Shake(Double, Double, Double) Void
+LuaGlobalCamera.Update(Double) Void
+LuaGlyphText.BoxHeight Double get
+LuaGlyphText.Dispose() Void
+LuaGlyphText.Draw(String, Double, Double, LuaColor = nil, LuaColor = nil, Double = 1, Double = 1, Double = 0, String = topleft, Double = 0, Double = 0) Double
+LuaGlyphText.DrawWrapped(String, Double, Double, Double, LuaColor = nil, LuaColor = nil, Double = 1, Double = 1, Double = 1) Double
+LuaGlyphText.LineHeight Double get
+LuaGlyphText.Measure(String, Double = 1) Double
+LuaGlyphText.MeasureWrapped(String, Double, Double = 1, Double = 1) Double
+LuaGlyphText.SetClipY(Double, Double) Void
+LuaGlyphText.WrapToLines(String, Double, Double = 1) String[]
+LuaGradientMap.BlendStrength Single get
+LuaGradientMap.Dispose() Void
+LuaGradientMapFunc.ClearActive() Void
+LuaGradientMapFunc.Create(any, Single = 1) LuaGradientMap
+LuaGradientMapFunc.SetActive(LuaGradientMap) Void
+LuaGraphicsFunc.ClearClip() Void
+LuaGraphicsFunc.SaveScreenPng(String) Boolean
+LuaGraphicsFunc.SetClip(Double, Double, Double, Double) Void
+LuaHeightfield.At(Int32, Int32) Double
+LuaHeightfield.H() Int32
+LuaHeightfield.Release() Void
+LuaHeightfield.Sample(Double, Double) Double
+LuaHeightfield.W() Int32
+LuaHeightmapFunc.BuildTerrain(Lua3DScene, Int32, PhysicsWorld, LuaHeightfield, LuaSplatmap, Int32, Int32, Double, Double, Double, Int32, Int32, Int32, Int32, Double, Double) Int32
+LuaHeightmapFunc.Load(String, Int32, Int32) LuaHeightfield
+LuaHeightmapFunc.LoadSplat(String) LuaSplatmap
+LuaHitsoundEntry.DisplayName String get
+LuaHitsoundEntry.DonPath String get
+LuaHitsoundEntry.FolderName String get
+LuaHitsoundEntry.KaPath String get
+LuaHitsoundsDatabase.Count Int32 get
+LuaHitsoundsDatabase.GetByIndex(Int32) LuaHitsoundEntry
+LuaHitsoundsDatabase.GetByName(String) LuaHitsoundEntry
+LuaIni.GetBool(String, Boolean) Boolean
+LuaIni.GetDouble(String, Double) Double
+LuaIni.GetDoubleArray(String) Double[]
+LuaIni.GetInt(String, Int32) Int32
+LuaIni.GetIntArray(String) Int32[]
+LuaIni.GetString(String, String) String
+LuaIni.GetStringArray(String) String[]
+LuaIniLoaderFunc.LoadIni(String) LuaIni
+LuaInputEvent.Ms Double get
+LuaInputEvent.Name String get
+LuaInputEvent.Player Int32 get
+LuaInputEvent.Pressed Boolean get
+LuaInputFunc.CreateTextInput(String, Int32 = 64) LuaTextInput
+LuaInputFunc.GetBindingCount(String) Int32
+LuaInputFunc.GetBindingDevice(String, Int32) String
+LuaInputFunc.GetBindingName(String, Int32) String
+LuaInputFunc.GetEvents(String = Taiko) LuaInputEvent[]
+LuaInputFunc.GetKeyboardEvents() LuaInputEvent[]
+LuaInputFunc.GetMouseDelta() ValueTuple<Double,Double>
+LuaInputFunc.GetMouseX() Double
+LuaInputFunc.GetMouseXY() ValueTuple<Double,Double>
+LuaInputFunc.GetMouseY() Double
+LuaInputFunc.GetScrollDelta() ValueTuple<Double,Double>
+LuaInputFunc.GetSurfaceHeight() Int32
+LuaInputFunc.GetSurfaceWidth() Int32
+LuaInputFunc.IsMouseInside() Boolean
+LuaInputFunc.KeyboardPressed(String) Boolean
+LuaInputFunc.KeyboardPressing(String) Boolean
+LuaInputFunc.KeyboardReleased(String) Boolean
+LuaInputFunc.KeyboardReleasing(String) Boolean
+LuaInputFunc.KeyboardRepeatWhilePressing(String, Double, any) Void
+LuaInputFunc.MousePressed(String) Boolean
+LuaInputFunc.MousePressing(String) Boolean
+LuaInputFunc.MouseReleased(String) Boolean
+LuaInputFunc.Pressed(String) Boolean
+LuaInputFunc.Pressing(String) Boolean
+LuaInputFunc.Released(String) Boolean
+LuaInputFunc.Releasing(String) Boolean
+LuaInputFunc.RepeatWhilePressing(String, Double, any) Void
+LuaInputFunc.SetMouseLocked(Boolean) Void
+LuaJsonLoaderFunc.ExtractNumber(JsonValue) Double
+LuaJsonLoaderFunc.ExtractText(JsonValue) String
+LuaJsonLoaderFunc.JsonCount(any) Int32
+LuaJsonLoaderFunc.JsonGet(any, any) any
+LuaJsonLoaderFunc.JsonParseFile(String) Dictionary<String,any>
+LuaJsonLoaderFunc.JsonParseFileAny(String) any
+LuaJsonLoaderFunc.JsonParseString(String) Dictionary<String,any>
+LuaJsonLoaderFunc.JsonParseStringAny(String) any
+LuaJsonLoaderFunc.LoadJson(String) JsonNode
+LuaLangFunc.AsLocalizationData(JsonNode) CLocalizationData
+LuaLangFunc.ChangeLanguage(String) Boolean
+LuaLangFunc.FromDict(Dictionary<String,any>) CLocalizationData
+LuaLangFunc.FromString(String) CLocalizationData
+LuaLangFunc.GetAvailableLanguages() Dictionary<String,String>
+LuaLangFunc.GetExamName(Int32) String
+LuaLangFunc.GetLanguageId() String
+LuaLangFunc.GetLanguageIds() String[]
+LuaLangFunc.GetLanguageNames() String[]
+LuaLangFunc.GetString(String, params any[]) String
+LuaMatrix.Add(LuaMatrix) LuaMatrix
+LuaMatrix.Clone() LuaMatrix
+LuaMatrix.ColCount() Int32
+LuaMatrix.Cols Int32 field
+LuaMatrix.Get(Int32, Int32) Double
+LuaMatrix.M Double[] field
+LuaMatrix.Mul(LuaMatrix) LuaMatrix
+LuaMatrix.MulVec(LuaVector) LuaVector
+LuaMatrix.RowCount() Int32
+LuaMatrix.Rows Int32 field
+LuaMatrix.Scale(Double) LuaMatrix
+LuaMatrix.Set(Int32, Int32, Double) Void
+LuaMatrix.Sub(LuaMatrix) LuaMatrix
+LuaMatrix.Transpose() LuaMatrix
+LuaMatrix2.Clone() LuaMatrix2
+LuaMatrix2.Determinant() Double
+LuaMatrix2.Get(Int32, Int32) Double
+LuaMatrix2.M Double[] field
+LuaMatrix2.Mul(LuaMatrix2) LuaMatrix2
+LuaMatrix2.MulVec(LuaVector2) LuaVector2
+LuaMatrix2.Scale(Double) LuaMatrix2
+LuaMatrix2.Set(Int32, Int32, Double) Void
+LuaMatrix2.Transpose() LuaMatrix2
+LuaMatrix2Func.Create(Double, Double, Double, Double) LuaMatrix2
+LuaMatrix2Func.Identity() LuaMatrix2
+LuaMatrix2Func.Rotation(Double) LuaMatrix2
+LuaMatrix2Func.Scaling(Double, Double) LuaMatrix2
+LuaMatrix3.Clone() LuaMatrix3
+LuaMatrix3.Determinant() Double
+LuaMatrix3.Get(Int32, Int32) Double
+LuaMatrix3.M Double[] field
+LuaMatrix3.Mul(LuaMatrix3) LuaMatrix3
+LuaMatrix3.MulVec(LuaVector3) LuaVector3
+LuaMatrix3.Scale(Double) LuaMatrix3
+LuaMatrix3.Set(Int32, Int32, Double) Void
+LuaMatrix3.Transpose() LuaMatrix3
+LuaMatrix3Func.Create(Double, Double, Double, Double, Double, Double, Double, Double, Double) LuaMatrix3
+LuaMatrix3Func.Identity() LuaMatrix3
+LuaMatrix3Func.YawPitchRoll(Double, Double, Double) LuaMatrix3
+LuaMatrix4.Clone() LuaMatrix4
+LuaMatrix4.Get(Int32, Int32) Double
+LuaMatrix4.M Double[] field
+LuaMatrix4.Mul(LuaMatrix4) LuaMatrix4
+LuaMatrix4.MulVec(LuaVector4) LuaVector4
+LuaMatrix4.Scale(Double) LuaMatrix4
+LuaMatrix4.Set(Int32, Int32, Double) Void
+LuaMatrix4.Transpose() LuaMatrix4
+LuaMatrix4Func.Identity() LuaMatrix4
+LuaMatrix4Func.Scaling(Double, Double, Double) LuaMatrix4
+LuaMatrix4Func.Translation(Double, Double, Double) LuaMatrix4
+LuaMatrixFunc.CreateMatrix(Int32, Int32) LuaMatrix
+LuaMatrixFunc.Identity(Int32) LuaMatrix
+LuaModIconsFunc.Draw(Int32, Int32, Int32, Int32 = 255) Void
+LuaModelFunc.CreateAnimator(IModel) ModelAnimator
+LuaModelFunc.Evict(String) Void
+LuaModelFunc.Evict(String, any) Void
+LuaModelFunc.IsReady(String) Boolean
+LuaModelFunc.IsReady(String, any) Boolean
+LuaModelFunc.LastError() String
+LuaModelFunc.Load(String) IModel
+LuaModelFunc.Load(String, any) IModel
+LuaModelFunc.MemoryReport() String
+LuaModelFunc.PlanModelImages(any, Int32, Double, Double, Double, LuaHeightfield, Double, Double) Void
+LuaModelFunc.Preload(String) Boolean
+LuaModelFunc.Preload(String, any) Boolean
+LuaModelFunc.PurgeCache() Void
+LuaModelFunc.SetCompressedImages(Lua3DScene, Boolean) Void
+LuaModelFunc.SetPaintedImages(Boolean) Void
+LuaNameplateFunc.DrawDanPlate(Double, Double, Int32, Int32, LuaTexture) Void
+LuaNameplateFunc.DrawNameplateTitleById(any, Double, Double, Int32, LuaText) Void
+LuaNameplateFunc.DrawPlayerNameplate(Double, Double, Int32, Int32) Void
+LuaNameplateFunc.DrawTitlePlate(Double, Double, Int32, Int32, LuaTexture, Int32, any) Void
+LuaNameplateInfo.Id String get
+LuaNameplateInfo.Pack String get
+LuaNameplateInfo.PackName String get
+LuaNameplateInfo.Rarity String get
+LuaNameplateInfo.RarityInt Int32 get
+LuaNameplateInfo.Title String get
+LuaNameplateInfo.Type Int32 get
+LuaNameplateInfo.UnlockCondition LuaUnlockCondition get
+LuaNameplatesDatabase.Count Int32 get
+LuaNameplatesDatabase.FindWhere(any) List<LuaNameplateInfo>
+LuaNameplatesDatabase.GetAll() List<LuaNameplateInfo>
+LuaNameplatesDatabase.GetById(any) LuaNameplateInfo
+LuaNameplatesDatabase.GetByIndex(Int32) LuaNameplateInfo
+LuaNetworking.BarrierReset() Void
+LuaNetworking.BeginPlaySync(String) Void
+LuaNetworking.Broadcast(String, String) Void
+LuaNetworking.Connected() Boolean
+LuaNetworking.CreateRoom(String, String) String
+LuaNetworking.CreateRoom(String, String, Int32) String
+LuaNetworking.EndPlaySync() Void
+LuaNetworking.FinishBarrierReady(Int32) Boolean
+LuaNetworking.GetLivePlayScoresCopy() Dictionary<Int32,String>
+LuaNetworking.GetSelfPlayScore() String
+LuaNetworking.GetSpotBadOdds(Int32) Int32
+LuaNetworking.GetSpotClearLevel(Int32) Int32
+LuaNetworking.GetSpotGoodOdds(Int32) Int32
+LuaNetworking.GetSpotJudge(Int32, String) Int32
+LuaNetworking.GetSpotPlayJson(Int32) String
+LuaNetworking.GetSpotResultJson(Int32) String
+LuaNetworking.HasHostRole() Boolean
+LuaNetworking.HostRoleId() Int32
+LuaNetworking.IsHost() Boolean
+LuaNetworking.IsRemoteSpot(Int32) Boolean
+LuaNetworking.IsSpotActive(Int32) Boolean
+LuaNetworking.JoinRoom(String) Boolean
+LuaNetworking.Leave() Void
+LuaNetworking.LivePlayScoresJson() String
+LuaNetworking.LoadBarrierReady(Int32) Boolean
+LuaNetworking.PeekStageId(String) String
+LuaNetworking.PeerCount() Int32
+LuaNetworking.PeersJson() String
+LuaNetworking.PlaySpotCount() Int32
+LuaNetworking.PlaySyncActive Boolean get
+LuaNetworking.PlaySyncEpoch Int32 get
+LuaNetworking.Poll() NetEvent
+LuaNetworking.PortOverride Int32 field
+LuaNetworking.PushPlayScore(String) Void
+LuaNetworking.ReportFinished(String) Void
+LuaNetworking.ReportLoaded() Void
+LuaNetworking.RotateHost() Void
+LuaNetworking.SelfId() Int32
+LuaNetworking.SelfPlayName String get
+LuaNetworking.SendTo(Int32, String, String) Void
+LuaNetworking.SetHostRole(Int32) Void
+LuaNetworking.SetLocalPlayer(String) Void
+LuaNetworking.SetPlaySpots(String) Void
+LuaPathfindFunc.NewGraph() NavGraph
+LuaPhysicsFunc.NewWorld() PhysicsWorld
+LuaPlayStateFunc.CurrentNumberOfLives Int32 get
+LuaPlayStateFunc.GetADLibCount(Int32) Int32
+LuaPlayStateFunc.GetAvoidedBoomCount(Int32) Int32
+LuaPlayStateFunc.GetBadCount(Int32) Int32
+LuaPlayStateFunc.GetBoomCount(Int32) Int32
+LuaPlayStateFunc.GetCombo(Int32) Int32
+LuaPlayStateFunc.GetGoodCount(Int32) Int32
+LuaPlayStateFunc.GetHighestCombo(Int32) Int32
+LuaPlayStateFunc.GetMissedADLibCount(Int32) Int32
+LuaPlayStateFunc.GetOkCount(Int32) Int32
+LuaPlayStateFunc.GetRollCount(Int32) Int32
+LuaPlayStateFunc.GetScore(Int32) Int32
+LuaPlayStateFunc.InvincibilityDuration Int32 get
+LuaPlayStateFunc.InvincibilityDurationSpeedDependent Double get
+LuaPlayStateFunc.IsAlive() Boolean
+LuaPlayStateFunc.IsAssistedClear(Int32) Boolean
+LuaPlayStateFunc.IsClear(Int32) Boolean
+LuaPlayStateFunc.IsDanClear() Boolean
+LuaPlayStateFunc.IsDanFullCombo() Boolean
+LuaPlayStateFunc.IsDanPerfect() Boolean
+LuaPlayStateFunc.IsFullCombo(Int32) Boolean
+LuaPlayStateFunc.IsGoldPass() Boolean
+LuaPlayStateFunc.IsPass() Boolean
+LuaPlayStateFunc.IsPerfect(Int32) Boolean
+LuaPlayStateFunc.IsRedPass() Boolean
+LuaPlayStateFunc.LastRegisteredFloor Int32 get
+LuaPlayStateFunc.MaxNumberOfLives Int32 get
+LuaPlayStateFunc.WasPlayAborted() Boolean
+LuaPlayStateFunc.WasPlayEndedNormally() Boolean
+LuaPuchichara.Author String get
+LuaPuchichara.CoinMultiplier Single get
+LuaPuchichara.Description String get
+LuaPuchichara.Dispose() Void
+LuaPuchichara.Effects Dictionary<String,any> get
+LuaPuchichara.FolderName String get
+LuaPuchichara.GetUnlockMessage() String
+LuaPuchichara.HasWelcome Boolean get
+LuaPuchichara.Name String get
+LuaPuchichara.PlayWelcome() Void
+LuaPuchichara.Rarity String get
+LuaPuchichara.StopWelcome() Void
+LuaPuchichara.UnlockCondition LuaUnlockCondition get
+LuaPuchichara.render LuaTexture get
+LuaPuchichara.tx LuaTexture get
+LuaPuchicharaDatabase.Count Int32 get
+LuaPuchicharaDatabase.Dispose() Void
+LuaPuchicharaDatabase.GetAll() List<LuaPuchichara>
+LuaPuchicharaDatabase.GetByIndex(Int32) LuaPuchichara
+LuaPuchicharaDatabase.GetByName(String) LuaPuchichara
+LuaPuchicharaDatabase.GetPlayerPuchichara(Int32) LuaPuchichara
+LuaQuaternion.Clone() LuaQuaternion
+LuaQuaternion.Conjugate() LuaQuaternion
+LuaQuaternion.Dot(LuaQuaternion) Double
+LuaQuaternion.Length() Double
+LuaQuaternion.Mul(LuaQuaternion) LuaQuaternion
+LuaQuaternion.Normalized() LuaQuaternion
+LuaQuaternion.RotateVec(Double, Double, Double) ValueTuple<Double,Double,Double>
+LuaQuaternion.Slerp(LuaQuaternion, Double) LuaQuaternion
+LuaQuaternion.Unpack() ValueTuple<Double,Double,Double,Double>
+LuaQuaternion.W Double field
+LuaQuaternion.X Double field
+LuaQuaternion.Y Double field
+LuaQuaternion.Z Double field
+LuaQuaternionFunc.Create(Double, Double, Double, Double) LuaQuaternion
+LuaQuaternionFunc.FromAxisAngle(Double, Double, Double, Double) LuaQuaternion
+LuaQuaternionFunc.Identity() LuaQuaternion
+LuaROActivityFunc.GetROActivity(String) LuaROActivityWrapper
+LuaROActivityWrapper.Activate(params any[]) any[]
+LuaROActivityWrapper.Call(String, params any[]) any[]
+LuaROActivityWrapper.Deactivate(params any[]) any[]
+LuaROActivityWrapper.DisposeActivity() Void
+LuaROActivityWrapper.Draw(params any[]) any[]
+LuaROActivityWrapper.IsActive Boolean get
+LuaROActivityWrapper.IsCrashed Boolean get
+LuaROActivityWrapper.Update(params any[]) any[]
+LuaROConfigIniFunc.AILevel Int32 get set
+LuaROConfigIniFunc.AreLuaNetworkingConnectionsAllowed Boolean get
+LuaROConfigIniFunc.AreSongUnlockablesDisabled Boolean get
+LuaROConfigIniFunc.AsReadOnly() LuaROConfigIniFunc
+LuaROConfigIniFunc.ConfigIsNew Boolean get
+LuaROConfigIniFunc.DEFAULT_COURSE DefaultCourse field fixed
+LuaROConfigIniFunc.FUN FunMod field fixed
+LuaROConfigIniFunc.GAMETYPE GameType field fixed
+LuaROConfigIniFunc.GetAutoStatus(Int32) Boolean
+LuaROConfigIniFunc.GetDefaultCourse(Int32) Int32
+LuaROConfigIniFunc.GetFunMod(Int32) Int32
+LuaROConfigIniFunc.GetGameType(Int32) Int32
+LuaROConfigIniFunc.GetJusticeMod(Int32) Int32
+LuaROConfigIniFunc.GetModFlags(Int32) Int64
+LuaROConfigIniFunc.GetRandomMod(Int32) Int32
+LuaROConfigIniFunc.GetScrollSpeed(Int32) Int32
+LuaROConfigIniFunc.GetSpecialMod(Int32) Int32
+LuaROConfigIniFunc.GetStealthMod(Int32) Int32
+LuaROConfigIniFunc.GetTimingZone(Int32) Int32
+LuaROConfigIniFunc.GlobalOffsetMs Int32 get
+LuaROConfigIniFunc.IsAIBattleMode Boolean get set
+LuaROConfigIniFunc.IsTrainingMode Boolean get set
+LuaROConfigIniFunc.JUSTICE JusticeMod field fixed
+LuaROConfigIniFunc.LEGACY_SCORING LegacyScoringMethod field fixed
+LuaROConfigIniFunc.Language String get
+LuaROConfigIniFunc.MasterVolume Int32 get set
+LuaROConfigIniFunc.ModFlagsFromState(ModState) Int64
+LuaROConfigIniFunc.ModFlagsToState(Int64) ModState
+LuaROConfigIniFunc.PlayerCount Int32 get set
+LuaROConfigIniFunc.PreviewVolume Int32 get set
+LuaROConfigIniFunc.RANDOM RandomMod field fixed
+LuaROConfigIniFunc.SCROLLSPEED ScrollSpeedFunc field fixed
+LuaROConfigIniFunc.SONGSPEED SongSpeedFunc field fixed
+LuaROConfigIniFunc.STEALTH StealthMod field fixed
+LuaROConfigIniFunc.SetAutoStatus(Int32, Boolean) Void
+LuaROConfigIniFunc.SetDefaultCourse(Int32, Int32) Void
+LuaROConfigIniFunc.SetFunMod(Int32, Int32) Void
+LuaROConfigIniFunc.SetGameType(Int32, Int32) Void
+LuaROConfigIniFunc.SetJusticeMod(Int32, Int32) Void
+LuaROConfigIniFunc.SetModFlags(Int32, Int64) Void
+LuaROConfigIniFunc.SetRandomMod(Int32, Int32) Void
+LuaROConfigIniFunc.SetScrollSpeed(Int32, Int32) Void
+LuaROConfigIniFunc.SetSpecialMod(Int32, Int32) Void
+LuaROConfigIniFunc.SetStealthMod(Int32, Int32) Void
+LuaROConfigIniFunc.SetTimingZone(Int32, Int32) Void
+LuaROConfigIniFunc.ShowPuchiChara Boolean get
+LuaROConfigIniFunc.SongSpeed Int32 get set
+LuaROConfigIniFunc.SongVolume Int32 get set
+LuaROConfigIniFunc.SoundEffectVolume Int32 get set
+LuaROConfigIniFunc.TIMINGZONE TimingZone field fixed
+LuaROConfigIniFunc.UseModernScoringMethod Boolean get set
+LuaROConfigIniFunc.UsedLegacyScoringMethod Int32 get set
+LuaROConfigIniFunc.VoiceVolume Int32 get set
+LuaRODataStorage.AsReadOnly() LuaRODataStorage
+LuaRODataStorage.Dispose() Void
+LuaRODataStorage.Read(String) String
+LuaRODataStorage.Write(String, String) Void
+LuaRODataStorageFunc.AsReadOnly() LuaRODataStorageFunc
+LuaRODataStorageFunc.OpenGlobalDatabase(String) LuaRODataStorage
+LuaRODataStorageFunc.OpenLocalDatabase(String) LuaRODataStorage
+LuaROSaveFile.AIBattlePlaycount Int32 get
+LuaROSaveFile.AIBattleWins Int32 get
+LuaROSaveFile.AsReadOnly() LuaROSaveFile
+LuaROSaveFile.ChangeCharacter(String) Boolean
+LuaROSaveFile.ChangeDan(String) Void
+LuaROSaveFile.ChangeName(String) Void
+LuaROSaveFile.ChangeNameplate(any) Void
+LuaROSaveFile.ChangePuchichara(String) Void
+LuaROSaveFile.CharacterName String get
+LuaROSaveFile.Coins Int64 get
+LuaROSaveFile.DanTitleCount Int32 get
+LuaROSaveFile.DanplateInfo LuaDanplateInfo get
+LuaROSaveFile.EarnCoins(Int64) Void
+LuaROSaveFile.GetCharacter() LuaCharacter
+LuaROSaveFile.GetClearStatusCount(Int32, Int32) Int32
+LuaROSaveFile.GetDanBestPlay(LuaSongNode) LuaDanBestPlay
+LuaROSaveFile.GetDanTitleByIndex(Int32) LuaDanTitleEntry
+LuaROSaveFile.GetGlobalCounter(String) Double
+LuaROSaveFile.GetGlobalString(String) String
+LuaROSaveFile.GetGlobalTrigger(String) Boolean
+LuaROSaveFile.GetPuchichara() LuaPuchichara
+LuaROSaveFile.IsCharacterUnlocked(String) Boolean
+LuaROSaveFile.IsNameplateUnlocked(any) Boolean
+LuaROSaveFile.IsPuchicharaUnlocked(String) Boolean
+LuaROSaveFile.IsSongUnlocked(String) Boolean
+LuaROSaveFile.Name String get
+LuaROSaveFile.NameplateInfo LuaNameplateInfo get
+LuaROSaveFile.SaveId Int64 get
+LuaROSaveFile.SaveUID String get
+LuaROSaveFile.SelectedDan String get
+LuaROSaveFile.SelectedHitsounds String get set
+LuaROSaveFile.SetGlobalCounter(String, Double) Void
+LuaROSaveFile.SetGlobalString(String, String) Void
+LuaROSaveFile.SetGlobalTrigger(String, Boolean) Void
+LuaROSaveFile.SpendCoins(Int64) Void
+LuaROSaveFile.TotalEarnedCoins Int64 get
+LuaROSaveFile.TotalPlaycount Int32 get
+LuaROSaveFile.UnlockCharacter(String) Void
+LuaROSaveFile.UnlockNameplate(any) Void
+LuaROSaveFile.UnlockPuchichara(String) Void
+LuaROSaveFile.UnlockSong(String) Void
+LuaReplayFunc.ListReplays(String, String, Int32, Int32) ReplayHeader[]
+LuaReplayFunc.ListReplays(String, String, Int32, Int32, String) ReplayHeader[]
+LuaReplayFunc.ListReplaysAsync(String, String, Int32, Int32, String) ReplayListHandle
+LuaReplayFunc.MODFLAG ModFlag field fixed
+LuaReplayFunc.Watch(String) Boolean
+LuaReplayFunc.Watch(String, String) Boolean
+LuaResultDanGrade.Gold Boolean get
+LuaResultDanGrade.Tier Int32 get
+LuaResultDanGrade.Title String get
+LuaResultDanSong.Bad Int32 get
+LuaResultDanSong.Difficulty Int32 get
+LuaResultDanSong.Good Int32 get
+LuaResultDanSong.Level Int32 get
+LuaResultDanSong.LevelDecimal Double get
+LuaResultDanSong.Ok Int32 get
+LuaResultDanSong.Roll Int32 get
+LuaResultDanSong.Subtitle String get
+LuaResultDanSong.Title String get
+LuaResultExam.Amount Int32 get
+LuaResultExam.GetSong(Int32) LuaResultExam
+LuaResultExam.IsPerSong Boolean get
+LuaResultExam.Percent Int32 get
+LuaResultExam.PreviousBestAmount Int32 get
+LuaResultExam.Range Int32 get
+LuaResultExam.Status Int32 get
+LuaResultExam.Type Int32 get
+LuaResultExam.Value Int32 get
+LuaResultInfo.AISectionCount Int32 get
+LuaResultInfo.Bpm Double get
+LuaResultInfo.DanCombo Int32 get
+LuaResultInfo.DanExamSong Int32 get
+LuaResultInfo.DanGrade LuaResultDanGrade get
+LuaResultInfo.DanGradeChange Int32 get
+LuaResultInfo.DanResult Int32 get
+LuaResultInfo.DanSongCount Int32 get
+LuaResultInfo.DanSongReached Int32 get
+LuaResultInfo.DanTick Int32 get
+LuaResultInfo.DanTickColor LuaColor get
+LuaResultInfo.ExamCount Int32 get
+LuaResultInfo.GetADLibCount(Int32) Int32
+LuaResultInfo.GetAISectionEnd(Int32) Int32
+LuaResultInfo.GetBadCount(Int32) Int32
+LuaResultInfo.GetBoomCount(Int32) Int32
+LuaResultInfo.GetClearType(Int32) Int32
+LuaResultInfo.GetDanSong(Int32) LuaResultDanSong
+LuaResultInfo.GetDifficulty(Int32) Int32
+LuaResultInfo.GetExam(Int32) LuaResultExam
+LuaResultInfo.GetGauge(Int32) Double
+LuaResultInfo.GetGaugeType(Int32) Int32
+LuaResultInfo.GetGoodCount(Int32) Int32
+LuaResultInfo.GetKillZone(Int32) Single
+LuaResultInfo.GetMaxCombo(Int32) Int32
+LuaResultInfo.GetNorma(Int32) Single
+LuaResultInfo.GetOkCount(Int32) Int32
+LuaResultInfo.GetPreviousBestScore(Int32) Int64
+LuaResultInfo.GetRollCount(Int32) Int32
+LuaResultInfo.GetScore(Int32) Int64
+LuaResultInfo.GetScoreRank(Int32) Int32
+LuaResultInfo.GetSpeechText(Int32, Int32) String
+LuaResultInfo.IsAIBattle Boolean get
+LuaResultInfo.IsCleared(Int32) Boolean
+LuaResultInfo.IsNewBestFloor Boolean get
+LuaResultInfo.IsNewBestScore Boolean get
+LuaResultInfo.IsSaved(Int32) Boolean
+LuaResultInfo.IsTired Boolean get
+LuaResultInfo.Lives Int32 get
+LuaResultInfo.MaxLives Int32 get
+LuaResultInfo.PlayerCount Int32 get
+LuaResultInfo.PlayerSide Int32 get
+LuaResultInfo.PreviousBestFloor Int32 get
+LuaResultInfo.PreviousNameplateDan LuaResultDanGrade get
+LuaResultInfo.ReachedFloor Int32 get
+LuaResultInfo.Subtitle String get
+LuaResultInfo.Title String get
+LuaResultInfo.TotalFloors Int32 get
+LuaResultInfo.TotalHits Int32 get
+LuaResultInfo.TowerRank Int32 get
+LuaResultInfo.TowerSide Int32 get
+LuaResultInfo.TowerType String get
+LuaSQL.Query(String) Dictionary<Int32,Dictionary<String,any>>
+LuaSQLFunc.OpenSQLDatabase(String) LuaSQL
+LuaSaveFile.AIBattlePlaycount Int32 get
+LuaSaveFile.AIBattleWins Int32 get
+LuaSaveFile.AsReadOnly() LuaROSaveFile
+LuaSaveFile.ChangeCharacter(String) Boolean
+LuaSaveFile.ChangeDan(String) Void
+LuaSaveFile.ChangeName(String) Void
+LuaSaveFile.ChangeNameplate(any) Void
+LuaSaveFile.ChangePuchichara(String) Void
+LuaSaveFile.CharacterName String get
+LuaSaveFile.Coins Int64 get
+LuaSaveFile.DanTitleCount Int32 get
+LuaSaveFile.DanplateInfo LuaDanplateInfo get
+LuaSaveFile.EarnCoins(Int64) Void
+LuaSaveFile.GetCharacter() LuaCharacter
+LuaSaveFile.GetClearStatusCount(Int32, Int32) Int32
+LuaSaveFile.GetDanBestPlay(LuaSongNode) LuaDanBestPlay
+LuaSaveFile.GetDanTitleByIndex(Int32) LuaDanTitleEntry
+LuaSaveFile.GetGlobalCounter(String) Double
+LuaSaveFile.GetGlobalString(String) String
+LuaSaveFile.GetGlobalTrigger(String) Boolean
+LuaSaveFile.GetPuchichara() LuaPuchichara
+LuaSaveFile.IsCharacterUnlocked(String) Boolean
+LuaSaveFile.IsNameplateUnlocked(any) Boolean
+LuaSaveFile.IsPuchicharaUnlocked(String) Boolean
+LuaSaveFile.IsSongUnlocked(String) Boolean
+LuaSaveFile.Name String get
+LuaSaveFile.NameplateInfo LuaNameplateInfo get
+LuaSaveFile.SaveId Int64 get
+LuaSaveFile.SaveUID String get
+LuaSaveFile.SelectedDan String get
+LuaSaveFile.SelectedHitsounds String get set
+LuaSaveFile.SetGlobalCounter(String, Double) Void
+LuaSaveFile.SetGlobalString(String, String) Void
+LuaSaveFile.SetGlobalTrigger(String, Boolean) Void
+LuaSaveFile.SpendCoins(Int64) Void
+LuaSaveFile.TotalEarnedCoins Int64 get
+LuaSaveFile.TotalPlaycount Int32 get
+LuaSaveFile.UnlockCharacter(String) Void
+LuaSaveFile.UnlockNameplate(any) Void
+LuaSaveFile.UnlockPuchichara(String) Void
+LuaSaveFile.UnlockSong(String) Void
+LuaSharedResourceFunc.ClearSharedSound(String) Void
+LuaSharedResourceFunc.ClearSharedTexture(String) Void
+LuaSharedResourceFunc.GetSharedScene(String) Lua3DScene
+LuaSharedResourceFunc.GetSharedSound(String) LuaSound
+LuaSharedResourceFunc.GetSharedString(String) String
+LuaSharedResourceFunc.GetSharedTexture(String) LuaTexture
+LuaSharedResourceFunc.SetSharedBGM(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedBGMUsingAbsolutePath(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedPreview(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedPreviewUsingAbsolutePath(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedSFX(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedSFXUsingAbsolutePath(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedScene(String, Lua3DScene) Void
+LuaSharedResourceFunc.SetSharedString(String, String) Void
+LuaSharedResourceFunc.SetSharedTexture(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedTexture(String, String, any, any = nil) Void
+LuaSharedResourceFunc.SetSharedTextureUsingAbsolutePath(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedTextureUsingAbsolutePath(String, String, any, any = nil) Void
+LuaSharedResourceFunc.SetSharedVoice(String, String, any = nil) Void
+LuaSharedResourceFunc.SetSharedVoiceUsingAbsolutePath(String, String, any = nil) Void
+LuaSize.Height Int32 field
+LuaSize.Width Int32 field
+LuaSizeFunc.CreateSize(Int32, Int32) LuaSize
+LuaSongChart.BPM Double? get
+LuaSongChart.BaseBPM Double? get
+LuaSongChart.ChartPath String get
+LuaSongChart.Charters String[] get
+LuaSongChart.DanExams LuaSongDanExam[] get
+LuaSongChart.DanSongs LuaSongDanSong[] get
+LuaSongChart.DanTick Int32? get
+LuaSongChart.DanTickColor LuaColor get
+LuaSongChart.Difficulty Difficulty get
+LuaSongChart.DifficultyAsInt Int32 get
+LuaSongChart.GetCustomCommand(String) String
+LuaSongChart.GetCustomCommands() Dictionary<String,String>
+LuaSongChart.GetPlayerBestScore(Int32) LuaBestScoreInfo
+LuaSongChart.GetSongExam(Int32, Int32) LuaSongDanExam
+LuaSongChart.IsMinus Boolean get
+LuaSongChart.IsPlus Boolean get
+LuaSongChart.Level Int32 get
+LuaSongChart.LevelDecimal Double get
+LuaSongChart.LevelFirstDecimal Int32 get
+LuaSongChart.LevelIcon ELevelIcon get
+LuaSongChart.Life Int32? get
+LuaSongChart.MaxBPM Double? get
+LuaSongChart.MinBPM Double? get
+LuaSongChart.NotNull Boolean get
+LuaSongChart.NotesDesigner String get
+LuaSongChart.Parent LuaSongNode get
+LuaSongChart.Select(Int32) Boolean
+LuaSongChart.SongFolder String get
+LuaSongChart.TotalFloorCount Int32? get
+LuaSongChart.TowerType String get
+LuaSongChart.UniqueId String get
+LuaSongDanExam.GoldValue Int32 get
+LuaSongDanExam.IsSet Boolean get
+LuaSongDanExam.RangeAsInt Int32 get
+LuaSongDanExam.RedValue Int32 get
+LuaSongDanExam.TypeAsInt Int32 get
+LuaSongDanSong.Difficulty Difficulty get
+LuaSongDanSong.DifficultyAsInt Int32 get
+LuaSongDanSong.Genre String get
+LuaSongDanSong.Level Int32 get
+LuaSongDanSong.LevelDecimal Double get
+LuaSongDanSong.SubTitle String get
+LuaSongDanSong.Title String get
+LuaSongDanSong.TitleHidden Boolean get
+LuaSongList.CloseFolder() Boolean
+LuaSongList.GetRandomNodeInFolder(LuaSongNode, Boolean = True, any = nil) LuaSongNode
+LuaSongList.GetRoot() LuaSongNode
+LuaSongList.GetSelectedSongNode() LuaSongNode
+LuaSongList.GetSongByUniqueId(String) LuaSongNode
+LuaSongList.GetSongNodeAtOffset(Int32) LuaSongNode
+LuaSongList.InsertVirtualFolder(LuaSongNode, Int32, any, String, String = nil) LuaSongNode
+LuaSongList.Move(Int32) Void
+LuaSongList.OpenFolder() Boolean
+LuaSongList.OpenVirtualFolder(LuaSongNode, any, String) Boolean
+LuaSongList.ReloadSongList() Void
+LuaSongList.SearchFirstSongByPredicate(any) LuaSongNode
+LuaSongList.SearchNodesByPredicate(any) List<LuaSongNode>
+LuaSongList.SearchSongsByPredicate(any) List<LuaSongNode>
+LuaSongListSettings.AlterNodeListWithRequestedNodes(CSongListNode, List<LuaSongNode>, LuaSongNode) Void
+LuaSongListSettings.AlterRootNodeWithRequestedNodes(LuaSongNodeRoot) Void
+LuaSongListSettings.AppendMainRandomBox Boolean field
+LuaSongListSettings.AppendSubRandomBoxes Boolean field
+LuaSongListSettings.ExcludeHiddenSongs Boolean field
+LuaSongListSettings.ExcludeLockedSongs Boolean field
+LuaSongListSettings.ExcludedGenreFolders String[] field
+LuaSongListSettings.FlattenOpenedFolders Boolean field
+LuaSongListSettings.HideEmptyFolders Boolean field
+LuaSongListSettings.IgnoreUnlockables Boolean field
+LuaSongListSettings.IsNodeExcludedAtExecution(LuaSongNode) Boolean
+LuaSongListSettings.IsNodeExcludedAtGeneration(CSongListNode) Boolean
+LuaSongListSettings.MandatoryDifficultyList Difficulty[] field
+LuaSongListSettings.MandatoryDifficultyMatchAll Boolean field
+LuaSongListSettings.ModuloMovement Boolean field
+LuaSongListSettings.ModuloPagination Boolean field
+LuaSongListSettings.RootGenreFolder String field
+LuaSongListSettings.RootGenreFolderNode LuaSongNode field
+LuaSongListSettings.SetExcludedGenreFolders(any) Void
+LuaSongListSettings.SetMandatoryDifficultyList(any) Void
+LuaSongListSettings.SetTreeFolderPredicate(any) Void
+LuaSongListSettings.SetTreeSongPredicate(any) Void
+LuaSongListSettings.SubBackBoxFrequency Int32 field
+LuaSongListSettings.TreeFolderPredicate any field
+LuaSongListSettings.TreeSongPredicate any field
+LuaSongMountFunc.ChosenDifficulty() Int32
+LuaSongMountFunc.ChosenSongNode() any
+LuaSongMountFunc.ChosenUniqueId() String
+LuaSongMountFunc.SetBackgrounds(String = nil, String = nil) Boolean
+LuaSongNode.AttachSongListNode(CSongListNode, Boolean, LuaSongListSettings) Void
+LuaSongNode.AudioPath String get
+LuaSongNode.BackColor LuaColor get
+LuaSongNode.BgType String get
+LuaSongNode.BoxChara String get
+LuaSongNode.BoxColor LuaColor get
+LuaSongNode.BoxText String get
+LuaSongNode.BoxType String get
+LuaSongNode.ChartMd5 String get
+LuaSongNode.Charters String[] get
+LuaSongNode.Child(Int32) LuaSongNode
+LuaSongNode.Children List<LuaSongNode> get
+LuaSongNode.ChildrenCount Int32 get
+LuaSongNode.Compat String get
+LuaSongNode.DemoStart Int32 get
+LuaSongNode.Explicit Boolean? get
+LuaSongNode.ForeColor LuaColor get
+LuaSongNode.Genre String get
+LuaSongNode.GetChart(Int32) LuaSongChart
+LuaSongNode.GetCustomCommand(String) String
+LuaSongNode.GetCustomCommands() Dictionary<String,String>
+LuaSongNode.GetPreimage() LuaTexture
+LuaSongNode.HasPreimage Boolean get
+LuaSongNode.HasVideo Boolean? get
+LuaSongNode.HiddenIndex Int32 get
+LuaSongNode.INTERNAL_GetChildrenList(any) List<CSongListNode>
+LuaSongNode.IsFolder Boolean get
+LuaSongNode.IsLeaf Boolean get
+LuaSongNode.IsLocked Boolean get
+LuaSongNode.IsRandom Boolean get
+LuaSongNode.IsReturn Boolean get
+LuaSongNode.IsRoot Boolean get
+LuaSongNode.IsSong Boolean get
+LuaSongNode.IsVirtual Boolean get
+LuaSongNode.Maker String get
+LuaSongNode.Mount(Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0) Boolean
+LuaSongNode.MountIfNotLocked(Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0) Boolean
+LuaSongNode.NotNull Boolean get
+LuaSongNode.Opened Boolean get set
+LuaSongNode.Parent LuaSongNode get
+LuaSongNode.PreimagePath String get
+LuaSongNode.Rarity String get
+LuaSongNode.RecursiveSongCount Int32 get
+LuaSongNode.RecursiveVisibleSongCount Int32 get
+LuaSongNode.Siblings List<LuaSongNode> get
+LuaSongNode.Side Int32 get
+LuaSongNode.SongCount Int32 get
+LuaSongNode.Subtitle String get
+LuaSongNode.Title String get
+LuaSongNode.UniqueId String get
+LuaSongNode.UnlockCondition LuaUnlockCondition get
+LuaSongNode.UnlockText String get
+LuaSongNode.VideoOffsetMs Int32 get
+LuaSongNode.VideoPath String get
+LuaSongNode.VisibleSongCount Int32 get
+LuaSongNodeRoot.AppendChild(LuaSongNode) Void
+LuaSongNodeRoot.AttachSongListNode(CSongListNode, Boolean, LuaSongListSettings) Void
+LuaSongNodeRoot.AudioPath String get
+LuaSongNodeRoot.BackColor LuaColor get
+LuaSongNodeRoot.BgType String get
+LuaSongNodeRoot.BoxChara String get
+LuaSongNodeRoot.BoxColor LuaColor get
+LuaSongNodeRoot.BoxText String get
+LuaSongNodeRoot.BoxType String get
+LuaSongNodeRoot.ChartMd5 String get
+LuaSongNodeRoot.Charters String[] get
+LuaSongNodeRoot.Child(Int32) LuaSongNode
+LuaSongNodeRoot.Children List<LuaSongNode> get
+LuaSongNodeRoot.ChildrenCount Int32 get
+LuaSongNodeRoot.Compat String get
+LuaSongNodeRoot.DemoStart Int32 get
+LuaSongNodeRoot.Explicit Boolean? get
+LuaSongNodeRoot.ForeColor LuaColor get
+LuaSongNodeRoot.Genre String get
+LuaSongNodeRoot.GetChart(Int32) LuaSongChart
+LuaSongNodeRoot.GetCustomCommand(String) String
+LuaSongNodeRoot.GetCustomCommands() Dictionary<String,String>
+LuaSongNodeRoot.GetPreimage() LuaTexture
+LuaSongNodeRoot.HasPreimage Boolean get
+LuaSongNodeRoot.HasVideo Boolean? get
+LuaSongNodeRoot.HiddenIndex Int32 get
+LuaSongNodeRoot.INTERNAL_GetChildrenList(any) List<CSongListNode>
+LuaSongNodeRoot.IsFolder Boolean get
+LuaSongNodeRoot.IsLeaf Boolean get
+LuaSongNodeRoot.IsLocked Boolean get
+LuaSongNodeRoot.IsRandom Boolean get
+LuaSongNodeRoot.IsReturn Boolean get
+LuaSongNodeRoot.IsRoot Boolean get
+LuaSongNodeRoot.IsSong Boolean get
+LuaSongNodeRoot.IsVirtual Boolean get
+LuaSongNodeRoot.Maker String get
+LuaSongNodeRoot.Mount(Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0) Boolean
+LuaSongNodeRoot.MountIfNotLocked(Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0, Int32 = 0) Boolean
+LuaSongNodeRoot.NotNull Boolean get
+LuaSongNodeRoot.Opened Boolean get set
+LuaSongNodeRoot.Parent LuaSongNode get
+LuaSongNodeRoot.PreimagePath String get
+LuaSongNodeRoot.Rarity String get
+LuaSongNodeRoot.RecursiveSongCount Int32 get
+LuaSongNodeRoot.RecursiveVisibleSongCount Int32 get
+LuaSongNodeRoot.Siblings List<LuaSongNode> get
+LuaSongNodeRoot.Side Int32 get
+LuaSongNodeRoot.SongCount Int32 get
+LuaSongNodeRoot.Subtitle String get
+LuaSongNodeRoot.Title String get
+LuaSongNodeRoot.UniqueId String get
+LuaSongNodeRoot.UnlockCondition LuaUnlockCondition get
+LuaSongNodeRoot.UnlockText String get
+LuaSongNodeRoot.VideoOffsetMs Int32 get
+LuaSongNodeRoot.VideoPath String get
+LuaSongNodeRoot.VisibleSongCount Int32 get
+LuaSound.Dispose() Void
+LuaSound.DurationMs Double get
+LuaSound.GetDurationMs() Double
+LuaSound.GetLoop() Boolean
+LuaSound.GetPan() Single
+LuaSound.GetSpeed() Double
+LuaSound.GetTimestampMs() Double
+LuaSound.GetVolumePercent() Double
+LuaSound.IsFinished() Boolean
+LuaSound.IsPlaying Boolean get
+LuaSound.Loaded Boolean get
+LuaSound.Path String get
+LuaSound.Pause() Void
+LuaSound.Play() Void
+LuaSound.Reset() Void
+LuaSound.Resume() Void
+LuaSound.SetLoop(Boolean) Void
+LuaSound.SetPan(Single) Void
+LuaSound.SetSpeed(Double) Void
+LuaSound.SetTimestamp(Double) Void
+LuaSound.SetTimestampMs(Double) Void
+LuaSound.SetVolume(Double) Void
+LuaSound.SetVolumePercent(Double) Void
+LuaSound.Start() Void
+LuaSound.Stop() Void
+LuaSoundFunc.CreateBGM(String) LuaSound
+LuaSoundFunc.CreateBGMFromAbsolutePath(String) LuaSound
+LuaSoundFunc.CreatePreview(String) LuaSound
+LuaSoundFunc.CreatePreviewFromAbsolutePath(String) LuaSound
+LuaSoundFunc.CreateSFX(String) LuaSound
+LuaSoundFunc.CreateSFXFromAbsolutePath(String) LuaSound
+LuaSoundFunc.CreateVoice(String) LuaSound
+LuaSoundFunc.CreateVoiceFromAbsolutePath(String) LuaSound
+LuaSplatmap.At(Int32, Int32) Int32
+LuaSplatmap.H() Int32
+LuaSplatmap.RegisterSprite(Lua3DScene, Int32) Void
+LuaSplatmap.Release() Void
+LuaSplatmap.W() Int32
+LuaSplatmap.Weight(Int32, Double, Double) Double
+LuaStagesFunc.ListNamespace(String) any
+LuaStagesFunc.SetNamespace(String, any = nil) Boolean
+LuaStagesFunc.SetResolution(Double, Double) Boolean
+LuaStorageFunc.DirectoryExists(String) Boolean
+LuaStorageFunc.FileExists(String) Boolean
+LuaStorageFunc.GetFiles(String, String) String[]
+LuaStorageFunc.GetFullPath(String) String
+LuaStorageFunc.ReadText(String) String
+LuaStorageFunc.RevealInExplorer(String) Boolean
+LuaStorageFunc.RevealLobbyCodes() Boolean
+LuaStorageFunc.WriteLobbyCode(String, String) Boolean
+LuaStorageFunc.WriteText(String, String) Boolean
+LuaText.Dispose() Void
+LuaText.DrawDirect(String, Double, Double, Int32 = 255, Int32 = 255, Int32 = 255, Double = 1, Double = -6) Double
+LuaText.GetText(String, Boolean = False, Int32 = 99999, LuaColor = nil, LuaColor = nil) LuaTexture
+LuaText.GetVerticalText(String, Boolean = False, Int32 = 99999, LuaColor = nil, LuaColor = nil) LuaTexture
+LuaTextFunc.Create(Int32, params String[]) LuaText
+LuaTextFunc.CreateGlyphCached(Int32, params String[]) LuaGlyphText
+LuaTextFunc.DirPath String field
+LuaTextFunc.GlyphTexts HashSet<LuaGlyphText> field
+LuaTextFunc.Texts HashSet<LuaText> field
+LuaTextInput.DisplayText String get
+LuaTextInput.Dispose() Void
+LuaTextInput.Text String get set
+LuaTextInput.Update() Boolean
+LuaTextInput.iOSCancelled Boolean get
+LuaTextInput.iOSConfirmed Boolean get
+LuaTexture.ClearGradientMap() Void
+LuaTexture.Dispose() Void
+LuaTexture.Draw(Double, Double) Void
+LuaTexture.DrawAtAnchor(Double, Double, String) Void
+LuaTexture.DrawCropAtCenter(Double, Double, Int32, Int32, Int32, Int32, Single, Single, Single, Single) Void
+LuaTexture.DrawPiece(Double, Double, Double, Double, Boolean, Single, Single, Single, Single, Single) Void
+LuaTexture.DrawRect(Double, Double, Int32, Int32, Int32, Int32) Void
+LuaTexture.DrawRectAtAnchor(Double, Double, Int32, Int32, Int32, Int32, String) Void
+LuaTexture.GetBlendMode() String
+LuaTexture.GetColor() ValueTuple<Single,Single,Single>
+LuaTexture.GetOpacity() Single
+LuaTexture.GetRotation() Single
+LuaTexture.GetScale() LuaVector2
+LuaTexture.GetWrapMode() String
+LuaTexture.Height Int32 get
+LuaTexture.Loaded Boolean get
+LuaTexture.Pointer UInt32 get
+LuaTexture.Ready Boolean get
+LuaTexture.SetBlendMode(String) Void
+LuaTexture.SetColor(LuaColor) Void
+LuaTexture.SetColor(Single, Single, Single) Void
+LuaTexture.SetGradientMap(LuaGradientMap) Void
+LuaTexture.SetOpacity(Single) Void
+LuaTexture.SetRotation(Single) Void
+LuaTexture.SetScale(Single, Single) Void
+LuaTexture.SetUseNoiseEffect(Boolean) Void
+LuaTexture.SetWrapMode(String) Void
+LuaTexture.Width Int32 get
+LuaTextureFunc.CreateTexture() LuaTexture
+LuaTextureFunc.CreateTexture(String) LuaTexture
+LuaTextureFunc.CreateTexture(String, any) LuaTexture
+LuaTextureFunc.CreateTextureFromAbsolutePath(String) LuaTexture
+LuaTextureFunc.CreateTextureFromAbsolutePath(String, any) LuaTexture
+LuaTextureFunc.CreateTextureSync(String) LuaTexture
+LuaTextureFunc.Exists(String) Boolean
+LuaTextureFunc.RegisterSceneImage(Lua3DScene, Int32, String, Boolean, Boolean, Int32) ValueTuple<Boolean,Int32,Int32>
+LuaThemeFunc.GetDefinitionCount() Int32
+LuaThemeFunc.GetDefinitionId(Int32) String
+LuaThemeFunc.GetDefinitionScope(Int32) String
+LuaThemeFunc.GetDefinitionType(Int32) String
+LuaThemeFunc.GetJudgeFrames() Int32
+LuaThemeFunc.GetNotesSkinFile(String, String) String
+LuaThemeFunc.GetResolution() LuaVector2
+LuaThemeFunc.GetSkinString(String) String
+LuaThemeFunc.GetThemeSetting(String) String
+LuaThemeFunc.GetThemeSettingForPlayer(String, Int32) String
+LuaThemeFunc.SetThemeSetting(String, String) Boolean
+LuaThemeFunc.SetThemeSettingForPlayer(String, Int32, String) Boolean
+LuaUnlockCondition.GetBlockedMessage(Int32) String
+LuaUnlockCondition.GetCoinPrice() Int32
+LuaUnlockCondition.GetConditionMessage() String
+LuaUnlockCondition.GetConditionType() String
+LuaUnlockCondition.GetHiddenIndex() Int32
+LuaUnlockCondition.GetRarity() String
+LuaUnlockCondition.HasCondition Boolean get
+LuaUnlockCondition.HasCustomMessage Boolean get
+LuaUnlockCondition.IsUnlockable(Int32) Boolean
+LuaVector.Add(LuaVector) LuaVector
+LuaVector.Clone() LuaVector
+LuaVector.Distance(LuaVector) Double
+LuaVector.Dot(LuaVector) Double
+LuaVector.Get(Int32) Double
+LuaVector.Length() Double
+LuaVector.LengthSq() Double
+LuaVector.Lerp(LuaVector, Double) LuaVector
+LuaVector.Mul(LuaVector) LuaVector
+LuaVector.Normalized() LuaVector
+LuaVector.Scale(Double) LuaVector
+LuaVector.Set(Int32, Double) Void
+LuaVector.Size() Int32
+LuaVector.Sub(LuaVector) LuaVector
+LuaVector.V Double[] field
+LuaVector2.Add(LuaVector2) LuaVector2
+LuaVector2.Clone() LuaVector2
+LuaVector2.Cross(LuaVector2) Double
+LuaVector2.Distance(LuaVector2) Double
+LuaVector2.Dot(LuaVector2) Double
+LuaVector2.Length() Double
+LuaVector2.LengthSq() Double
+LuaVector2.Lerp(LuaVector2, Double) LuaVector2
+LuaVector2.Mul(LuaVector2) LuaVector2
+LuaVector2.Negate() LuaVector2
+LuaVector2.Normalized() LuaVector2
+LuaVector2.Rotate(Double) LuaVector2
+LuaVector2.Scale(Double) LuaVector2
+LuaVector2.Set(Double, Double) Void
+LuaVector2.Sub(LuaVector2) LuaVector2
+LuaVector2.Unpack() ValueTuple<Double,Double>
+LuaVector2.X Double field
+LuaVector2.Y Double field
+LuaVector2Func.CreateVector2(Double, Double) LuaVector2
+LuaVector2Func.One() LuaVector2
+LuaVector2Func.Zero() LuaVector2
+LuaVector3.Add(LuaVector3) LuaVector3
+LuaVector3.Clone() LuaVector3
+LuaVector3.Cross(LuaVector3) LuaVector3
+LuaVector3.Distance(LuaVector3) Double
+LuaVector3.Dot(LuaVector3) Double
+LuaVector3.Length() Double
+LuaVector3.LengthSq() Double
+LuaVector3.Lerp(LuaVector3, Double) LuaVector3
+LuaVector3.Mul(LuaVector3) LuaVector3
+LuaVector3.Negate() LuaVector3
+LuaVector3.Normalized() LuaVector3
+LuaVector3.Reflect(LuaVector3) LuaVector3
+LuaVector3.Scale(Double) LuaVector3
+LuaVector3.Set(Double, Double, Double) Void
+LuaVector3.Sub(LuaVector3) LuaVector3
+LuaVector3.Unpack() ValueTuple<Double,Double,Double>
+LuaVector3.X Double field
+LuaVector3.Y Double field
+LuaVector3.Z Double field
+LuaVector3Func.CreateVector3(Double, Double, Double) LuaVector3
+LuaVector3Func.One() LuaVector3
+LuaVector3Func.Zero() LuaVector3
+LuaVector4.Add(LuaVector4) LuaVector4
+LuaVector4.Clone() LuaVector4
+LuaVector4.Distance(LuaVector4) Double
+LuaVector4.Dot(LuaVector4) Double
+LuaVector4.Length() Double
+LuaVector4.LengthSq() Double
+LuaVector4.Lerp(LuaVector4, Double) LuaVector4
+LuaVector4.Mul(LuaVector4) LuaVector4
+LuaVector4.Negate() LuaVector4
+LuaVector4.Normalized() LuaVector4
+LuaVector4.Scale(Double) LuaVector4
+LuaVector4.Set(Double, Double, Double, Double) Void
+LuaVector4.Sub(LuaVector4) LuaVector4
+LuaVector4.Unpack() ValueTuple<Double,Double,Double,Double>
+LuaVector4.W Double field
+LuaVector4.X Double field
+LuaVector4.Y Double field
+LuaVector4.Z Double field
+LuaVector4Func.CreateVector4(Double, Double, Double, Double) LuaVector4
+LuaVector4Func.One() LuaVector4
+LuaVector4Func.Zero() LuaVector4
+LuaVectorFunc.CreateVector(Int32) LuaVector
+LuaVideo.Dispose() Void
+LuaVideo.Duration Double get
+LuaVideo.DurationMs Double get
+LuaVideo.GetPlayPosition() Double
+LuaVideo.GetPlaySpeed() Double
+LuaVideo.GetSpeed() Double
+LuaVideo.GetTimestampMs() Double
+LuaVideo.GetVolumePercent() Double
+LuaVideo.HasAudio Boolean get
+LuaVideo.Height Int32 get
+LuaVideo.IsFinished() Boolean
+LuaVideo.Pause() Void
+LuaVideo.Reset() Void
+LuaVideo.Resume() Void
+LuaVideo.SetPlayPosition(Double) Void
+LuaVideo.SetPlaySpeed(Double) Void
+LuaVideo.SetSpeed(Double) Void
+LuaVideo.SetTimestampMs(Double) Void
+LuaVideo.SetVolumePercent(Double) Void
+LuaVideo.Start() Void
+LuaVideo.Stop() Void
+LuaVideo.Texture LuaTexture get
+LuaVideo.Width Int32 get
+LuaVideoFunc.CreateVideo(String) LuaVideo
+LuaVideoFunc.CreateVideo(String, Boolean) LuaVideo
+LuaVideoFunc.CreateVideoFromAbsolutePath(String) LuaVideo
+LuaVideoFunc.CreateVideoFromAbsolutePath(String, Boolean) LuaVideo
+LuaVirtualSlotManager.GetCharacter(Int32) String
+LuaVirtualSlotManager.GetNameplateDan(Int32) String
+LuaVirtualSlotManager.GetNameplateName(Int32) String
+LuaVirtualSlotManager.GetNameplateTitle(Int32) String
+LuaVirtualSlotManager.GetPuchichara(Int32) String
+LuaVirtualSlotManager.MountSlot(Int32, String) Void
+LuaVirtualSlotManager.SetCharacter(Int32, String) Void
+LuaVirtualSlotManager.SetNameplateById(Int32, any) Void
+LuaVirtualSlotManager.SetNameplateDan(Int32, String) Void
+LuaVirtualSlotManager.SetNameplateDanGold(Int32, Boolean) Void
+LuaVirtualSlotManager.SetNameplateDanType(Int32, Int32) Void
+LuaVirtualSlotManager.SetNameplateName(Int32, String) Void
+LuaVirtualSlotManager.SetNameplateRarity(Int32, Int32) Void
+LuaVirtualSlotManager.SetNameplateTitle(Int32, String) Void
+LuaVirtualSlotManager.SetNameplateType(Int32, Int32) Void
+LuaVirtualSlotManager.SetPuchichara(Int32, String) Void
+Lufs.Min(Lufs) Lufs
+Lufs.Negate() Lufs
+Lufs.ToDouble() Double
+Material.Dispose() Void
+Material.Get(String) any
+Material.Set(String, any) Material
+Material.Set(any) Material
+Material.SetCode(String, String) Material
+MeshCollider.AddQuad(Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+MeshCollider.AddToWorld(PhysicsWorld) Void
+MeshCollider.AddTri(Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+MeshCollider.Clear() Void
+MeshCollider.TriCount() Int32
+ModState.Flags Int64 get set
+ModState.FunMod Byte get set
+ModState.JusticeMod Byte get set
+ModState.RandomMod Byte get set
+ModState.ScrollSpeed Byte get set
+ModState.SongSpeed Byte get set
+ModState.StealthMod Byte get set
+ModState.TimingZone Byte get set
+ModState._unused6 Byte get set
+ModelAnimator.AddEvent(any, Double, String) Boolean
+ModelAnimator.Attach(Lua3DScene, Int32, any) Void
+ModelAnimator.Attach(Lua3DScene, Int32, any, any) Void
+ModelAnimator.Clip() String
+ModelAnimator.Clip(Int32) String
+ModelAnimator.Detach(Lua3DScene, Int32) Void
+ModelAnimator.Done() Boolean
+ModelAnimator.Done(Int32) Boolean
+ModelAnimator.JointMatrix(any) ValueTuple<Double,Double,Double,Double,Double,Double,Double,ValueTuple<Double,Double,Double,Double,Double,Double,Double,ValueTuple<Double,Double>>>
+ModelAnimator.NextEvent() ValueTuple<String,String,Int32>?
+ModelAnimator.Play(any) Boolean
+ModelAnimator.Play(any, any) Boolean
+ModelAnimator.Pose(Lua3DScene, Int32, Double, Double, Double, Double, Double) Void
+ModelAnimator.RootMotion() ValueTuple<Double,Double,Double,Double>
+ModelAnimator.RootMotion(Double, Double) ValueTuple<Double,Double,Double,Double>
+ModelAnimator.SetJointMatrix(any, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+ModelAnimator.SetJointMatrix(any, any) Void
+ModelAnimator.SetLayer(Int32, any) Void
+ModelAnimator.SetMorph(any, any) Boolean
+ModelAnimator.SetRootMotion(any) Void
+ModelAnimator.SetRootMotion(any, any) Void
+ModelAnimator.SetSpeed(Double) Void
+ModelAnimator.SetTime(Double) Void
+ModelAnimator.SetTime(Int32, Double) Void
+ModelAnimator.SetWeight(Int32, Double) Void
+ModelAnimator.SetWeight(Int32, Double, Double) Void
+ModelAnimator.Stop() Void
+ModelAnimator.Stop(Int32) Void
+ModelAnimator.Stop(Int32, Double) Void
+ModelAnimator.Time() Double
+ModelAnimator.Time(Int32) Double
+ModelAnimator.Update(Double) Void
+ModelLight.b Double field fixed
+ModelLight.dx Double field fixed
+ModelLight.dy Double field fixed
+ModelLight.dz Double field fixed
+ModelLight.g Double field fixed
+ModelLight.inner Double field fixed
+ModelLight.intensity Double field fixed
+ModelLight.name String field fixed
+ModelLight.node Int32 field fixed
+ModelLight.outer Double field fixed
+ModelLight.r Double field fixed
+ModelLight.range Double field fixed
+ModelLight.type String field fixed
+ModelLight.x Double field fixed
+ModelLight.y Double field fixed
+ModelLight.z Double field fixed
+ModelMaterial.a Double field fixed
+ModelMaterial.alpha String field fixed
+ModelMaterial.b Double field fixed
+ModelMaterial.baseMap Boolean field fixed
+ModelMaterial.cutoff Double field fixed
+ModelMaterial.doubleSided Boolean field fixed
+ModelMaterial.emissiveB Double field fixed
+ModelMaterial.emissiveG Double field fixed
+ModelMaterial.emissiveMap Boolean field fixed
+ModelMaterial.emissiveR Double field fixed
+ModelMaterial.emissiveStrength Double field fixed
+ModelMaterial.g Double field fixed
+ModelMaterial.metal Double field fixed
+ModelMaterial.name String field fixed
+ModelMaterial.normalMap Boolean field fixed
+ModelMaterial.occlusionMap Boolean field fixed
+ModelMaterial.ormMap Boolean field fixed
+ModelMaterial.r Double field fixed
+ModelMaterial.rough Double field fixed
+ModelMaterial.unlit Boolean field fixed
+NavGraph.AddEdge(Int32, Int32, Double, Double, Double, Double) Void
+NavGraph.AddNode(Double, Double, Double) Int32
+NavGraph.Clear() Void
+NavGraph.FindPath(Int32, Int32, Double, Double, Double) NavPath
+NavGraph.Link(Int32, Int32, Double, Double, Double, Double) Void
+NavGraph.NearestNode(Double, Double, Double) Int32
+NavGraph.NodeCount() Int32
+NavPath.Count() Int32
+NavPath.X(Int32) Double
+NavPath.Y(Int32) Double
+NavPath.Z(Int32) Double
+NetEvent.Channel String field
+NetEvent.Data String field
+NetEvent.Peer Int32 field
+NetEvent.Type String field
+ObjModel.AnimCount() Int32
+ObjModel.AnimName(Int32) String
+ObjModel.CopyTriangles(List<Single>, List<Int32>) Void
+ObjModel.Duration(Int32) Double
+ObjModel.Pose(Lua3DScene, Int32, Int32, Double, Double, Double, Double, Double, Double) Void
+ObjModel.Register(Lua3DScene) Void
+ObjModel.Warnings() String
+PhysicsBody.AddVelocity(Double, Double, Double) Void
+PhysicsBody.Enabled Boolean field
+PhysicsBody.FloorNx Double field
+PhysicsBody.FloorNy Double field
+PhysicsBody.FloorNz Double field
+PhysicsBody.FloorThresholdNy Double field
+PhysicsBody.FwdX Double field
+PhysicsBody.FwdZ Double field
+PhysicsBody.GetImpulseX() Double
+PhysicsBody.GetImpulseZ() Double
+PhysicsBody.GetPos(out ref Double, out ref Double, out ref Double) Void
+PhysicsBody.GetVelocity(out ref Double, out ref Double, out ref Double) Void
+PhysicsBody.GetVx() Double
+PhysicsBody.GetVy() Double
+PhysicsBody.GetVz() Double
+PhysicsBody.GetWallNx() Double
+PhysicsBody.GetWallNz() Double
+PhysicsBody.GetX() Double
+PhysicsBody.GetY() Double
+PhysicsBody.GetZ() Double
+PhysicsBody.HalfLen Double field
+PhysicsBody.HitWall() Boolean
+PhysicsBody.Hx Double field
+PhysicsBody.Hy Double field
+PhysicsBody.Hz Double field
+PhysicsBody.ImpX Double field
+PhysicsBody.ImpZ Double field
+PhysicsBody.IsOnFloor() Boolean
+PhysicsBody.Layer Int32 field
+PhysicsBody.Mask Int32 field
+PhysicsBody.Mass Double field
+PhysicsBody.OnFloor Boolean field
+PhysicsBody.Radius Double field
+PhysicsBody.SetBox(Double, Double, Double) Void
+PhysicsBody.SetCapsule(Double) Void
+PhysicsBody.SetCollisionLayer(Int32) Void
+PhysicsBody.SetCollisionMask(Int32) Void
+PhysicsBody.SetEnabled(Boolean) Void
+PhysicsBody.SetForward(Double, Double) Void
+PhysicsBody.SetGravityEnabled(Boolean) Void
+PhysicsBody.SetPos(Double, Double, Double) Void
+PhysicsBody.SetRadius(Double) Void
+PhysicsBody.SetSmoothContacts(Boolean) Void
+PhysicsBody.SetSnap(Boolean) Void
+PhysicsBody.SetVelocity(Double, Double, Double) Void
+PhysicsBody.Shape PhysShape field
+PhysicsBody.SmoothContacts Boolean field
+PhysicsBody.Snap Boolean field
+PhysicsBody.Speed() Double
+PhysicsBody.UseGravity Boolean field
+PhysicsBody.Vx Double field
+PhysicsBody.Vy Double field
+PhysicsBody.Vz Double field
+PhysicsBody.WallHit Boolean field
+PhysicsBody.WallNx Double field
+PhysicsBody.WallNz Double field
+PhysicsBody.X Double field
+PhysicsBody.Y Double field
+PhysicsBody.Z Double field
+PhysicsWorld.AddMesh(MeshCollider) Void
+PhysicsWorld.AddQuad(Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+PhysicsWorld.AddTri(Double, Double, Double, Double, Double, Double, Double, Double, Double) Void
+PhysicsWorld.BeginGroup(Int32) Void
+PhysicsWorld.BeginStatic() Void
+PhysicsWorld.ClearStatic() Void
+PhysicsWorld.EndStatic() Void
+PhysicsWorld.FitStaticTriangles() Void
+PhysicsWorld.FloorMaxY Double field
+PhysicsWorld.GroundYAt(Double, Double, Double, Double) Double
+PhysicsWorld.Gx Double field
+PhysicsWorld.Gy Double field
+PhysicsWorld.Gz Double field
+PhysicsWorld.LevelGap Double field
+PhysicsWorld.MaxImpulseDV Double field
+PhysicsWorld.NewBox(Double, Double, Double, Double) PhysicsBody
+PhysicsWorld.NewCharacter(Double) PhysicsBody
+PhysicsWorld.NewMeshCollider() MeshCollider
+PhysicsWorld.NewRigid(Double, Double) PhysicsBody
+PhysicsWorld.NewVehicle(Double, Double) VehicleBody
+PhysicsWorld.PackTerrain(Int32, Int32, Double) Boolean
+PhysicsWorld.Raycast(Double, Double, Double, Double, Double, Double, Double, out ref Double, out ref Double, out ref Double, out ref Double) Boolean
+PhysicsWorld.RemoveBody(PhysicsBody) Void
+PhysicsWorld.Restitution Double field
+PhysicsWorld.SetContactTiles(Boolean) Void
+PhysicsWorld.SetFloorMaxAngleY(Double) Void
+PhysicsWorld.SetGravity(Double, Double, Double) Void
+PhysicsWorld.SetGroupEnabled(Int32, Boolean) Void
+PhysicsWorld.SlideIters Int32 field
+PhysicsWorld.StaticTriCapacity() Int32
+PhysicsWorld.StaticTriCount() Int32
+PhysicsWorld.Step(Double) Void
+Ray.Dx Double field
+Ray.Dy Double field
+Ray.Dz Double field
+Ray.Len Double field
+Ray.Ox Double field
+Ray.Oy Double field
+Ray.Oz Double field
+Ray.Set(Double, Double, Double, Double, Double, Double, Double) Void
+ReplayHeader.ADLib Int32 field
+ReplayHeader.Bad Int32 field
+ReplayHeader.Boom Int32 field
+ReplayHeader.ChartChecksum String field
+ReplayHeader.ChartDifficulty Byte field
+ReplayHeader.ChartUniqueID String field
+ReplayHeader.ChecksumMismatch Boolean field
+ReplayHeader.ClearStatus Byte field
+ReplayHeader.Date String get
+ReplayHeader.FilePath String field
+ReplayHeader.GameMode Byte field
+ReplayHeader.GameType Int32 field
+ReplayHeader.GameVersion Int32 field
+ReplayHeader.Good Int32 field
+ReplayHeader.JudgeStrictness Int32 field
+ReplayHeader.MaxCombo Int32 field
+ReplayHeader.ModFlags Int32 field
+ReplayHeader.Ok Int32 field
+ReplayHeader.OldVersion Boolean field
+ReplayHeader.PlayerCount Int32 field
+ReplayHeader.PlayerName String field
+ReplayHeader.PlayerSide Int32 field
+ReplayHeader.RandomSeed Int32 field
+ReplayHeader.Roll Int32 field
+ReplayHeader.Score Int32 field
+ReplayHeader.ScoreRank Byte field
+ReplayHeader.ScrollSpeed Int32 field
+ReplayHeader.SongSpeed Int32 field
+ReplayHeader.Timestamp Int64 field
+ReplayHeader.UnwatchableReason String field
+ReplayHeader.Watchable Boolean field
+ReplayListHandle.IsDone Boolean get
+ReplayListHandle.Result ReplayHeader[] get
+STChartInfo.ArtistName String field
+STChartInfo.Backgound String field
+STChartInfo.BaseBpm Double field
+STChartInfo.Bpm Double field
+STChartInfo.Comment String field
+STChartInfo.Duration Int32 field
+STChartInfo.FullCombo Boolean field
+STChartInfo.Genre String field
+STChartInfo.HighScore Int32 field
+STChartInfo.Level Int32 field
+STChartInfo.LevelHide Boolean field
+STChartInfo.MaxBpm Double field
+STChartInfo.MaxSkill STSKILL field
+STChartInfo.MinBpm Double field
+STChartInfo.PlayCount Int32 field
+STChartInfo.PlayHistory STHISTORY field
+STChartInfo.Preimage String field
+STChartInfo.Premovie String field
+STChartInfo.Presound String field
+STChartInfo.SongLoudnessMetadata LoudnessMetadata? field
+STChartInfo.SongVol Int32 field
+STChartInfo.Title String field
+STChartInfo.bChartBranch Boolean[] field
+STChartInfo.cDanTickColor Color get set
+STChartInfo.nClear Int32[] field
+STChartInfo.nDanTick Int32 field
+STChartInfo.nDanTickColorArgb Int32 field
+STChartInfo.nDemoBGMOffset Int32 field
+STChartInfo.nExamResult List<Int32[]> field
+STChartInfo.nHighScore Int32[] field
+STChartInfo.nLevel Int32[] field
+STChartInfo.nLevelIcon ELevelIcon[] field
+STChartInfo.nLife Int32 field
+STChartInfo.nScoreRank Int32[] field
+STChartInfo.nTotalFloor Int32 field
+STChartInfo.nTowerType String field
+STChartInfo.strBGMFileName String field
+STChartInfo.strSubtitle String field
+STFileInfo.FileAbsolutePath String field
+STFileInfo.FileSize Int64 field
+STFileInfo.FolderAbsolutePath String field
+STFileInfo.LastUpdateDateTime DateTime field
+STHISTORY.Item String get set
+STHISTORY.Line1 String field
+STHISTORY.Line2 String field
+STHISTORY.Line3 String field
+STHISTORY.Line4 String field
+STHISTORY.Line5 String field
+STHISTORY.Line6 String field
+STHISTORY.Line7 String field
+STSKILL.Drums Double field
+STSKILL.Item Double get set
+STScoreIniInfo.FileSize Int64 field
+STScoreIniInfo.LastUpdateDateTime DateTime field
+Scatter.Bend(any) Void
+Scatter.Dispose() Void
+Scatter.Set(String, any) Scatter
+Scatter.Set(any) Scatter
+Scatter.SetPoints(Byte[]) Scatter
+Scatter.count Int32 get
+SceneBake.Check() String
+SceneBake.Check(any) String
+SceneBake.Dispose() Void
+SceneBake.State() String
+SceneCaps.backend String field fixed
+SceneCaps.compute Boolean field fixed
+SceneCaps.gpu String field fixed
+SceneCaps.gpuTimer Boolean field fixed
+SceneCaps.hdr Boolean field fixed
+SceneCaps.level Int32 field fixed
+SceneCaps.maxTexture Int32 field fixed
+SceneCaps.rayEffects Boolean field fixed
+SceneCaps.textureUnits Int32 field fixed
+SceneMesh.BuildCollider(MeshCollider, Double, Double, Double, Double, Double) Void
+SceneMesh.Dispose() Void
+SceneMesh.GetBounds() ValueTuple<Double,Double,Double,Double,Double,Double>
+SceneMesh.SetIndices(Byte[]) Void
+SceneMesh.SetVertices(Byte[]) Void
+SceneMesh.SetVertices(Byte[], Double) Void
+SceneMesh.count Int32 get
+SceneMesh.triangles Int32 get
+SceneTarget.Dispose() Void
+SceneTarget.name String get
+SceneTarget.texture Int32 get
+ScrollSpeedFunc.FromActual(Double) Int32
+ScrollSpeedFunc.ToActual(Double) Double
+ScrollSpeedFunc.dbFromActual(Double) Double
+SdfShape.Dispose() Void
+SdfShape.Disposed Boolean get
+SdfShape.GetError() String
+SongSpeedFunc.FromActual(Double) Int32
+SongSpeedFunc.ToActual(Double) Double
+SongSpeedFunc.dbFromActual(Double) Double
+SphereCollider.BoundRadius() Double
+SphereCollider.CollideWith(any) Boolean
+SphereCollider.Cx Double field
+SphereCollider.Cy Double field
+SphereCollider.Cz Double field
+SphereCollider.GetTag() any
+SphereCollider.HitsRay(Ray) Boolean
+SphereCollider.R Double field
+SphereCollider.Raycast(Double, Double, Double, Double, Double, Double, Double) Double
+SphereCollider.RaycastUnit(Double, Double, Double, Double, Double, Double, Double) Double
+SphereCollider.SetCenter(Double, Double, Double) Void
+SphereCollider.SetRadius(Double) Void
+SphereCollider.SetTag(any) Void
+SphereCollider.Tag any field
+VehicleBody.AddVelocity(Double, Double, Double) Void
+VehicleBody.AddWheel(Double, Double, Double, Double, Boolean, Boolean) WheelCollider
+VehicleBody.AllGrounded Boolean field
+VehicleBody.Body PhysicsBody field
+VehicleBody.GetImpulseX() Double
+VehicleBody.GetImpulseZ() Double
+VehicleBody.GetPitch() Double
+VehicleBody.GetRoll() Double
+VehicleBody.GetVx() Double
+VehicleBody.GetVy() Double
+VehicleBody.GetVz() Double
+VehicleBody.GetWheel(Int32) WheelCollider
+VehicleBody.GetX() Double
+VehicleBody.GetY() Double
+VehicleBody.GetZ() Double
+VehicleBody.HitWall() Boolean
+VehicleBody.IsOnFloor() Boolean
+VehicleBody.MaxTilt Double field
+VehicleBody.Pitch Double field
+VehicleBody.Roll Double field
+VehicleBody.SetCapsule(Double) Void
+VehicleBody.SetEnabled(Boolean) Void
+VehicleBody.SetForward(Double, Double) Void
+VehicleBody.SetGravityEnabled(Boolean) Void
+VehicleBody.SetPos(Double, Double, Double) Void
+VehicleBody.SetRadius(Double) Void
+VehicleBody.SetVelocity(Double, Double, Double) Void
+VehicleBody.SetYaw(Double) Void
+VehicleBody.TiltEase Double field
+VehicleBody.UpdateWheels(Double, Double) Void
+VehicleBody.WheelCount() Int32
+VehicleBody.Wheels List<WheelCollider> field fixed
+VehicleBody.Yaw Double field
+WheelCollider.Compression Double field
+WheelCollider.ContactY Double field
+WheelCollider.GetCompression() Double
+WheelCollider.GetSpin() Double
+WheelCollider.Grounded Boolean field
+WheelCollider.IsGrounded() Boolean
+WheelCollider.Lx Double field
+WheelCollider.Lz Double field
+WheelCollider.Powered Boolean field
+WheelCollider.Radius Double field
+WheelCollider.Rest Double field
+WheelCollider.Spin Double field
+WheelCollider.Steered Boolean field
+given is CLuaKeyConfigService
+given is LuaCharacterDatabase
+given is LuaPuchicharaDatabase
+given is LuaROSaveFile
+given is LuaResultInfo
+given is LuaSaveFile
+readonly AVIUTL2 is LuaAviUtl2Func
+readonly CANVAS is LuaCanvasFunc
+readonly CHARACTER is LuaCharacterFunc
+readonly COLLIDERS is LuaCollidersFunc
+readonly COLOR is LuaColorFunc
+readonly CONFIG is LuaROConfigIniFunc
+readonly COUNTER is LuaCounterFunc
+readonly DANBUILDER is LuaDanBuildFunc
+readonly DATABASE is LuaRODataStorageFunc
+readonly DEACTIVATE (params any[]) any[]
+readonly GLOBALCAMERA is LuaGlobalCamera
+readonly GRADIENT is LuaGradientMapFunc
+readonly GRAPHICS is LuaGraphicsFunc
+readonly GenerateSongListSettings () LuaSongListSettings
+readonly GetSaveFile (Int32) LuaROSaveFile
+readonly HEIGHTMAP is LuaHeightmapFunc
+readonly HITSOUNDSLIST is LuaHitsoundsDatabase
+readonly INILOADER is LuaIniLoaderFunc
+readonly INPUT is LuaInputFunc
+readonly IsSongsEnumDone () Boolean
+readonly IsSongsEnumerating () Boolean
+readonly JSONLOADER is LuaJsonLoaderFunc
+readonly LANG is LuaLangFunc
+readonly MATRIX is LuaMatrixFunc
+readonly MATRIX2 is LuaMatrix2Func
+readonly MATRIX3 is LuaMatrix3Func
+readonly MATRIX4 is LuaMatrix4Func
+readonly MODEL is LuaModelFunc
+readonly MODICONS is LuaModIconsFunc
+readonly NAMEPLATE is LuaNameplateFunc
+readonly NAMEPLATESLIST is LuaNameplatesDatabase
+readonly NET is LuaNetworking
+readonly PATHFIND is LuaPathfindFunc
+readonly PHYSICS is LuaPhysicsFunc
+readonly PLAYSTATE is LuaPlayStateFunc
+readonly QUATERNION is LuaQuaternionFunc
+readonly REPLAY is LuaReplayFunc
+readonly ROACTIVITY is LuaROActivityFunc
+readonly RequestSongList (LuaSongListSettings) LuaSongList
+readonly SCENE3D is Lua3DSceneFunc
+readonly SHARED is LuaSharedResourceFunc
+readonly SIZE is LuaSizeFunc
+readonly SONGMOUNT is LuaSongMountFunc
+readonly SOUND is LuaSoundFunc
+readonly SQL is LuaSQLFunc
+readonly STAGES is LuaStagesFunc
+readonly STORAGE is LuaStorageFunc
+readonly TEXT is LuaTextFunc
+readonly TEXTURE is LuaTextureFunc
+readonly THEME is LuaThemeFunc
+readonly VECTOR is LuaVectorFunc
+readonly VECTOR2 is LuaVector2Func
+readonly VECTOR3 is LuaVector3Func
+readonly VECTOR4 is LuaVector4Func
+readonly VIDEO is LuaVideoFunc
+readonly VIRTUALSLOTS is LuaVirtualSlotManager
+readonly debugLog (String) Void
+readonly fps is CLuaFps
+readonly info is CLuaInfo
+stage ACTIVITY is LuaActivityFunc
+stage AVIUTL2 is LuaAviUtl2Func
+stage CANVAS is LuaCanvasFunc
+stage CHARACTER is LuaCharacterFunc
+stage COLLIDERS is LuaCollidersFunc
+stage COLOR is LuaColorFunc
+stage CONFIG is LuaConfigIniFunc
+stage COUNTER is LuaCounterFunc
+stage DANBUILDER is LuaDanBuildFunc
+stage DATABASE is LuaDataStorageFunc
+stage GLOBALCAMERA is LuaGlobalCamera
+stage GRADIENT is LuaGradientMapFunc
+stage GRAPHICS is LuaGraphicsFunc
+stage GenerateSongListSettings () LuaSongListSettings
+stage GetSaveFile (Int32) LuaSaveFile
+stage HEIGHTMAP is LuaHeightmapFunc
+stage HITSOUNDSLIST is LuaHitsoundsDatabase
+stage INILOADER is LuaIniLoaderFunc
+stage INPUT is LuaInputFunc
+stage IsSongsEnumDone () Boolean
+stage IsSongsEnumerating () Boolean
+stage JSONLOADER is LuaJsonLoaderFunc
+stage LANG is LuaLangFunc
+stage MATRIX is LuaMatrixFunc
+stage MATRIX2 is LuaMatrix2Func
+stage MATRIX3 is LuaMatrix3Func
+stage MATRIX4 is LuaMatrix4Func
+stage MODEL is LuaModelFunc
+stage MODICONS is LuaModIconsFunc
+stage NAMEPLATE is LuaNameplateFunc
+stage NAMEPLATESLIST is LuaNameplatesDatabase
+stage NET is LuaNetworking
+stage PATHFIND is LuaPathfindFunc
+stage PHYSICS is LuaPhysicsFunc
+stage PLAYSTATE is LuaPlayStateFunc
+stage QUATERNION is LuaQuaternionFunc
+stage REPLAY is LuaReplayFunc
+stage ROACTIVITY is LuaROActivityFunc
+stage RequestSongList (LuaSongListSettings) LuaSongList
+stage SCENE3D is Lua3DSceneFunc
+stage SHARED is LuaSharedResourceFunc
+stage SIZE is LuaSizeFunc
+stage SONGMOUNT is LuaSongMountFunc
+stage SOUND is LuaSoundFunc
+stage SQL is LuaSQLFunc
+stage STAGES is LuaStagesFunc
+stage STORAGE is LuaStorageFunc
+stage TEXT is LuaTextFunc
+stage TEXTURE is LuaTextureFunc
+stage THEME is LuaThemeFunc
+stage VECTOR is LuaVectorFunc
+stage VECTOR2 is LuaVector2Func
+stage VECTOR3 is LuaVector3Func
+stage VECTOR4 is LuaVector4Func
+stage VIDEO is LuaVideoFunc
+stage VIRTUALSLOTS is LuaVirtualSlotManager
+stage debugLog (String) Void
+stage fps is CLuaFps
+stage info is CLuaInfo
+writable ACTIVITY is LuaActivityFunc
+writable AVIUTL2 is LuaAviUtl2Func
+writable CANVAS is LuaCanvasFunc
+writable CHARACTER is LuaCharacterFunc
+writable COLLIDERS is LuaCollidersFunc
+writable COLOR is LuaColorFunc
+writable CONFIG is LuaConfigIniFunc
+writable COUNTER is LuaCounterFunc
+writable DANBUILDER is LuaDanBuildFunc
+writable DATABASE is LuaDataStorageFunc
+writable DEACTIVATE (params any[]) any[]
+writable GLOBALCAMERA is LuaGlobalCamera
+writable GRADIENT is LuaGradientMapFunc
+writable GRAPHICS is LuaGraphicsFunc
+writable GenerateSongListSettings () LuaSongListSettings
+writable GetSaveFile (Int32) LuaSaveFile
+writable HEIGHTMAP is LuaHeightmapFunc
+writable HITSOUNDSLIST is LuaHitsoundsDatabase
+writable INILOADER is LuaIniLoaderFunc
+writable INPUT is LuaInputFunc
+writable IsSongsEnumDone () Boolean
+writable IsSongsEnumerating () Boolean
+writable JSONLOADER is LuaJsonLoaderFunc
+writable LANG is LuaLangFunc
+writable MATRIX is LuaMatrixFunc
+writable MATRIX2 is LuaMatrix2Func
+writable MATRIX3 is LuaMatrix3Func
+writable MATRIX4 is LuaMatrix4Func
+writable MODEL is LuaModelFunc
+writable MODICONS is LuaModIconsFunc
+writable NAMEPLATE is LuaNameplateFunc
+writable NAMEPLATESLIST is LuaNameplatesDatabase
+writable NET is LuaNetworking
+writable PATHFIND is LuaPathfindFunc
+writable PHYSICS is LuaPhysicsFunc
+writable PLAYSTATE is LuaPlayStateFunc
+writable QUATERNION is LuaQuaternionFunc
+writable REPLAY is LuaReplayFunc
+writable ROACTIVITY is LuaROActivityFunc
+writable RequestSongList (LuaSongListSettings) LuaSongList
+writable SCENE3D is Lua3DSceneFunc
+writable SHARED is LuaSharedResourceFunc
+writable SIZE is LuaSizeFunc
+writable SONGMOUNT is LuaSongMountFunc
+writable SOUND is LuaSoundFunc
+writable SQL is LuaSQLFunc
+writable STAGES is LuaStagesFunc
+writable STORAGE is LuaStorageFunc
+writable TEXT is LuaTextFunc
+writable TEXTURE is LuaTextureFunc
+writable THEME is LuaThemeFunc
+writable VECTOR is LuaVectorFunc
+writable VECTOR2 is LuaVector2Func
+writable VECTOR3 is LuaVector3Func
+writable VECTOR4 is LuaVector4Func
+writable VIDEO is LuaVideoFunc
+writable VIRTUALSLOTS is LuaVirtualSlotManager
+writable debugLog (String) Void
+writable fps is CLuaFps
+writable info is CLuaInfo

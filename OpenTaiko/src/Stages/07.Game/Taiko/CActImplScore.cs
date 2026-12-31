@@ -1,5 +1,4 @@
-﻿using FDK;
-
+﻿
 namespace OpenTaiko;
 
 internal class CActImplScore : CActPlayScoreCommon {
@@ -18,7 +17,7 @@ internal class CActImplScore : CActPlayScoreCommon {
 			if (base.IsFirstDraw) {
 				base.IsFirstDraw = false;
 			}
-			long num = FDK.SoundManager.PlayTimer.NowTimeMs;
+			long num = OpDk.SoundManager.PlayTimer.NowTimeMs;
 
 
 			if (!this.ctTimer.IsStopped) {

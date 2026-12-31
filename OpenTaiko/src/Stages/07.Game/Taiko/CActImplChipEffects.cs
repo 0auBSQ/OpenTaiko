@@ -1,5 +1,4 @@
 ﻿using System.Runtime.InteropServices;
-using FDK;
 using Rectangle = System.Drawing.Rectangle;
 
 namespace OpenTaiko;

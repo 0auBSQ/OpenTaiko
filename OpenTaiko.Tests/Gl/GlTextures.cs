@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
-using FDK;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
 using Xunit;
@@ -16,14 +15,14 @@ namespace OpenTaikoTests.Gl {
 		private static GL Gl => Game.Gl;
 
 		private sealed class Bench : IDisposable {
-			internal readonly Lua3DScene Scene = new();
+			internal readonly Scene3D Scene = new();
 			internal readonly GpuRasterizer Gpu;
 			internal readonly string Dir = Path.Combine(Path.GetTempPath(), "OpenTaiko.Tests", "tex-" + Guid.NewGuid().ToString("N"));
 			internal Bench() {
 				Directory.CreateDirectory(Dir);
 				Scene._dir = Dir;
 				Scene.SetMode("raster");
-				Gpu = (GpuRasterizer)typeof(Lua3DScene).GetField("_gpuRasterizer", Any)!.GetValue(Scene)!;
+				Gpu = (GpuRasterizer)typeof(Scene3D).GetField("_gpuRasterizer", Any)!.GetValue(Scene)!;
 				typeof(GpuRasterizer).GetField("_scene", Any)!.SetValue(Gpu, Scene);
 			}
 			internal string Write(string name, byte[] data) { File.WriteAllBytes(Path.Combine(Dir, name), data); return name; }
@@ -395,7 +394,7 @@ namespace OpenTaikoTests.Gl {
 			Want((b[9].AvR, b[9].AvG, b[9].AvB) == (1f, 0f, 0f), $"average {b[9].AvR} {b[9].AvG} {b[9].AvB}");
 
 			// loaded but not drawn yet: in the report
-			using (var seen = new Lua3DScene(16, 16) { _dir = b.Dir }) {
+			using (var seen = new Scene3D(16, 16) { _dir = b.Dir }) {
 				double Report() => double.Parse(seen.GetMemoryReport().Split(' ').Single(p => p.StartsWith("sceneTex="))[9..], System.Globalization.CultureInfo.InvariantCulture);
 				double before = Report();
 				Assert.True(seen.LoadTexture(1, b.Write("big.ktx2", KtxFile(ktx, true, 512, 512, 1))));

@@ -1,4 +1,3 @@
-using FDK;
 
 namespace OpenTaiko;
 
@@ -32,7 +31,7 @@ internal partial class CStagePlayDrumsScreen {
 	/// <summary>Overwrite every remote spot's judge tallies with the values that player broadcast at finish,
 	/// so the results screen reflects the real player rather than this client's local auto-play.</summary>
 	private void ApplyOnlineRemoteResults() {
-		var net = LuaNetworking.Active;
+		var net = Rooms.Active;
 		if (net == null) return;
 		for (int i = 1; i < OpenTaiko.ConfigIni.nPlayerCount; i++) {
 			if (!net.IsRemoteSpot(i)) continue;

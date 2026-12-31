@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Linq;
-using FDK;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
 using Xunit;
@@ -10,12 +9,12 @@ namespace OpenTaikoTests.Gl {
 	// sun cascades and lamp shadows
 	internal static unsafe partial class GlShadowChecks {
 		private static int Dark(byte[] shadow, byte[] none) => Enumerable.Range(0, W * H).Count(i => none[i * 4] - shadow[i * 4] > 12);
-		private static Lua3DScene Walls(int count = 3) {
+		private static Scene3D Walls(int count = 3) {
 			var s = Scene();
 			for (int i = 0; i < count; i++) Place(s, Wall(s, i * 3 - 5, i - 2, i % 2 == 0 ? Stone : Holes), 0);
 			return s;
 		}
-		private static uint Handle(Lua3DScene s, string name) => (uint)Field(Raster(s), name)!;
+		private static uint Handle(Scene3D s, string name) => (uint)Field(Raster(s), name)!;
 
 		public static void CascadesOff() {
 			using var s = Walls();
@@ -41,7 +40,7 @@ namespace OpenTaikoTests.Gl {
 				s.SetShadows(false); Draw(s, 3); Settle(s); var none = Draw(s, 4);
 				s.SetShadows(true); Draw(s, 3); Settle(s); int one = Dark(Draw(s, 4), none);
 				Assert.True(one > 300, $"{kind}: {one} pixels with the single map");
-				foreach (var setup in new Lua3DScene.CascadeSetup[] { new(1, 40), new(2, 60), new(4), new(3, Contact: 1), new(3, Size: 512) }) {
+				foreach (var setup in new Scene3D.CascadeSetup[] { new(1, 40), new(2, 60), new(4), new(3, Contact: 1), new(3, Size: 512) }) {
 					s._cascades = setup; Draw(s, 3); Settle(s);
 					int many = Dark(Draw(s, 4), none);
 					Assert.True(Math.Abs(many - one) < one * .25, $"{kind}: {many} pixels with {setup}, {one} with the single map");
@@ -103,14 +102,14 @@ namespace OpenTaikoTests.Gl {
 			Differ(picture, Draw(rest), "shadow left behind");
 		}
 
-		private static void Lamp(Lua3DScene s, double x, double y, double z, double range = 9) {
+		private static void Lamp(Scene3D s, double x, double y, double z, double range = 9) {
 			s.AddLightRanged(x, y, z, 1, .8, .5, 1.6, range);
 			var l = s._lights[^1]; l.Shadow = true; s._lights[^1] = l;
 		}
-		private static Lua3DScene Night(int walls = 3) { var s = Walls(walls); s.SetSun(0, 1, 0, 0, 0, 0); s.SetAmbient(.2, .2, .25); s._lampShadows = new(12, 1024, 6); return s; }
+		private static Scene3D Night(int walls = 3) { var s = Walls(walls); s.SetSun(0, 1, 0, 0, 0, 0); s.SetAmbient(.2, .2, .25); s._lampShadows = new(12, 1024, 6); return s; }
 
 		// material programs are built beside the frames
-		private static void Settle(Lua3DScene s) { for (int i = 0; i < 3000 && HdrChecks.Stage.Builds(s); i++) { System.Threading.Thread.Sleep(5); Draw(s, 1); } }
+		private static void Settle(Scene3D s) { for (int i = 0; i < 3000 && HdrChecks.Stage.Builds(s); i++) { System.Threading.Thread.Sleep(5); Draw(s, 1); } }
 
 		public static void LampShadows() {
 			foreach (string kind in new[] { "plain", "filtered", "contact" }) {

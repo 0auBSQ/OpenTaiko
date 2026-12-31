@@ -9,9 +9,9 @@ namespace OpenTaikoTests {
 	// bakes made in the test
 	internal static class HandBake {
 		// objects with the whole page each. direction null: one layer
-		internal static LoadedBake Page(Lua3DScene s, Vector3 light, int[] ids, Vector3? direction = null, BakeFormat format = BakeFormat.Rgb9E5)
+		internal static LoadedBake Page(Scene3D s, Vector3 light, int[] ids, Vector3? direction = null, BakeFormat format = BakeFormat.Rgb9E5)
 			=> Page(s, (x, _) => light, ids, direction, format);
-		internal static LoadedBake Page(Lua3DScene s, Func<int, int, Vector3> light, int[] ids, Vector3? direction = null, BakeFormat format = BakeFormat.Rgb9E5, int size = 8) {
+		internal static LoadedBake Page(Scene3D s, Func<int, int, Vector3> light, int[] ids, Vector3? direction = null, BakeFormat format = BakeFormat.Rgb9E5, int size = 8) {
 			var bake = new LoadedBake { File = "hand.bake", Stage = BakeStage.Read };
 			foreach (int id in ids) {
 				var o = s._objects[id];
@@ -44,13 +44,13 @@ namespace OpenTaikoTests {
 			return bake;
 		}
 		/// <summary>Shown at once, without a renderer.</summary>
-		internal static LoadedBake Show(this Lua3DScene s, LoadedBake bake) {
+		internal static LoadedBake Show(this Scene3D s, LoadedBake bake) {
 			if (!s._bakes.Contains(bake)) s._bakes.Add(bake);
 			bake.Stage = BakeStage.Ready;
 			s.ShowBake(bake);
 			return bake;
 		}
-		internal static void End(this Lua3DScene s, LoadedBake bake) { s._bakes.Remove(bake); s.HideBake(bake); }
+		internal static void End(this Scene3D s, LoadedBake bake) { s._bakes.Remove(bake); s.HideBake(bake); }
 
 		// three numbers of 9 bits with one exponent
 		internal static uint Shared(Vector3 c) {

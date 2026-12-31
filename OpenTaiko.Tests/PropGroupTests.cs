@@ -38,7 +38,7 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void MovedPropsAndGrowingBoundsRefreshBothPasses() {
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			int id = scene.NewObject();
 			var o = scene._objects[id] = Prop(new object());
 			o.HasBounds = true;

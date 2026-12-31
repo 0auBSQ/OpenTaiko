@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- opdk new, run and pack; also the program inside a packed Lua game -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- opdk.dll would be the same name as OpDk.dll -->
+    <AssemblyName>opdk-tool</AssemblyName>
+    <OpDkVideo>true</OpDkVideo>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <Import Project="../OpDk.Natives.props" />
+  <ItemGroup>
+    <ProjectReference Include="../OpDk.AviUtl2/OpDk.AviUtl2.csproj" />
+    <ProjectReference Include="../OpDk.Bass/OpDk.Bass.csproj" />
+    <ProjectReference Include="../OpDk.Data/OpDk.Data.csproj" />
+    <ProjectReference Include="../OpDk.Lua/OpDk.Lua.csproj" />
+    <ProjectReference Include="../OpDk.Net/OpDk.Net.csproj" />
+    <ProjectReference Include="../OpDk.UI/OpDk.UI.csproj" />
+    <ProjectReference Include="../OpDk.Video/OpDk.Video.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="templates/**" />
+    <None Include="templates/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../licenses/**" Link="licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- texts shared with OpenTaiko -->
+    <None Include="../../OpenTaiko/Licenses/angle.txt" Link="licenses/angle.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/FFmpeg.txt" Link="licenses/ffmpeg.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/GLFW.txt" Link="licenses/glfw.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/HarfBuzzSharp.txt" Link="licenses/harfbuzzsharp.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/ImGui.NET.txt" Link="licenses/imgui.net.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/imgui.txt" Link="licenses/imgui.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/LightningDB_LMDB.txt" Link="licenses/lmdb.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/Lua.txt" Link="licenses/lua.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/NLua.txt" Link="licenses/nlua.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/Newtonsoft.Json.txt" Link="licenses/newtonsoft.json.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/SDL2.txt" Link="licenses/sdl2.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/SGSR.txt" Link="licenses/sgsr.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/Silk.NET.txt" Link="licenses/silk.net.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/SkiaSharp.txt" Link="licenses/skiasharp.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/Vulkan-Loader.txt" Link="licenses/vulkan-loader.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/opentk.txt" Link="licenses/opentk.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/managed-midi.txt" Link="licenses/managed-midi.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/libopus.txt" Link="licenses/libopus.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/libogg_libvorbis.txt" Link="licenses/libogg-libvorbis.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/mplus-fonts_E.txt" Link="licenses/mplus-fonts.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/BASS/license(BASS).txt" Link="licenses/bass.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../OpenTaiko/Licenses/BASS/ManagedBass.txt" Link="licenses/managedbass.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- where opdk run and pack find the sources when they are at hand -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Sources</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <Target Name="NameProgram" AfterTargets="Build;Publish">
+    <PropertyGroup>
+      <_End Condition="Exists('$(OutDir)opdk-tool.exe')">.exe</_End>
+    </PropertyGroup>
+    <Copy SourceFiles="$(OutDir)opdk-tool$(_End)" DestinationFiles="$(OutDir)opdk$(_End)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(PublishDir)opdk-tool$(_End)" DestinationFiles="$(PublishDir)opdk$(_End)" SkipUnchangedFiles="true" Condition="Exists('$(PublishDir)opdk-tool$(_End)')" />
+  </Target>
+</Project>

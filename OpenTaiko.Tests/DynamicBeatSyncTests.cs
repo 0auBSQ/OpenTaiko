@@ -1,4 +1,3 @@
-using FDK;
 using OpenTaiko;
 using Xunit;
 

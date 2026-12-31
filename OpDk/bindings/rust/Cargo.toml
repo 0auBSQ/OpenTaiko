@@ -1,0 +1,7 @@
+[package]
+name = "opdk"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "2D and 3D game engine without an editor"
+links = "opdk"

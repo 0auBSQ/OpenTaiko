@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using FDK;
 using OpenTaiko;
 using Xunit;
 
@@ -16,17 +15,17 @@ namespace OpenTaikoTests {
 				(0f, 0.1f, 0.2f, 0.3f, 1f),
 				(1f, 0.9f, 0.8f, 0.7f, 1f),
 			};
-			string key = PaletteManager.BuildCacheKey(stops, 0.5f) + "|" + System.Guid.NewGuid().ToString("N");
+			string key = GradientCache.BuildCacheKey(stops, 0.5f) + "|" + System.Guid.NewGuid().ToString("N");
 			int before = Game.AsyncActions.Count;
 
-			var entry = await Task.Run(() => PaletteManager.GetOrCreate(key, stops, 0.5f));
+			var entry = await Task.Run(() => GradientCache.GetOrCreate(key, stops, 0.5f));
 
 			Assert.NotNull(entry);
 			Assert.Equal(0.5f, entry.Blend);
 			Assert.Equal(256 * 4, entry.Map.Lut.Length);
 			Assert.Equal(0u, entry.Map.TextureId);   // uploaded later, on the render thread
 			Assert.True(Game.AsyncActions.Count > before, "the gradient never queued its upload");
-			Assert.Same(entry, PaletteManager.GetOrCreate(key, stops, 0.5f));
+			Assert.Same(entry, GradientCache.GetOrCreate(key, stops, 0.5f));
 		}
 	}
 }

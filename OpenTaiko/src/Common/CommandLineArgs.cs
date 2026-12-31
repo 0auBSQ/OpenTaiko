@@ -13,7 +13,7 @@ internal enum AppMode {
 /// <summary>
 /// Parses OpenTaiko's OWN command-line options — the app mode plus the recorder's settings — into one
 /// typed object. FDK-level windowing/platform flags (<c>-w</c>/<c>-p</c>/<c>-f</c>) are parsed separately
-/// inside <see cref="FDK.Game"/>; this only owns the app-level switches.
+/// inside <see cref="OpDk.Game"/>; this only owns the app-level switches.
 ///
 /// Forms accepted for every option: <c>--name value</c> and <c>--name=value</c> (case-insensitive).
 ///   --mode=record  --uid &lt;id&gt;  [--difficulties 3,4] [--fps 60] [--size 1920x1080] [--sample-rate 48000] [--out file.mp4]

@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using System.Text;
-using FDK.ExtensionMethods;
 
 namespace OpenTaiko;
 

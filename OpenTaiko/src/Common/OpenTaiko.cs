@@ -7,7 +7,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Text;
 using DiscordRPC;
-using FDK;
 using Silk.NET.Maths;
 using SkiaSharp;
 using Rectangle = System.Drawing.Rectangle;
@@ -1046,7 +1045,7 @@ internal class OpenTaiko : Game {
 							this.tExecuteGarbageCollection();
 
 							// Online VS: no outro cutscene — every player would otherwise sit through it out of sync.
-							bool _onlineNoCut = LuaNetworking.Active?.PlaySyncActive == true;
+							bool _onlineNoCut = Rooms.Active?.PlaySyncActive == true;
 							if (!_onlineNoCut && stageCutScene.LoadCutScenes(rCurrentStage)) {
 								//-----------------------------
 								this.ChangeStage(stageCutScene, "Cut Scene");
@@ -1093,7 +1092,7 @@ internal class OpenTaiko : Game {
 								// (PlaySyncActive), and a cutscene would desync every player's start.
 								// Watching a replay: skip the intro cutscene entirely — don't play it and don't run
 								// LoadCutScenes (which would trip the cutscene's "first met" conditions).
-								bool playCutScenes = LuaNetworking.Active?.PlaySyncActive != true
+								bool playCutScenes = Rooms.Active?.PlaySyncActive != true
 									&& !OpenTaiko.ReplayWatchArmed
 									&& stageCutScene.LoadCutScenes(rCurrentStage, true);
 								latestSongSelect = rCurrentStage;
@@ -1240,30 +1239,8 @@ internal class OpenTaiko : Game {
 		return tTextureCreate(fileName, false);
 	}
 	public static CTexture? tTextureCreate(string fileName, bool bBlackTransparent) => tTextureCreate(fileName, bBlackTransparent, 0);
-	public static CTexture? tTextureCreate(string fileName, bool bBlackTransparent, int maxDimension) {
-		if (app == null) {
-			return null;
-		}
-		if (TraceAllocations) Trace.TraceInformation($"[ALLOC_TEX] {fileName}");
-		// Fast-skip missing files: returning null avoids a FileNotFoundException per missing texture, which is
-		// very slow under a debugger (first-chance handling) — a malformed asset (e.g. a dancer whose
-		// DancerConfig count exceeds its frame folders) otherwise throws dozens of them and freezes the load.
-		// FileExistsCached uses a per-directory listing (no slow per-file metadata hit on AV-scanned folders).
-		if (!CTexture.FileExistsCached(fileName)) {
-			Trace.TraceWarning("Could not find specified texture file. ({0})", fileName);
-			return null;
-		}
-		try {
-			return new CTexture(fileName, bBlackTransparent, maxDimension);
-		} catch (CTextureCreateFailedException e) {
-			Trace.TraceError(e.ToString());
-			Trace.TraceError("Texture generation has failed. ({0})", fileName);
-			return null;
-		} catch (FileNotFoundException) {
-			Trace.TraceWarning("Could not find specified texture file. ({0})", fileName);
-			return null;
-		}
-	}
+	public static CTexture? tTextureCreate(string fileName, bool bBlackTransparent, int maxDimension)
+		=> TextureFiles.FromFile(fileName, bBlackTransparent, maxDimension);
 	public static void tTextureRelease(ref CTexture? tx) {
 		OpenTaiko.tDisposeSafely(ref tx);
 	}
@@ -1273,22 +1250,7 @@ internal class OpenTaiko : Game {
 	public static CTexture? tTextureCreate(SKBitmap bitmap) {
 		return tTextureCreate(bitmap, false);
 	}
-	public static CTexture? tTextureCreate(SKBitmap bitmap, bool bBlackTransparent) {
-		if (app == null) {
-			return null;
-		}
-		if (bitmap == null) {
-			Trace.TraceError("Texture generation has failed. (bitmap==null)");
-			return null;
-		}
-		try {
-			return new CTexture(bitmap, bBlackTransparent);
-		} catch (CTextureCreateFailedException e) {
-			Trace.TraceError(e.ToString());
-			Trace.TraceError("Texture generation has failed. (txData)");
-			return null;
-		}
-	}
+	public static CTexture? tTextureCreate(SKBitmap bitmap, bool bBlackTransparent) => TextureFiles.FromBitmap(bitmap, bBlackTransparent);
 
 	public static CTextureAf? tTextureCreateAf(string fileName) {
 		return tTextureCreateAf(fileName, false);
@@ -1683,7 +1645,7 @@ internal class OpenTaiko : Game {
 					OpenTaiko.ConfigIni.nASIODevice,
 					OpenTaiko.ConfigIni.bUseOSTimer
 				);
-				//Sound管理 = FDK.CSound管理.Instance;
+				//Sound管理 = OpDk.CSound管理.Instance;
 				//Sound管理.t初期化( soundDeviceType, 0, 0, CDTXMania.ConfigIni.nASIODevice, base.Window.Handle );
 
 
@@ -1707,7 +1669,7 @@ internal class OpenTaiko : Game {
 				}
 
 				ShowWindowTitle();
-				FDK.SoundManager.bIsTimeStretch = OpenTaiko.ConfigIni.bTimeStretch;
+				OpDk.SoundManager.bIsTimeStretch = OpenTaiko.ConfigIni.bTimeStretch;
 				SoundManager.nMasterVolume = StartHidden ? 0 : OpenTaiko.ConfigIni.nMasterVolume;   // a hidden run is a silent one
 				Trace.TraceInformation("サウンドデバイスの初期化を完了しました。");
 			} catch (Exception e) {
@@ -2244,14 +2206,14 @@ internal class OpenTaiko : Game {
 	#endregion
 
 	#region [ EXTENDED VARIABLES ]
-	public static float fCamXOffset;
-	public static float fCamYOffset;
+	public static float fCamXOffset { get => ScreenCamera.OffsetX; set => ScreenCamera.OffsetX = value; }
+	public static float fCamYOffset { get => ScreenCamera.OffsetY; set => ScreenCamera.OffsetY = value; }
 
 	public static float fCamZoomFactor = 1.0f;
-	public static float fCamRotation;
+	public static float fCamRotation { get => ScreenCamera.Rotation; set => ScreenCamera.Rotation = value; }
 
-	public static float fCamXScale = 1.0f;
-	public static float fCamYScale = 1.0f;
+	public static float fCamXScale { get => ScreenCamera.ScaleX; set => ScreenCamera.ScaleX = value; }
+	public static float fCamYScale { get => ScreenCamera.ScaleY; set => ScreenCamera.ScaleY = value; }
 
 	public static Color4 borderColor { get => Game.BorderColor; set => Game.BorderColor = value; }
 

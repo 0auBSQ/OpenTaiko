@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using FDK;
 using Xunit;
 
 namespace OpenTaikoTests {

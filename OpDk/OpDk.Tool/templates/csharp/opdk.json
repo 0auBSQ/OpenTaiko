@@ -1,0 +1,8 @@
+{
+	"id": "$ID$",
+	"name": "$NAME$",
+	"version": "0.1.0",
+	"opdk": "$VERSION$",
+	"start": "$ID$.csproj",
+	"addons": ["sound"]
+}

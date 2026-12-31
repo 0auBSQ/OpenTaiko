@@ -5,8 +5,6 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using FDK;
-using FDK.ExtensionMethods;
 using SkiaSharp;
 using Color = System.Drawing.Color;
 

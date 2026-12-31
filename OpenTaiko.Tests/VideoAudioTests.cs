@@ -4,7 +4,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using FDK;
 using ManagedBass;
 using Xunit;
 
@@ -77,7 +76,7 @@ namespace OpenTaikoTests {
 		}
 
 		// the game's exact shape: a decoding mixer pulled by a stream procedure, the decoder opened on a
-		// worker thread (as LuaVideo does), Start on the main thread
+		// worker thread (as Video does), Start on the main thread
 		[Fact]
 		public async Task AudioTrack_PlaysThroughADecodeMixerFromAWorkerThread() {
 			string? clip = MakeClip();

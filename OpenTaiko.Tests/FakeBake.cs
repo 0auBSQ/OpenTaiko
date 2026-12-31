@@ -9,7 +9,7 @@ namespace OpenTaikoTests {
 	internal sealed class FakeBake : IBakeWork {
 		private readonly int _steps; private readonly string? _error; private int _at;
 		internal bool Disposed;
-		internal FakeBake(Lua3DScene s, BakeSettings set, int steps = 4, string? error = null) { _steps = steps; _error = error; Result = Of(s, set); }
+		internal FakeBake(Scene3D s, BakeSettings set, int steps = 4, string? error = null) { _steps = steps; _error = error; Result = Of(s, set); }
 		public bool Step(double ms) {
 			if (_error != null && _at > 0) throw new InvalidOperationException(_error);
 			return ++_at >= _steps;
@@ -21,7 +21,7 @@ namespace OpenTaikoTests {
 
 		internal static ushort[] Uv2(SceneObject o) => Enumerable.Range(0, o.N).SelectMany(_ => o.Kind == 2 ? new ushort[] { 0, 0, 0, 65535, 65535, 65535 } : new ushort[] { 0, 0, 0, 65535, 65535, 65535, 65535, 0 }).ToArray();
 
-		internal static BakeData Of(Lua3DScene s, BakeSettings? set = null, int size = 8) {
+		internal static BakeData Of(Scene3D s, BakeSettings? set = null, int size = 8) {
 			set ??= new();
 			var d = new BakeData { Settings = set, Baker = RtBaker.BAKER };
 			if (set.Lightmap) {

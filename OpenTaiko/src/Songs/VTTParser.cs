@@ -2,7 +2,6 @@
 using System.Drawing;
 using System.Net;
 using System.Text.RegularExpressions;
-using FDK;
 using SkiaSharp;
 using static OpenTaiko.CTja;
 

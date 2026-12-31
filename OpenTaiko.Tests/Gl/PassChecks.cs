@@ -3,7 +3,6 @@ using System.Collections;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using FDK;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
 using Xunit;
@@ -16,7 +15,7 @@ namespace OpenTaikoTests.Gl {
 		private static string N(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 		private static double Linear(double d) => d <= 0.04045 ? d / 12.92 : Math.Pow((d + 0.055) / 1.055, 2.4);
 
-		private static object? Named(Lua3DScene s, string name) {
+		private static object? Named(Scene3D s, string name) {
 			foreach (object n in (IEnumerable)Part(Renderer(s), "_named")!) if (((SceneTarget)Part(n, "Spec")!).name == name) return n;
 			return null;
 		}
@@ -28,7 +27,7 @@ namespace OpenTaikoTests.Gl {
 			gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
 			return px;
 		}
-		private static float[] Texels(Lua3DScene s, string name) { object n = Named(s, name)!; return Floats(((Array)Part(n, "Pictures")!).GetValue((int)Part(n, "At")!)!); }
+		private static float[] Texels(Scene3D s, string name) { object n = Named(s, name)!; return Floats(((Array)Part(n, "Pictures")!).GetValue((int)Part(n, "At")!)!); }
 		private static void Close(double want, double got, double by, string what) => Assert.True(Math.Abs(want - got) <= by, $"{what}: {want:0.#####} expected, {got:0.#####} found");
 
 		// ── passes ──
@@ -314,7 +313,7 @@ namespace OpenTaikoTests.Gl {
 		});
 
 		// ── automatic exposure ──
-		private static double Exposure(Lua3DScene s) {
+		private static double Exposure(Scene3D s) {
 			object r = Renderer(s);
 			var px = Floats(((Array)Part(r, "_exposures")!).GetValue((int)Part(r, "_exposureAt")!)!);
 			return Math.Pow(2, px[0] + px[1]);

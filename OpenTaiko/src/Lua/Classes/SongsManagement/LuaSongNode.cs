@@ -156,19 +156,19 @@
 			}
 		}
 
-		public LuaColor? ForeColor {
+		public Rgba? ForeColor {
 			get {
 				return _node != null ? new(_node.ForeColor) : null;
 			}
 		}
 
-		public LuaColor? BackColor {
+		public Rgba? BackColor {
 			get {
 				return _node != null ? new(_node.BackColor) : null;
 			}
 		}
 
-		public LuaColor? BoxColor {
+		public Rgba? BoxColor {
 			get {
 				return _node != null ? new(_node.BoxColor) : null;
 			}
@@ -254,11 +254,11 @@
 
 		#region [Media metadata]
 
-		/// <summary>Loads the song's preimage from disk and returns it wrapped in a LuaTexture, or null if none.</summary>
-		public LuaTexture? GetPreimage() {
+		/// <summary>Loads the song's preimage from disk and returns it wrapped in a Texture, or null if none.</summary>
+		public Texture? GetPreimage() {
 			if (!HasPreimage) return null;
 			var tex = OpenTaiko.Tx.TxCAbsolute(PreimagePath);
-			return tex != null ? new LuaTexture(tex) : null;
+			return tex != null ? new Texture(tex) : null;
 		}
 
 		private CScore? _GetFirstAvailableScore() {

@@ -1,6 +1,5 @@
 ﻿using System.ArrayExtensions;
 using System.Collections.Frozen;
-using FDK;
 
 namespace OpenTaiko;
 
@@ -334,15 +333,15 @@ abstract class CCharacter : IDisposable {
 		return false;
 	}
 
-	public virtual void Draw(string animationType, float x, float y, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, Color4? color = null, float rotation = 0f, string? blendMode = null, string? wrapMode = null, LuaGradientMap? gradientMap = null) {
+	public virtual void Draw(string animationType, float x, float y, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, Color4? color = null, float rotation = 0f, string? blendMode = null, string? wrapMode = null, GradientMap? gradientMap = null) {
 
 	}
 
-	public virtual void DrawAtAnchor(string animationType, float x, float y, string anchor, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, Color4? color = null, float? clipW = null, float? clipH = null, float clipX = 0f, float clipY = 0f, float rotation = 0f, string? blendMode = null, string? wrapMode = null, LuaGradientMap? gradientMap = null) {
+	public virtual void DrawAtAnchor(string animationType, float x, float y, string anchor, float scaleX = 1.0f, float scaleY = 1.0f, int opacity = 255, Color4? color = null, float? clipW = null, float? clipH = null, float clipX = 0f, float clipY = 0f, float rotation = 0f, string? blendMode = null, string? wrapMode = null, GradientMap? gradientMap = null) {
 		Draw(animationType, x, y, scaleX, scaleY, opacity, color, rotation, blendMode, wrapMode, gradientMap);
 	}
 
-	public virtual LuaVector2 GetDrawSize(string animationType) => new LuaVector2(0, 0);
+	public virtual Vec2 GetDrawSize(string animationType) => new Vec2(0, 0);
 
 	/// <summary>
 	/// Returns the character-specific AI battle base position (theme pixels) for

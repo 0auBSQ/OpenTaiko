@@ -40,13 +40,13 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void LimitsAreChecked() {
-			using var s = new Lua3DScene();
+			using var s = new Scene3D();
 			foreach (object bad in new object[] { 0L, 5L, -1L, 1e9, "much", true, double.NaN }) Assert.Throws<ArgumentException>(() => s.SetTextureMemory(bad));
 			s.SetTextureMemory(256L); Assert.Equal(256L << 20, s._texLimit);
 			s.SetTextureMemory(64.5); Assert.Equal((long)(64.5 * 1048576), s._texLimit);
 			s.SetTextureMemory("auto"); Assert.InRange(s._texLimit, 128L << 20, 1024L << 20);
 			s.SetTextureMemory(null); Assert.Equal(0, s._texLimit);
-			Assert.True(Lua3DScene.AutoTextures("low") < Lua3DScene.AutoTextures("high"));
+			Assert.True(Scene3D.AutoTextures("low") < Scene3D.AutoTextures("high"));
 		}
 
 		[Fact]
@@ -56,7 +56,7 @@ namespace OpenTaikoTests {
 			try {
 				using var bmp = new SkiaSharp.SKBitmap(200, 100);
 				using (var png = bmp.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100)) File.WriteAllBytes(Path.Combine(dir, "wall.png"), png.ToArray());
-				using var s = new Lua3DScene() { _dir = dir };
+				using var s = new Scene3D() { _dir = dir };
 				Assert.True(s.LoadTexture(4, "wall.png"));
 				s.RegisterTexturePixels(5, new int[300 * 300], 300, 300);
 				s.RegisterTexturePixels(6, new int[4], 2, 2);

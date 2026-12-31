@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using FDK;
 using NLua;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
@@ -79,10 +78,10 @@ namespace OpenTaikoTests.Gl {
 		/// <summary>A Lua state with the scene calls; its scenes go with it.</summary>
 		internal sealed class Stage : IDisposable {
 			private readonly Lua _lua = new();
-			private readonly HashSet<Lua3DScene> _scenes = new();
+			private readonly HashSet<Scene3D> _scenes = new();
 			public Stage(string script = "") {
 				_lua.State.Encoding = System.Text.Encoding.UTF8;
-				_lua["SCENE3D"] = new Lua3DSceneFunc(_scenes);
+				_lua["SCENE3D"] = new Scenes3D(_scenes);
 				_lua.DoString(Tools, "tools");
 				Do(script);
 			}
@@ -92,7 +91,7 @@ namespace OpenTaikoTests.Gl {
 			}
 			public string Error(string script) { try { _lua.DoString(script, "check"); return ""; } catch (NLua.Exceptions.LuaException e) { return (e.InnerException ?? e).Message; } }
 			public object Get(string value) => _lua.DoString("return " + value)[0];
-			public Lua3DScene Scene(string name = "s") => (Lua3DScene)_lua[name];
+			public Scene3D Scene(string name = "s") => (Scene3D)_lua[name];
 			public byte[] Picture(string name = "s", int frames = 1) {
 				Do($"draw({name}, {frames})");
 				if (Builds(Scene(name))) {
@@ -102,14 +101,14 @@ namespace OpenTaikoTests.Gl {
 				return Read(Scene(name));
 			}
 			// material programs are on their way
-			internal static bool Builds(Lua3DScene s) => typeof(Lua3DScene).GetField("_gpuRasterizer", Any)!.GetValue(s) is { } gpu
+			internal static bool Builds(Scene3D s) => typeof(Scene3D).GetField("_gpuRasterizer", Any)!.GetValue(s) is { } gpu
 				&& (Regex.IsMatch(s.GetRenderCounters(), @"\bmatWaits=[1-9]") || gpu.GetType().GetMethod("BuildsLooks", Any, Type.EmptyTypes)!.Invoke(gpu, null) is true);
 			public void Dispose() { foreach (var s in _scenes.ToList()) s.Dispose(); _lua.Dispose(); NoError(); }
 		}
 
 		internal static void NoError() => Assert.Equal(GLEnum.NoError, Game.Gl.GetError());
 
-		internal static unsafe byte[] Read(Lua3DScene scene) {
+		internal static unsafe byte[] Read(Scene3D scene) {
 			var gl = Game.Gl; int w = scene._canvas._w, h = scene._canvas._h;
 			var px = new byte[w * h * 4];
 			uint fbo = gl.GenFramebuffer();
@@ -133,10 +132,10 @@ namespace OpenTaikoTests.Gl {
 		internal static void Other(byte[] a, byte[] b, string what) => Assert.True(Differ(a, b).Max() > 8, $"{what}: the picture did not change");
 		internal static double Display(double c) => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055;
 
-		internal static object Renderer(Lua3DScene s) => typeof(Lua3DScene).GetField("_gpuRasterizer", Any)!.GetValue(s)!;
+		internal static object Renderer(Scene3D s) => typeof(Scene3D).GetField("_gpuRasterizer", Any)!.GetValue(s)!;
 		internal static object? Part(object o, string name) => o.GetType().GetField(name, Any)!.GetValue(o);
-		internal static string Format(Lua3DScene s) => Regex.Match(s.GetRenderCounters(), @"\bhdr=(\w+)").Groups[1].Value;
-		internal static int Targets(Lua3DScene s) => int.Parse(Regex.Match(s.GetRenderCounters(), @"\btargetsTotal=(\d+)").Groups[1].Value);
+		internal static string Format(Scene3D s) => Regex.Match(s.GetRenderCounters(), @"\bhdr=(\w+)").Groups[1].Value;
+		internal static int Targets(Scene3D s) => int.Parse(Regex.Match(s.GetRenderCounters(), @"\btargetsTotal=(\d+)").Groups[1].Value);
 
 		internal static void NeedFloats() { if (!GraphicsInfo.HalfFloatTargets) throw new GlSkip("no float targets"); }
 		internal static void WithoutFloats(Action body) {

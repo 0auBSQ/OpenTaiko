@@ -53,7 +53,7 @@ public sealed class LuaResultInfo {
 
 	// dan
 	internal int danTick;
-	internal LuaColor danTickColor = new(255, 255, 255);
+	internal Rgba danTickColor = new(255, 255, 255);
 	internal int danResult;
 	internal int danCombo;
 	internal int totalHits;
@@ -131,7 +131,7 @@ public sealed class LuaResultInfo {
 
 	/// <summary>The dan plate's ticks and their colour (the chart's DANTICK and DANTICKCOLOR).</summary>
 	public int DanTick => danTick;
-	public LuaColor DanTickColor => danTickColor;
+	public Rgba DanTickColor => danTickColor;
 	/// <summary>0 failed, 1 passed (red), 2 passed (gold).</summary>
 	public int DanResult => danResult;
 	/// <summary>0, 1 no bad (full combo), 2 no bad and no ok (perfect).</summary>

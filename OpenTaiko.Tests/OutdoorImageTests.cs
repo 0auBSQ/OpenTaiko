@@ -13,11 +13,11 @@ namespace OpenTaikoTests {
 					Source = (i & 16) != 0 ? "image" : null, FailedCover = (i & 32) != 0 ? 4 : 5
 				};
 				bool dormant = e.Dormant;
-				bool woke = Lua3DScene.WakeFile(e, 5);
+				bool woke = Scene3D.WakeFile(e, 5);
 				Assert.Equal(i == 63, woke);
 				Assert.Equal(!woke && dormant, e.Dormant);
 				Assert.Equal(woke, e.Evicted);
-				Assert.False(Lua3DScene.WakeFile(e, 5));
+				Assert.False(Scene3D.WakeFile(e, 5));
 				Assert.Equal(0, reads);
 				if (woke) {
 					Assert.True(e.Restore(cover: 5));

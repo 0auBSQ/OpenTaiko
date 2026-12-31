@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="ppy.managed-midi" Version="1.10.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Silk.NET.OpenGLES.Extensions.ImGui" Version="2.21.0" />
+    <PackageReference Include="Silk.NET.Windowing" Version="2.21.0" />
+    <PackageReference Include="Silk.NET.Maths" Version="2.21.0" />
+    <PackageReference Include="Silk.NET.Input" Version="2.21.0" />
+    <PackageReference Include="Silk.NET.OpenGLES" Version="2.21.0" />
+    <PackageReference Include="ImGui.NET" Version="1.89.9.3" />
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="2.88.8" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.8" />
+    <!-- text shaping (kerning, marks, complex scripts) -->
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="2.88.8" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.macOS" Version="7.3.0.2" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="7.3.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpDk.Native" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="mplus-1p-medium.ttf" LogicalName="OpDk.mplus-1p-medium.ttf" />
+    <!-- GLSL sources of the 3D renderers, read through ShaderSources -->
+    <EmbeddedResource Include="3D/Shaders/*.vert;3D/Shaders/*.frag;3D/Shaders/*.comp;3D/Shaders/*.glsl" LogicalName="OpDk.Shaders.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

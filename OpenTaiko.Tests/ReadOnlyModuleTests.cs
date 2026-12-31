@@ -28,17 +28,17 @@ namespace OpenTaikoTests {
 
 		[Fact]
 		public void Sql_ReadsButDoesNotWrite_WhenReadOnly() {
-			var writable = new LuaSQLFunc(dir).OpenSQLDatabase("test.db3");
+			var writable = new SqlDatabases(dir).OpenSQLDatabase("test.db3");
 			writable.Query("CREATE TABLE items (name TEXT); INSERT INTO items VALUES ('a');");
 
-			var readOnly = new LuaSQLFunc(dir, writable: false).OpenSQLDatabase("test.db3");
+			var readOnly = new SqlDatabases(dir, writable: false).OpenSQLDatabase("test.db3");
 			readOnly.Query("INSERT INTO items VALUES ('b');");
 			var rows = readOnly.Query("SELECT name FROM items;");
 			Assert.Single(rows);
 			Assert.Equal("a", rows[1]["name"]);
 
 			// a missing database is not created
-			readOnly = new LuaSQLFunc(dir, writable: false).OpenSQLDatabase("missing.db3");
+			readOnly = new SqlDatabases(dir, writable: false).OpenSQLDatabase("missing.db3");
 			Assert.Empty(readOnly.Query("SELECT 1;"));
 			Assert.False(File.Exists(Path.Combine(dir, "missing.db3")));
 		}

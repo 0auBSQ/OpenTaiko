@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
-using FDK;
 using OpenTaiko;
 using Silk.NET.OpenGLES;
 using Xunit;
@@ -11,7 +10,7 @@ using static OpenTaikoTests.Gl.HdrChecks;
 namespace OpenTaikoTests.Gl {
 	// rays added to the normal picture
 	internal static class RayEffectChecks {
-		private static int Of(Lua3DScene s, string counter) => int.TryParse(Regex.Match(s.GetRenderCounters(), $@"\b{counter}=(\d+)").Groups[1].Value, out int n) ? n : 0;
+		private static int Of(Scene3D s, string counter) => int.TryParse(Regex.Match(s.GetRenderCounters(), $@"\b{counter}=(\d+)").Groups[1].Value, out int n) ? n : 0;
 		private static int[] Pixel(byte[] px, int x, int y) { int k = (y * Size + x) * 4; return new int[] { px[k], px[k + 1], px[k + 2] }; }
 		private static void NeedCompute() { NeedFloats(); if (!GraphicsInfo.Compute) throw new GlSkip("no compute shaders"); }
 		private static void Fixed(int rung, Action body) {
@@ -155,7 +154,7 @@ namespace OpenTaikoTests.Gl {
 			Again();
 			var gpu = Renderer(s);
 			for (int i = 0; i < 20 && (nint)Part(gpu, "_prFence")! == 0; i++) stage.Do("draw(s, 1)");
-			var work = ((Array)Part(gpu, "_rayWork")!).GetValue(Lua3DScene.RAY_BOUNCE)!;
+			var work = ((Array)Part(gpu, "_rayWork")!).GetValue(Scene3D.RAY_BOUNCE)!;
 			work.GetType().GetField("RestUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(work, int.MaxValue);
 			GpuRasterizer.TestRung = -1;
 			Game.Gl.Finish();
@@ -242,7 +241,7 @@ namespace OpenTaikoTests.Gl {
 			NeedCompute();
 			using var stage = new Stage(Room + "\ns:ObjSetMaterial(ground, s:CreateMaterial { roughness = 0.1, metalness = 1 }); s:SetRenderScale(0.9, 'temporal', 0); s:SetScreenReflections{ quality = 'high' }; s:SetRayEffect('reflection', {}); s:SetRayEffect('bounce', { probes = { { min = { -2, -1.8, 2 }, max = { 2, 2, 5 }, spacing = 1 } } })");
 			Settled(stage, 60);
-			var gpu = Renderer(stage.Scene()); var work = ((Array)Part(gpu, "_rayWork")!).GetValue(Lua3DScene.RAY_SHINE)!;
+			var gpu = Renderer(stage.Scene()); var work = ((Array)Part(gpu, "_rayWork")!).GetValue(Scene3D.RAY_SHINE)!;
 			int Frames() => (int)work.GetType().GetField("Frames", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(work)!;
 			int frames = Frames(), edits = (int)Part(gpu, "_prEdits")!;
 			Assert.True(frames > 20, $"{frames} frames");

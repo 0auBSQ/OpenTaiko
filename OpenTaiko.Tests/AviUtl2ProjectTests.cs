@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using OpenTaiko.AviUtl2;
+using OpDk.AviUtl2;
 using Xunit;
 
 namespace OpenTaikoTests {

@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using DiscordRPC;
-using FDK;
 
 namespace OpenTaiko;
 
@@ -168,7 +167,7 @@ internal class CStageResult : CStage {
 			subtitle = song.ldSubtitle.GetString(""),
 			playerSide = OpenTaiko.P1IsBlue() ? 1 : 0,
 			danTick = chartInfo?.nDanTick ?? 0,
-			danTickColor = chartInfo is { } ci ? new LuaColor(ci.cDanTickColor) : new LuaColor(255, 255, 255),
+			danTickColor = chartInfo is { } ci ? new Rgba(ci.cDanTickColor) : new Rgba(255, 255, 255),
 			danResult = (int)GetResultExamStatus(),
 			danCombo = this.stPlayRecord.nBadCount != 0 ? 0 : this.stPlayRecord.nOkCount != 0 ? 1 : 2,
 			totalHits = chart.nGreat + chart.nGood + game.GetRoll(0),

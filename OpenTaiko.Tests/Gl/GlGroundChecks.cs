@@ -8,10 +8,10 @@ namespace OpenTaikoTests.Gl {
 	// terrain of CreateTerrain
 	internal static partial class GlMaterialChecks {
 		private const string WhiteLook = "s = new(); white = s:CreateMaterial { model = 'unlit' }";
-		private static LuaHeightfield Hills(int n, Func<int, int, double> y) {
+		private static Heightfield Hills(int n, Func<int, int, double> y) {
 			var d = new ushort[n * n];
 			for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) d[z * n + x] = (ushort)(65535 * Math.Clamp(y(x, z), 0, 1));
-			return new LuaHeightfield(d, n, n);
+			return new Heightfield(d, n, n);
 		}
 		private static double Wave(int x, int z) => .5 + .3 * Math.Sin(x * .13) * Math.Cos(z * .11) + .1 * Math.Sin(x * .7 + z * .5);
 		private static Dictionary<string, object?> Given(params (string, object?)[] values) => values.ToDictionary(v => v.Item1, v => v.Item2);
@@ -63,7 +63,7 @@ namespace OpenTaikoTests.Gl {
 		public static void GroundLayers() {
 			using var stage = new Stage("s = new(); s:SetSun(0, 1, 0, 0, 0, 0); s:SetAmbient(1, 1, 1); s:SetCameraFov(60); matte = s:CreateMaterial { specular = 0 }");
 			// left red, right green, a cliff in blue, the top in white
-			var paint = new LuaSplatmap(new byte[4], new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0 }, 4, 1);
+			var paint = new Splatmap(new byte[4], new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0 }, 4, 1);
 			double Step(int x, int z) => z < 40 ? 0 : z > 44 ? 1 : (z - 40) / 4.0;
 			var red = Given(("color", 1.0), ("tint", Items(1.0, 0.0, 0.0))); var green = Given(("color", 1.0), ("tint", Items(0.0, 1.0, 0.0)));
 			var blue = Given(("color", 1.0), ("tint", Items(0.0, 0.0, 1.0)), ("slope", Items(40.0, 90.0)), ("steep", true));

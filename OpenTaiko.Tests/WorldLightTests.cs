@@ -62,7 +62,7 @@ namespace OpenTaikoTests {
 			var sun = (LuaFunction)lua["Light.sun"];
 			var point = (LuaFunction)lua["Light.point"];
 			var random = new Random(5);
-			using var scene = new Lua3DScene();
+			using var scene = new Scene3D();
 			double worst = 0;
 			void Same(float a, object b) => worst = Math.Max(worst, Math.Abs(a - Convert.ToDouble(b)));
 			for (int n = 0; n < 200; n++) {

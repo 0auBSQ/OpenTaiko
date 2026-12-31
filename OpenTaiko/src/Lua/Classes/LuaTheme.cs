@@ -5,8 +5,8 @@ namespace OpenTaiko {
 
 		public LuaThemeFunc(bool writable = true) => _writable = writable;
 
-		public LuaVector2 GetResolution() {
-			return new LuaVector2(OpenTaiko.Skin.Resolution[0], OpenTaiko.Skin.Resolution[1]);
+		public Vec2 GetResolution() {
+			return new Vec2(OpenTaiko.Skin.Resolution[0], OpenTaiko.Skin.Resolution[1]);
 		}
 
 		/// <summary>

@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using FDK;
+using OpDk;
 using Foundation;
 using GameController;
 using Silk.NET.Input;
@@ -13,7 +13,7 @@ namespace OpenTaiko.iOS;
 /// </summary>
 // IInputDevice is re-listed so GetButtonName here remaps the interface default
 // (a derived-class method alone does not take over a default interface member).
-internal sealed class CInputGamepad_iOS : CInputButtonsBase, FDK.IInputDevice {
+internal sealed class CInputGamepad_iOS : CInputButtonsBase, OpDk.IInputDevice {
 	// Silk.NET ButtonName indices first (A..DPadLeft), then 2 triggers, then 2 thumbsticks.
 	private const int ButtonCount = (int)ButtonName.DPadLeft + 1;
 	private const int TriggerBase = ButtonCount;

@@ -12,7 +12,7 @@ namespace OpenTaikoTests {
 				double c = Math.Cos(angle) * size, s = Math.Sin(angle) * size;
 				double dx = random.NextDouble() - 0.5, dz = random.NextDouble() - 0.5;
 				double u = random.NextDouble() - 0.5, v = random.NextDouble(), w = random.NextDouble() - 0.5;
-				var p = Lua3DScene.StampPoint(u, v, w, 277.25, 16, 920.75, c, s, size, dx, dz);
+				var p = Scene3D.StampPoint(u, v, w, 277.25, 16, 920.75, c, s, size, dx, dz);
 				double x = p.x - 277.25, z = p.z - 920.75;
 				Assert.Equal(u * size * size, x * c - z * s, 10);
 				Assert.Equal(w * size * size, x * s + z * c, 10);

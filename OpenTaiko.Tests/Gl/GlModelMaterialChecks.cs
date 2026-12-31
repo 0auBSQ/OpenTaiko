@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
-using FDK;
 using NLua;
 using OpenTaiko;
 using Silk.NET.Maths;
@@ -22,11 +21,11 @@ namespace OpenTaikoTests.Gl {
 		private sealed class Stage : IDisposable {
 			private readonly string _dir = Directory.CreateTempSubdirectory("model-maps-").FullName;
 			private readonly Lua _lua = new();
-			private readonly HashSet<Lua3DScene> _scenes = new();
+			private readonly HashSet<Scene3D> _scenes = new();
 			internal Stage(string[] materials, byte[][] images, string script) {
 				MappedModel.Write(Path.Combine(_dir, "m.gltf"), materials, images);
-				var models = new LuaModelFunc(_dir);
-				_lua["SCENE3D"] = new Lua3DSceneFunc(_scenes, _dir) { Models = models };
+				var models = new Models(_dir);
+				_lua["SCENE3D"] = new Scenes3D(_scenes, _dir) { Models = models };
 				_lua["MODEL"] = models;
 				Do($$"""
 					s = SCENE3D:CreateScene({{W}}, {{H}})
@@ -38,7 +37,7 @@ namespace OpenTaikoTests.Gl {
 					""");
 				Do(script);
 			}
-			internal Lua3DScene Scene => (Lua3DScene)_lua["s"];
+			internal Scene3D Scene => (Scene3D)_lua["s"];
 			internal void Do(string script) { _lua.DoString(script, "check"); Assert.Equal(GLEnum.NoError, Game.Gl.GetError()); }
 			internal byte[] Picture() {
 				// until the programs are built others stand in
@@ -54,7 +53,7 @@ namespace OpenTaikoTests.Gl {
 			}
 		}
 
-		private static unsafe byte[] Read(Lua3DScene scene) {
+		private static unsafe byte[] Read(Scene3D scene) {
 			var gl = Game.Gl; var px = new byte[W * H * 4];
 			uint fbo = gl.GenFramebuffer();
 			gl.BindFramebuffer(FramebufferTarget.Framebuffer, fbo);

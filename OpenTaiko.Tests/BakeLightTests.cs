@@ -12,7 +12,7 @@ namespace OpenTaikoTests {
 		private static BakeSettings Set(int samples = 64, int bounces = 0, double density = 8) => new() { Samples = samples, Bounces = bounces, TexelsPerUnit = density };
 		private static void Near(double want, double got, double share, string where = "") => Assert.True(Math.Abs(got - want) <= share * Math.Max(Math.Abs(want), 1e-3), $"{where} expected {want}, got {got}");
 
-		private static Lua3DScene Room(double power = 4, LightMode mode = LightMode.Baked) {
+		private static Scene3D Room(double power = 4, LightMode mode = LightMode.Baked) {
 			var s = Linear();
 			Box(s, new(0, 0, 0), new(4, 3, 4), inward: true);
 			Box(s, new(0.5f, 0, 0.5f), new(1.5f, 1, 1.5f));

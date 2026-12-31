@@ -1,0 +1,5 @@
+{
+	"move": ["-key:Left", "key:Right", "-key:A", "key:D", "pad:LeftX"],
+	"jump": ["key:Space", "pad:A"],
+	"quit": ["key:Escape", "pad:Back"]
+}

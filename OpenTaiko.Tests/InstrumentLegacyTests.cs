@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using FDK;
 using OpenTaiko;
 using Xunit;
 

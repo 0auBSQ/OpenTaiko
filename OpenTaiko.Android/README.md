@@ -1,8 +1,8 @@
 # OpenTaiko.Android
 
-The Android host for OpenTaiko — the counterpart of `OpenTaiko.iOS`, built on the same FDK
+The Android host for OpenTaiko — the counterpart of `OpenTaiko.iOS`, built on the same OpDk
 hosted-mode contract (`InitWithExternalContext` / `RenderHostedFrame`): the shared `OpenTaiko` and
-`FDK` projects compile unchanged as net10.0 libraries, and this thin app owns the window, EGL
+`OpDk` projects compile unchanged as net10.0 libraries, and this thin app owns the window, EGL
 context, game loop, input, storage, and audio session.
 
 ## Building
@@ -51,7 +51,7 @@ install provides both).
 
 Two hard-won build rules the script enforces (guard targets error if violated):
 
-- **Release must compile with `-p:Optimize=false`** (globally, so FDK/OpenTaiko get it too):
+- **Release must compile with `-p:Optimize=false`** (globally, so OpDk/OpenTaiko get it too):
   csc-optimized IL crashes the Mono 8.0.10 Android interpreter at boot with
   `Assertion: should not be reached at interp.c:3847` + SIGABRT a few seconds into skin loading.
   Bisected on the emulator (Debug+`Optimize=true` crashes identically). Revisit on runtime upgrade.

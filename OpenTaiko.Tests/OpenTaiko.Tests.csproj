@@ -16,11 +16,15 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="OpDk" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\OpenTaiko\OpenTaiko.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- data-driven TJA cases: each .json declares the chart + expected values -->
     <None Include="TjaCases\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Gl\lua_calls.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="LuaApi\*.lua;LuaApi\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

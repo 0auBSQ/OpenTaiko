@@ -1,5 +1,4 @@
 using System;
-using FDK;
 
 namespace OpenTaiko;
 

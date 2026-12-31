@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using System.Numerics;
-using FDK;
 
 namespace OpenTaiko;
 
@@ -858,11 +857,11 @@ class TextureLoader {
 		return array;
 	}
 
-	public CSkin.CSystemSound VoiceSelectOggOrWav(string basePath) {
+	public CSystemSound VoiceSelectOggOrWav(string basePath) {
 		if (File.Exists(basePath + @$".ogg"))
-			return new CSkin.CSystemSound(basePath + @$".ogg", false, false, true, ESoundGroup.Voice);
+			return new CSystemSound(basePath + @$".ogg", false, false, true, ESoundGroup.Voice);
 		else
-			return new CSkin.CSystemSound(basePath + @$".wav", false, false, true, ESoundGroup.Voice);
+			return new CSystemSound(basePath + @$".wav", false, false, true, ESoundGroup.Voice);
 	}
 
 

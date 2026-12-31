@@ -3,8 +3,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using FDK;
-using FDK.ExtensionMethods;
 using STKEYASSIGN = OpenTaiko.CConfigIni.CKeyAssign.STKEYASSIGN;
 
 namespace OpenTaiko;

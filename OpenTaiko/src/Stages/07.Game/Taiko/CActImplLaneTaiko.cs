@@ -1,5 +1,4 @@
 ﻿using System.Runtime.InteropServices;
-using FDK;
 using Rectangle = System.Drawing.Rectangle;
 
 namespace OpenTaiko;
@@ -97,7 +96,7 @@ internal class CActImplLaneTaiko : CActivity {
 
 		for (int i = 0; i < OpenTaiko.ConfigIni.nPlayerCount; i++) {
 			#region[ 分岐アニメ制御タイマー ]
-			long num = FDK.SoundManager.PlayTimer.NowTimeMs;
+			long num = OpDk.SoundManager.PlayTimer.NowTimeMs;
 			if (num < this.stBranch[i].nFlashControlTimer) {
 				this.stBranch[i].nFlashControlTimer = num;
 			}

@@ -108,7 +108,7 @@ $buildArgs = @(
 if ($Release) {
     # csc-optimized IL crashes the Mono 8.0.10 interpreter at boot (interp.c:3847 assert, verified
     # on the emulator by bisection: Debug+Optimize=true crashes identically, Release+Optimize=false
-    # boots). Global so it reaches FDK/OpenTaiko too; the csproj guards against forgetting it.
+    # boots). Global so it reaches OpDk/OpenTaiko too; the csproj guards against forgetting it.
     $buildArgs += "-p:Optimize=false"
 }
 

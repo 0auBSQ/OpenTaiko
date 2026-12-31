@@ -1,5 +1,4 @@
-﻿using FDK;
-
+﻿
 namespace OpenTaiko;
 
 internal class CActImplFlashlight : CActivity {
@@ -12,7 +11,7 @@ internal class CActImplFlashlight : CActivity {
 	private const int DOWNSCALE = 2;
 	private const int FADE_MS = 600;
 
-	private LuaCanvas? canvas;
+	private Canvas? canvas;
 	private readonly List<long> shape = new();    // the bands and circles the canvas currently holds
 	private readonly List<long> wanted = new();
 	private long fadeStartMs = -1;
@@ -145,7 +144,7 @@ internal class CActImplFlashlight : CActivity {
 			this.wanted.Add(Pack(cx, cy, r, 0));
 		}
 
-		this.canvas ??= new LuaCanvas(Math.Max(1, W / DOWNSCALE), Math.Max(1, H / DOWNSCALE), W, H);
+		this.canvas ??= new Canvas(Math.Max(1, W / DOWNSCALE), Math.Max(1, H / DOWNSCALE), W, H);
 
 		bool same = this.wanted.Count == this.shape.Count;
 		for (int i = 0; same && i < this.wanted.Count; i++) same = this.wanted[i] == this.shape[i];

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../OpDk/OpDk.csproj" />
+    <PackageReference Include="LightningDB" Version="0.18.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.14" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
+  </ItemGroup>
+  <!-- a second item for lmdb.dll would put it into a single-file program -->
+  <Target Name="KeepLmdbOutsideSingleFile" AfterTargets="LightningDBIncludeNativeDll">
+    <ItemGroup>
+      <None Condition="'%(Filename)%(Extension)' == 'lmdb.dll'" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>

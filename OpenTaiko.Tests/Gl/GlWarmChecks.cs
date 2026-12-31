@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
-using FDK;
 using NLua;
 using OpenTaiko;
 using Silk.NET.Maths;
@@ -49,15 +48,15 @@ namespace OpenTaikoTests.Gl {
 		private sealed class Stage : IDisposable {
 			internal readonly string Dir = Directory.CreateTempSubdirectory("warm-").FullName;
 			private readonly Lua _lua = new();
-			private readonly HashSet<Lua3DScene> _scenes = new();
+			private readonly HashSet<Scene3D> _scenes = new();
 			internal Stage(string script) {
 				if (Game.ViewPortSize.X == 0) { Game.Camera = Matrix4X4<float>.Identity; Game.ViewPortSize = new(1280, 720); }
 				Game.Gl.Enable(EnableCap.Blend);
 				BlendHelper.SetBlend(BlendType.Normal);
 				CTexture.Init();
 				_lua.State.Encoding = System.Text.Encoding.Latin1;   // vertices are byte strings
-				var models = new LuaModelFunc(Dir);
-				_lua["SCENE3D"] = new Lua3DSceneFunc(_scenes, Dir) { Models = models };
+				var models = new Models(Dir);
+				_lua["SCENE3D"] = new Scenes3D(_scenes, Dir) { Models = models };
 				_lua["MODEL"] = models;
 				_lua.DoString(Tools, "tools");
 				Do("s = new(); " + script);
@@ -65,7 +64,7 @@ namespace OpenTaikoTests.Gl {
 			internal void Do(string script) { _lua.DoString(script, "check"); Assert.Equal(GLEnum.NoError, Game.Gl.GetError()); }
 			internal object Get(string value) => _lua.DoString("return " + value)[0];
 			internal string Error(string script) { try { _lua.DoString(script, "check"); return ""; } catch (NLua.Exceptions.LuaException e) { return (e.InnerException ?? e).Message; } }
-			internal Lua3DScene Scene => (Lua3DScene)_lua["s"];
+			internal Scene3D Scene => (Scene3D)_lua["s"];
 			internal int Counter(string name) => Regex.Match(Scene.GetRenderCounters(), $@"\b{name}=(\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : -1;
 			internal List<double> Finish() {
 				var seen = new List<double>();

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../OpDk/OpDk.csproj" />
+    <ProjectReference Include="../OpDk.Bass/OpDk.Bass.csproj" />
+    <ProjectReference Include="../OpDk.Lua/OpDk.Lua.csproj" />
+    <ProjectReference Include="../OpDk.Video/OpDk.Video.csproj" />
+  </ItemGroup>
+</Project>

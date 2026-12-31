@@ -1,5 +1,4 @@
-﻿using FDK;
-using static OpenTaiko.PlayerLane;
+﻿using static OpenTaiko.PlayerLane;
 
 namespace OpenTaiko;
 

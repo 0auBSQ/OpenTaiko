@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Drawing;
 using System.Reflection;
-using FDK;
 using OpenTaiko;
 using SkiaSharp;
 using Xunit;

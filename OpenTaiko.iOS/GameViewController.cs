@@ -6,7 +6,7 @@ using AVFoundation;
 using CoreAnimation;
 using CoreGraphics;
 using Foundation;
-using FDK;
+using OpDk;
 using ObjCRuntime;
 using OpenGLES;
 using UIKit;
@@ -242,7 +242,7 @@ public partial class GameViewController : UIViewController {
 			double hwLatency = audioSession.OutputLatency; // seconds
 			double bufferDuration = audioSession.IOBufferDuration; // seconds
 			int totalMs = (int)((hwLatency + bufferDuration) * 1000);
-			FDK.CSoundDeviceBASS.iOSHardwareLatencyMs = totalMs;
+			OpDk.CSoundDeviceBASS.iOSHardwareLatencyMs = totalMs;
 		} catch (Exception ex) {
 			System.Diagnostics.Trace.TraceWarning($"AVAudioSession activation failed: {ex.Message}");
 		}
@@ -267,7 +267,7 @@ public partial class GameViewController : UIViewController {
 
 		// Register input devices for the game's input manager
 		_touchInput = new CInputTouch_iOS();
-		var inputDevices = new List<FDK.IInputDevice> { _keyboardInput, _touchInput };
+		var inputDevices = new List<OpDk.IInputDevice> { _keyboardInput, _touchInput };
 		inputDevices.AddRange(CInputGamepad_iOS.CreateSlots(global::OpenTaiko.OpenTaiko.MAX_PLAYERS));
 		global::OpenTaiko.OpenTaiko.ExternalInputDevices = inputDevices;
 
@@ -374,7 +374,7 @@ public partial class GameViewController : UIViewController {
 			EAGLContext.SetCurrentContext(_glContext);
 			// Size the shared render target to the current game resolution (skin-dependent,
 			// set after init), recreating it on change so it never under/over-sizes the render.
-			_game.HostRenderTargetFbo = _metalPresenter!.EnsureRenderTarget(FDK.GameWindowSize.Width, FDK.GameWindowSize.Height);
+			_game.HostRenderTargetFbo = _metalPresenter!.EnsureRenderTarget(OpDk.GameWindowSize.Width, OpDk.GameWindowSize.Height);
 
 			// iOS dev auto-advance: drive the Lua stages hands-free for testing. Confirm pulse (Return for the
 			// raw KeyboardPressed checks + Don for the Decide action) every 40 frames; between them, navigate
@@ -446,11 +446,11 @@ public partial class GameViewController : UIViewController {
 	// Release least-recently-drawn file-backed textures when texture memory exceeds the tolerance; they
 	// re-decode transparently on their next draw (see CTexture.tCacheOnDraw / EvictLeastRecentlyDrawnDownTo).
 	private void EvictTexturesUnderPressure() {
-		if (FDK.CTexture.TotalTextureBytes <= TextureMemoryTolerance) return;
+		if (OpDk.CTexture.TotalTextureBytes <= TextureMemoryTolerance) return;
 		// DeleteTexture needs the GL context current; the warning fires on the main thread between
 		// CADisplayLink frames, so the context may not be bound right now.
 		if (_glContext != null) EAGLContext.SetCurrentContext(_glContext);
-		FDK.CTexture.EvictLeastRecentlyDrawnDownTo(TextureMemoryTolerance);
+		OpDk.CTexture.EvictLeastRecentlyDrawnDownTo(TextureMemoryTolerance);
 	}
 
 	// --- Memory diagnostics → OpenTaiko.log ---------------------------------------------------
@@ -485,8 +485,8 @@ public partial class GameViewController : UIViewController {
 		var (fp, managed) = GetMemoryMB();
 		string fpStr = fp >= 0 ? $"{fp} MB" : "?";
 		string stage = global::OpenTaiko.OpenTaiko.rCurrentStage?.GetType().Name ?? "-";
-		long texMB = FDK.CTexture.s_gpuTextureBytes / 1048576;
-		Trace.TraceInformation($"[Mem] {reason}: footprint={fpStr}, managed={managed} MB, gpuTex={FDK.CTexture.s_gpuTextureCount} ({texMB} MB), stage={stage}");
+		long texMB = OpDk.CTexture.s_gpuTextureBytes / 1048576;
+		Trace.TraceInformation($"[Mem] {reason}: footprint={fpStr}, managed={managed} MB, gpuTex={OpDk.CTexture.s_gpuTextureCount} ({texMB} MB), stage={stage}");
 	}
 
 	#region Keyboard Input
@@ -545,7 +545,7 @@ public partial class GameViewController : UIViewController {
 			_keyboardInput?.KeyDown(HID_ESC);
 
 			EAGLContext.SetCurrentContext(_glContext);
-			_game.HostRenderTargetFbo = _metalPresenter!.EnsureRenderTarget(FDK.GameWindowSize.Width, FDK.GameWindowSize.Height);
+			_game.HostRenderTargetFbo = _metalPresenter!.EnsureRenderTarget(OpDk.GameWindowSize.Width, OpDk.GameWindowSize.Height);
 			_game.RenderHostedFrame(1.0 / 60.0);
 			_metalPresenter?.Present();
 

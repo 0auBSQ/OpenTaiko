@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- the engine as a library for C and other languages: dotnet publish -c Release -r win-x64 (or linux-x64) -->
+  <PropertyGroup>
+    <PublishAot Condition="'$(RuntimeIdentifier)' != ''">true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <StripSymbols>true</StripSymbols>
+    <CETCompat>false</CETCompat>
+    <OpDkNativeFiles>$(MSBuildThisFileDirectory)../../OpenTaiko/Libs/</OpDkNativeFiles>
+    <!-- -p:OpDkVideo=true: a library that plays videos too, with FFmpeg (LGPL) -->
+    <DefineConstants Condition="'$(OpDkVideo)' == 'true'">$(DefineConstants);VIDEO</DefineConstants>
+    <OpDkVideoFiles>$(MSBuildThisFileDirectory)../../OpenTaiko/FFmpeg/</OpDkVideoFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OpDk/OpDk.csproj" />
+    <ProjectReference Include="../OpDk.Bass/OpDk.Bass.csproj" />
+    <ProjectReference Include="../OpDk.Net/OpDk.Net.csproj" />
+    <ProjectReference Include="../OpDk.UI/OpDk.UI.csproj" />
+    <ProjectReference Include="../OpDk.Video/OpDk.Video.csproj" Condition="'$(OpDkVideo)' == 'true'" />
+    <InternalsVisibleTo Include="OpDk.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <IlcArg Include="--parallelism:2" />
+    <None Include="$(OpDkNativeFiles)$(RuntimeIdentifier)/*" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(OpDkVideoFiles)$(RuntimeIdentifier)/*" Link="FFmpeg/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" Visible="false" Condition="'$(OpDkVideo)' == 'true'" />
+  </ItemGroup>
+  <!-- file name of the library. Not TargetName: opdk and OpDk are the same name to .NET -->
+  <Target Name="NameLibrary" BeforeTargets="PrepareForPublish;LinkNative" Condition="'$(PublishAot)' == 'true'">
+    <PropertyGroup>
+      <NativeBinary Condition="$(RuntimeIdentifier.StartsWith('win'))">$(NativeOutputPath)opdk.dll</NativeBinary>
+      <NativeBinary Condition="!$(RuntimeIdentifier.StartsWith('win'))">$(NativeOutputPath)libopdk$(NativeBinaryExt)</NativeBinary>
+    </PropertyGroup>
+  </Target>
+  <Target Name="CopyImportLibrary" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('win'))">
+    <Copy SourceFiles="$(NativeOutputPath)opdk.lib" DestinationFolder="$(PublishDir)" />
+  </Target>
+</Project>

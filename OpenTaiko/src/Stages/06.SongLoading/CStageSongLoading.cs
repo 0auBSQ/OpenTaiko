@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using FDK;
 
 namespace OpenTaiko;
 
@@ -183,8 +182,8 @@ internal class CStageSongLoading : CStage {
 		if (base.IsFirstDraw) {
 			CScore? cScore1 = OpenTaiko.SongMount.rChosenScore;
 			if (this.sdLoadSound != null) {
-				if (OpenTaiko.Skin.soundSongLoadStartSound.bExclusive && (CSkin.CSystemSound.rLastPlaybackExclusiveSystemSound != null)) {
-					CSkin.CSystemSound.rLastPlaybackExclusiveSystemSound.tStop();
+				if (OpenTaiko.Skin.soundSongLoadStartSound.bExclusive && (CSystemSound.rLastPlaybackExclusiveSystemSound != null)) {
+					CSystemSound.rLastPlaybackExclusiveSystemSound.tStop();
 				}
 				this.sdLoadSound.PlayStart();
 				this.nBGMPlaybackStartTime = SoundManager.PlayTimer.NowTimeMs;

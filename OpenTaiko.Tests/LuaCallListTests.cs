@@ -10,10 +10,10 @@ namespace OpenTaikoTests {
 	// Gl/lua_calls.txt: what the released scripts call on the 3D engine. It must go on working.
 	public class LuaCallListTests {
 		private static readonly Dictionary<string, Type[]> Objects = new() {
-			["SCENE3D"] = new[] { typeof(Lua3DSceneFunc) }, ["scene"] = new[] { typeof(Lua3DScene) },
-			["MODEL"] = new[] { typeof(LuaModelFunc) }, ["model"] = new[] { typeof(GltfModel) }, ["animator"] = new[] { typeof(ModelAnimator) },
-			["PHYSICS"] = new[] { typeof(LuaPhysicsFunc) }, ["world"] = new[] { typeof(PhysicsWorld) }, ["body"] = new[] { typeof(PhysicsBody) }, ["collider"] = new[] { typeof(MeshCollider) },
-			["HEIGHTMAP"] = new[] { typeof(LuaHeightmapFunc) }, ["heights"] = new[] { typeof(LuaHeightfield) }, ["splat"] = new[] { typeof(LuaSplatmap) },
+			["SCENE3D"] = new[] { typeof(Scenes3D) }, ["scene"] = new[] { typeof(Scene3D) },
+			["MODEL"] = new[] { typeof(Models) }, ["model"] = new[] { typeof(GltfModel) }, ["animator"] = new[] { typeof(ModelAnimator) },
+			["PHYSICS"] = new[] { typeof(Physics) }, ["world"] = new[] { typeof(PhysicsWorld) }, ["body"] = new[] { typeof(PhysicsBody) }, ["collider"] = new[] { typeof(MeshCollider) },
+			["HEIGHTMAP"] = new[] { typeof(Heightmaps) }, ["heights"] = new[] { typeof(Heightfield) }, ["splat"] = new[] { typeof(Splatmap) },
 			["mesh"] = new[] { typeof(SceneMesh) }, ["material"] = new[] { typeof(Material) }, ["light"] = new[] { typeof(Light) }, ["decal"] = new[] { typeof(Decal) }, ["emitter"] = new[] { typeof(Emitter) }, ["scatter"] = new[] { typeof(Scatter) }, ["impostor"] = new[] { typeof(Impostor) }, ["fogVolume"] = new[] { typeof(FogVolume) }, ["target"] = new[] { typeof(SceneTarget) },
 			["job"] = new[] { typeof(BakeJob) }, ["bake"] = new[] { typeof(SceneBake) },
 		};
@@ -48,9 +48,9 @@ namespace OpenTaikoTests {
 		[Fact]
 		public void TheListIsRead() {
 			Assert.True(Calls.Count() > 190);
-			Assert.Equal("is gone", Problem(typeof(Lua3DScene), "NoSuchCall", "0"));
-			Assert.StartsWith("takes no 2 arguments", Problem(typeof(Lua3DScene), "SetTime", "2"));
-			Assert.StartsWith("takes no 0 arguments", Problem(typeof(Lua3DScene), "SetTime", "0"));
+			Assert.Equal("is gone", Problem(typeof(Scene3D), "NoSuchCall", "0"));
+			Assert.StartsWith("takes no 2 arguments", Problem(typeof(Scene3D), "SetTime", "2"));
+			Assert.StartsWith("takes no 0 arguments", Problem(typeof(Scene3D), "SetTime", "0"));
 		}
 	}
 }

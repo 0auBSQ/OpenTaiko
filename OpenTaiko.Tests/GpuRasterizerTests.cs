@@ -7,7 +7,7 @@ namespace OpenTaikoTests {
 	// GL-free pieces of the GPU rasterizer: the view culling against the vertex shader's projection, the indexed
 	// merge emit, the point-light pick and the normal matrix.
 	public class GpuRasterizerTests {
-		// the camera basis Lua3DScene.SetCameraAngles builds
+		// the camera basis Scene3D.SetCameraAngles builds
 		private static (double[] r, double[] u, double[] f) Basis(double yawDeg, double pitchDeg) {
 			double y = yawDeg * Math.PI / 180, p = pitchDeg * Math.PI / 180;
 			double cy = Math.Cos(y), sy = Math.Sin(y), cp = Math.Cos(p), sp = Math.Sin(p);
@@ -743,7 +743,7 @@ namespace OpenTaikoTests {
 			string src = ShaderSources.Get(file);
 			Assert.Contains("vec3 shoulder(vec3 col);", src);
 			if (file == "world.frag") {
-				using var scene = new Lua3DScene();
+				using var scene = new Scene3D();
 				Assert.DoesNotContain("col = shoulder(", src);
 				scene.SetStyleHook("world", "Wet", "col = shoulder(col);");
 				src = ShaderSources.Compose(scene, "world", src);

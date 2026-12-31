@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using FDK;
 using Silk.NET.OpenGLES;
 using Xunit;
 
